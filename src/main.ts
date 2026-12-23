@@ -69,13 +69,26 @@ canvasWrap.appendChild(canvas);
 
 const legend = document.createElement("div");
 legend.className = "legend";
-legend.innerHTML = [
-  `<span class="legend-item"><span class="dot" style="background:#9ad3ff"></span>Artificer</span>`,
-  `<span class="legend-item"><span class="dot" style="background:#6ec7c2"></span>Construct</span>`,
-  `<span class="legend-item"><span class="dot" style="background:#eb7878"></span>Guard</span>`,
-  `<span class="legend-item"><span class="dot" style="background:#e3c067"></span>NPC (Click to Talk)</span>`,
-  `<span class="legend-item">Click unit to select · Click teal tile to move · Click red-ringed foe to attack</span>`,
-].join("");
+const legendTokens: readonly { readonly color: string; readonly label: string }[] = [
+  { color: "#9ad3ff", label: "Artificer" },
+  { color: "#6ec7c2", label: "Construct" },
+  { color: "#eb7878", label: "Guard" },
+  { color: "#e3c067", label: "NPC (Click to Talk)" },
+];
+for (const entry of legendTokens) {
+  const item = document.createElement("span");
+  item.className = "legend-item";
+  const dot = document.createElement("span");
+  dot.className = "dot";
+  dot.style.background = entry.color;
+  item.append(dot, document.createTextNode(entry.label));
+  legend.appendChild(item);
+}
+const hint = document.createElement("span");
+hint.className = "legend-item";
+hint.textContent =
+  "Click unit to select · Click teal tile to move · Click red-ringed foe to attack";
+legend.appendChild(hint);
 
 boardCard.append(canvasWrap, legend);
 
