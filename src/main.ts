@@ -123,6 +123,13 @@ if (!app) {
 const canvas = document.createElement("canvas");
 canvas.id = "game-canvas";
 
+function syncCanvasDisplaySize(): void {
+  canvas.style.width = `${Math.max(1, window.innerWidth)}px`;
+  canvas.style.height = `${Math.max(1, window.innerHeight)}px`;
+}
+syncCanvasDisplaySize();
+window.addEventListener("resize", syncCanvasDisplaySize);
+
 const toastEl = document.createElement("div");
 toastEl.className = "toast";
 toastEl.hidden = true;

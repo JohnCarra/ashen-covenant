@@ -368,6 +368,8 @@ interface DepthDrawable {
   readonly draw: () => void;
 }
 
+export const MAX_CANVAS_BACKING_DIM = 8192;
+
 export function renderIsometricCanvas(
   canvas: HTMLCanvasElement,
   session: GameSessionState,
@@ -376,18 +378,29 @@ export function renderIsometricCanvas(
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
 
-  const rect = canvas.getBoundingClientRect();
-  const vw = Math.max(320, Math.round(rect.width || window.innerWidth));
-  const vh = Math.max(240, Math.round(rect.height || window.innerHeight));
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const vw = Math.max(1, Math.round(window.innerWidth || 1280));
+  const vh = Math.max(1, Math.round(window.innerHeight || 720));
+  const rawDpr = Number.isFinite(window.devicePixelRatio) && window.devicePixelRatio > 0
+    ? window.devicePixelRatio
+    : 1;
+  const maxDprByBounds = Math.min(
+    MAX_CANVAS_BACKING_DIM / vw,
+    MAX_CANVAS_BACKING_DIM / vh
+  );
+  const dpr = Math.max(0.5, Math.min(rawDpr, 2, maxDprByBounds));
 
-  if (canvas.width !== Math.round(vw * dpr) || canvas.height !== Math.round(vh * dpr)) {
-    canvas.width = Math.round(vw * dpr);
-    canvas.height = Math.round(vh * dpr);
+  const targetWidth = Math.max(1, Math.min(MAX_CANVAS_BACKING_DIM, Math.round(vw * dpr)));
+  const targetHeight = Math.max(1, Math.min(MAX_CANVAS_BACKING_DIM, Math.round(vh * dpr)));
+
+  if (canvas.width !== targetWidth) {
+    canvas.width = targetWidth;
+  }
+  if (canvas.height !== targetHeight) {
+    canvas.height = targetHeight;
   }
 
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.save();
-  ctx.scale(dpr, dpr);
 
   const bg = ctx.createRadialGradient(
     vw / 2,
