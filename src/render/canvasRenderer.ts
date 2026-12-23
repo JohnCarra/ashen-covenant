@@ -11,12 +11,30 @@ import type {
 } from "../core/session";
 import type { SkillDefinition, SkillVfx } from "../core/skills";
 import {
+  FIRE_BURST_VFX_KEY,
+  WALL_TILE_KEYS,
+  getAsset,
+  getFloorTileKey,
+  getPropAssetKey,
+  getVfxAssetKey,
+  selectWallDrawSpecs,
+} from "./assetLoader";
+import {
   HALF_TILE_H,
   HALF_TILE_W,
   gridToScreen,
   type CameraState,
 } from "./isoProjection";
-import { drawIsometricFigure, inferFigureKind } from "./sprites";
+import {
+  drawIsometricFigure,
+  getFigureBarHeight,
+  inferFigureKind,
+} from "./sprites";
+
+export interface ActionAnimState {
+  readonly startedAt: number;
+  readonly durationMs: number;
+}
 
 export interface FloatingText {
   readonly id: number;
@@ -50,6 +68,7 @@ export interface IsoRenderOptions {
   readonly hoveredTile: Position | null;
   readonly walkPath: readonly Position[];
   readonly unitRenderPos: ReadonlyMap<string, Position>;
+  readonly actionAnimByUnitId?: ReadonlyMap<string, ActionAnimState>;
   readonly spellVfx: readonly SpellVfxEvent[];
   readonly floatingTexts: readonly FloatingText[];
   readonly timeSeconds: number;
@@ -57,6 +76,8 @@ export interface IsoRenderOptions {
 }
 
 const WALL_HEIGHT = 44;
+const TILE_IMG_SCALE = HALF_TILE_W / 32; // 72 / 64 = 1.125
+const WALL_IMG_SCALE = HALF_TILE_W / 48; // 36 / 48 = 0.75
 
 function traceDiamond(
   ctx: CanvasRenderingContext2D,
@@ -86,6 +107,30 @@ function drawFloorTile(
   isExit: boolean,
   isDoorway: boolean
 ): void {
+  const tileImg = getAsset(getFloorTileKey(surface, isDoorway));
+  if (tileImg) {
+    const drawW = Math.ceil(hw * 2) + 1;
+    const drawH = Math.ceil((tileImg.height * (hw * 2)) / tileImg.width);
+    ctx.drawImage(
+      tileImg,
+      Math.floor(cx - drawW / 2),
+      Math.floor(cy - hh),
+      drawW,
+      drawH
+    );
+
+    if (isExit) {
+      const pulse = 0.24 + Math.sin(time * 3.5) * 0.1;
+      ctx.fillStyle = `rgba(88, 196, 122, ${pulse})`;
+      traceDiamond(ctx, cx, cy, hw * 0.9, hh * 0.9);
+      ctx.fill();
+      ctx.strokeStyle = "#8ce8a5";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+    return;
+  }
+
   const hash = (gx * 37 + gy * 17) & 7;
 
   if (surface === "water") {
@@ -147,6 +192,37 @@ function drawFloorTile(
   }
 }
 
+function drawWallImage(
+  ctx: CanvasRenderingContext2D,
+  img: HTMLImageElement,
+  key: string,
+  cx: number,
+  cy: number,
+  zoom: number,
+  flipX: boolean
+): void {
+  const s = WALL_IMG_SCALE * zoom;
+  const drawW = Math.max(1, Math.ceil(img.width * s));
+  const drawH = Math.max(1, Math.ceil(img.height * s));
+  const anchorY =
+    key === WALL_TILE_KEYS.straight
+      ? 56
+      : key === WALL_TILE_KEYS.cross
+        ? 57
+        : 48;
+  const drawY = Math.floor(cy - anchorY * s);
+
+  if (flipX) {
+    ctx.save();
+    ctx.translate(Math.floor(cx), drawY);
+    ctx.scale(-1, 1);
+    ctx.drawImage(img, Math.floor(-drawW / 2), 0, drawW, drawH);
+    ctx.restore();
+    return;
+  }
+  ctx.drawImage(img, Math.floor(cx - drawW / 2), drawY, drawW, drawH);
+}
+
 function drawWallBlock(
   ctx: CanvasRenderingContext2D,
   cx: number,
@@ -155,8 +231,43 @@ function drawWallBlock(
   hh: number,
   zoom: number,
   isPillar: boolean,
-  dimmed: boolean
+  dimmed: boolean,
+  neighbors?: { n: boolean; s: boolean; w: boolean; e: boolean; seFloor: boolean }
 ): void {
+  if (isPillar) {
+    const pillarImg = getAsset(getPropAssetKey("pillar"));
+    if (pillarImg) {
+      const s = TILE_IMG_SCALE * zoom;
+      const drawW = Math.max(1, Math.ceil(pillarImg.width * s));
+      const drawH = Math.max(1, Math.ceil(pillarImg.height * s));
+      if (dimmed) ctx.globalAlpha = 0.45;
+      ctx.drawImage(
+        pillarImg,
+        Math.floor(cx - drawW / 2),
+        Math.floor(cy - 54 * s),
+        drawW,
+        drawH
+      );
+      if (dimmed) ctx.globalAlpha = 1;
+      return;
+    }
+  } else if (neighbors) {
+    const specs = selectWallDrawSpecs(neighbors);
+    const firstImg = getAsset(specs[0].key);
+    if (firstImg) {
+      if (dimmed) ctx.globalAlpha = 0.45;
+      drawWallImage(ctx, firstImg, specs[0].key, cx, cy, zoom, specs[0].flipX);
+      for (let i = 1; i < specs.length; i++) {
+        const extra = getAsset(specs[i].key);
+        if (extra) {
+          drawWallImage(ctx, extra, specs[i].key, cx, cy, zoom, specs[i].flipX);
+        }
+      }
+      if (dimmed) ctx.globalAlpha = 1;
+      return;
+    }
+  }
+
   const h = (isPillar ? WALL_HEIGHT * 1.12 : WALL_HEIGHT) * zoom;
   const s = isPillar ? 0.66 : 1.0;
   const w = hw * s;
@@ -235,6 +346,41 @@ function drawBrazier(
   visible: boolean,
   phase: number
 ): void {
+  const img = getAsset(getPropAssetKey("brazier"));
+  if (img) {
+    if (visible) {
+      const flick = 0.85 + Math.sin(time * 8 + phase) * 0.15;
+      const glow = ctx.createRadialGradient(
+        cx,
+        cy - 36 * zoom,
+        2,
+        cx,
+        cy - 36 * zoom,
+        52 * zoom
+      );
+      glow.addColorStop(0, `rgba(255, 168, 68, ${0.3 * flick})`);
+      glow.addColorStop(0.5, `rgba(220, 112, 34, ${0.1 * flick})`);
+      glow.addColorStop(1, "rgba(220, 112, 34, 0)");
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(cx, cy - 36 * zoom, 52 * zoom, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    const s = TILE_IMG_SCALE * zoom;
+    const drawW = Math.max(1, Math.ceil(img.width * s));
+    const drawH = Math.max(1, Math.ceil(img.height * s));
+    if (!visible) ctx.globalAlpha = 0.45;
+    ctx.drawImage(
+      img,
+      Math.floor(cx - drawW / 2),
+      Math.floor(cy - 54 * s),
+      drawW,
+      drawH
+    );
+    if (!visible) ctx.globalAlpha = 1;
+    return;
+  }
+
   ctx.save();
   ctx.translate(cx, cy);
   ctx.scale(zoom, zoom);
@@ -298,6 +444,42 @@ function drawVialPedestal(
   drained: boolean,
   visible: boolean
 ): void {
+  const img = getAsset(getPropAssetKey("vial_pedestal", drained));
+  if (img) {
+    if (!drained && visible) {
+      const pulse = 0.68 + Math.sin(time * 4.2) * 0.25;
+      const aura = ctx.createRadialGradient(
+        cx,
+        cy - 34 * zoom,
+        2,
+        cx,
+        cy - 34 * zoom,
+        46 * zoom
+      );
+      aura.addColorStop(0, `rgba(88, 224, 212, ${pulse * 0.48})`);
+      aura.addColorStop(0.5, `rgba(148, 108, 240, ${pulse * 0.24})`);
+      aura.addColorStop(1, "rgba(74, 212, 205, 0)");
+      ctx.fillStyle = aura;
+      ctx.beginPath();
+      ctx.arc(cx, cy - 34 * zoom, 46 * zoom, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    const s = TILE_IMG_SCALE * zoom;
+    const drawW = Math.max(1, Math.ceil(img.width * s));
+    const drawH = Math.max(1, Math.ceil(img.height * s));
+    const anchorY = drained ? 30 : 47;
+    if (!visible) ctx.globalAlpha = 0.45;
+    ctx.drawImage(
+      img,
+      Math.floor(cx - drawW / 2),
+      Math.floor(cy - anchorY * s),
+      drawW,
+      drawH
+    );
+    if (!visible) ctx.globalAlpha = 1;
+    return;
+  }
+
   ctx.save();
   ctx.translate(cx, cy);
   ctx.scale(zoom, zoom);
@@ -355,6 +537,42 @@ function drawExitArch(
   zoom: number,
   time: number
 ): void {
+  const img = getAsset(getPropAssetKey("exit_archway"));
+  if (img) {
+    const pulse = 0.28 + Math.sin(time * 3.0) * 0.12;
+    const glow = ctx.createRadialGradient(
+      cx,
+      cy - 28 * zoom,
+      4,
+      cx,
+      cy - 28 * zoom,
+      48 * zoom
+    );
+    glow.addColorStop(0, `rgba(116, 232, 148, ${pulse})`);
+    glow.addColorStop(1, "rgba(116, 232, 148, 0)");
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(cx, cy - 28 * zoom, 48 * zoom, 0, Math.PI * 2);
+    ctx.fill();
+
+    const s = 1.25 * zoom;
+    const drawW = Math.max(1, Math.ceil(img.width * s));
+    const drawH = Math.max(1, Math.ceil(img.height * s));
+    ctx.drawImage(
+      img,
+      Math.floor(cx - 21 * s),
+      Math.floor(cy - 52 * s),
+      drawW,
+      drawH
+    );
+
+    ctx.fillStyle = "#d9ffe3";
+    ctx.font = "bold 9px Georgia, serif";
+    ctx.textAlign = "center";
+    ctx.fillText("GATE", Math.floor(cx), Math.floor(cy - 58 * s));
+    return;
+  }
+
   ctx.save();
   ctx.translate(cx, cy);
   ctx.scale(zoom, zoom);
@@ -421,6 +639,7 @@ export function renderIsometricCanvas(
   }
 
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.imageSmoothingEnabled = false;
   ctx.save();
 
   const bg = ctx.createRadialGradient(
@@ -460,7 +679,12 @@ export function renderIsometricCanvas(
       const vis = session.fog[y]?.[x] ?? 0;
       if (vis === 0) continue;
 
-      if (grid.tiles[y][x] === "wall") continue;
+      if (grid.tiles[y][x] === "wall") {
+        const keyWall = `${x},${y}`;
+        const hasPillar =
+          propsByKey.get(keyWall)?.some((p) => p.type === "pillar") ?? false;
+        if (!hasPillar) continue;
+      }
 
       const { sx, sy } = gridToScreen(x, y, camera, vw, vh);
       if (sx < -hw * 2 || sx > vw + hw * 2 || sy < -hh * 4 || sy > vh + hh * 4) {
@@ -602,10 +826,37 @@ export function renderIsometricCanvas(
       const key = `${x},${y}`;
       const isPillar =
         propsByKey.get(key)?.some((p) => p.type === "pillar") ?? false;
+      const isStructuralWall = (wx: number, wy: number): boolean => {
+        if (!isInBounds(grid, { x: wx, y: wy })) return false;
+        if (grid.tiles[wy][wx] !== "wall") return false;
+        return !(
+          propsByKey.get(`${wx},${wy}`)?.some((p) => p.type === "pillar") ??
+          false
+        );
+      };
+      const neighbors = {
+        n: isStructuralWall(x, y - 1),
+        s: isStructuralWall(x, y + 1),
+        w: isStructuralWall(x - 1, y),
+        e: isStructuralWall(x + 1, y),
+        seFloor:
+          isInBounds(grid, { x: x + 1, y: y + 1 }) &&
+          grid.tiles[y + 1][x + 1] !== "wall",
+      };
       drawables.push({
         sortKey: x + y + 0.01,
         draw: () =>
-          drawWallBlock(ctx, sx, sy, hw, hh, camera.zoom, isPillar, vis === 1),
+          drawWallBlock(
+            ctx,
+            sx,
+            sy,
+            hw,
+            hh,
+            camera.zoom,
+            isPillar,
+            vis === 1,
+            neighbors
+          ),
       });
     }
   }
@@ -757,6 +1008,11 @@ export function renderIsometricCanvas(
       isPlayer: unit.isPlayer,
       playerClassId: session.playerClassId,
     });
+    const actionAnim = options.actionAnimByUnitId?.get(unit.id);
+    const isActing =
+      actionAnim !== undefined &&
+      options.nowMs >= actionAnim.startedAt &&
+      options.nowMs - actionAnim.startedAt <= actionAnim.durationMs;
 
     drawables.push({
       sortKey: renderPos.x + renderPos.y + 0.45,
@@ -815,16 +1071,27 @@ export function renderIsometricCanvas(
           ctx.restore();
         }
 
-        drawIsometricFigure(ctx, kind, sx, sy, camera.zoom, facing, timeSeconds);
+        drawIsometricFigure(
+          ctx,
+          kind,
+          sx,
+          sy,
+          camera.zoom,
+          facing,
+          timeSeconds,
+          isActing
+        );
 
-        const barW = 28 * camera.zoom;
-        const barH = Math.max(3, 4 * camera.zoom);
-        const barY = sy - 52 * camera.zoom;
+        const barW = Math.round(30 * camera.zoom);
+        const barH = Math.max(3, Math.round(4 * camera.zoom));
+        const barOffsetY = getFigureBarHeight(kind);
+        const barY = Math.floor(sy - barOffsetY * camera.zoom);
+        const barX = Math.floor(sx - barW / 2);
         const hpRatio = Math.max(0, Math.min(1, unit.hp / unit.maxHp));
-        ctx.fillStyle = "rgba(0,0,0,0.75)";
-        ctx.fillRect(sx - barW / 2 - 1, barY - 1, barW + 2, barH + 2);
+        ctx.fillStyle = "rgba(0,0,0,0.78)";
+        ctx.fillRect(barX - 1, barY - 1, barW + 2, barH + 2);
         ctx.fillStyle = unit.faction === "enemy" ? "#df5b5b" : "#62c97a";
-        ctx.fillRect(sx - barW / 2, barY, barW * hpRatio, barH);
+        ctx.fillRect(barX, barY, Math.floor(barW * hpRatio), barH);
 
         if ((unit.bonusDamageTaken ?? 0) > 0) {
           const pulse = 0.72 + Math.sin(timeSeconds * 8) * 0.25;
@@ -882,131 +1149,211 @@ export function renderIsometricCanvas(
     const from = gridToScreen(fx.fromGx, fx.fromGy, camera, vw, vh);
     const to = gridToScreen(fx.toGx, fx.toGy, camera, vw, vh);
 
+    const vfxKey = getVfxAssetKey(fx.vfx);
+    const vfxImg = vfxKey ? getAsset(vfxKey) : null;
+
     ctx.save();
     if (fx.vfx === "ember_bolt") {
       const fx0 = from.sx;
-      const fy0 = from.sy - 20 * camera.zoom;
+      const fy0 = from.sy - 36 * camera.zoom;
       const fx1 = to.sx;
-      const fy1 = to.sy - 20 * camera.zoom;
+      const fy1 = to.sy - 32 * camera.zoom;
       const travel = Math.min(1, t / 0.72);
       const px = fx0 + (fx1 - fx0) * travel;
       const py = fy0 + (fy1 - fy0) * travel;
-      const tailT = Math.max(0, travel - 0.34);
-      const tx = fx0 + (fx1 - fx0) * tailT;
-      const ty = fy0 + (fy1 - fy0) * tailT;
 
-      const grad = ctx.createLinearGradient(tx, ty, px, py);
-      grad.addColorStop(0, "rgba(255, 110, 30, 0)");
-      grad.addColorStop(0.6, "rgba(255, 146, 48, 0.8)");
-      grad.addColorStop(1, "rgba(255, 240, 175, 1)");
-      ctx.strokeStyle = grad;
-      ctx.lineWidth = Math.max(2, 4.5 * camera.zoom);
-      ctx.lineCap = "round";
-      ctx.beginPath();
-      ctx.moveTo(tx, ty);
-      ctx.lineTo(px, py);
-      ctx.stroke();
-
-      ctx.fillStyle = "#fff1b8";
-      ctx.beginPath();
-      ctx.arc(px, py, Math.max(2.5, 5 * camera.zoom), 0, Math.PI * 2);
-      ctx.fill();
-
-      if (t >= 0.65) {
-        const bt = (t - 0.65) / 0.35;
-        ctx.strokeStyle = `rgba(255, 168, 66, ${1 - bt})`;
-        ctx.lineWidth = 2.5 * camera.zoom;
+      if (vfxImg) {
+        if (t < 0.76) {
+          const angle = Math.atan2(fy1 - fy0, fx1 - fx0);
+          const boltSize = Math.floor(46 * camera.zoom);
+          const half = Math.floor(boltSize / 2);
+          ctx.save();
+          ctx.translate(Math.floor(px), Math.floor(py));
+          ctx.rotate(angle);
+          ctx.drawImage(vfxImg, -half, -half, boltSize, boltSize);
+          ctx.restore();
+        }
+        const burstImg = getAsset(FIRE_BURST_VFX_KEY);
+        if (t >= 0.62 && burstImg) {
+          const bt = (t - 0.62) / 0.38;
+          const burstSize = Math.floor((36 + bt * 56) * camera.zoom);
+          const bh = Math.floor(burstSize / 2);
+          ctx.globalAlpha = Math.max(0, 1 - bt);
+          ctx.drawImage(
+            burstImg,
+            Math.floor(fx1 - bh),
+            Math.floor(fy1 - bh),
+            burstSize,
+            burstSize
+          );
+        }
+      } else {
+        const tailT = Math.max(0, travel - 0.34);
+        const tx = fx0 + (fx1 - fx0) * tailT;
+        const ty = fy0 + (fy1 - fy0) * tailT;
+        const grad = ctx.createLinearGradient(tx, ty, px, py);
+        grad.addColorStop(0, "rgba(255, 110, 30, 0)");
+        grad.addColorStop(0.6, "rgba(255, 146, 48, 0.8)");
+        grad.addColorStop(1, "rgba(255, 240, 175, 1)");
+        ctx.strokeStyle = grad;
+        ctx.lineWidth = Math.max(2, 4.5 * camera.zoom);
+        ctx.lineCap = "round";
         ctx.beginPath();
-        ctx.arc(fx1, fy1, (8 + bt * 24) * camera.zoom, 0, Math.PI * 2);
+        ctx.moveTo(tx, ty);
+        ctx.lineTo(px, py);
         ctx.stroke();
+
+        ctx.fillStyle = "#fff1b8";
+        ctx.beginPath();
+        ctx.arc(px, py, Math.max(2.5, 5 * camera.zoom), 0, Math.PI * 2);
+        ctx.fill();
+
+        if (t >= 0.65) {
+          const bt = (t - 0.65) / 0.35;
+          ctx.strokeStyle = `rgba(255, 168, 66, ${1 - bt})`;
+          ctx.lineWidth = 2.5 * camera.zoom;
+          ctx.beginPath();
+          ctx.arc(fx1, fy1, (8 + bt * 24) * camera.zoom, 0, Math.PI * 2);
+          ctx.stroke();
+        }
       }
     } else if (fx.vfx === "arcane_pulse") {
       const alpha = 1 - t;
-      const scale = 0.35 + t * (fx.aoeRadius + 0.9);
-      const ringW = hw * scale * 1.45;
-      const ringH = hh * scale * 1.45;
-      traceDiamond(ctx, to.sx, to.sy, ringW, ringH);
-      ctx.fillStyle = `rgba(176, 94, 255, ${alpha * 0.25})`;
-      ctx.fill();
-      ctx.strokeStyle = `rgba(232, 166, 255, ${alpha})`;
-      ctx.lineWidth = Math.max(1.5, 3 * camera.zoom * (1 - t * 0.4));
-      ctx.stroke();
+      if (vfxImg) {
+        const span = Math.floor(
+          hw * 2 * (0.85 + t * (fx.aoeRadius + 0.65))
+        );
+        const half = Math.floor(span / 2);
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, alpha);
+        ctx.translate(Math.floor(to.sx), Math.floor(to.sy));
+        ctx.scale(1, 0.56);
+        ctx.drawImage(vfxImg, -half, -half, span, span);
+        ctx.restore();
+      } else {
+        const scale = 0.35 + t * (fx.aoeRadius + 0.9);
+        const ringW = hw * scale * 1.45;
+        const ringH = hh * scale * 1.45;
+        traceDiamond(ctx, to.sx, to.sy, ringW, ringH);
+        ctx.fillStyle = `rgba(176, 94, 255, ${alpha * 0.25})`;
+        ctx.fill();
+        ctx.strokeStyle = `rgba(232, 166, 255, ${alpha})`;
+        ctx.lineWidth = Math.max(1.5, 3 * camera.zoom * (1 - t * 0.4));
+        ctx.stroke();
 
-      const innerScale = Math.max(0.2, scale - 0.45);
-      traceDiamond(ctx, to.sx, to.sy, hw * innerScale * 1.45, hh * innerScale * 1.45);
-      ctx.strokeStyle = `rgba(255, 224, 152, ${alpha * 0.85})`;
-      ctx.lineWidth = Math.max(1, 2 * camera.zoom);
-      ctx.stroke();
+        const innerScale = Math.max(0.2, scale - 0.45);
+        traceDiamond(
+          ctx,
+          to.sx,
+          to.sy,
+          hw * innerScale * 1.45,
+          hh * innerScale * 1.45
+        );
+        ctx.strokeStyle = `rgba(255, 224, 152, ${alpha * 0.85})`;
+        ctx.lineWidth = Math.max(1, 2 * camera.zoom);
+        ctx.stroke();
+      }
     } else if (fx.vfx === "heal_shimmer") {
       const alpha = 1 - t * t;
-      const ringY = to.sy - t * 34 * camera.zoom;
-      ctx.strokeStyle = `rgba(116, 240, 156, ${alpha})`;
-      ctx.lineWidth = Math.max(1.5, 2.5 * camera.zoom);
-      ctx.beginPath();
-      ctx.ellipse(
-        to.sx,
-        ringY,
-        (16 + t * 8) * camera.zoom,
-        (8 + t * 4) * camera.zoom,
-        0,
-        0,
-        Math.PI * 2
-      );
-      ctx.stroke();
-
-      for (let i = 0; i < 6; i++) {
-        const ang = (i / 6) * Math.PI * 2 + t * 2.2;
-        const sx = to.sx + Math.cos(ang) * 14 * camera.zoom;
-        const sy = to.sy - (8 + t * 40 + (i % 2) * 8) * camera.zoom;
-        ctx.fillStyle = i % 2 === 0
-          ? `rgba(136, 255, 178, ${alpha})`
-          : `rgba(255, 232, 148, ${alpha})`;
+      if (vfxImg) {
+        const size = Math.floor((56 + t * 20) * camera.zoom);
+        const half = Math.floor(size / 2);
+        const drawY = Math.floor(to.sy - (28 + t * 38) * camera.zoom - half);
+        ctx.globalAlpha = Math.max(0, alpha);
+        ctx.drawImage(vfxImg, Math.floor(to.sx - half), drawY, size, size);
+      } else {
+        const ringY = to.sy - t * 34 * camera.zoom;
+        ctx.strokeStyle = `rgba(116, 240, 156, ${alpha})`;
+        ctx.lineWidth = Math.max(1.5, 2.5 * camera.zoom);
         ctx.beginPath();
-        ctx.arc(sx, sy, Math.max(1.5, 2.6 * camera.zoom), 0, Math.PI * 2);
-        ctx.fill();
+        ctx.ellipse(
+          to.sx,
+          ringY,
+          (16 + t * 8) * camera.zoom,
+          (8 + t * 4) * camera.zoom,
+          0,
+          0,
+          Math.PI * 2
+        );
+        ctx.stroke();
+
+        for (let i = 0; i < 6; i++) {
+          const ang = (i / 6) * Math.PI * 2 + t * 2.2;
+          const sx = to.sx + Math.cos(ang) * 14 * camera.zoom;
+          const sy = to.sy - (8 + t * 40 + (i % 2) * 8) * camera.zoom;
+          ctx.fillStyle =
+            i % 2 === 0
+              ? `rgba(136, 255, 178, ${alpha})`
+              : `rgba(255, 232, 148, ${alpha})`;
+          ctx.beginPath();
+          ctx.arc(sx, sy, Math.max(1.5, 2.6 * camera.zoom), 0, Math.PI * 2);
+          ctx.fill();
+        }
       }
     } else if (fx.vfx === "ward_shield") {
       const alpha = 1 - t * t;
-      const rx = (15 + t * 12) * camera.zoom;
-      const ry = (20 + t * 10) * camera.zoom;
-      const cy = to.sy - 18 * camera.zoom;
-      ctx.strokeStyle = `rgba(126, 214, 255, ${alpha})`;
-      ctx.lineWidth = Math.max(1.8, 3 * camera.zoom * (1 - t * 0.4));
-      ctx.beginPath();
-      ctx.ellipse(to.sx, cy, rx, ry, 0, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.fillStyle = `rgba(116, 198, 255, ${alpha * 0.2})`;
-      ctx.fill();
-      ctx.strokeStyle = `rgba(240, 212, 134, ${alpha * 0.9})`;
-      ctx.lineWidth = Math.max(1, 1.8 * camera.zoom);
-      ctx.beginPath();
-      ctx.ellipse(to.sx, cy, rx * 0.72, ry * 0.72, 0, 0, Math.PI * 2);
-      ctx.stroke();
+      if (vfxImg) {
+        const size = Math.floor((48 + t * 34) * camera.zoom);
+        const half = Math.floor(size / 2);
+        const cy = Math.floor(to.sy - 36 * camera.zoom - half);
+        ctx.globalAlpha = Math.max(0, alpha);
+        ctx.drawImage(vfxImg, Math.floor(to.sx - half), cy, size, size);
+      } else {
+        const rx = (15 + t * 12) * camera.zoom;
+        const ry = (20 + t * 10) * camera.zoom;
+        const cy = to.sy - 18 * camera.zoom;
+        ctx.strokeStyle = `rgba(126, 214, 255, ${alpha})`;
+        ctx.lineWidth = Math.max(1.8, 3 * camera.zoom * (1 - t * 0.4));
+        ctx.beginPath();
+        ctx.ellipse(to.sx, cy, rx, ry, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillStyle = `rgba(116, 198, 255, ${alpha * 0.2})`;
+        ctx.fill();
+        ctx.strokeStyle = `rgba(240, 212, 134, ${alpha * 0.9})`;
+        ctx.lineWidth = Math.max(1, 1.8 * camera.zoom);
+        ctx.beginPath();
+        ctx.ellipse(to.sx, cy, rx * 0.72, ry * 0.72, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
     } else if (fx.vfx === "blight_dart") {
       const fx0 = from.sx;
-      const fy0 = from.sy - 20 * camera.zoom;
+      const fy0 = from.sy - 36 * camera.zoom;
       const fx1 = to.sx;
-      const fy1 = to.sy - 18 * camera.zoom;
-      const px = fx0 + (fx1 - fx0) * t;
-      const py = fy0 + (fy1 - fy0) * t - Math.sin(t * Math.PI) * 10 * camera.zoom;
-      const grad = ctx.createRadialGradient(px, py, 1, px, py, 12 * camera.zoom);
-      grad.addColorStop(0, "rgba(218, 255, 168, 0.96)");
-      grad.addColorStop(0.5, "rgba(104, 224, 118, 0.85)");
-      grad.addColorStop(1, "rgba(38, 128, 66, 0)");
-      ctx.fillStyle = grad;
-      ctx.beginPath();
-      ctx.arc(px, py, 12 * camera.zoom, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = "rgba(148, 242, 124, 0.75)";
-      ctx.lineWidth = Math.max(1.5, 2.2 * camera.zoom);
-      ctx.beginPath();
-      ctx.moveTo(
-        fx0 + (fx1 - fx0) * Math.max(0, t - 0.24),
-        fy0 + (fy1 - fy0) * Math.max(0, t - 0.24)
-      );
-      ctx.lineTo(px, py);
-      ctx.stroke();
-      if (t >= 0.7) {
+      const fy1 = to.sy - 28 * camera.zoom;
+      const travel = Math.min(1, t / 0.56);
+      const px = fx0 + (fx1 - fx0) * travel;
+      const py =
+        fy0 + (fy1 - fy0) * travel - Math.sin(travel * Math.PI) * 12 * camera.zoom;
+      if (t < 0.62) {
+        ctx.strokeStyle = "rgba(148, 242, 124, 0.85)";
+        ctx.lineWidth = Math.max(2, 3 * camera.zoom);
+        ctx.beginPath();
+        ctx.moveTo(
+          fx0 + (fx1 - fx0) * Math.max(0, travel - 0.28),
+          fy0 + (fy1 - fy0) * Math.max(0, travel - 0.28)
+        );
+        ctx.lineTo(px, py);
+        ctx.stroke();
+        ctx.fillStyle = "#dcffaa";
+        ctx.beginPath();
+        ctx.arc(px, py, Math.max(2.5, 4 * camera.zoom), 0, Math.PI * 2);
+        ctx.fill();
+      }
+      if (vfxImg) {
+        if (t >= 0.42) {
+          const bt = (t - 0.42) / 0.58;
+          const size = Math.floor((42 + bt * 34) * camera.zoom);
+          const half = Math.floor(size / 2);
+          ctx.globalAlpha = Math.max(0, 1 - bt * bt);
+          ctx.drawImage(
+            vfxImg,
+            Math.floor(fx1 - half),
+            Math.floor(to.sy - size + 6 * camera.zoom),
+            size,
+            size
+          );
+        }
+      } else if (t >= 0.7) {
         const bt = (t - 0.7) / 0.3;
         ctx.strokeStyle = `rgba(128, 232, 112, ${1 - bt})`;
         ctx.lineWidth = 2 * camera.zoom;
@@ -1017,17 +1364,23 @@ export function renderIsometricCanvas(
     } else {
       const alpha = 1 - t;
       const cx = to.sx;
-      const cy = to.sy - 20 * camera.zoom;
+      const cy = to.sy - 32 * camera.zoom;
       ctx.strokeStyle = `rgba(255, 226, 168, ${alpha})`;
       ctx.lineWidth = Math.max(2, 3 * camera.zoom);
       ctx.beginPath();
-      ctx.arc(cx, cy, 18 * camera.zoom, -Math.PI * 0.75 + t * 0.6, Math.PI * 0.15 + t * 0.6);
+      ctx.arc(
+        cx,
+        cy,
+        22 * camera.zoom,
+        -Math.PI * 0.75 + t * 0.6,
+        Math.PI * 0.15 + t * 0.6
+      );
       ctx.stroke();
     }
     ctx.restore();
   }
 
-  // Layer 4: Bold black-outlined floating combat popups
+  // Layer 4: Bold black-outlined floating combat popups raised cleanly above tall sprites
   for (const ft of options.floatingTexts) {
     const age = options.nowMs - ft.startedAt;
     if (age < 0 || age > ft.durationMs) continue;
@@ -1041,7 +1394,7 @@ export function renderIsometricCanvas(
           : 1;
     const alpha = t > 0.72 ? Math.max(0, 1 - (t - 0.72) / 0.28) : 1;
     const fontSize = Math.round(14 * Math.max(0.95, camera.zoom));
-    const py = sy - 62 * camera.zoom - t * 30;
+    const py = sy - 98 * camera.zoom - t * 32;
 
     ctx.save();
     ctx.globalAlpha = alpha;

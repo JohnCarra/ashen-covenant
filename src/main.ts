@@ -48,8 +48,10 @@ import {
   type SkillDefinition,
   type SkillEffectSummary,
 } from "./core";
+import { startAssetPreload } from "./render/assetLoader";
 import {
   renderIsometricCanvas,
+  type ActionAnimState,
   type FloatingText,
   type SpellVfxEvent,
 } from "./render/canvasRenderer";
@@ -136,6 +138,7 @@ let floatingTexts: FloatingText[] = [];
 let nextFloatingId = 1;
 let spellVfx: SpellVfxEvent[] = [];
 let nextVfxId = 1;
+const actionAnimByUnitId = new Map<string, ActionAnimState>();
 let toastTimer: number | null = null;
 
 function pushFloatingText(
@@ -159,14 +162,26 @@ function emitSkillEffectFeedback(
   effect: SkillEffectSummary,
   skill: SkillDefinition
 ): void {
+  const nowMs = performance.now();
   const durationByVfx: Readonly<Record<typeof effect.vfx, number>> = {
-    melee: 220,
-    ember_bolt: 360,
-    heal_shimmer: 540,
-    arcane_pulse: 520,
-    ward_shield: 560,
-    blight_dart: 340,
+    melee: 260,
+    ember_bolt: 420,
+    heal_shimmer: 560,
+    arcane_pulse: 540,
+    ward_shield: 580,
+    blight_dart: 440,
   };
+  const casterUnit = session.combat.units.find(
+    (u) =>
+      u.position.x === effect.casterPosition.x &&
+      u.position.y === effect.casterPosition.y
+  );
+  if (casterUnit) {
+    actionAnimByUnitId.set(casterUnit.id, {
+      startedAt: nowMs,
+      durationMs: 420,
+    });
+  }
   spellVfx.push({
     id: nextVfxId++,
     vfx: effect.vfx,
@@ -175,7 +190,7 @@ function emitSkillEffectFeedback(
     toGx: effect.targetPosition.x,
     toGy: effect.targetPosition.y,
     aoeRadius: skill.aoeRadius,
-    startedAt: performance.now(),
+    startedAt: nowMs,
     durationMs: durationByVfx[effect.vfx],
   });
 
@@ -1378,6 +1393,7 @@ function frame(nowMs: number): void {
     hoveredTile,
     walkPath,
     unitRenderPos,
+    actionAnimByUnitId,
     spellVfx,
     floatingTexts,
     timeSeconds: nowMs / 1000,
@@ -1397,4 +1413,8 @@ function frame(nowMs: number): void {
 
 syncHud();
 syncFlow();
+void startAssetPreload(() => {
+  syncHud();
+  syncFlow();
+});
 window.requestAnimationFrame(frame);
