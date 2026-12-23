@@ -1,0 +1,65 @@
+[
+  {
+    "id": "artificer",
+    "name": "Artificer",
+    "archetype": "Shaper",
+    "maxHp": 75,
+    "maxSoulBreath": 150,
+    "maxAp": 7,
+    "combatBreathRegen": 12,
+    "armor": 0,
+    "bonusSpellDamage": 0,
+    "persuasionBonus": 0,
+    "loreBonus": 0,
+    "meleeDamage": "1d8+3",
+    "defaultSkills": [
+      "melee_strike",
+      "cinder_bolt",
+      "mend_construct",
+      "shatter_hex"
+    ],
+    "tagline": "Master of bound constructs with deep Soul-Breath reserves and brisk regeneration."
+  },
+  {
+    "id": "iron_warden",
+    "name": "Iron-Warden",
+    "archetype": "Guardian",
+    "maxHp": 110,
+    "maxSoulBreath": 80,
+    "maxAp": 7,
+    "combatBreathRegen": 8,
+    "armor": 2,
+    "bonusSpellDamage": 0,
+    "persuasionBonus": 0,
+    "loreBonus": 0,
+    "meleeDamage": "1d10+5",
+    "defaultSkills": [
+      "melee_strike",
+      "war_ward",
+      "cinder_bolt",
+      "mend_construct"
+    ],
+    "tagline": "Armored front-liner built for heavy melee blows, natural plating, and protective wards."
+  },
+  {
+    "id": "ash_hexer",
+    "name": "Ash-Hexer",
+    "archetype": "Agent",
+    "maxHp": 85,
+    "maxSoulBreath": 130,
+    "maxAp": 6,
+    "combatBreathRegen": 10,
+    "armor": 0,
+    "bonusSpellDamage": 3,
+    "persuasionBonus": 2,
+    "loreBonus": 2,
+    "meleeDamage": "1d8+3",
+    "defaultSkills": [
+      "melee_strike",
+      "cinder_bolt",
+      "shatter_hex",
+      "blight_dart"
+    ],
+    "tagline": "Silver-tongued spellcaster whose fire, arcane, and toxic hexes hit noticeably harder."
+  }
+]

@@ -13,7 +13,7 @@
     "aoeRadius": 0,
     "requiresLoS": true,
     "vfx": "melee",
-    "description": "Strike one adjacent hostile unit for 1d8+3 physical damage."
+    "description": "Strike one adjacent hostile unit with your weapon."
   },
   {
     "id": "cinder_bolt",
@@ -29,7 +29,7 @@
     "aoeRadius": 0,
     "requiresLoS": true,
     "vfx": "ember_bolt",
-    "description": "Hurl a bolt of kiln-fire in line of sight for 2d6+2 fire damage."
+    "description": "Hurl a bolt of kiln-fire at a hostile unit in line of sight."
   },
   {
     "id": "mend_construct",
@@ -44,7 +44,7 @@
     "aoeRadius": 0,
     "requiresLoS": false,
     "vfx": "heal_shimmer",
-    "description": "Restore 18 HP to yourself or one allied construct (clamped to max HP)."
+    "description": "Restore 18 HP to yourself or one allied construct (up to max HP)."
   },
   {
     "id": "shatter_hex",
@@ -66,6 +66,43 @@
       "durationRounds": 2
     },
     "vfx": "arcane_pulse",
-    "description": "Blast a 5-tile cross for 1d8+2 arcane damage to hostiles and inflict Shattered (+3 dmg taken for 2 rounds)."
+    "description": "Blast a 5-tile cross, damaging hostiles and inflicting Shattered (+3 dmg taken for 2 rounds)."
+  },
+  {
+    "id": "war_ward",
+    "name": "War-Ward",
+    "slot": 5,
+    "targetType": "ally",
+    "range": 3,
+    "apCost": 3,
+    "sbCost": 10,
+    "cooldown": 2,
+    "healAmount": 0,
+    "aoeRadius": 0,
+    "requiresLoS": false,
+    "buff": {
+      "id": "warded",
+      "name": "Warded",
+      "damageReduction": 3,
+      "durationRounds": 3
+    },
+    "vfx": "ward_shield",
+    "description": "Shield yourself or an allied construct with Warded (-3 incoming damage for 3 rounds)."
+  },
+  {
+    "id": "blight_dart",
+    "name": "Blight Dart",
+    "slot": 6,
+    "targetType": "enemy",
+    "damageType": "toxic",
+    "range": 5,
+    "apCost": 3,
+    "sbCost": 6,
+    "cooldown": 0,
+    "damage": "1d8+4",
+    "aoeRadius": 0,
+    "requiresLoS": true,
+    "vfx": "blight_dart",
+    "description": "Launch a toxic dart at one hostile unit in line of sight."
   }
 ]

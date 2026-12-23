@@ -119,7 +119,10 @@ describe("createSkillCatalog (Zod validation)", () => {
       createSkillCatalog([{ ...melee, damage: "bad-dice" }])
     ).toThrow();
     expect(() =>
-      createSkillCatalog([{ ...melee, slot: 5 }])
+      createSkillCatalog([{ ...melee, slot: 0 }])
+    ).toThrow();
+    expect(() =>
+      createSkillCatalog([{ ...melee, slot: 13 }])
     ).toThrow();
     expect(() =>
       createSkillCatalog([

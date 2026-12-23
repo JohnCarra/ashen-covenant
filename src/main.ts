@@ -1,13 +1,17 @@
+import rawClasses from "../data/classes.json";
 import rawConstructs from "../data/constructs.json";
 import rawDialogue from "../data/dialogue.json";
 import rawFactions from "../data/factions.json";
 import rawSkills from "../data/skills.json";
 import rawZones from "../data/zones.json";
 import {
+  STARTING_ATTRIBUTE_POINTS,
+  STARTING_SKILL_COUNT,
   canUseSkill,
   chooseDialogueOptionInSession,
   closeDialogueInSession,
   closePedestalInSession,
+  createClassCatalog,
   createConstructCatalog,
   createDialogueCatalog,
   createFactionCatalog,
@@ -17,6 +21,7 @@ import {
   deserializeSession,
   drinkVialPedestalInSession,
   findExplorationPath,
+  getAttributePointsSpent,
   getAttackableTargets,
   getCombatOutcome,
   getReachableTiles,
@@ -27,6 +32,7 @@ import {
   openPedestalInSession,
   positionsEqual,
   runEnemyTurn,
+  sanitizeCharacterName,
   selectUnitInSession,
   serializeSession,
   shapeConstructInSession,
@@ -35,6 +41,7 @@ import {
   toggleCombatMode,
   unbindConstructInSession,
   useSkill,
+  type AttributeKey,
   type GameSessionState,
   type Position,
   type SkillDefinition,
@@ -58,6 +65,13 @@ import {
 } from "./render/minimapRenderer";
 import "./styles.css";
 import { createHudRoots, renderHud } from "./ui/hud";
+import {
+  createInitialCreationDraft,
+  draftToCreationConfig,
+  renderTitleFlow,
+  type AppScreen,
+  type CreationDraftState,
+} from "./ui/titleFlow";
 
 const SAVE_STORAGE_KEY = "ashen_covenant_save_v2";
 const EXPLORATION_STEP_MS = 160;
@@ -67,10 +81,17 @@ const constructCatalog = createConstructCatalog(rawConstructs);
 const factionCatalog = createFactionCatalog(rawFactions);
 const dialogueCatalog = createDialogueCatalog(rawDialogue, factionCatalog);
 const skillCatalog = createSkillCatalog(rawSkills);
+const classCatalog = createClassCatalog(rawClasses, skillCatalog);
 const zoneCatalog = createZoneCatalog(rawZones);
 const startingZone = zoneCatalog.foundry_cellar;
 
-let session: GameSessionState = createGameSession(startingZone, factionCatalog);
+let appScreen: AppScreen = "title";
+let creationDraft: CreationDraftState = createInitialCreationDraft(classCatalog);
+let session: GameSessionState = createGameSession(startingZone, factionCatalog, {
+  creation: draftToCreationConfig(creationDraft),
+  classCatalog,
+  skillCatalog,
+});
 let hoveredTile: Position | null = null;
 let armedSkillId: string | null = null;
 let shapeMenuOpen = false;
@@ -137,6 +158,8 @@ function emitSkillEffectFeedback(
     ember_bolt: 360,
     heal_shimmer: 540,
     arcane_pulse: 520,
+    ward_shield: 560,
+    blight_dart: 340,
   };
   spellVfx.push({
     id: nextVfxId++,
@@ -154,6 +177,15 @@ function emitSkillEffectFeedback(
     const label =
       effect.heal.amount > 0 ? `+${effect.heal.amount} HP` : "FULL";
     pushFloatingText(label, effect.targetPosition, "#7dff9e", 1250);
+  }
+
+  if (effect.buffAppliedToIds.length > 0 && skill.buff) {
+    pushFloatingText(
+      skill.buff.name.toUpperCase(),
+      { x: effect.targetPosition.x, y: effect.targetPosition.y - 0.15 },
+      "#7fd6ff",
+      1350
+    );
   }
 
   for (const hit of effect.hits) {
@@ -290,7 +322,9 @@ function recenterCamera(): void {
 }
 
 const hudRoots = createHudRoots(recenterCamera);
-app.append(canvas, hudRoots.layer, toastEl);
+const flowLayer = document.createElement("div");
+flowLayer.className = "flow-layer";
+app.append(canvas, hudRoots.layer, flowLayer, toastEl);
 
 function showToast(message: string): void {
   toastEl.textContent = message;
@@ -310,6 +344,169 @@ function hasSavedGame(): boolean {
   } catch {
     return false;
   }
+}
+
+function loadSavedRun(): boolean {
+  try {
+    const raw = window.localStorage.getItem(SAVE_STORAGE_KEY);
+    if (!raw) {
+      showToast("No saved game found.");
+      return false;
+    }
+    const loaded = deserializeSession(raw);
+    if (!loaded.ok) {
+      showToast(loaded.error.message);
+      return false;
+    }
+    session = loaded.session;
+    armedSkillId = null;
+    walkPath = [];
+    pendingInteraction = null;
+    spellVfx = [];
+    shapeMenuOpen = false;
+    journalOpen = false;
+    unitRenderPos.clear();
+    for (const unit of session.combat.units) {
+      unitRenderPos.set(unit.id, { ...unit.position });
+    }
+    recenterCamera();
+    showToast("Saved game loaded.");
+    return true;
+  } catch {
+    showToast("Could not load saved game.");
+    return false;
+  }
+}
+
+function returnToTitle(): void {
+  appScreen = "title";
+  armedSkillId = null;
+  walkPath = [];
+  pendingInteraction = null;
+  shapeMenuOpen = false;
+  journalOpen = false;
+  keysHeld.clear();
+  creationDraft = createInitialCreationDraft(classCatalog);
+  syncHud();
+  syncFlow();
+}
+
+function syncFlow(): void {
+  const player = session.combat.units.find((u) => u.isPlayer === true);
+  hudRoots.layer.hidden = appScreen !== "playing";
+
+  renderTitleFlow(
+    flowLayer,
+    {
+      screen: appScreen,
+      hasSave: hasSavedGame(),
+      classCatalog,
+      skillCatalog,
+      draft: creationDraft,
+      selectedCharacterName: player?.name ?? session.playerClassName,
+      selectedClassName: session.playerClassName,
+    },
+    {
+      onOpenCreate() {
+        creationDraft = createInitialCreationDraft(classCatalog);
+        appScreen = "create";
+        syncFlow();
+      },
+      onContinue() {
+        if (loadSavedRun()) {
+          appScreen = "playing";
+          syncHud();
+          syncFlow();
+        }
+      },
+      onBackToTitle() {
+        appScreen = "title";
+        syncFlow();
+      },
+      onSelectClass(classId) {
+        const cls = classCatalog[classId];
+        if (!cls) return;
+        creationDraft = {
+          ...creationDraft,
+          classId,
+          skillIds: [...cls.defaultSkills],
+        };
+        syncFlow();
+      },
+      onChangeName(name) {
+        creationDraft = { ...creationDraft, name };
+        const cls = classCatalog[creationDraft.classId];
+        const pill = flowLayer.querySelector(".summary-pill-name");
+        if (pill && cls) {
+          pill.textContent = sanitizeCharacterName(name, cls.name);
+        }
+      },
+      onAdjustAttribute(key: AttributeKey, delta: 1 | -1) {
+        const current = creationDraft.attributes[key];
+        const spent = getAttributePointsSpent(creationDraft.attributes);
+        if (delta === 1 && spent >= STARTING_ATTRIBUTE_POINTS) return;
+        if (delta === -1 && current <= 0) return;
+        creationDraft = {
+          ...creationDraft,
+          attributes: {
+            ...creationDraft.attributes,
+            [key]: current + delta,
+          },
+        };
+        syncFlow();
+      },
+      onToggleSkill(skillId) {
+        const idx = creationDraft.skillIds.indexOf(skillId);
+        if (idx !== -1) {
+          creationDraft = {
+            ...creationDraft,
+            skillIds: creationDraft.skillIds.filter((id) => id !== skillId),
+          };
+          syncFlow();
+          return;
+        }
+        if (creationDraft.skillIds.length >= STARTING_SKILL_COUNT) {
+          return;
+        }
+        creationDraft = {
+          ...creationDraft,
+          skillIds: [...creationDraft.skillIds, skillId],
+        };
+        syncFlow();
+      },
+      onConfirmCreate() {
+        if (creationDraft.skillIds.length !== STARTING_SKILL_COUNT) {
+          showToast(`Choose exactly ${STARTING_SKILL_COUNT} starting skills.`);
+          return;
+        }
+        session = createGameSession(startingZone, factionCatalog, {
+          seed: Date.now() & 0xfffffff,
+          creation: draftToCreationConfig(creationDraft),
+          classCatalog,
+          skillCatalog,
+        });
+        armedSkillId = null;
+        walkPath = [];
+        pendingInteraction = null;
+        spellVfx = [];
+        shapeMenuOpen = false;
+        journalOpen = false;
+        unitRenderPos.clear();
+        for (const unit of session.combat.units) {
+          unitRenderPos.set(unit.id, { ...unit.position });
+        }
+        recenterCamera();
+        appScreen = "intro";
+        syncHud();
+        syncFlow();
+      },
+      onEnterFoundry() {
+        appScreen = "playing";
+        syncHud();
+        syncFlow();
+      },
+    }
+  );
 }
 
 function syncHud(): void {
@@ -373,6 +570,11 @@ function syncHud(): void {
         if (shapeMenuOpen) journalOpen = false;
         syncHud();
       },
+      onCloseShapeMenu() {
+        if (!shapeMenuOpen) return;
+        shapeMenuOpen = false;
+        syncHud();
+      },
       onToggleJournal() {
         journalOpen = !journalOpen;
         if (journalOpen) shapeMenuOpen = false;
@@ -394,51 +596,13 @@ function syncHud(): void {
         }
       },
       onLoad() {
-        try {
-          const raw = window.localStorage.getItem(SAVE_STORAGE_KEY);
-          if (!raw) {
-            showToast("No saved game found.");
-            return;
-          }
-          const loaded = deserializeSession(raw);
-          if (!loaded.ok) {
-            showToast(loaded.error.message);
-            return;
-          }
-          session = loaded.session;
-          armedSkillId = null;
-          walkPath = [];
-          pendingInteraction = null;
-          spellVfx = [];
-          unitRenderPos.clear();
-          for (const unit of session.combat.units) {
-            unitRenderPos.set(unit.id, { ...unit.position });
-          }
-          recenterCamera();
-          showToast("Saved game loaded.");
+        if (loadSavedRun()) {
+          appScreen = "playing";
           syncHud();
-        } catch {
-          showToast("Could not load saved game.");
+          syncFlow();
         }
       },
-      onNewGame() {
-        session = createGameSession(startingZone, factionCatalog, {
-          seed: Date.now() & 0xfffffff,
-        });
-        armedSkillId = null;
-        walkPath = [];
-        pendingInteraction = null;
-        spellVfx = [];
-        shapeMenuOpen = false;
-        journalOpen = false;
-        unitRenderPos.clear();
-        for (const unit of session.combat.units) {
-          unitRenderPos.set(unit.id, { ...unit.position });
-        }
-        recenterCamera();
-        showToast("Started a new run.");
-        syncHud();
-      },
+      onNewGame: returnToTitle,
       onChooseDialogue(choiceId) {
         const res = chooseDialogueOptionInSession(
           session,
@@ -476,7 +640,7 @@ function syncHud(): void {
         session = res.session;
         const player = session.combat.units.find((u) => u.isPlayer);
         if (player) {
-          pushFloatingText("+40 MAX SB", player.position, "#c785ff", 1600);
+          pushFloatingText("+40 MAX BREATH", player.position, "#c785ff", 1600);
         }
         syncHud();
       },
@@ -570,8 +734,26 @@ function walkPlayerToAdjacent(
 }
 
 function modalIsOpen(): boolean {
-  return Boolean(session.activeDialogue || session.activePedestal || journalOpen);
+  return (
+    appScreen !== "playing" ||
+    Boolean(session.activeDialogue || session.activePedestal || journalOpen)
+  );
 }
+
+// Click-outside dismiss for the Shape Construct popover
+document.addEventListener("pointerdown", (event) => {
+  if (appScreen !== "playing" || !shapeMenuOpen) return;
+  const target = event.target as HTMLElement | null;
+  if (!target) return;
+  if (
+    target.closest(".shape-popover") ||
+    target.closest(".shape-toggle-btn")
+  ) {
+    return;
+  }
+  shapeMenuOpen = false;
+  syncHud();
+});
 
 // --- Pointer events on main isometric canvas ---
 canvas.addEventListener("mousemove", (event) => {
@@ -622,6 +804,7 @@ window.addEventListener("mouseup", (event) => {
 canvas.addEventListener(
   "wheel",
   (event) => {
+    if (appScreen !== "playing") return;
     event.preventDefault();
     const factor = event.deltaY < 0 ? 1.1 : 0.9;
     camera = { ...camera, zoom: clampZoom(camera.zoom * factor) };
@@ -856,6 +1039,26 @@ window.addEventListener("mousemove", (event) => {
 // --- Keyboard controls (Space end turn, F toggle mode, Tab cycle party, 1-4 skills, Esc cancel, WASD/Arrows pan, C re-center) ---
 window.addEventListener("keydown", (event) => {
   const key = event.key.toLowerCase();
+  if (appScreen !== "playing") {
+    const activeTag = (document.activeElement?.tagName ?? "").toLowerCase();
+    if (activeTag === "input" || activeTag === "textarea") {
+      return;
+    }
+    if (
+      appScreen === "intro" &&
+      (key === "enter" || key === " " || key === "escape")
+    ) {
+      event.preventDefault();
+      appScreen = "playing";
+      syncHud();
+      syncFlow();
+    } else if (appScreen === "create" && key === "escape") {
+      event.preventDefault();
+      appScreen = "title";
+      syncFlow();
+    }
+    return;
+  }
   if (key === "escape") {
     if (modalIsOpen()) {
       shapeMenuOpen = false;
@@ -1075,4 +1278,5 @@ function frame(nowMs: number): void {
 }
 
 syncHud();
+syncFlow();
 window.requestAnimationFrame(frame);
