@@ -1,0 +1,35 @@
+﻿[
+  {
+    "id": "clay_hound",
+    "name": "Hound of Clay",
+    "tier": 1,
+    "bindingCost": 25,
+    "maxHp": 40,
+    "ap": 6,
+    "attack": { "type": "melee", "damage": "1d8+2", "range": 1 },
+    "tags": ["beast", "pack"],
+    "lore": "A loyal war-hound molded from river clay and sealed with a drop of Marrow."
+  },
+  {
+    "id": "lantern_wisp",
+    "name": "Lantern Wisp",
+    "tier": 1,
+    "bindingCost": 30,
+    "maxHp": 22,
+    "ap": 7,
+    "attack": { "type": "ranged", "damage": "1d6+3", "range": 5 },
+    "tags": ["spirit", "light"],
+    "lore": "A captive ember drifting inside an iron cage, lobbing searing sparks at foes."
+  },
+  {
+    "id": "ironback_boar",
+    "name": "Ironback Boar",
+    "tier": 2,
+    "bindingCost": 50,
+    "maxHp": 85,
+    "ap": 5,
+    "attack": { "type": "melee", "damage": "2d6+4", "range": 1 },
+    "tags": ["beast", "heavy"],
+    "lore": "Plated in hammered horseshoe iron. Slow, stubborn, and capable of holding a doorway alone."
+  }
+]
