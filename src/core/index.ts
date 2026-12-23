@@ -227,6 +227,7 @@ export {
   findExplorationPath,
   stepUnitInExploration,
   selectUnitInSession,
+  getFriendlyUnitsWithRemainingAp,
   shapeConstructInSession,
   unbindConstructInSession,
   getReachableTiles,

@@ -11,6 +11,7 @@ import {
 import { getStandingTier, type FactionCatalog } from "../core/factions";
 import {
   canUseSkill,
+  getFriendlyUnitsWithRemainingAp,
   getUnitSkills,
   type GameSessionState,
 } from "../core/session";
@@ -50,6 +51,7 @@ export interface HudViewState {
   readonly dialogueCatalog: DialogueCatalog;
   readonly skillCatalog: SkillCatalog;
   readonly armedSkillId: string | null;
+  readonly endTurnConfirmActive: boolean;
   readonly hasSave: boolean;
   readonly shapeMenuOpen: boolean;
   readonly journalOpen: boolean;
@@ -178,20 +180,40 @@ export function renderHud(
   const reserved = getReservedSoulBreath(binding);
   const effectiveMax = getEffectiveMaxSoulBreath(binding);
   const outcome = getCombatOutcome(session.combat);
+  const canEndTurn =
+    session.mode === "combat" &&
+    session.combat.activeSide === "player" &&
+    outcome === "ongoing";
+  const apRemainingUnits =
+    view.endTurnConfirmActive && canEndTurn
+      ? getFriendlyUnitsWithRemainingAp(session)
+      : [];
+  const apRemainingUnitIds = new Set(apRemainingUnits.map((u) => u.id));
 
   roots.minimapZoomLabel.textContent = `${view.zoom.toFixed(2)}×`;
 
   // --- Top-Left Roster ---
   roots.roster.replaceChildren();
+  const rosterHeader = el("div", "roster-header crpg-frame");
+  rosterHeader.appendChild(el("span", "roster-title", "Party"));
+  rosterHeader.appendChild(el("span", "roster-hint", "[Q/E]"));
+  roots.roster.appendChild(rosterHeader);
+
   const partyUnits = session.combat.units.filter(
     (u) => u.faction === "player" && u.hp > 0
   );
 
   for (const unit of partyUnits) {
-    const card = el(
-      "div",
-      `portrait-card crpg-frame${unit.id === session.selectedUnitId ? " selected" : ""}`
-    );
+    const isApPending = apRemainingUnitIds.has(unit.id);
+    const cardClasses = [
+      "portrait-card",
+      "crpg-frame",
+      unit.id === session.selectedUnitId ? "selected" : "",
+      isApPending ? "ap-pending" : "",
+    ]
+      .filter(Boolean)
+      .join(" ");
+    const card = el("div", cardClasses);
     card.onclick = () => callbacks.onSelectUnit(unit.id);
 
     const pCanvas = el("canvas", "portrait-canvas");
@@ -199,7 +221,10 @@ export function renderHud(
     pCanvas.height = 54;
     renderPortraitCanvas(
       pCanvas,
-      inferFigureKind(unit.name, { isPlayer: unit.isPlayer })
+      inferFigureKind(unit.name, {
+        isPlayer: unit.isPlayer,
+        playerClassId: session.playerClassId,
+      })
     );
     card.appendChild(pCanvas);
 
@@ -250,7 +275,7 @@ export function renderHud(
       meta.appendChild(
         el(
           "div",
-          "portrait-stat",
+          `portrait-stat${session.mode === "combat" && isApPending ? " portrait-stat-ap-pending" : ""}`,
           session.mode === "combat"
             ? `AP ${unit.currentAp}/${unit.maxAp}`
             : `Corrupt ${session.factions.corruption}`
@@ -260,7 +285,7 @@ export function renderHud(
       meta.appendChild(
         el(
           "div",
-          "portrait-stat",
+          `portrait-stat${session.mode === "combat" && isApPending ? " portrait-stat-ap-pending" : ""}`,
           session.mode === "combat"
             ? `AP ${unit.currentAp}/${unit.maxAp}`
             : `${formatDiceAsRange(unit.attack.damage)} · ${formatRangeLabel(unit.attack.range)}`
@@ -392,6 +417,22 @@ export function renderHud(
     chronicle.appendChild(el("div", "chronicle-entry", entry));
   }
   roots.bottomDock.appendChild(chronicle);
+
+  if (apRemainingUnits.length > 0) {
+    const unitList = apRemainingUnits
+      .map((u) => `${u.name} (${u.currentAp} AP)`)
+      .join(", ");
+    const warnBanner = el("div", "end-turn-warning crpg-frame");
+    warnBanner.setAttribute("role", "status");
+    warnBanner.appendChild(
+      el(
+        "span",
+        "end-turn-warning-text",
+        `AP remaining: ${unitList} — press Space again to End Turn`
+      )
+    );
+    roots.bottomDock.appendChild(warnBanner);
+  }
 
   // --- Ability Hotbar (Slots 1-4) with selected-unit label ---
   const activeUnitId = session.selectedUnitId;
@@ -542,13 +583,15 @@ export function renderHud(
   modeBtn.title = "Toggle Peace / Combat Mode (F)";
   modeBtn.onclick = callbacks.onToggleMode;
 
-  const endTurnBtn = el("button", "crpg-btn", "End Turn [Space]");
+  const isConfirmingEndTurn = apRemainingUnits.length > 0;
+  const endTurnBtn = el(
+    "button",
+    `crpg-btn${isConfirmingEndTurn ? " end-turn-confirm" : ""}`,
+    isConfirmingEndTurn ? "Confirm End [Space]" : "End Turn [Space]"
+  );
   endTurnBtn.type = "button";
   endTurnBtn.title = "End Turn (Space, combat only)";
-  endTurnBtn.disabled =
-    session.mode !== "combat" ||
-    session.combat.activeSide !== "player" ||
-    outcome !== "ongoing";
+  endTurnBtn.disabled = !canEndTurn;
   endTurnBtn.onclick = callbacks.onEndTurn;
 
   const saveBtn = el("button", "crpg-btn crpg-btn-sm", "Save");
