@@ -1194,6 +1194,16 @@ export function selectUnitInSession(
   return { ok: true, session: { ...session, selectedUnitId: unitId } };
 }
 
+export function getFriendlyUnitsWithRemainingAp(
+  session: GameSessionState
+): readonly Combatant[] {
+  return session.combat.units
+    .filter(
+      (unit) => unit.faction === "player" && unit.hp > 0 && unit.currentAp > 0
+    )
+    .sort((a, b) => Number(Boolean(b.isPlayer)) - Number(Boolean(a.isPlayer)));
+}
+
 export function shapeConstructInSession(
   session: GameSessionState,
   constructCatalog: ConstructCatalog,

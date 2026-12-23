@@ -199,7 +199,10 @@ export function renderHud(
     pCanvas.height = 54;
     renderPortraitCanvas(
       pCanvas,
-      inferFigureKind(unit.name, { isPlayer: unit.isPlayer })
+      inferFigureKind(unit.name, {
+        isPlayer: unit.isPlayer,
+        playerClassId: session.playerClassId,
+      })
     );
     card.appendChild(pCanvas);
 

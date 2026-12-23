@@ -753,7 +753,10 @@ export function renderIsometricCanvas(
       armedSkill.targetType === "ally" &&
       isSkillTarget;
     const facing = session.facingByUnitId[unit.id] ?? "se";
-    const kind = inferFigureKind(unit.name, { isPlayer: unit.isPlayer });
+    const kind = inferFigureKind(unit.name, {
+      isPlayer: unit.isPlayer,
+      playerClassId: session.playerClassId,
+    });
 
     drawables.push({
       sortKey: renderPos.x + renderPos.y + 0.45,
@@ -816,7 +819,7 @@ export function renderIsometricCanvas(
 
         const barW = 28 * camera.zoom;
         const barH = Math.max(3, 4 * camera.zoom);
-        const barY = sy - 46 * camera.zoom;
+        const barY = sy - 52 * camera.zoom;
         const hpRatio = Math.max(0, Math.min(1, unit.hp / unit.maxHp));
         ctx.fillStyle = "rgba(0,0,0,0.75)";
         ctx.fillRect(sx - barW / 2 - 1, barY - 1, barW + 2, barH + 2);
@@ -1024,20 +1027,38 @@ export function renderIsometricCanvas(
     ctx.restore();
   }
 
-  // Layer 4: Floating texts
+  // Layer 4: Bold black-outlined floating combat popups
   for (const ft of options.floatingTexts) {
     const age = options.nowMs - ft.startedAt;
     if (age < 0 || age > ft.durationMs) continue;
     const t = age / ft.durationMs;
     const { sx, sy } = gridToScreen(ft.gx, ft.gy, camera, vw, vh);
+    const popScale =
+      t < 0.14
+        ? 0.85 + (t / 0.14) * 0.35
+        : t < 0.28
+          ? 1.2 - ((t - 0.14) / 0.14) * 0.2
+          : 1;
+    const alpha = t > 0.72 ? Math.max(0, 1 - (t - 0.72) / 0.28) : 1;
+    const fontSize = Math.round(14 * Math.max(0.95, camera.zoom));
+    const py = sy - 62 * camera.zoom - t * 30;
+
     ctx.save();
-    ctx.globalAlpha = 1 - t * t;
-    ctx.font = `bold ${Math.round(13 * Math.max(0.9, camera.zoom))}px Georgia, serif`;
+    ctx.globalAlpha = alpha;
+    ctx.translate(Math.round(sx), Math.round(py));
+    ctx.scale(popScale, popScale);
+    ctx.font = `900 ${fontSize}px ui-monospace, "Cascadia Mono", Consolas, monospace`;
     ctx.textAlign = "center";
-    ctx.fillStyle = "#0a0a0c";
-    ctx.fillText(ft.text, sx + 1, sy - 54 * camera.zoom - t * 28 + 1);
+    ctx.textBaseline = "middle";
+    ctx.lineJoin = "round";
+    ctx.miterLimit = 2;
+    ctx.lineWidth = Math.max(4, Math.round(4.5 * Math.max(0.95, camera.zoom)));
+    ctx.strokeStyle = "#060608";
+    ctx.fillStyle = "#060608";
+    ctx.fillText(ft.text, 1, 2);
+    ctx.strokeText(ft.text, 0, 0);
     ctx.fillStyle = ft.color;
-    ctx.fillText(ft.text, sx, sy - 54 * camera.zoom - t * 28);
+    ctx.fillText(ft.text, 0, 0);
     ctx.restore();
   }
 

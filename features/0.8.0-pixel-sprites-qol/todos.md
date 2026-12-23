@@ -3,9 +3,9 @@
 *Agent: Full end-to-end autonomous execution is pre-approved. Conserve tokens with surgical edits. Execute all phases in order without stopping, validate after every item, check it off `[x]`, commit per phase, and push the branch at the end. Do NOT merge to `main`.*
 
 ## Phase 1: Core Helper & 16x16 Class-Distinct Pixel Sprites
-- [ ] Add pure helper `getFriendlyUnitsWithRemainingAp(session)` in `src/core/session.ts` (exported from `src/core/index.ts`) returning living player/construct units with `ap > 0`
+- [x] Add pure helper `getFriendlyUnitsWithRemainingAp(session)` in `src/core/session.ts` (exported from `src/core/index.ts`) returning living player/construct units with `ap > 0`
   - Validation: `npx tsc --noEmit`; verify zero DOM imports in `src/core/`
-- [ ] Upgrade `src/render/sprites.ts` to cached offscreen 16x16 crisp pixel-art sprites (`imageSmoothingEnabled = false`, 1px dark outlines) with distinct class models for `artificer`, `iron_warden`, and `ash_hexer` plus all constructs/NPCs/enemies, wired into both `src/render/canvasRenderer.ts` (including bold outlined floating combat text) and Roster portraits in `src/ui/hud.ts`
+- [x] Upgrade `src/render/sprites.ts` to cached offscreen 16x16 crisp pixel-art sprites (`imageSmoothingEnabled = false`, 1px dark outlines) with distinct class models for `artificer`, `iron_warden`, and `ash_hexer` plus all constructs/NPCs/enemies, wired into both `src/render/canvasRenderer.ts` (including bold outlined floating combat text) and Roster portraits in `src/ui/hud.ts`
   - Validation: `npx tsc --noEmit`
 
 ## Phase 2: `Q`/`E` Party Cycling & Unused-AP End-Turn Guard
