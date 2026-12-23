@@ -48,10 +48,13 @@ export interface Combatant {
   readonly maxAp: number;
   readonly initiative?: number;
   readonly armor?: number;
+  readonly bonusArmor?: number;
   readonly accuracy?: number;
   readonly evasion?: number;
   readonly critChance?: number;
   readonly critMultiplier?: number;
+  readonly bonusDamage?: number;
+  readonly bonusSpellDamage?: number;
   readonly bonusDamageTaken?: number;
   readonly attack: AttackProfile;
 }
@@ -468,11 +471,17 @@ function resolveHitOnTarget(
     critical = critRoll.value < critChance;
   }
 
+  const isPhysical = attack.type === "physical" || attack.type === "melee";
+  const attackBonus =
+    Math.max(0, attacker.bonusDamage ?? 0) +
+    (isPhysical ? 0 : Math.max(0, attacker.bonusSpellDamage ?? 0));
+  const rolledTotal = diceResult.total + attackBonus;
   const critMultiplier = attacker.critMultiplier ?? DEFAULT_CRIT_MULTIPLIER;
   const rawDamage = critical
-    ? Math.floor(diceResult.total * critMultiplier)
-    : diceResult.total;
-  const armor = Math.max(0, target.armor ?? 0);
+    ? Math.floor(rolledTotal * critMultiplier)
+    : rolledTotal;
+  const armor =
+    Math.max(0, target.armor ?? 0) + Math.max(0, target.bonusArmor ?? 0);
   const bonusDamage = Math.max(0, target.bonusDamageTaken ?? 0);
   const finalDamage = Math.max(1, rawDamage - armor) + bonusDamage;
   const targetHpAfter = Math.max(0, target.hp - finalDamage);

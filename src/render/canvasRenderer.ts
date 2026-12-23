@@ -841,6 +841,27 @@ export function renderIsometricCanvas(
           ctx.stroke();
           ctx.restore();
         }
+
+        if ((unit.bonusArmor ?? 0) > 0) {
+          const pulse = 0.78 + Math.sin(timeSeconds * 5) * 0.2;
+          const badgeX = sx - barW / 2 - 6 * camera.zoom;
+          const badgeY = barY + barH / 2;
+          ctx.save();
+          ctx.fillStyle = `rgba(116, 206, 245, ${pulse})`;
+          ctx.strokeStyle = "#123447";
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(badgeX, badgeY - 4.5 * camera.zoom);
+          ctx.lineTo(badgeX + 4 * camera.zoom, badgeY - 1.5 * camera.zoom);
+          ctx.lineTo(badgeX + 2.8 * camera.zoom, badgeY + 3.2 * camera.zoom);
+          ctx.lineTo(badgeX, badgeY + 5 * camera.zoom);
+          ctx.lineTo(badgeX - 2.8 * camera.zoom, badgeY + 3.2 * camera.zoom);
+          ctx.lineTo(badgeX - 4 * camera.zoom, badgeY - 1.5 * camera.zoom);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+        }
       },
     });
   }
@@ -940,6 +961,55 @@ export function renderIsometricCanvas(
         ctx.beginPath();
         ctx.arc(sx, sy, Math.max(1.5, 2.6 * camera.zoom), 0, Math.PI * 2);
         ctx.fill();
+      }
+    } else if (fx.vfx === "ward_shield") {
+      const alpha = 1 - t * t;
+      const rx = (15 + t * 12) * camera.zoom;
+      const ry = (20 + t * 10) * camera.zoom;
+      const cy = to.sy - 18 * camera.zoom;
+      ctx.strokeStyle = `rgba(126, 214, 255, ${alpha})`;
+      ctx.lineWidth = Math.max(1.8, 3 * camera.zoom * (1 - t * 0.4));
+      ctx.beginPath();
+      ctx.ellipse(to.sx, cy, rx, ry, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = `rgba(116, 198, 255, ${alpha * 0.2})`;
+      ctx.fill();
+      ctx.strokeStyle = `rgba(240, 212, 134, ${alpha * 0.9})`;
+      ctx.lineWidth = Math.max(1, 1.8 * camera.zoom);
+      ctx.beginPath();
+      ctx.ellipse(to.sx, cy, rx * 0.72, ry * 0.72, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    } else if (fx.vfx === "blight_dart") {
+      const fx0 = from.sx;
+      const fy0 = from.sy - 20 * camera.zoom;
+      const fx1 = to.sx;
+      const fy1 = to.sy - 18 * camera.zoom;
+      const px = fx0 + (fx1 - fx0) * t;
+      const py = fy0 + (fy1 - fy0) * t - Math.sin(t * Math.PI) * 10 * camera.zoom;
+      const grad = ctx.createRadialGradient(px, py, 1, px, py, 12 * camera.zoom);
+      grad.addColorStop(0, "rgba(218, 255, 168, 0.96)");
+      grad.addColorStop(0.5, "rgba(104, 224, 118, 0.85)");
+      grad.addColorStop(1, "rgba(38, 128, 66, 0)");
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(px, py, 12 * camera.zoom, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "rgba(148, 242, 124, 0.75)";
+      ctx.lineWidth = Math.max(1.5, 2.2 * camera.zoom);
+      ctx.beginPath();
+      ctx.moveTo(
+        fx0 + (fx1 - fx0) * Math.max(0, t - 0.24),
+        fy0 + (fy1 - fy0) * Math.max(0, t - 0.24)
+      );
+      ctx.lineTo(px, py);
+      ctx.stroke();
+      if (t >= 0.7) {
+        const bt = (t - 0.7) / 0.3;
+        ctx.strokeStyle = `rgba(128, 232, 112, ${1 - bt})`;
+        ctx.lineWidth = 2 * camera.zoom;
+        ctx.beginPath();
+        ctx.arc(fx1, fy1, (6 + bt * 18) * camera.zoom, 0, Math.PI * 2);
+        ctx.stroke();
       }
     } else {
       const alpha = 1 - t;

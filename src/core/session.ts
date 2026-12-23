@@ -47,9 +47,22 @@ import {
   type Position,
 } from "./grid";
 import {
+  BASE_LORE_SKILL,
+  BASE_PERSUASION_SKILL,
+  DEFAULT_EQUIPPED_SKILL_IDS,
+  EMPTY_ATTRIBUTE_ALLOCATION,
+  STARTING_SKILL_COUNT,
+  computeCharacterStats,
+  sanitizeCharacterName,
+  type AttributeAllocation,
+  type CharacterCreationConfig,
+  type ClassCatalog,
+} from "./classes";
+import {
   COMBAT_BREATH_REGEN,
   getConstructPrimarySkill,
   getSortedPlayerSkills,
+  type ActiveBuff,
   type ActiveDebuff,
   type SkillCatalog,
   type SkillDefinition,
@@ -187,6 +200,11 @@ export interface GameSessionState {
   readonly fog: readonly (readonly VisibilityState[])[];
   readonly facingByUnitId: Readonly<Record<string, FacingDirection>>;
   readonly npcs: readonly ZoneNpc[];
+  readonly playerClassId: string;
+  readonly playerClassName: string;
+  readonly combatBreathRegen: number;
+  readonly attributes: AttributeAllocation;
+  readonly equippedSkillIds: readonly string[];
   readonly skills: Readonly<Record<string, number>>;
   readonly selectedUnitId: string | null;
   readonly activeDialogue: ActiveDialogueState | null;
@@ -195,7 +213,16 @@ export interface GameSessionState {
     Record<string, Readonly<Record<string, number>>>
   >;
   readonly debuffsByUnitId: Readonly<Record<string, readonly ActiveDebuff[]>>;
+  readonly buffsByUnitId: Readonly<Record<string, readonly ActiveBuff[]>>;
   readonly log: readonly string[];
+}
+
+export interface CreateGameSessionOptions {
+  readonly seed?: number;
+  readonly maxSoulBreath?: number;
+  readonly creation?: CharacterCreationConfig;
+  readonly classCatalog?: ClassCatalog;
+  readonly skillCatalog?: SkillCatalog;
 }
 
 export interface CanUseSkillResult {
@@ -228,6 +255,7 @@ export interface SkillEffectSummary {
   readonly hits: readonly AttackHitResult[];
   readonly heal: SkillHealResult | null;
   readonly debuffAppliedToIds: readonly string[];
+  readonly buffAppliedToIds: readonly string[];
   readonly outcome: CombatOutcome;
 }
 
@@ -364,16 +392,34 @@ function getTotalBonusDamageTaken(
   return total;
 }
 
-function syncUnitsWithDebuffs(
+function getTotalDamageReduction(
+  buffs: readonly ActiveBuff[] | undefined
+): number {
+  if (!buffs || buffs.length === 0) {
+    return 0;
+  }
+  let total = 0;
+  for (const buff of buffs) {
+    total += Math.max(0, buff.damageReduction);
+  }
+  return total;
+}
+
+function syncUnitsWithStatuses(
   units: readonly Combatant[],
-  debuffsByUnitId: Readonly<Record<string, readonly ActiveDebuff[]>>
+  debuffsByUnitId: Readonly<Record<string, readonly ActiveDebuff[]>>,
+  buffsByUnitId: Readonly<Record<string, readonly ActiveBuff[]>>
 ): readonly Combatant[] {
   return units.map((unit) => {
-    const bonus = getTotalBonusDamageTaken(debuffsByUnitId[unit.id]);
-    if ((unit.bonusDamageTaken ?? 0) === bonus) {
+    const bonusTaken = getTotalBonusDamageTaken(debuffsByUnitId[unit.id]);
+    const bonusArmor = getTotalDamageReduction(buffsByUnitId[unit.id]);
+    if (
+      (unit.bonusDamageTaken ?? 0) === bonusTaken &&
+      (unit.bonusArmor ?? 0) === bonusArmor
+    ) {
       return unit;
     }
-    return { ...unit, bonusDamageTaken: bonus };
+    return { ...unit, bonusDamageTaken: bonusTaken, bonusArmor };
   });
 }
 
@@ -442,6 +488,56 @@ function applyDebuffToUnit(
         );
   return {
     ...debuffsByUnitId,
+    [unitId]: nextList,
+  };
+}
+
+function tickBuffs(
+  buffsByUnitId: Readonly<Record<string, readonly ActiveBuff[]>>,
+  units: readonly Combatant[]
+): Readonly<Record<string, readonly ActiveBuff[]>> {
+  const aliveIds = new Set(units.filter((u) => u.hp > 0).map((u) => u.id));
+  const next: Record<string, readonly ActiveBuff[]> = {};
+  for (const [unitId, list] of Object.entries(buffsByUnitId)) {
+    if (!aliveIds.has(unitId)) {
+      continue;
+    }
+    const remaining = list
+      .map((buff) => ({
+        ...buff,
+        remainingRounds: buff.remainingRounds - 1,
+      }))
+      .filter((buff) => buff.remainingRounds > 0);
+    if (remaining.length > 0) {
+      next[unitId] = remaining;
+    }
+  }
+  return next;
+}
+
+function applyBuffToUnit(
+  buffsByUnitId: Readonly<Record<string, readonly ActiveBuff[]>>,
+  unitId: string,
+  buff: ActiveBuff
+): Readonly<Record<string, readonly ActiveBuff[]>> {
+  const existing = buffsByUnitId[unitId] ?? [];
+  const idx = existing.findIndex((item) => item.id === buff.id);
+  const nextList =
+    idx === -1
+      ? [...existing, buff]
+      : existing.map((item, i) =>
+          i === idx
+            ? {
+                ...buff,
+                remainingRounds: Math.max(
+                  item.remainingRounds,
+                  buff.remainingRounds
+                ),
+              }
+            : item
+        );
+  return {
+    ...buffsByUnitId,
     [unitId]: nextList,
   };
 }
@@ -679,32 +775,106 @@ export function createZoneCatalog(rawZones: unknown): ZoneCatalog {
 export function createGameSession(
   zone: ZoneDefinition,
   factionCatalog: FactionCatalog,
-  options: { readonly seed?: number; readonly maxSoulBreath?: number } = {}
+  options: CreateGameSessionOptions = {}
 ): GameSessionState {
   const grid = createGridMap(zone.width, zone.height, zone.walls);
+
+  let playerClassId = "artificer";
+  let playerClassName = "Artificer";
+  let playerName = "Artificer";
+  let playerMaxHp = 65;
+  let playerMaxSoulBreath = options.maxSoulBreath ?? 100;
+  let playerMaxAp = 6;
+  let playerArmor = 1;
+  let playerBonusDamage = 0;
+  let playerBonusSpellDamage = 0;
+  let playerMeleeDamage = "1d8+3";
+  let combatBreathRegen = COMBAT_BREATH_REGEN;
+  let attributes: AttributeAllocation = { ...EMPTY_ATTRIBUTE_ALLOCATION };
+  let equippedSkillIds: readonly string[] = [...DEFAULT_EQUIPPED_SKILL_IDS];
+  let dialogueSkills: Record<string, number> = {
+    persuasion: BASE_PERSUASION_SKILL,
+    lore: BASE_LORE_SKILL,
+  };
+
+  if (options.creation) {
+    if (!options.classCatalog) {
+      throw new Error(
+        "classCatalog is required when initializing session with creation config"
+      );
+    }
+    const classDef = options.classCatalog[options.creation.classId];
+    if (!classDef || !Object.hasOwn(options.classCatalog, options.creation.classId)) {
+      throw new Error(`Unknown playable class id: "${options.creation.classId}"`);
+    }
+
+    attributes = options.creation.attributes
+      ? { ...options.creation.attributes }
+      : { ...EMPTY_ATTRIBUTE_ALLOCATION };
+    const stats = computeCharacterStats(classDef, attributes);
+
+    const requestedSkills = options.creation.skillIds ?? classDef.defaultSkills;
+    if (requestedSkills.length !== STARTING_SKILL_COUNT) {
+      throw new RangeError(
+        `Must choose exactly ${STARTING_SKILL_COUNT} starting skills (received ${requestedSkills.length})`
+      );
+    }
+    const uniqueSkills = new Set(requestedSkills);
+    if (uniqueSkills.size !== requestedSkills.length) {
+      throw new Error("Starting skills must not contain duplicates");
+    }
+    if (options.skillCatalog) {
+      for (const skillId of requestedSkills) {
+        if (!Object.hasOwn(options.skillCatalog, skillId)) {
+          throw new Error(`Unknown starting skill id: "${skillId}"`);
+        }
+      }
+    }
+
+    playerClassId = classDef.id;
+    playerClassName = classDef.name;
+    playerName = sanitizeCharacterName(options.creation.name, classDef.name);
+    playerMaxHp = stats.maxHp;
+    playerMaxSoulBreath = options.maxSoulBreath ?? stats.maxSoulBreath;
+    playerMaxAp = stats.maxAp;
+    playerArmor = stats.armor;
+    playerBonusDamage = stats.bonusMeleeDamage;
+    playerBonusSpellDamage = stats.bonusSpellDamage;
+    playerMeleeDamage = classDef.meleeDamage;
+    combatBreathRegen = stats.combatBreathRegen;
+    equippedSkillIds = [...requestedSkills];
+    dialogueSkills = {
+      persuasion: stats.persuasion,
+      lore: stats.lore,
+    };
+  }
+
   const bindingState = createBindingState({
-    maxSoulBreath: options.maxSoulBreath ?? 100,
+    maxSoulBreath: playerMaxSoulBreath,
   });
 
   const playerUnit: Combatant = {
     id: "player",
-    name: "Artificer",
+    name: playerName,
     faction: "player",
     isPlayer: true,
     position: { x: zone.playerStart.x, y: zone.playerStart.y },
-    hp: 65,
-    maxHp: 65,
-    currentAp: 6,
-    maxAp: 6,
-    initiative: 6,
-    armor: 1,
+    hp: playerMaxHp,
+    maxHp: playerMaxHp,
+    currentAp: playerMaxAp,
+    maxAp: playerMaxAp,
+    initiative: playerMaxAp,
+    armor: playerArmor,
+    bonusArmor: 0,
     accuracy: 5,
     evasion: 0,
     critChance: 15,
     critMultiplier: 1.5,
+    bonusDamage: playerBonusDamage,
+    bonusSpellDamage: playerBonusSpellDamage,
     attack: {
       type: "melee",
-      damage: "1d8+3",
+      damage: playerMeleeDamage,
       range: 1,
       apCost: 4,
     },
@@ -763,12 +933,18 @@ export function createGameSession(
       ...npc,
       position: { x: npc.position.x, y: npc.position.y },
     })),
-    skills: { persuasion: 4, lore: 3 },
+    playerClassId,
+    playerClassName,
+    combatBreathRegen,
+    attributes,
+    equippedSkillIds,
+    skills: dialogueSkills,
     selectedUnitId: "player",
     activeDialogue: null,
     activePedestal: null,
     cooldownsByUnitId: {},
     debuffsByUnitId: {},
+    buffsByUnitId: {},
     log: [
       `Entered ${zone.name}. Click to explore, speak with Magister Veylan, or press F for Combat Mode.`,
     ],
@@ -1116,6 +1292,12 @@ export function unbindConstructInSession(
       nextDebuffs[id] = list;
     }
   }
+  const nextBuffs: Record<string, readonly ActiveBuff[]> = {};
+  for (const [id, list] of Object.entries(session.buffsByUnitId)) {
+    if (!removedUnitIds.has(id)) {
+      nextBuffs[id] = list;
+    }
+  }
 
   return {
     ok: true,
@@ -1128,6 +1310,7 @@ export function unbindConstructInSession(
       },
       cooldownsByUnitId: nextCooldowns,
       debuffsByUnitId: nextDebuffs,
+      buffsByUnitId: nextBuffs,
       selectedUnitId: nextSelected,
       log: appendLog(
         session.log,
@@ -1238,7 +1421,15 @@ export function getUnitSkills(
     return [];
   }
   if (unit.isPlayer) {
-    return getSortedPlayerSkills(skillCatalog);
+    const equipped =
+      session.equippedSkillIds && session.equippedSkillIds.length > 0
+        ? session.equippedSkillIds
+        : DEFAULT_EQUIPPED_SKILL_IDS;
+    return getSortedPlayerSkills(skillCatalog, equipped).map((skill) =>
+      skill.id === "melee_strike"
+        ? { ...skill, damage: unit.attack.damage }
+        : skill
+    );
   }
   return [getConstructPrimarySkill(unit)];
 }
@@ -1341,7 +1532,7 @@ export function canUseSkill(
         skill,
         cooldownRemaining,
         errorCode: "INSUFFICIENT_SOUL_BREATH",
-        reason: `Need ${skill.sbCost} SB (${sbAvailable} avail)`,
+        reason: `Need ${skill.sbCost} Breath (${sbAvailable} avail)`,
       };
     }
   }
@@ -1534,20 +1725,40 @@ export function useSkill(
     }
 
     const healAmount = Math.max(0, skill.healAmount ?? 0);
-    const targetHpAfter = Math.min(targetUnit.maxHp, targetUnit.hp + healAmount);
+    const targetHpAfter =
+      healAmount > 0
+        ? Math.min(targetUnit.maxHp, targetUnit.hp + healAmount)
+        : targetUnit.hp;
     const actualHealed = targetHpAfter - targetUnit.hp;
     const apCost = workingSession.mode === "combat" ? skill.apCost : 0;
 
-    const nextUnits = workingSession.combat.units.map((unit) => {
+    let nextBuffs = workingSession.buffsByUnitId;
+    const buffAppliedToIds: string[] = [];
+    if (skill.buff) {
+      nextBuffs = applyBuffToUnit(nextBuffs, targetUnit.id, {
+        id: skill.buff.id,
+        name: skill.buff.name,
+        damageReduction: skill.buff.damageReduction,
+        remainingRounds: skill.buff.durationRounds,
+      });
+      buffAppliedToIds.push(targetUnit.id);
+    }
+
+    const baseNextUnits = workingSession.combat.units.map((unit) => {
       let updated = unit;
       if (unit.id === caster.id && apCost > 0) {
         updated = { ...updated, currentAp: updated.currentAp - apCost };
       }
-      if (unit.id === targetUnit.id) {
+      if (unit.id === targetUnit.id && healAmount > 0) {
         updated = { ...updated, hp: targetHpAfter };
       }
       return updated;
     });
+    const nextUnits = syncUnitsWithStatuses(
+      baseNextUnits,
+      workingSession.debuffsByUnitId,
+      nextBuffs
+    );
 
     let nextCombat: CombatState = {
       ...workingSession.combat,
@@ -1565,10 +1776,19 @@ export function useSkill(
         }
       : workingSession.facingByUnitId;
 
-    const healLog =
-      actualHealed > 0
-        ? `${caster.name} cast ${skill.name} on ${targetUnit.name} (+${actualHealed} HP).`
-        : `${caster.name} cast ${skill.name} on ${targetUnit.name} (already at full HP).`;
+    const logEntries: string[] = [];
+    if (healAmount > 0) {
+      logEntries.push(
+        actualHealed > 0
+          ? `${caster.name} cast ${skill.name} on ${targetUnit.name} (+${actualHealed} HP).`
+          : `${caster.name} cast ${skill.name} on ${targetUnit.name} (already at full HP).`
+      );
+    }
+    if (skill.buff) {
+      logEntries.push(
+        `${caster.name} cast ${skill.name} on ${targetUnit.name} (${skill.buff.name}: -${skill.buff.damageReduction} incoming dmg for ${skill.buff.durationRounds} rounds).`
+      );
+    }
 
     return {
       ok: true,
@@ -1578,12 +1798,16 @@ export function useSkill(
         casterPosition: { x: caster.position.x, y: caster.position.y },
         targetPosition: { x: targetUnit.position.x, y: targetUnit.position.y },
         hits: [],
-        heal: {
-          targetId: targetUnit.id,
-          amount: actualHealed,
-          targetHpAfter,
-        },
+        heal:
+          healAmount > 0
+            ? {
+                targetId: targetUnit.id,
+                amount: actualHealed,
+                targetHpAfter,
+              }
+            : null,
         debuffAppliedToIds: [],
+        buffAppliedToIds,
         outcome: getCombatOutcome(nextCombat),
       },
       session: {
@@ -1591,7 +1815,8 @@ export function useSkill(
         combat: nextCombat,
         facingByUnitId: nextFacing,
         cooldownsByUnitId: setCooldown(workingSession.cooldownsByUnitId),
-        log: appendLog(workingSession.log, healLog),
+        buffsByUnitId: nextBuffs,
+        log: appendLog(workingSession.log, ...logEntries),
       },
     };
   }
@@ -1640,7 +1865,11 @@ export function useSkill(
       debuffAppliedToIds.push(targetUnit.id);
     }
 
-    const nextUnits = syncUnitsWithDebuffs(res.state.units, nextDebuffs);
+    const nextUnits = syncUnitsWithStatuses(
+      res.state.units,
+      nextDebuffs,
+      workingSession.buffsByUnitId
+    );
     const nextCombat: CombatState = {
       ...res.state,
       units: nextUnits,
@@ -1672,7 +1901,9 @@ export function useSkill(
         "Foundry guards defeated! Reach the eastern gate or save your progress."
       );
     } else if (res.outcome === "defeat") {
-      entries.push("Your Artificer fell. Load a save or start a New Game.");
+      entries.push(
+        `Your ${workingSession.playerClassName} fell. Load a save or start a New Game.`
+      );
     }
 
     const nextFacing = !positionsEqual(caster.position, targetUnit.position)
@@ -1692,6 +1923,7 @@ export function useSkill(
         hits: [res.result],
         heal: null,
         debuffAppliedToIds,
+        buffAppliedToIds: [],
         outcome: res.outcome,
       },
       session: {
@@ -1795,7 +2027,11 @@ export function useSkill(
     entries.push("Your Artificer fell. Load a save or start a New Game.");
   }
 
-  const nextUnits = syncUnitsWithDebuffs(res.state.units, nextDebuffs);
+  const nextUnits = syncUnitsWithStatuses(
+    res.state.units,
+    nextDebuffs,
+    workingSession.buffsByUnitId
+  );
   const nextCombat: CombatState = {
     ...res.state,
     units: nextUnits,
@@ -1818,6 +2054,7 @@ export function useSkill(
       hits: res.results,
       heal: null,
       debuffAppliedToIds,
+      buffAppliedToIds: [],
       outcome: res.outcome,
     },
     session: {
@@ -2391,7 +2628,7 @@ export function runEnemyTurn(session: GameSessionState): SessionResult {
     if (backToPlayer.ok) {
       const regenRes = restoreSoulBreath(
         backToPlayer.state.bindingState,
-        COMBAT_BREATH_REGEN
+        current.combatBreathRegen
       );
       const nextBinding = regenRes.ok
         ? regenRes.state
@@ -2401,9 +2638,14 @@ export function runEnemyTurn(session: GameSessionState): SessionResult {
         current.debuffsByUnitId,
         backToPlayer.state.units
       );
-      const nextUnits = syncUnitsWithDebuffs(
+      const nextBuffs = tickBuffs(
+        current.buffsByUnitId,
+        backToPlayer.state.units
+      );
+      const nextUnits = syncUnitsWithStatuses(
         backToPlayer.state.units,
-        nextDebuffs
+        nextDebuffs,
+        nextBuffs
       );
       const breathNote =
         regenRes.ok && regenRes.restored > 0
@@ -2418,6 +2660,7 @@ export function runEnemyTurn(session: GameSessionState): SessionResult {
         },
         cooldownsByUnitId: nextCooldowns,
         debuffsByUnitId: nextDebuffs,
+        buffsByUnitId: nextBuffs,
         log: appendLog(
           current.log,
           `--- Round ${backToPlayer.state.round}: Your turn${breathNote} ---`
@@ -2474,6 +2717,7 @@ export function deserializeSession(rawJson: string): SessionResult {
 
     const width = candidate.combat.grid.width;
     const height = candidate.combat.grid.height;
+    const playerUnit = candidate.combat.units.find((u) => u.isPlayer === true);
     const restored: GameSessionState = {
       ...(candidate as GameSessionState),
       mode:
@@ -2493,6 +2737,35 @@ export function deserializeSession(rawJson: string): SessionResult {
         candidate.facingByUnitId && typeof candidate.facingByUnitId === "object"
           ? candidate.facingByUnitId
           : { player: "se" },
+      playerClassId:
+        typeof candidate.playerClassId === "string"
+          ? candidate.playerClassId
+          : "artificer",
+      playerClassName:
+        typeof candidate.playerClassName === "string"
+          ? candidate.playerClassName
+          : (playerUnit?.name ?? "Artificer"),
+      combatBreathRegen:
+        typeof candidate.combatBreathRegen === "number" &&
+        Number.isInteger(candidate.combatBreathRegen) &&
+        candidate.combatBreathRegen >= 0
+          ? candidate.combatBreathRegen
+          : COMBAT_BREATH_REGEN,
+      attributes:
+        candidate.attributes &&
+        typeof candidate.attributes === "object" &&
+        typeof candidate.attributes.vitality === "number" &&
+        typeof candidate.attributes.soulBreath === "number" &&
+        typeof candidate.attributes.power === "number" &&
+        typeof candidate.attributes.guile === "number"
+          ? candidate.attributes
+          : { ...EMPTY_ATTRIBUTE_ALLOCATION },
+      equippedSkillIds:
+        Array.isArray(candidate.equippedSkillIds) &&
+        candidate.equippedSkillIds.length > 0 &&
+        candidate.equippedSkillIds.every((id) => typeof id === "string")
+          ? candidate.equippedSkillIds
+          : [...DEFAULT_EQUIPPED_SKILL_IDS],
       activePedestal: candidate.activePedestal ?? null,
       cooldownsByUnitId:
         candidate.cooldownsByUnitId &&
@@ -2504,11 +2777,16 @@ export function deserializeSession(rawJson: string): SessionResult {
         typeof candidate.debuffsByUnitId === "object"
           ? candidate.debuffsByUnitId
           : {},
+      buffsByUnitId:
+        candidate.buffsByUnitId && typeof candidate.buffsByUnitId === "object"
+          ? candidate.buffsByUnitId
+          : {},
     };
 
-    const syncedUnits = syncUnitsWithDebuffs(
+    const syncedUnits = syncUnitsWithStatuses(
       restored.combat.units,
-      restored.debuffsByUnitId
+      restored.debuffsByUnitId,
+      restored.buffsByUnitId
     );
     const syncedSession: GameSessionState = {
       ...restored,

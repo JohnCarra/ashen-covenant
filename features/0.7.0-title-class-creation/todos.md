@@ -3,9 +3,9 @@
 *Agent: Full end-to-end autonomous execution is pre-approved. Execute all phases in order without stopping. Run validation after every item, check it off `[x]`, commit per phase, and push the branch at the end. Do NOT merge to `main`.*
 
 ## Phase 1: Core Classes, New Skills & Plain-English Formatter (`src/core/`)
-- [ ] Add `data/classes.json` (Artificer, Iron-Warden, Ash-Hexer) with Zod schema in `src/core/classes.ts`, add `war_ward` and `blight_dart` to `data/skills.json`, and add a pure `formatDiceAsRange(formula, flatBonus?)` helper in `src/core/skills.ts`
+- [x] Add `data/classes.json` (Artificer, Iron-Warden, Ash-Hexer) with Zod schema in `src/core/classes.ts`, add `war_ward` and `blight_dart` to `data/skills.json`, and add a pure `formatDiceAsRange(formula, flatBonus?)` helper in `src/core/skills.ts`
   - Validation: `npx tsc --noEmit`
-- [ ] Extend `src/core/session.ts` (and `src/core/combat.ts` if needed for `warded` / flat armor reduction) to initialize a session from `CharacterCreationConfig` (class preset, name, 3 attribute points, 4 chosen starting skills, class-specific combat SB regen, bonus spell damage, natural armor, and Persuasion/Lore bonus) with full backward-compatible save/load
+- [x] Extend `src/core/session.ts` (and `src/core/combat.ts` if needed for `warded` / flat armor reduction) to initialize a session from `CharacterCreationConfig` (class preset, name, 3 attribute points, 4 chosen starting skills, class-specific combat SB regen, bonus spell damage, natural armor, and Persuasion/Lore bonus) with full backward-compatible save/load
   - Validation: `npx tsc --noEmit`; verify zero DOM/Canvas imports in `src/core/`
 
 ## Phase 2: Title Screen, Creation Flow & HUD Readability Polish (`src/ui/`, `src/main.ts`)

@@ -137,6 +137,8 @@ function emitSkillEffectFeedback(
     ember_bolt: 360,
     heal_shimmer: 540,
     arcane_pulse: 520,
+    ward_shield: 560,
+    blight_dart: 340,
   };
   spellVfx.push({
     id: nextVfxId++,
@@ -154,6 +156,15 @@ function emitSkillEffectFeedback(
     const label =
       effect.heal.amount > 0 ? `+${effect.heal.amount} HP` : "FULL";
     pushFloatingText(label, effect.targetPosition, "#7dff9e", 1250);
+  }
+
+  if (effect.buffAppliedToIds.length > 0 && skill.buff) {
+    pushFloatingText(
+      skill.buff.name.toUpperCase(),
+      { x: effect.targetPosition.x, y: effect.targetPosition.y - 0.15 },
+      "#7fd6ff",
+      1350
+    );
   }
 
   for (const hit of effect.hits) {
