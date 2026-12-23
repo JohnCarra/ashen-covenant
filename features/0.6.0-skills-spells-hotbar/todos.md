@@ -9,9 +9,9 @@
   - Validation: `npx tsc --noEmit`; verify zero DOM/Canvas imports in `src/core/`
 
 ## Phase 2: Hotbar UI, Tooltips & Isometric Spell VFX
-- [ ] Add the `1`–`4` Ability Hotbar and hover tooltip popup to `src/ui/hud.ts` and `src/styles.css` (shows active/armed state, cooldown badge, disabled reason when lacking AP/SB/cooldown, updates when switching between Artificer and constructs; zero `innerHTML`)
+- [x] Add the `1`–`4` Ability Hotbar and hover tooltip popup to `src/ui/hud.ts` and `src/styles.css` (shows active/armed state, cooldown badge, disabled reason when lacking AP/SB/cooldown, updates when switching between Artificer and constructs; zero `innerHTML`)
   - Validation: `npx tsc --noEmit`
-- [ ] Wire skill targeting highlights (single-target + AoE hover preview), `1`–`4` / `Esc` / right-click controls, and lightweight canvas spell VFX (projectile streak, AoE pulse, heal shimmer) in `src/render/canvasRenderer.ts` and `src/main.ts`
+- [x] Wire skill targeting highlights (single-target + AoE hover preview), `1`–`4` / `Esc` / right-click controls, and lightweight canvas spell VFX (projectile streak, AoE pulse, heal shimmer) in `src/render/canvasRenderer.ts` and `src/main.ts`
   - Validation: `npx tsc --noEmit` and `npm run build`
 
 ## Phase 3: Unit Tests & PR Prep

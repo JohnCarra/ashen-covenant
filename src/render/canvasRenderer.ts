@@ -1,10 +1,15 @@
-import type { Position } from "../core/grid";
+import {
+  isInBounds,
+  manhattanDistance,
+  type Position,
+} from "../core/grid";
 import type {
   GameSessionState,
   ReachableTile,
   SurfaceType,
   ZoneProp,
 } from "../core/session";
+import type { SkillDefinition, SkillVfx } from "../core/skills";
 import {
   HALF_TILE_H,
   HALF_TILE_W,
@@ -23,13 +28,29 @@ export interface FloatingText {
   readonly durationMs: number;
 }
 
+export interface SpellVfxEvent {
+  readonly id: number;
+  readonly vfx: SkillVfx;
+  readonly fromGx: number;
+  readonly fromGy: number;
+  readonly toGx: number;
+  readonly toGy: number;
+  readonly aoeRadius: number;
+  readonly startedAt: number;
+  readonly durationMs: number;
+}
+
 export interface IsoRenderOptions {
   readonly camera: CameraState;
   readonly reachableTiles: readonly ReachableTile[];
   readonly attackableIds: readonly string[];
+  readonly armedSkill: SkillDefinition | null;
+  readonly skillTargetTileKeys: ReadonlySet<string>;
+  readonly skillTargetUnitIds: ReadonlySet<string>;
   readonly hoveredTile: Position | null;
   readonly walkPath: readonly Position[];
   readonly unitRenderPos: ReadonlyMap<string, Position>;
+  readonly spellVfx: readonly SpellVfxEvent[];
   readonly floatingTexts: readonly FloatingText[];
   readonly timeSeconds: number;
   readonly nowMs: number;
@@ -470,16 +491,72 @@ export function renderIsometricCanvas(
     }
   }
 
-  // Layer 2: Tile highlights
-  for (const tile of options.reachableTiles) {
-    if ((session.fog[tile.y]?.[tile.x] ?? 0) === 0) continue;
-    const { sx, sy } = gridToScreen(tile.x, tile.y, camera, vw, vh);
-    traceDiamond(ctx, sx, sy, hw * 0.9, hh * 0.9);
-    ctx.fillStyle = "rgba(59, 186, 178, 0.22)";
-    ctx.fill();
-    ctx.strokeStyle = "rgba(96, 224, 215, 0.7)";
-    ctx.lineWidth = 1.4;
-    ctx.stroke();
+  // Layer 2: Tile highlights (move tiles OR armed skill targeting + AoE preview)
+  const armedSkill = options.armedSkill;
+  if (!armedSkill) {
+    for (const tile of options.reachableTiles) {
+      if ((session.fog[tile.y]?.[tile.x] ?? 0) === 0) continue;
+      const { sx, sy } = gridToScreen(tile.x, tile.y, camera, vw, vh);
+      traceDiamond(ctx, sx, sy, hw * 0.9, hh * 0.9);
+      ctx.fillStyle = "rgba(59, 186, 178, 0.22)";
+      ctx.fill();
+      ctx.strokeStyle = "rgba(96, 224, 215, 0.7)";
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+    }
+  } else {
+    const isHeal = armedSkill.targetType === "ally";
+    const isAoe = armedSkill.targetType === "tile_aoe";
+    const fill = isHeal
+      ? "rgba(86, 214, 134, 0.26)"
+      : isAoe
+        ? "rgba(176, 108, 255, 0.22)"
+        : "rgba(232, 82, 82, 0.26)";
+    const stroke = isHeal
+      ? "rgba(126, 240, 168, 0.85)"
+      : isAoe
+        ? "rgba(206, 152, 255, 0.72)"
+        : "rgba(255, 118, 118, 0.85)";
+
+    for (const key of options.skillTargetTileKeys) {
+      const [xs, ys] = key.split(",");
+      const tx = Number(xs);
+      const ty = Number(ys);
+      if ((session.fog[ty]?.[tx] ?? 0) === 0) continue;
+      const { sx, sy } = gridToScreen(tx, ty, camera, vw, vh);
+      traceDiamond(ctx, sx, sy, hw * 0.9, hh * 0.9);
+      ctx.fillStyle = fill;
+      ctx.fill();
+      ctx.strokeStyle = stroke;
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+    }
+
+    if (
+      isAoe &&
+      options.hoveredTile &&
+      options.skillTargetTileKeys.has(
+        `${options.hoveredTile.x},${options.hoveredTile.y}`
+      )
+    ) {
+      const r = armedSkill.aoeRadius;
+      const pulse = 0.32 + Math.sin(timeSeconds * 7) * 0.1;
+      for (let dy = -r; dy <= r; dy++) {
+        for (let dx = -r; dx <= r; dx++) {
+          if (Math.abs(dx) + Math.abs(dy) > r) continue;
+          const ax = options.hoveredTile.x + dx;
+          const ay = options.hoveredTile.y + dy;
+          if (!isInBounds(grid, { x: ax, y: ay })) continue;
+          const { sx, sy } = gridToScreen(ax, ay, camera, vw, vh);
+          traceDiamond(ctx, sx, sy, hw * 0.92, hh * 0.92);
+          ctx.fillStyle = `rgba(204, 128, 255, ${pulse})`;
+          ctx.fill();
+          ctx.strokeStyle = dx === 0 && dy === 0 ? "#ffe09a" : "#e1b2ff";
+          ctx.lineWidth = dx === 0 && dy === 0 ? 2.4 : 1.8;
+          ctx.stroke();
+        }
+      }
+    }
   }
 
   for (const step of options.walkPath) {
@@ -655,14 +732,50 @@ export function renderIsometricCanvas(
     }
 
     const isSelected = unit.id === session.selectedUnitId;
-    const isAttackable = attackableSet.has(unit.id);
+    const isSkillTarget =
+      armedSkill !== null && options.skillTargetUnitIds.has(unit.id);
+    const inAoePreview =
+      armedSkill !== null &&
+      armedSkill.targetType === "tile_aoe" &&
+      unit.faction === "enemy" &&
+      options.hoveredTile !== null &&
+      options.skillTargetTileKeys.has(
+        `${options.hoveredTile.x},${options.hoveredTile.y}`
+      ) &&
+      manhattanDistance(unit.position, options.hoveredTile) <=
+        armedSkill.aoeRadius;
+    const isAttackable =
+      armedSkill === null
+        ? attackableSet.has(unit.id)
+        : armedSkill.targetType !== "ally" && (isSkillTarget || inAoePreview);
+    const isHealable =
+      armedSkill !== null &&
+      armedSkill.targetType === "ally" &&
+      isSkillTarget;
     const facing = session.facingByUnitId[unit.id] ?? "se";
     const kind = inferFigureKind(unit.name, { isPlayer: unit.isPlayer });
 
     drawables.push({
       sortKey: renderPos.x + renderPos.y + 0.45,
       draw: () => {
-        if (isSelected) {
+        if (isHealable) {
+          const pulse = 0.7 + Math.sin(timeSeconds * 6) * 0.28;
+          ctx.save();
+          ctx.strokeStyle = `rgba(116, 238, 158, ${pulse})`;
+          ctx.lineWidth = 2.8;
+          ctx.beginPath();
+          ctx.ellipse(
+            sx,
+            sy,
+            20 * camera.zoom,
+            10 * camera.zoom,
+            0,
+            0,
+            Math.PI * 2
+          );
+          ctx.stroke();
+          ctx.restore();
+        } else if (isSelected) {
           ctx.save();
           ctx.strokeStyle = "#62e6de";
           ctx.lineWidth = 2.4;
@@ -681,8 +794,10 @@ export function renderIsometricCanvas(
         } else if (isAttackable) {
           const pulse = 0.65 + Math.sin(timeSeconds * 6) * 0.3;
           ctx.save();
-          ctx.strokeStyle = `rgba(245, 92, 92, ${pulse})`;
-          ctx.lineWidth = 2.6;
+          ctx.strokeStyle = inAoePreview
+            ? `rgba(226, 132, 255, ${pulse})`
+            : `rgba(245, 92, 92, ${pulse})`;
+          ctx.lineWidth = inAoePreview ? 3.2 : 2.6;
           ctx.beginPath();
           ctx.ellipse(
             sx,
@@ -707,6 +822,25 @@ export function renderIsometricCanvas(
         ctx.fillRect(sx - barW / 2 - 1, barY - 1, barW + 2, barH + 2);
         ctx.fillStyle = unit.faction === "enemy" ? "#df5b5b" : "#62c97a";
         ctx.fillRect(sx - barW / 2, barY, barW * hpRatio, barH);
+
+        if ((unit.bonusDamageTaken ?? 0) > 0) {
+          const pulse = 0.72 + Math.sin(timeSeconds * 8) * 0.25;
+          const badgeX = sx + barW / 2 + 6 * camera.zoom;
+          const badgeY = barY + barH / 2;
+          ctx.save();
+          ctx.fillStyle = `rgba(204, 128, 255, ${pulse})`;
+          ctx.strokeStyle = "#2b123d";
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(badgeX, badgeY - 4.5 * camera.zoom);
+          ctx.lineTo(badgeX + 4 * camera.zoom, badgeY);
+          ctx.lineTo(badgeX, badgeY + 4.5 * camera.zoom);
+          ctx.lineTo(badgeX - 4 * camera.zoom, badgeY);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+        }
       },
     });
   }
@@ -714,6 +848,110 @@ export function renderIsometricCanvas(
   drawables.sort((a, b) => a.sortKey - b.sortKey);
   for (const item of drawables) {
     item.draw();
+  }
+
+  // Layer 3.5: Spell VFX
+  for (const fx of options.spellVfx) {
+    const age = options.nowMs - fx.startedAt;
+    if (age < 0 || age > fx.durationMs) continue;
+    const t = age / fx.durationMs;
+    const from = gridToScreen(fx.fromGx, fx.fromGy, camera, vw, vh);
+    const to = gridToScreen(fx.toGx, fx.toGy, camera, vw, vh);
+
+    ctx.save();
+    if (fx.vfx === "ember_bolt") {
+      const fx0 = from.sx;
+      const fy0 = from.sy - 20 * camera.zoom;
+      const fx1 = to.sx;
+      const fy1 = to.sy - 20 * camera.zoom;
+      const travel = Math.min(1, t / 0.72);
+      const px = fx0 + (fx1 - fx0) * travel;
+      const py = fy0 + (fy1 - fy0) * travel;
+      const tailT = Math.max(0, travel - 0.34);
+      const tx = fx0 + (fx1 - fx0) * tailT;
+      const ty = fy0 + (fy1 - fy0) * tailT;
+
+      const grad = ctx.createLinearGradient(tx, ty, px, py);
+      grad.addColorStop(0, "rgba(255, 110, 30, 0)");
+      grad.addColorStop(0.6, "rgba(255, 146, 48, 0.8)");
+      grad.addColorStop(1, "rgba(255, 240, 175, 1)");
+      ctx.strokeStyle = grad;
+      ctx.lineWidth = Math.max(2, 4.5 * camera.zoom);
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(tx, ty);
+      ctx.lineTo(px, py);
+      ctx.stroke();
+
+      ctx.fillStyle = "#fff1b8";
+      ctx.beginPath();
+      ctx.arc(px, py, Math.max(2.5, 5 * camera.zoom), 0, Math.PI * 2);
+      ctx.fill();
+
+      if (t >= 0.65) {
+        const bt = (t - 0.65) / 0.35;
+        ctx.strokeStyle = `rgba(255, 168, 66, ${1 - bt})`;
+        ctx.lineWidth = 2.5 * camera.zoom;
+        ctx.beginPath();
+        ctx.arc(fx1, fy1, (8 + bt * 24) * camera.zoom, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    } else if (fx.vfx === "arcane_pulse") {
+      const alpha = 1 - t;
+      const scale = 0.35 + t * (fx.aoeRadius + 0.9);
+      const ringW = hw * scale * 1.45;
+      const ringH = hh * scale * 1.45;
+      traceDiamond(ctx, to.sx, to.sy, ringW, ringH);
+      ctx.fillStyle = `rgba(176, 94, 255, ${alpha * 0.25})`;
+      ctx.fill();
+      ctx.strokeStyle = `rgba(232, 166, 255, ${alpha})`;
+      ctx.lineWidth = Math.max(1.5, 3 * camera.zoom * (1 - t * 0.4));
+      ctx.stroke();
+
+      const innerScale = Math.max(0.2, scale - 0.45);
+      traceDiamond(ctx, to.sx, to.sy, hw * innerScale * 1.45, hh * innerScale * 1.45);
+      ctx.strokeStyle = `rgba(255, 224, 152, ${alpha * 0.85})`;
+      ctx.lineWidth = Math.max(1, 2 * camera.zoom);
+      ctx.stroke();
+    } else if (fx.vfx === "heal_shimmer") {
+      const alpha = 1 - t * t;
+      const ringY = to.sy - t * 34 * camera.zoom;
+      ctx.strokeStyle = `rgba(116, 240, 156, ${alpha})`;
+      ctx.lineWidth = Math.max(1.5, 2.5 * camera.zoom);
+      ctx.beginPath();
+      ctx.ellipse(
+        to.sx,
+        ringY,
+        (16 + t * 8) * camera.zoom,
+        (8 + t * 4) * camera.zoom,
+        0,
+        0,
+        Math.PI * 2
+      );
+      ctx.stroke();
+
+      for (let i = 0; i < 6; i++) {
+        const ang = (i / 6) * Math.PI * 2 + t * 2.2;
+        const sx = to.sx + Math.cos(ang) * 14 * camera.zoom;
+        const sy = to.sy - (8 + t * 40 + (i % 2) * 8) * camera.zoom;
+        ctx.fillStyle = i % 2 === 0
+          ? `rgba(136, 255, 178, ${alpha})`
+          : `rgba(255, 232, 148, ${alpha})`;
+        ctx.beginPath();
+        ctx.arc(sx, sy, Math.max(1.5, 2.6 * camera.zoom), 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else {
+      const alpha = 1 - t;
+      const cx = to.sx;
+      const cy = to.sy - 20 * camera.zoom;
+      ctx.strokeStyle = `rgba(255, 226, 168, ${alpha})`;
+      ctx.lineWidth = Math.max(2, 3 * camera.zoom);
+      ctx.beginPath();
+      ctx.arc(cx, cy, 18 * camera.zoom, -Math.PI * 0.75 + t * 0.6, Math.PI * 0.15 + t * 0.6);
+      ctx.stroke();
+    }
+    ctx.restore();
   }
 
   // Layer 4: Floating texts

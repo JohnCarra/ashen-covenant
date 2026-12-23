@@ -6,11 +6,17 @@ import {
   type DialogueCatalog,
 } from "../core/dialogue";
 import { getStandingTier, type FactionCatalog } from "../core/factions";
-import type { GameSessionState } from "../core/session";
+import {
+  canUseSkill,
+  getUnitSkills,
+  type GameSessionState,
+} from "../core/session";
+import type { SkillCatalog, SkillDefinition } from "../core/skills";
 import { inferFigureKind, renderPortraitCanvas } from "../render/sprites";
 
 export interface HudCallbacks {
   readonly onSelectUnit: (unitId: string) => void;
+  readonly onSelectSkill: (skillId: string) => void;
   readonly onShape: (templateId: string) => void;
   readonly onUnbind: (instanceId: string) => void;
   readonly onToggleShapeMenu: () => void;
@@ -32,6 +38,8 @@ export interface HudViewState {
   readonly constructCatalog: ConstructCatalog;
   readonly factionCatalog: FactionCatalog;
   readonly dialogueCatalog: DialogueCatalog;
+  readonly skillCatalog: SkillCatalog;
+  readonly armedSkillId: string | null;
   readonly hasSave: boolean;
   readonly shapeMenuOpen: boolean;
   readonly journalOpen: boolean;
@@ -102,12 +110,40 @@ export function createHudRoots(onRecenter: () => void): HudRoots {
   };
 }
 
+function getSkillGlyph(skill: SkillDefinition): string {
+  if (skill.vfx === "ember_bolt") return "✹";
+  if (skill.vfx === "heal_shimmer") return "✚";
+  if (skill.vfx === "arcane_pulse") return "◈";
+  return "⚔";
+}
+
+function getSkillEffectSummary(skill: SkillDefinition): string {
+  if (skill.targetType === "ally") {
+    return `Heals ${skill.healAmount ?? 0} HP (self or ally construct)`;
+  }
+  const kind = skill.damageType ? ` ${skill.damageType}` : "";
+  if (skill.targetType === "tile_aoe") {
+    const cross = skill.aoeRadius === 1 ? "5-tile cross" : `radius ${skill.aoeRadius}`;
+    const debuffText = skill.debuff
+      ? ` + ${skill.debuff.name} (+${skill.debuff.bonusDamageTaken} dmg taken, ${skill.debuff.durationRounds}r)`
+      : "";
+    return `${skill.damage ?? "?"}${kind} dmg · ${cross}${debuffText}`;
+  }
+  return `${skill.damage ?? "?"}${kind} dmg${skill.requiresLoS ? " (LoS)" : ""}`;
+}
+
 export function renderHud(
   roots: HudRoots,
   view: HudViewState,
   callbacks: HudCallbacks
 ): void {
-  const { session, constructCatalog, factionCatalog, dialogueCatalog } = view;
+  const {
+    session,
+    constructCatalog,
+    factionCatalog,
+    dialogueCatalog,
+    skillCatalog,
+  } = view;
   const binding = session.combat.bindingState;
   const reserved = getReservedSoulBreath(binding);
   const outcome = getCombatOutcome(session.combat);
@@ -236,6 +272,94 @@ export function renderHud(
   }
   roots.bottomDock.appendChild(chronicle);
 
+  // --- Ability Hotbar (Slots 1-4) ---
+  const activeUnitId = session.selectedUnitId;
+  const activeSkills = activeUnitId
+    ? getUnitSkills(session, activeUnitId, skillCatalog)
+    : [];
+  const skillsBySlot = new Map<number, SkillDefinition>();
+  for (const skill of activeSkills) {
+    skillsBySlot.set(skill.slot, skill);
+  }
+
+  const skillBar = el("div", "skill-bar crpg-frame");
+  for (let slot = 1; slot <= 4; slot++) {
+    const wrap = el("div", "skill-slot-wrap");
+    const skill = skillsBySlot.get(slot);
+    if (!skill || !activeUnitId) {
+      const empty = el("div", "skill-slot skill-slot-empty");
+      empty.appendChild(el("span", "skill-hotkey", String(slot)));
+      empty.appendChild(el("span", "skill-empty-label", "—"));
+      wrap.appendChild(empty);
+      skillBar.appendChild(wrap);
+      continue;
+    }
+
+    const usability = canUseSkill(session, activeUnitId, skill.id, skillCatalog);
+    const isArmed = view.armedSkillId === skill.id;
+    const classes = [
+      "skill-slot",
+      `skill-vfx-${skill.vfx}`,
+      isArmed ? "skill-armed" : "",
+      !usability.ok ? "skill-disabled" : "",
+    ]
+      .filter(Boolean)
+      .join(" ");
+
+    const btn = el("button", classes);
+    btn.type = "button";
+    btn.setAttribute("aria-disabled", usability.ok ? "false" : "true");
+    btn.onclick = () => callbacks.onSelectSkill(skill.id);
+
+    btn.appendChild(el("span", "skill-hotkey", String(slot)));
+    btn.appendChild(el("span", "skill-glyph", getSkillGlyph(skill)));
+
+    const textCol = el("div", "skill-text");
+    textCol.appendChild(el("div", "skill-name", skill.name));
+    const costParts = [`${skill.apCost} AP`];
+    if (skill.sbCost > 0) costParts.push(`${skill.sbCost} SB`);
+    textCol.appendChild(el("div", "skill-cost", costParts.join(" · ")));
+    btn.appendChild(textCol);
+
+    if (usability.cooldownRemaining > 0) {
+      btn.appendChild(
+        el("span", "skill-cd-badge", `CD ${usability.cooldownRemaining}`)
+      );
+    }
+
+    const tooltip = el("div", "skill-tooltip crpg-frame");
+    const tipHeader = el("div", "skill-tip-header");
+    tipHeader.appendChild(el("span", "skill-tip-name", skill.name));
+    tipHeader.appendChild(el("span", "skill-tip-slot", `[${slot}]`));
+    tooltip.appendChild(tipHeader);
+
+    const tipStats = el("div", "skill-tip-stats");
+    tipStats.appendChild(el("span", undefined, `AP: ${skill.apCost}`));
+    tipStats.appendChild(el("span", undefined, `SB: ${skill.sbCost}`));
+    tipStats.appendChild(el("span", undefined, `Range: ${skill.range}`));
+    tipStats.appendChild(
+      el(
+        "span",
+        undefined,
+        skill.cooldown > 0 ? `CD: ${skill.cooldown}t` : "CD: 0"
+      )
+    );
+    tooltip.appendChild(tipStats);
+
+    tooltip.appendChild(
+      el("div", "skill-tip-effect", getSkillEffectSummary(skill))
+    );
+    tooltip.appendChild(el("div", "skill-tip-desc", skill.description));
+
+    if (!usability.ok && usability.reason) {
+      tooltip.appendChild(el("div", "skill-tip-blocked", usability.reason));
+    }
+
+    wrap.append(btn, tooltip);
+    skillBar.appendChild(wrap);
+  }
+  roots.bottomDock.appendChild(skillBar);
+
   const hotbar = el("div", "hotbar crpg-frame");
 
   // Shape menu popover
@@ -289,13 +413,14 @@ export function renderHud(
     "button",
     `crpg-btn mode-medallion ${session.mode === "combat" ? "mode-combat" : "mode-peace"}`,
     session.mode === "combat"
-      ? `Combat · R${session.combat.round}`
-      : "Peace Mode"
+      ? `Combat · R${session.combat.round} [F]`
+      : "Peace Mode [F]"
   );
-  modeBtn.title = "Toggle Peace / Combat Mode (Space)";
+  modeBtn.title = "Toggle Peace / Combat Mode (F)";
   modeBtn.onclick = callbacks.onToggleMode;
 
-  const endTurnBtn = el("button", "crpg-btn", "End Turn");
+  const endTurnBtn = el("button", "crpg-btn", "End Turn [Space]");
+  endTurnBtn.title = "End Turn (Space, combat only)";
   endTurnBtn.disabled =
     session.mode !== "combat" ||
     session.combat.activeSide !== "player" ||
