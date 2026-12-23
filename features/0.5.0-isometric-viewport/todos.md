@@ -9,9 +9,9 @@
   - Validation: `npx tsc --noEmit` and zone catalog/connectivity validation
 
 ## Phase 2: 2:1 Isometric Renderer & Mini-Map
-- [ ] Create `src/render/isoProjection.ts` (2:1 iso world↔screen transforms accounting for camera pan, zoom `0.75×–2.0×`, and `devicePixelRatio`, plus exact diamond tile hit-testing) and `src/render/sprites.ts` (layered procedural medieval CRPG figures + portrait thumbnails for Artificer, Hound of Clay, Lantern Wisp, Ironback Boar, Magister Veylan, Iron Warden, Vigil Arbalest — no lettered circles)
+- [x] Create `src/render/isoProjection.ts` (2:1 iso world↔screen transforms accounting for camera pan, zoom `0.75×–2.0×`, and `devicePixelRatio`, plus exact diamond tile hit-testing) and `src/render/sprites.ts` (layered procedural medieval CRPG figures + portrait thumbnails for Artificer, Hound of Clay, Lantern Wisp, Ironback Boar, Magister Veylan, Iron Warden, Vigil Arbalest — no lettered circles)
   - Validation: `npx tsc --noEmit`
-- [ ] Replace `src/render/canvasRenderer.ts` with full-viewport 2:1 isometric depth-sorted renderer (strict painter's order: floors/water → tile highlights → extruded 3D stone walls/props/units sorted by `x + y` so figures in front of walls never clip behind them; animated braziers, glowing/drained Forbidden Vial pedestal, exit archway, tri-state Fog of War shading, smooth interpolated walking positions, reachable/attack/hover highlights, floating damage/status pops) and add `src/render/minimapRenderer.ts` (live FoW mini-map with white camera viewport box)
+- [x] Replace `src/render/canvasRenderer.ts` with full-viewport 2:1 isometric depth-sorted renderer (strict painter's order: floors/water → tile highlights → extruded 3D stone walls/props/units sorted by `x + y` so figures in front of walls never clip behind them; animated braziers, glowing/drained Forbidden Vial pedestal, exit archway, tri-state Fog of War shading, smooth interpolated walking positions, reachable/attack/hover highlights, floating damage/status pops) and add `src/render/minimapRenderer.ts` (live FoW mini-map with white camera viewport box)
   - Validation: `npx tsc --noEmit`
 
 ## Phase 3: Floating Wrought-Iron & Parchment HUD + Main Loop

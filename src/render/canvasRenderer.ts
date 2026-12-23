@@ -1,315 +1,723 @@
-import type { GameSessionState, ReachableTile, ZoneTheme } from "../core/session";
 import type { Position } from "../core/grid";
+import type {
+  GameSessionState,
+  ReachableTile,
+  SurfaceType,
+  ZoneProp,
+} from "../core/session";
+import {
+  HALF_TILE_H,
+  HALF_TILE_W,
+  gridToScreen,
+  type CameraState,
+} from "./isoProjection";
+import { drawIsometricFigure, inferFigureKind } from "./sprites";
 
-export interface RenderOptions {
+export interface FloatingText {
+  readonly id: number;
+  readonly text: string;
+  readonly gx: number;
+  readonly gy: number;
+  readonly color: string;
+  readonly startedAt: number;
+  readonly durationMs: number;
+}
+
+export interface IsoRenderOptions {
+  readonly camera: CameraState;
   readonly reachableTiles: readonly ReachableTile[];
   readonly attackableIds: readonly string[];
   readonly hoveredTile: Position | null;
+  readonly walkPath: readonly Position[];
+  readonly unitRenderPos: ReadonlyMap<string, Position>;
+  readonly floatingTexts: readonly FloatingText[];
+  readonly timeSeconds: number;
+  readonly nowMs: number;
 }
 
-interface ThemePalette {
-  readonly bg: string;
-  readonly floorA: string;
-  readonly floorB: string;
-  readonly wallTop: string;
-  readonly wallFace: string;
-  readonly gridLine: string;
-  readonly exitGlow: string;
-  readonly exitGlyph: string;
-  readonly torchGlow: string | null;
+const WALL_HEIGHT = 44;
+
+function traceDiamond(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  hw: number,
+  hh: number
+): void {
+  ctx.beginPath();
+  ctx.moveTo(cx, cy - hh);
+  ctx.lineTo(cx + hw, cy);
+  ctx.lineTo(cx, cy + hh);
+  ctx.lineTo(cx - hw, cy);
+  ctx.closePath();
 }
 
-const PALETTES: Readonly<Record<ZoneTheme, ThemePalette>> = {
-  foundry_interior: {
-    bg: "#0e1015",
-    floorA: "#242832",
-    floorB: "#1f232c",
-    wallTop: "#414857",
-    wallFace: "#2d323e",
-    gridLine: "rgba(255, 240, 210, 0.06)",
-    exitGlow: "rgba(93, 166, 107, 0.28)",
-    exitGlyph: "#89d697",
-    torchGlow: "rgba(217, 130, 54, 0.16)",
-  },
-  historic_daylight: {
-    bg: "#d9d0be",
-    floorA: "#e6dece",
-    floorB: "#ddd3c0",
-    wallTop: "#8a8172",
-    wallFace: "#696155",
-    gridLine: "rgba(50, 42, 30, 0.12)",
-    exitGlow: "rgba(62, 138, 76, 0.25)",
-    exitGlyph: "#2d7a3c",
-    torchGlow: null,
-  },
-};
+function drawFloorTile(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  hw: number,
+  hh: number,
+  gx: number,
+  gy: number,
+  surface: SurfaceType,
+  time: number,
+  isExit: boolean,
+  isDoorway: boolean
+): void {
+  const hash = (gx * 37 + gy * 17) & 7;
 
-function getTokenInitials(name: string): string {
-  const parts = name.trim().split(/\s+/);
-  if (parts.length === 1) {
-    return parts[0].slice(0, 2).toUpperCase();
+  if (surface === "water") {
+    const wave = Math.sin(time * 2.4 + gx * 0.9 + gy * 0.6) * 0.08;
+    ctx.fillStyle = `rgb(${26 + Math.round(wave * 40)}, ${52 + Math.round(wave * 55)}, ${66 + Math.round(wave * 60)})`;
+  } else if (surface === "ash") {
+    ctx.fillStyle = hash % 2 === 0 ? "#2c2927" : "#252220";
+  } else if (surface === "flagstone") {
+    ctx.fillStyle = (gx + gy) % 2 === 0 ? "#3c3b3a" : "#363533";
+  } else {
+    ctx.fillStyle = (gx + gy) % 2 === 0 ? "#302e2d" : "#2b2928";
   }
-  return (parts[0][0] + parts[1][0]).toUpperCase();
+
+  traceDiamond(ctx, cx, cy, hw, hh);
+  ctx.fill();
+
+  ctx.strokeStyle =
+    surface === "water"
+      ? "rgba(110, 185, 200, 0.22)"
+      : "rgba(14, 12, 10, 0.38)";
+  ctx.lineWidth = 1;
+  ctx.stroke();
+
+  if (surface === "water") {
+    ctx.strokeStyle = "rgba(155, 225, 240, 0.24)";
+    ctx.beginPath();
+    const ox = Math.sin(time * 1.8 + gy) * hw * 0.2;
+    ctx.moveTo(cx - hw * 0.28 + ox, cy);
+    ctx.lineTo(cx + hw * 0.22 + ox, cy);
+    ctx.stroke();
+  } else if (surface === "cobblestone" && hash < 4) {
+    ctx.strokeStyle = "rgba(255, 242, 220, 0.05)";
+    ctx.beginPath();
+    ctx.moveTo(cx - hw * 0.35, cy);
+    ctx.lineTo(cx, cy - hh * 0.35);
+    ctx.lineTo(cx + hw * 0.35, cy);
+    ctx.stroke();
+  } else if (surface === "ash" && hash === 2) {
+    ctx.fillStyle = "rgba(220, 118, 45, 0.35)";
+    ctx.beginPath();
+    ctx.arc(cx + 3, cy + 1, 1.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  if (isDoorway) {
+    ctx.fillStyle = "rgba(125, 92, 54, 0.42)";
+    traceDiamond(ctx, cx, cy, hw * 0.85, hh * 0.85);
+    ctx.fill();
+  }
+
+  if (isExit) {
+    const pulse = 0.28 + Math.sin(time * 3.5) * 0.1;
+    ctx.fillStyle = `rgba(88, 196, 122, ${pulse})`;
+    traceDiamond(ctx, cx, cy, hw * 0.92, hh * 0.92);
+    ctx.fill();
+    ctx.strokeStyle = "#8ce8a5";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  }
 }
 
-export function getTileFromPointer(
-  canvas: HTMLCanvasElement,
-  clientX: number,
-  clientY: number,
-  gridWidth: number,
-  gridHeight: number
-): Position | null {
-  const rect = canvas.getBoundingClientRect();
-  if (rect.width <= 0 || rect.height <= 0) {
-    return null;
+function drawWallBlock(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  hw: number,
+  hh: number,
+  zoom: number,
+  isPillar: boolean,
+  dimmed: boolean
+): void {
+  const h = (isPillar ? WALL_HEIGHT * 1.12 : WALL_HEIGHT) * zoom;
+  const s = isPillar ? 0.66 : 1.0;
+  const w = hw * s;
+  const d = hh * s;
+
+  // Left shaded masonry face
+  ctx.fillStyle = isPillar ? "#3c3b3d" : "#2f323b";
+  ctx.beginPath();
+  ctx.moveTo(cx - w, cy);
+  ctx.lineTo(cx, cy + d);
+  ctx.lineTo(cx, cy + d - h);
+  ctx.lineTo(cx - w, cy - h);
+  ctx.closePath();
+  ctx.fill();
+
+  // Right deeper shadow face
+  ctx.fillStyle = isPillar ? "#2e2e30" : "#23262e";
+  ctx.beginPath();
+  ctx.moveTo(cx, cy + d);
+  ctx.lineTo(cx + w, cy);
+  ctx.lineTo(cx + w, cy - h);
+  ctx.lineTo(cx, cy + d - h);
+  ctx.closePath();
+  ctx.fill();
+
+  // Mortar courses
+  ctx.strokeStyle = "rgba(0, 0, 0, 0.3)";
+  ctx.lineWidth = 1;
+  for (let i = 1; i <= 2; i++) {
+    const off = (h * i) / 3;
+    ctx.beginPath();
+    ctx.moveTo(cx - w, cy - off);
+    ctx.lineTo(cx, cy + d - off);
+    ctx.lineTo(cx + w, cy - off);
+    ctx.stroke();
   }
-  const relX = (clientX - rect.left) / rect.width;
-  const relY = (clientY - rect.top) / rect.height;
-  const x = Math.floor(relX * gridWidth);
-  const y = Math.floor(relY * gridHeight);
-  if (x < 0 || y < 0 || x >= gridWidth || y >= gridHeight) {
-    return null;
+
+  // Lit top cap
+  ctx.fillStyle = isPillar ? "#5c5955" : "#4b505d";
+  traceDiamond(ctx, cx, cy - h, w, d);
+  ctx.fill();
+  ctx.strokeStyle = "rgba(255, 240, 210, 0.08)";
+  ctx.lineWidth = 1;
+  ctx.stroke();
+
+  if (isPillar) {
+    ctx.strokeStyle = "#8a7554";
+    ctx.lineWidth = Math.max(1.5, 2 * zoom);
+    ctx.beginPath();
+    ctx.moveTo(cx - w, cy - h * 0.55);
+    ctx.lineTo(cx, cy + d - h * 0.55);
+    ctx.lineTo(cx + w, cy - h * 0.55);
+    ctx.stroke();
   }
-  return { x, y };
+
+  if (dimmed) {
+    ctx.fillStyle = "rgba(6, 7, 10, 0.58)";
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - d - h);
+    ctx.lineTo(cx + w, cy - h);
+    ctx.lineTo(cx + w, cy);
+    ctx.lineTo(cx, cy + d);
+    ctx.lineTo(cx - w, cy);
+    ctx.lineTo(cx - w, cy - h);
+    ctx.closePath();
+    ctx.fill();
+  }
 }
 
-export function renderGameCanvas(
+function drawBrazier(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  zoom: number,
+  time: number,
+  visible: boolean,
+  phase: number
+): void {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.scale(zoom, zoom);
+
+  ctx.fillStyle = "rgba(0,0,0,0.4)";
+  ctx.beginPath();
+  ctx.ellipse(0, 1, 10, 4.5, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.strokeStyle = "#353942";
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.moveTo(-7, 1);
+  ctx.lineTo(-3, -12);
+  ctx.moveTo(7, 1);
+  ctx.lineTo(3, -12);
+  ctx.moveTo(0, 3);
+  ctx.lineTo(0, -12);
+  ctx.stroke();
+
+  ctx.fillStyle = "#2b2f38";
+  ctx.beginPath();
+  ctx.ellipse(0, -12, 9, 4.5, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  if (visible) {
+    const flick = Math.sin(time * 8 + phase) * 1.6;
+    const glow = ctx.createRadialGradient(0, -16, 2, 0, -16, 54);
+    glow.addColorStop(0, "rgba(255, 168, 68, 0.34)");
+    glow.addColorStop(0.5, "rgba(220, 112, 34, 0.12)");
+    glow.addColorStop(1, "rgba(220, 112, 34, 0)");
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(0, -16, 54, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#ff8c2b";
+    ctx.beginPath();
+    ctx.moveTo(-6, -13);
+    ctx.quadraticCurveTo(-2, -26 + flick, 0, -28 + flick);
+    ctx.quadraticCurveTo(3, -24 - flick, 6, -13);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = "#ffe58f";
+    ctx.beginPath();
+    ctx.moveTo(-3, -13);
+    ctx.quadraticCurveTo(0, -21 + flick * 0.6, 3, -13);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  ctx.restore();
+}
+
+function drawVialPedestal(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  zoom: number,
+  time: number,
+  drained: boolean,
+  visible: boolean
+): void {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.scale(zoom, zoom);
+
+  ctx.fillStyle = "rgba(0,0,0,0.45)";
+  ctx.beginPath();
+  ctx.ellipse(0, 2, 14, 6.5, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = "#4d4c52";
+  ctx.fillRect(-10, -18, 20, 19);
+  ctx.fillStyle = "#696770";
+  ctx.beginPath();
+  ctx.ellipse(0, -18, 12, 5.5, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = "#2b2a30";
+  ctx.lineWidth = 1.2;
+  ctx.strokeRect(-10, -18, 20, 19);
+
+  if (!drained && visible) {
+    const pulse = 0.68 + Math.sin(time * 4.2) * 0.25;
+    const aura = ctx.createRadialGradient(0, -29, 2, 0, -29, 44);
+    aura.addColorStop(0, `rgba(182, 118, 255, ${pulse * 0.65})`);
+    aura.addColorStop(0.45, `rgba(74, 212, 205, ${pulse * 0.35})`);
+    aura.addColorStop(1, "rgba(74, 212, 205, 0)");
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.arc(0, -29, 44, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  ctx.fillStyle = drained ? "#2e2e36" : "#8b46d9";
+  ctx.beginPath();
+  ctx.roundRect(-5, -36, 10, 16, 4);
+  ctx.fill();
+  ctx.strokeStyle = drained ? "#5d5c66" : "#a8fff8";
+  ctx.lineWidth = 1.6;
+  ctx.stroke();
+
+  if (!drained) {
+    ctx.fillStyle = "#cffffb";
+    ctx.fillRect(-2, -33, 2, 10);
+  }
+
+  ctx.fillStyle = drained ? "#5a5347" : "#d8b058";
+  ctx.fillRect(-6, -38, 12, 3);
+
+  ctx.restore();
+}
+
+function drawExitArch(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  zoom: number,
+  time: number
+): void {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.scale(zoom, zoom);
+
+  const pulse = 0.35 + Math.sin(time * 3.0) * 0.14;
+  const glow = ctx.createRadialGradient(0, -22, 4, 0, -22, 46);
+  glow.addColorStop(0, `rgba(116, 232, 148, ${pulse})`);
+  glow.addColorStop(1, "rgba(116, 232, 148, 0)");
+  ctx.fillStyle = glow;
+  ctx.beginPath();
+  ctx.arc(0, -22, 46, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.strokeStyle = "#8ce8a5";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.arc(0, -20, 16, Math.PI, Math.PI * 2);
+  ctx.lineTo(16, 2);
+  ctx.moveTo(-16, -20);
+  ctx.lineTo(-16, 2);
+  ctx.stroke();
+
+  ctx.fillStyle = "#d9ffe3";
+  ctx.font = "bold 9px Georgia, serif";
+  ctx.textAlign = "center";
+  ctx.fillText("GATE", 0, -42);
+  ctx.restore();
+}
+
+interface DepthDrawable {
+  readonly sortKey: number;
+  readonly draw: () => void;
+}
+
+export function renderIsometricCanvas(
   canvas: HTMLCanvasElement,
   session: GameSessionState,
-  options: RenderOptions
+  options: IsoRenderOptions
 ): void {
   const ctx = canvas.getContext("2d");
-  if (!ctx) {
-    return;
-  }
+  if (!ctx) return;
 
-  const { grid } = session.combat;
   const rect = canvas.getBoundingClientRect();
+  const vw = Math.max(320, Math.round(rect.width || window.innerWidth));
+  const vh = Math.max(240, Math.round(rect.height || window.innerHeight));
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  const size = Math.max(240, Math.round(rect.width || 600));
 
-  if (canvas.width !== size * dpr || canvas.height !== size * dpr) {
-    canvas.width = size * dpr;
-    canvas.height = size * dpr;
+  if (canvas.width !== Math.round(vw * dpr) || canvas.height !== Math.round(vh * dpr)) {
+    canvas.width = Math.round(vw * dpr);
+    canvas.height = Math.round(vh * dpr);
   }
 
   ctx.save();
   ctx.scale(dpr, dpr);
 
-  const palette = PALETTES[session.zoneTheme];
-  const tileW = size / grid.width;
-  const tileH = size / grid.height;
+  const bg = ctx.createRadialGradient(
+    vw / 2,
+    vh / 2,
+    vw * 0.1,
+    vw / 2,
+    vh / 2,
+    Math.max(vw, vh) * 0.72
+  );
+  bg.addColorStop(0, "#12141a");
+  bg.addColorStop(1, "#050608");
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, vw, vh);
 
-  ctx.fillStyle = palette.bg;
-  ctx.fillRect(0, 0, size, size);
+  const { grid } = session.combat;
+  const { camera, timeSeconds } = options;
+  const hw = HALF_TILE_W * camera.zoom;
+  const hh = HALF_TILE_H * camera.zoom;
 
-  // 1. Tiles
+  const propsByKey = new Map<string, ZoneProp[]>();
+  const doorwaySet = new Set<string>();
+  for (const prop of session.props) {
+    const k = `${prop.position.x},${prop.position.y}`;
+    if (prop.type === "doorway") {
+      doorwaySet.add(k);
+    } else {
+      const list = propsByKey.get(k) ?? [];
+      list.push(prop);
+      propsByKey.set(k, list);
+    }
+  }
+
+  // Layer 1: Ground floor diamonds
   for (let y = 0; y < grid.height; y++) {
     for (let x = 0; x < grid.width; x++) {
-      const px = x * tileW;
-      const py = y * tileH;
-      const tile = grid.tiles[y][x];
+      const vis = session.fog[y]?.[x] ?? 0;
+      if (vis === 0) continue;
 
-      if (tile === "wall") {
-        ctx.fillStyle = palette.wallFace;
-        ctx.fillRect(px, py, tileW, tileH);
-        ctx.fillStyle = palette.wallTop;
-        ctx.fillRect(px + 2, py + 2, tileW - 4, tileH * 0.72);
-        ctx.strokeStyle = "rgba(0,0,0,0.35)";
-        ctx.lineWidth = 1;
-        ctx.strokeRect(px + 0.5, py + 0.5, tileW - 1, tileH - 1);
-      } else {
-        ctx.fillStyle = (x + y) % 2 === 0 ? palette.floorA : palette.floorB;
-        ctx.fillRect(px, py, tileW, tileH);
-        ctx.strokeStyle = palette.gridLine;
-        ctx.lineWidth = 1;
-        ctx.strokeRect(px + 0.5, py + 0.5, tileW - 1, tileH - 1);
+      if (grid.tiles[y][x] === "wall") continue;
+
+      const { sx, sy } = gridToScreen(x, y, camera, vw, vh);
+      if (sx < -hw * 2 || sx > vw + hw * 2 || sy < -hh * 4 || sy > vh + hh * 4) {
+        continue;
       }
-    }
-  }
 
-  // Subtle warm foundry brazier glow around doorway & starting room
-  if (palette.torchGlow) {
-    const glowSpots: readonly Position[] = [
-      { x: 2.5, y: 4.5 },
-      { x: 6.5, y: 5.5 },
-      { x: 9.5, y: 5.5 },
-    ];
-    for (const spot of glowSpots) {
-      const gx = spot.x * tileW;
-      const gy = spot.y * tileH;
-      const radius = tileW * 3.1;
-      const grad = ctx.createRadialGradient(gx, gy, 2, gx, gy, radius);
-      grad.addColorStop(0, palette.torchGlow);
-      grad.addColorStop(1, "rgba(0,0,0,0)");
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, size, size);
-    }
-  }
+      const key = `${x},${y}`;
+      const isExit = x === session.exitTile.x && y === session.exitTile.y;
+      drawFloorTile(
+        ctx,
+        sx,
+        sy,
+        hw,
+        hh,
+        x,
+        y,
+        session.surfaces[y]?.[x] ?? "cobblestone",
+        timeSeconds,
+        isExit,
+        doorwaySet.has(key)
+      );
 
-  // 2. Exit Gate tile
-  const ex = session.exitTile.x * tileW;
-  const ey = session.exitTile.y * tileH;
-  ctx.fillStyle = palette.exitGlow;
-  ctx.fillRect(ex + 2, ey + 2, tileW - 4, tileH - 4);
-  ctx.strokeStyle = palette.exitGlyph;
-  ctx.lineWidth = 2;
-  ctx.strokeRect(ex + 4, ey + 4, tileW - 8, tileH - 8);
-  ctx.fillStyle = palette.exitGlyph;
-  ctx.font = `bold ${Math.max(9, Math.floor(tileW * 0.21))}px sans-serif`;
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillText("EXIT", ex + tileW / 2, ey + tileH / 2);
-
-  // 3. Reachable move tiles
-  for (const tile of options.reachableTiles) {
-    const px = tile.x * tileW;
-    const py = tile.y * tileH;
-    ctx.fillStyle = "rgba(59, 166, 160, 0.24)";
-    ctx.fillRect(px + 2, py + 2, tileW - 4, tileH - 4);
-    ctx.strokeStyle = "rgba(78, 194, 188, 0.65)";
-    ctx.lineWidth = 1.25;
-    ctx.strokeRect(px + 2.5, py + 2.5, tileW - 5, tileH - 5);
-  }
-
-  // 4. Hover reticle
-  if (options.hoveredTile) {
-    const hx = options.hoveredTile.x * tileW;
-    const hy = options.hoveredTile.y * tileH;
-    ctx.strokeStyle = "rgba(245, 223, 176, 0.75)";
-    ctx.lineWidth = 2;
-    ctx.strokeRect(hx + 2, hy + 2, tileW - 4, tileH - 4);
-  }
-
-  // 5. Dead unit ash markers
-  for (const unit of session.combat.units) {
-    if (unit.hp > 0) continue;
-    const cx = (unit.position.x + 0.5) * tileW;
-    const cy = (unit.position.y + 0.5) * tileH;
-    ctx.fillStyle = "rgba(120, 114, 106, 0.35)";
-    ctx.beginPath();
-    ctx.arc(cx, cy, tileW * 0.2, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = "rgba(180, 170, 155, 0.4)";
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.moveTo(cx - 5, cy - 5);
-    ctx.lineTo(cx + 5, cy + 5);
-    ctx.moveTo(cx + 5, cy - 5);
-    ctx.lineTo(cx - 5, cy + 5);
-    ctx.stroke();
-  }
-
-  // 6. NPCs
-  for (const npc of session.npcs) {
-    const cx = (npc.position.x + 0.5) * tileW;
-    const cy = (npc.position.y + 0.5) * tileH;
-    const r = tileW * 0.34;
-
-    ctx.fillStyle = "#5c4a26";
-    ctx.beginPath();
-    ctx.arc(cx, cy, r, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = "#e3c067";
-    ctx.lineWidth = 2.2;
-    ctx.stroke();
-
-    ctx.fillStyle = "#fff1cf";
-    ctx.font = `bold ${Math.max(10, Math.floor(tileW * 0.24))}px Georgia, serif`;
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText(getTokenInitials(npc.name), cx, cy + 1);
-
-    // Subtle talk bubble pip
-    ctx.fillStyle = "#e3c067";
-    ctx.beginPath();
-    ctx.arc(cx + r * 0.78, cy - r * 0.78, Math.max(5, tileW * 0.12), 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = "#181512";
-    ctx.font = `bold ${Math.max(8, Math.floor(tileW * 0.16))}px sans-serif`;
-    ctx.fillText("?", cx + r * 0.78, cy - r * 0.76);
-  }
-
-  // 7. Living combat units
-  const attackableSet = new Set(options.attackableIds);
-  for (const unit of session.combat.units) {
-    if (unit.hp <= 0) continue;
-
-    const cx = (unit.position.x + 0.5) * tileW;
-    const cy = (unit.position.y + 0.5) * tileH;
-    const r = tileW * 0.35;
-    const isSelected = unit.id === session.selectedUnitId;
-    const isAttackable = attackableSet.has(unit.id);
-
-    if (isSelected) {
-      ctx.strokeStyle = "#62ded7";
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.arc(cx, cy, r + 4, 0, Math.PI * 2);
-      ctx.stroke();
-    } else if (isAttackable) {
-      ctx.strokeStyle = "#f26464";
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.arc(cx, cy, r + 4, 0, Math.PI * 2);
-      ctx.stroke();
-    }
-
-    let fill = "#284c59";
-    let stroke = "#6ec7c2";
-    if (unit.isPlayer) {
-      fill = "#2d526e";
-      stroke = "#9ad3ff";
-    } else if (unit.faction === "enemy") {
-      fill = "#632828";
-      stroke = "#eb7878";
-    } else if (unit.name.includes("Boar")) {
-      fill = "#4c493e";
-      stroke = "#d1be92";
-    } else if (unit.name.includes("Wisp")) {
-      fill = "#6a4722";
-      stroke = "#ffbe63";
-    }
-
-    ctx.fillStyle = fill;
-    ctx.beginPath();
-    ctx.arc(cx, cy, r, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = stroke;
-    ctx.lineWidth = 2;
-    ctx.stroke();
-
-    ctx.fillStyle = "#f6f0e6";
-    ctx.font = `bold ${Math.max(10, Math.floor(tileW * 0.24))}px sans-serif`;
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText(getTokenInitials(unit.name), cx, cy - 1);
-
-    // HP micro-bar above token
-    const barW = tileW * 0.72;
-    const barH = 4;
-    const bx = cx - barW / 2;
-    const by = unit.position.y * tileH + 3;
-    const hpRatio = Math.max(0, Math.min(1, unit.hp / unit.maxHp));
-    ctx.fillStyle = "rgba(0,0,0,0.7)";
-    ctx.fillRect(bx, by, barW, barH);
-    ctx.fillStyle = unit.faction === "enemy" ? "#e05858" : "#61c479";
-    ctx.fillRect(bx, by, barW * hpRatio, barH);
-
-    // AP pips underneath player units
-    if (unit.faction === "player" && unit.maxAp > 0) {
-      const pipR = 2;
-      const spacing = 5.5;
-      const totalW = (unit.maxAp - 1) * spacing;
-      const startX = cx - totalW / 2;
-      const py = (unit.position.y + 1) * tileH - 5;
-      for (let i = 0; i < unit.maxAp; i++) {
-        ctx.fillStyle = i < unit.currentAp ? "#f0ca7d" : "rgba(255,255,255,0.18)";
-        ctx.beginPath();
-        ctx.arc(startX + i * spacing, py, pipR, 0, Math.PI * 2);
+      if (vis === 1) {
+        ctx.fillStyle = "rgba(6, 7, 10, 0.56)";
+        traceDiamond(ctx, sx, sy, hw, hh);
         ctx.fill();
       }
     }
+  }
+
+  // Layer 2: Tile highlights
+  for (const tile of options.reachableTiles) {
+    if ((session.fog[tile.y]?.[tile.x] ?? 0) === 0) continue;
+    const { sx, sy } = gridToScreen(tile.x, tile.y, camera, vw, vh);
+    traceDiamond(ctx, sx, sy, hw * 0.9, hh * 0.9);
+    ctx.fillStyle = "rgba(59, 186, 178, 0.22)";
+    ctx.fill();
+    ctx.strokeStyle = "rgba(96, 224, 215, 0.7)";
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+  }
+
+  for (const step of options.walkPath) {
+    const { sx, sy } = gridToScreen(step.x, step.y, camera, vw, vh);
+    ctx.fillStyle = "rgba(235, 200, 118, 0.55)";
+    ctx.beginPath();
+    ctx.arc(sx, sy, Math.max(2, 3 * camera.zoom), 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  if (
+    options.hoveredTile &&
+    (session.fog[options.hoveredTile.y]?.[options.hoveredTile.x] ?? 0) > 0
+  ) {
+    const { sx, sy } = gridToScreen(
+      options.hoveredTile.x,
+      options.hoveredTile.y,
+      camera,
+      vw,
+      vh
+    );
+    traceDiamond(ctx, sx, sy, hw * 0.94, hh * 0.94);
+    ctx.strokeStyle = "rgba(245, 222, 166, 0.85)";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  }
+
+  // Layer 3: Strict painter's order (x + y ascending)
+  const drawables: DepthDrawable[] = [];
+  const attackableSet = new Set(options.attackableIds);
+
+  for (let y = 0; y < grid.height; y++) {
+    for (let x = 0; x < grid.width; x++) {
+      if (grid.tiles[y][x] !== "wall") continue;
+      const vis = session.fog[y]?.[x] ?? 0;
+      if (vis === 0) continue;
+
+      const { sx, sy } = gridToScreen(x, y, camera, vw, vh);
+      if (sx < -hw * 2 || sx > vw + hw * 2 || sy < -hh * 6 || sy > vh + hh * 6) {
+        continue;
+      }
+
+      const key = `${x},${y}`;
+      const isPillar =
+        propsByKey.get(key)?.some((p) => p.type === "pillar") ?? false;
+      drawables.push({
+        sortKey: x + y + 0.01,
+        draw: () =>
+          drawWallBlock(ctx, sx, sy, hw, hh, camera.zoom, isPillar, vis === 1),
+      });
+    }
+  }
+
+  for (const prop of session.props) {
+    if (prop.type === "pillar" || prop.type === "doorway") continue;
+    const vis = session.fog[prop.position.y]?.[prop.position.x] ?? 0;
+    if (vis === 0) continue;
+
+    const { sx, sy } = gridToScreen(
+      prop.position.x,
+      prop.position.y,
+      camera,
+      vw,
+      vh
+    );
+    if (prop.type === "brazier") {
+      drawables.push({
+        sortKey: prop.position.x + prop.position.y + 0.25,
+        draw: () =>
+          drawBrazier(
+            ctx,
+            sx,
+            sy,
+            camera.zoom,
+            timeSeconds,
+            vis === 2,
+            prop.position.x * 1.7 + prop.position.y
+          ),
+      });
+    } else if (prop.type === "vial_pedestal") {
+      const drained =
+        prop.flagId !== undefined && session.factions.flags[prop.flagId] === true;
+      drawables.push({
+        sortKey: prop.position.x + prop.position.y + 0.3,
+        draw: () =>
+          drawVialPedestal(
+            ctx,
+            sx,
+            sy,
+            camera.zoom,
+            timeSeconds,
+            drained,
+            vis === 2
+          ),
+      });
+    }
+  }
+
+  const exitVis = session.fog[session.exitTile.y]?.[session.exitTile.x] ?? 0;
+  if (exitVis > 0) {
+    const { sx, sy } = gridToScreen(
+      session.exitTile.x,
+      session.exitTile.y,
+      camera,
+      vw,
+      vh
+    );
+    drawables.push({
+      sortKey: session.exitTile.x + session.exitTile.y + 0.2,
+      draw: () => drawExitArch(ctx, sx, sy, camera.zoom, timeSeconds),
+    });
+  }
+
+  for (const npc of session.npcs) {
+    const vis = session.fog[npc.position.y]?.[npc.position.x] ?? 0;
+    if (vis === 0) continue;
+    const { sx, sy } = gridToScreen(
+      npc.position.x,
+      npc.position.y,
+      camera,
+      vw,
+      vh
+    );
+    drawables.push({
+      sortKey: npc.position.x + npc.position.y + 0.4,
+      draw: () => {
+        ctx.save();
+        if (vis === 1) ctx.globalAlpha = 0.55;
+        drawIsometricFigure(
+          ctx,
+          inferFigureKind(npc.name, { isNpc: true }),
+          sx,
+          sy,
+          camera.zoom,
+          "se",
+          timeSeconds
+        );
+        ctx.restore();
+      },
+    });
+  }
+
+  for (const unit of session.combat.units) {
+    const renderPos = options.unitRenderPos.get(unit.id) ?? unit.position;
+    const tileVis = session.fog[unit.position.y]?.[unit.position.x] ?? 0;
+    if (unit.faction === "enemy" && unit.hp > 0 && tileVis !== 2) {
+      continue;
+    }
+    if (tileVis === 0) continue;
+
+    const { sx, sy } = gridToScreen(renderPos.x, renderPos.y, camera, vw, vh);
+    if (unit.hp <= 0) {
+      drawables.push({
+        sortKey: renderPos.x + renderPos.y + 0.05,
+        draw: () => {
+          ctx.save();
+          ctx.fillStyle = "rgba(84, 76, 68, 0.58)";
+          ctx.beginPath();
+          ctx.ellipse(
+            sx,
+            sy,
+            12 * camera.zoom,
+            6 * camera.zoom,
+            0,
+            0,
+            Math.PI * 2
+          );
+          ctx.fill();
+          ctx.restore();
+        },
+      });
+      continue;
+    }
+
+    const isSelected = unit.id === session.selectedUnitId;
+    const isAttackable = attackableSet.has(unit.id);
+    const facing = session.facingByUnitId[unit.id] ?? "se";
+    const kind = inferFigureKind(unit.name, { isPlayer: unit.isPlayer });
+
+    drawables.push({
+      sortKey: renderPos.x + renderPos.y + 0.45,
+      draw: () => {
+        if (isSelected) {
+          ctx.save();
+          ctx.strokeStyle = "#62e6de";
+          ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          ctx.ellipse(
+            sx,
+            sy,
+            18 * camera.zoom,
+            9 * camera.zoom,
+            0,
+            0,
+            Math.PI * 2
+          );
+          ctx.stroke();
+          ctx.restore();
+        } else if (isAttackable) {
+          const pulse = 0.65 + Math.sin(timeSeconds * 6) * 0.3;
+          ctx.save();
+          ctx.strokeStyle = `rgba(245, 92, 92, ${pulse})`;
+          ctx.lineWidth = 2.6;
+          ctx.beginPath();
+          ctx.ellipse(
+            sx,
+            sy,
+            19 * camera.zoom,
+            9.5 * camera.zoom,
+            0,
+            0,
+            Math.PI * 2
+          );
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        drawIsometricFigure(ctx, kind, sx, sy, camera.zoom, facing, timeSeconds);
+
+        const barW = 28 * camera.zoom;
+        const barH = Math.max(3, 4 * camera.zoom);
+        const barY = sy - 46 * camera.zoom;
+        const hpRatio = Math.max(0, Math.min(1, unit.hp / unit.maxHp));
+        ctx.fillStyle = "rgba(0,0,0,0.75)";
+        ctx.fillRect(sx - barW / 2 - 1, barY - 1, barW + 2, barH + 2);
+        ctx.fillStyle = unit.faction === "enemy" ? "#df5b5b" : "#62c97a";
+        ctx.fillRect(sx - barW / 2, barY, barW * hpRatio, barH);
+      },
+    });
+  }
+
+  drawables.sort((a, b) => a.sortKey - b.sortKey);
+  for (const item of drawables) {
+    item.draw();
+  }
+
+  // Layer 4: Floating texts
+  for (const ft of options.floatingTexts) {
+    const age = options.nowMs - ft.startedAt;
+    if (age < 0 || age > ft.durationMs) continue;
+    const t = age / ft.durationMs;
+    const { sx, sy } = gridToScreen(ft.gx, ft.gy, camera, vw, vh);
+    ctx.save();
+    ctx.globalAlpha = 1 - t * t;
+    ctx.font = `bold ${Math.round(13 * Math.max(0.9, camera.zoom))}px Georgia, serif`;
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#0a0a0c";
+    ctx.fillText(ft.text, sx + 1, sy - 54 * camera.zoom - t * 28 + 1);
+    ctx.fillStyle = ft.color;
+    ctx.fillText(ft.text, sx, sy - 54 * camera.zoom - t * 28);
+    ctx.restore();
   }
 
   ctx.restore();
