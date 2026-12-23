@@ -18,7 +18,10 @@ const checkpoint = dialogueCatalog.vigil_checkpoint;
 
 describe("createDialogueCatalog", () => {
   it("loads and validates data/dialogue.json against data/factions.json", () => {
-    expect(Object.keys(dialogueCatalog)).toEqual(["vigil_checkpoint"]);
+    expect(Object.keys(dialogueCatalog)).toEqual([
+      "vigil_checkpoint",
+      "foundry_veylan",
+    ]);
     expect(checkpoint.startNodeId).toBe("gate_arrival");
     expect(Object.isFrozen(dialogueCatalog)).toBe(true);
     expect(Object.isFrozen(checkpoint.nodes)).toBe(true);

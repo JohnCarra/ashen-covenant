@@ -1,0 +1,82 @@
+[
+  {
+    "id": "foundry_cellar",
+    "name": "The Ash-Foundry Cellar",
+    "description": "A soot-stained subterranean workshop guarded by Crown's Vigil wardens. Seal the doorway, bargain with Magister Veylan, or fight your way to the eastern gate.",
+    "theme": "foundry_interior",
+    "width": 12,
+    "height": 12,
+    "walls": [
+      { "x": 0, "y": 0 }, { "x": 1, "y": 0 }, { "x": 2, "y": 0 }, { "x": 3, "y": 0 },
+      { "x": 4, "y": 0 }, { "x": 5, "y": 0 }, { "x": 6, "y": 0 }, { "x": 7, "y": 0 },
+      { "x": 8, "y": 0 }, { "x": 9, "y": 0 }, { "x": 10, "y": 0 }, { "x": 11, "y": 0 },
+      { "x": 0, "y": 11 }, { "x": 1, "y": 11 }, { "x": 2, "y": 11 }, { "x": 3, "y": 11 },
+      { "x": 4, "y": 11 }, { "x": 5, "y": 11 }, { "x": 6, "y": 11 }, { "x": 7, "y": 11 },
+      { "x": 8, "y": 11 }, { "x": 9, "y": 11 }, { "x": 10, "y": 11 }, { "x": 11, "y": 11 },
+      { "x": 0, "y": 1 }, { "x": 0, "y": 2 }, { "x": 0, "y": 3 }, { "x": 0, "y": 4 },
+      { "x": 0, "y": 5 }, { "x": 0, "y": 6 }, { "x": 0, "y": 7 }, { "x": 0, "y": 8 },
+      { "x": 0, "y": 9 }, { "x": 0, "y": 10 },
+      { "x": 11, "y": 1 }, { "x": 11, "y": 2 }, { "x": 11, "y": 3 }, { "x": 11, "y": 4 },
+      { "x": 11, "y": 6 }, { "x": 11, "y": 7 }, { "x": 11, "y": 8 }, { "x": 11, "y": 9 },
+      { "x": 11, "y": 10 },
+      { "x": 6, "y": 1 }, { "x": 6, "y": 2 }, { "x": 6, "y": 3 }, { "x": 6, "y": 4 },
+      { "x": 6, "y": 6 }, { "x": 6, "y": 7 }, { "x": 6, "y": 8 }, { "x": 6, "y": 9 },
+      { "x": 6, "y": 10 },
+      { "x": 3, "y": 2 }, { "x": 3, "y": 8 },
+      { "x": 9, "y": 2 }, { "x": 9, "y": 8 }
+    ],
+    "playerStart": { "x": 2, "y": 5 },
+    "exitTile": { "x": 11, "y": 5 },
+    "npcs": [
+      {
+        "id": "veylan",
+        "name": "Magister Veylan",
+        "title": "Ash-Foundry Mentor",
+        "position": { "x": 2, "y": 3 },
+        "dialogueId": "foundry_veylan"
+      }
+    ],
+    "enemies": [
+      {
+        "id": "guard_1",
+        "name": "Iron Warden",
+        "position": { "x": 8, "y": 4 },
+        "hp": 36,
+        "maxHp": 36,
+        "maxAp": 5,
+        "initiative": 4,
+        "armor": 2,
+        "accuracy": 0,
+        "evasion": 0,
+        "critChance": 10,
+        "critMultiplier": 1.5,
+        "attack": {
+          "type": "melee",
+          "damage": "1d8+2",
+          "range": 1,
+          "apCost": 4
+        }
+      },
+      {
+        "id": "guard_2",
+        "name": "Vigil Arbalest",
+        "position": { "x": 9, "y": 6 },
+        "hp": 26,
+        "maxHp": 26,
+        "maxAp": 6,
+        "initiative": 5,
+        "armor": 0,
+        "accuracy": 5,
+        "evasion": 5,
+        "critChance": 10,
+        "critMultiplier": 1.5,
+        "attack": {
+          "type": "ranged",
+          "damage": "1d6+2",
+          "range": 5,
+          "apCost": 5
+        }
+      }
+    ]
+  }
+]

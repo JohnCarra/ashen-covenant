@@ -150,5 +150,159 @@
         "choices": []
       }
     ]
+  },
+  {
+    "id": "foundry_veylan",
+    "startNodeId": "veylan_intro",
+    "nodes": [
+      {
+        "id": "veylan_intro",
+        "speaker": "Magister Veylan",
+        "text": "Two Vigil wardens seal the eastern corridor. Shape your clay, apprentice — or take something sharper from the lockbox before they notice.",
+        "isTerminal": false,
+        "choices": [
+          {
+            "id": "persuade_veylan",
+            "text": "Press Veylan for the foundry cipher to rattle the guards.",
+            "skillCheck": {
+              "skill": "persuasion",
+              "difficulty": 4,
+              "successNextNodeId": "cipher_given",
+              "failureNextNodeId": "cipher_denied",
+              "successEffects": [
+                {
+                  "type": "setFlag",
+                  "flag": "veylan_key",
+                  "value": true
+                },
+                {
+                  "type": "reputation",
+                  "factionId": "silver_ledger",
+                  "delta": 10,
+                  "applySpillover": false
+                }
+              ],
+              "failureEffects": [
+                {
+                  "type": "reputation",
+                  "factionId": "crowns_vigil",
+                  "delta": -10
+                }
+              ]
+            }
+          },
+          {
+            "id": "drink_vial",
+            "text": "Swallow the Forbidden Vial (gain +40 Max Soul-Breath, +25 Corruption, Crown's Vigil turns hostile).",
+            "nextNodeId": "vial_taken",
+            "conditions": [
+              {
+                "type": "flag",
+                "flag": "vial_accepted",
+                "equals": false
+              }
+            ],
+            "effects": [
+              {
+                "type": "setFlag",
+                "flag": "vial_accepted",
+                "value": true
+              },
+              {
+                "type": "corruption",
+                "delta": 25
+              },
+              {
+                "type": "setHostile",
+                "factionId": "crowns_vigil",
+                "hostile": true,
+                "locked": true
+              }
+            ]
+          },
+          {
+            "id": "pledge_vigil_foundry",
+            "text": "Promise loyalty to the Crown's Vigil (+20 Vigil, angers rivals).",
+            "nextNodeId": "pledge_done",
+            "effects": [
+              {
+                "type": "reputation",
+                "factionId": "crowns_vigil",
+                "delta": 20
+              },
+              {
+                "type": "setFlag",
+                "flag": "pledged_vigil",
+                "value": true
+              }
+            ]
+          },
+          {
+            "id": "pledge_hearth_foundry",
+            "text": "Vow to shelter Free-Hearth villagers (+20 Free-Hearth, angers rivals).",
+            "nextNodeId": "pledge_hearth_done",
+            "effects": [
+              {
+                "type": "reputation",
+                "factionId": "free_hearth",
+                "delta": 20
+              },
+              {
+                "type": "setFlag",
+                "flag": "pledged_hearth",
+                "value": true
+              }
+            ]
+          },
+          {
+            "id": "leave_veylan",
+            "text": "Save your breath. I will handle the doorway myself.",
+            "nextNodeId": "veylan_farewell"
+          }
+        ]
+      },
+      {
+        "id": "cipher_given",
+        "speaker": "Magister Veylan",
+        "text": "Clever tongue. Strike with this shift-word — the wardens will hesitate, losing their armor stance and nerve.",
+        "isTerminal": true,
+        "choices": []
+      },
+      {
+        "id": "cipher_denied",
+        "speaker": "Magister Veylan",
+        "text": "Not tonight, apprentice. You talk too loudly near royal ears.",
+        "isTerminal": true,
+        "choices": []
+      },
+      {
+        "id": "vial_taken",
+        "speaker": "Magister Veylan",
+        "text": "Feel your lungs widen with stolen ash. The Crown will hang you for it — so make sure you survive the gate.",
+        "isTerminal": true,
+        "choices": []
+      },
+      {
+        "id": "pledge_done",
+        "speaker": "Magister Veylan",
+        "text": "Bold oath for a cellar prisoner. The Hearth and the Tithe will hear of it before dawn.",
+        "isTerminal": true,
+        "choices": []
+      },
+      {
+        "id": "pledge_hearth_done",
+        "speaker": "Magister Veylan",
+        "text": "Soft heart, heavy price. Keep your constructs ready when the wardens come knocking.",
+        "isTerminal": true,
+        "choices": []
+      },
+      {
+        "id": "veylan_farewell",
+        "speaker": "Magister Veylan",
+        "text": "Then block the doorway well — stone walls never forgive a bad formation.",
+        "isTerminal": true,
+        "choices": []
+      }
+    ]
   }
 ]
