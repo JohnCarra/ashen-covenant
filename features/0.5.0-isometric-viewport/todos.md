@@ -21,7 +21,7 @@
   - Validation: `npx tsc --noEmit` and `npm run build`
 
 ## Phase 4: Unit Tests & Full Verification
-- [ ] Update any legacy 12×12 assertions in existing tests and add comprehensive tests in `tests/session.test.ts` and `tests/isoProjection.test.ts` covering: 30×30 zone reachability & validation, FoW shared construct vision & wall occlusion, auto-combat on spotting hostile, manual Peace/Combat toggle guard, exploration step + construct follow + doorway pass-through, Forbidden Vial pedestal drink vs leave (`+40` Max SB, `+25` Corruption, `-15` `crowns_vigil`, non-locked hostility, drained flag), iso world↔screen round-trip across zoom levels, and save/load FoW persistence
+- [x] Update any legacy 12×12 assertions in existing tests and add comprehensive tests in `tests/session.test.ts` and `tests/isoProjection.test.ts` covering: 30×30 zone reachability & validation, FoW shared construct vision & wall occlusion, auto-combat on spotting hostile, manual Peace/Combat toggle guard, exploration step + construct follow + doorway pass-through, Forbidden Vial pedestal drink vs leave (`+40` Max SB, `+25` Corruption, `-15` `crowns_vigil`, non-locked hostility, drained flag), iso world↔screen round-trip across zoom levels, and save/load FoW persistence
   - Validation: `npm test`, `npx tsc --noEmit`, `npm run build` all pass with zero errors or warnings
 
 ## Phase 5: Branch Cleanup & PR Preparation
