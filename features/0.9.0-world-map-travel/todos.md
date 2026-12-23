@@ -15,7 +15,7 @@
   - Validation: `npx tsc --noEmit` and `npm run build`
 
 ## Phase 3: Unit Tests & Push
-- [ ] Add unit tests in `tests/worldMap.test.ts` covering: Zod worldMap + new 20x20 zones reachability, travel blocked in combat or to locked zone, `day` increment + HP/Breath restore + living construct carry-over, persistent dead enemies/FoW when traveling back and forth, cleared vs uncleared status transitions, and save/load persistence
+- [x] Add unit tests in `tests/worldMap.test.ts` covering: Zod worldMap + new 20x20 zones reachability, travel blocked in combat or to locked zone, `day` increment + HP/Breath restore + living construct carry-over, persistent dead enemies/FoW when traveling back and forth, cleared vs uncleared status transitions, and save/load persistence
   - Validation: `npm test`, `npx tsc --noEmit`, `npm run build` all pass cleanly
-- [ ] Verify clean `git status` on `0.9.0-world-map-travel`, push to `origin`, and print PR link, summary, and playtest checklist. **STOP here — do NOT merge.**
+- [x] Verify clean `git status` on `0.9.0-world-map-travel`, push to `origin`, and print PR link, summary, and playtest checklist. **STOP here — do NOT merge.**
   - Validation: `npm test` and `npm run build` green on final commit
