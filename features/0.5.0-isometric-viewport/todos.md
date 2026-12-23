@@ -25,6 +25,6 @@
   - Validation: `npm test`, `npx tsc --noEmit`, `npm run build` all pass with zero errors or warnings
 
 ## Phase 5: Branch Cleanup & PR Preparation
-- [ ] Verify clean git working tree on `0.5.0-isometric-viewport`, push branch to `origin`, and open a Pull Request into `main` (via `gh pr create` if available, or output the exact PR summary + manual playtest checklist). **STOP here — do NOT merge to `main`.**
+- [x] Verify clean git working tree on `0.5.0-isometric-viewport`, push branch to `origin`, and open a Pull Request into `main` (via `gh pr create` if available, or output the exact PR summary + manual playtest checklist). **STOP here — do NOT merge to `main`.**
   - Validation: `git status` clean, `npm test` and `npm run build` green on final commit
 
