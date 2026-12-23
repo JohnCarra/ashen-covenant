@@ -42,7 +42,11 @@ const foundry = zoneCatalog.foundry_cellar;
 
 describe("createZoneCatalog (30x30 Ash-Foundry Cellar)", () => {
   it("loads and validates 30x30 data/zones.json with all landmarks reachable", () => {
-    expect(Object.keys(zoneCatalog)).toEqual(["foundry_cellar"]);
+    expect(Object.keys(zoneCatalog)).toEqual([
+      "foundry_cellar",
+      "foundry_courtyard",
+      "wardens_gate",
+    ]);
     expect(foundry.width).toBe(30);
     expect(foundry.height).toBe(30);
     expect(foundry.npcs).toHaveLength(1);

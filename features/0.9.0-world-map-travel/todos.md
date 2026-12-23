@@ -3,9 +3,9 @@
 *Agent: Full end-to-end autonomous execution is pre-approved. Conserve quota with surgical edits. Execute all phases in order without stopping, validate after every item, check it off `[x]`, commit per phase, and push the branch at the end. Do NOT merge to `main`.*
 
 ## Phase 1: World Map Data, 2 New Zones & Core Travel State (`data/`, `src/core/`)
-- [ ] Add `data/worldMap.json` and Zod-validated `src/core/worldMap.ts`, and append the 2 compact 20x20 zones (`foundry_courtyard`, `wardens_gate`) to `data/zones.json` (leaving `foundry_cellar` untouched; verify walkable reachability)
+- [x] Add `data/worldMap.json` and Zod-validated `src/core/worldMap.ts`, and append the 2 compact 20x20 zones (`foundry_courtyard`, `wardens_gate`) to `data/zones.json` (leaving `foundry_cellar` untouched; verify walkable reachability)
   - Validation: `npx tsc --noEmit`
-- [ ] Extend `src/core/session.ts` and `src/core/index.ts` with `day`, `zoneStatesById`, `getWorldMapState(session)` (node unlocked/visited/cleared status), and `travelToZone(session, targetZoneId)` (blocked in combat/locked, preserves current zone FoW/enemies/pedestals, carries player + living bound constructs, restores HP & spendable Breath, increments `day`, backward-compatible save/load)
+- [x] Extend `src/core/session.ts` and `src/core/index.ts` with `day`, `zoneStatesById`, `getWorldMapState(session)` (node unlocked/visited/cleared status), and `travelToZone(session, targetZoneId)` (blocked in combat/locked, preserves current zone FoW/enemies/pedestals, carries player + living bound constructs, restores HP & spendable Breath, increments `day`, backward-compatible save/load)
   - Validation: `npx tsc --noEmit`; verify zero DOM/Canvas imports in `src/core/`
 
 ## Phase 2: Parchment Overworld Map UI & Exit/Hotkey Wiring (`src/ui/`, `src/main.ts`)

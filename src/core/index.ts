@@ -245,6 +245,8 @@ export {
   chooseDialogueOptionInSession,
   closeDialogueInSession,
   runEnemyTurn,
+  getWorldMapState,
+  travelToZone,
   serializeSession,
   deserializeSession,
   type ZoneTheme,
@@ -256,6 +258,7 @@ export {
   type ZoneEnemy,
   type ZoneDefinition,
   type ZoneCatalog,
+  type ZoneSnapshot,
   type FacingDirection,
   type GameMode,
   type VisibilityState,
@@ -271,3 +274,16 @@ export {
   type SkillEffectSummary,
   type SessionResult,
 } from "./session";
+
+export {
+  WorldMapNodeSchema,
+  WorldMapDefinitionSchema,
+  createWorldMapCatalog,
+  isWorldMapNodeUnlocked,
+  type WorldMapNode,
+  type WorldMapDefinition,
+  type WorldMapCatalog,
+  type WorldMapNodeStatus,
+  type WorldMapNodeView,
+  type WorldMapStateView,
+} from "./worldMap";
