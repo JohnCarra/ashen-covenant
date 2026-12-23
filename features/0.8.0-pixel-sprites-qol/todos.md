@@ -13,7 +13,7 @@
   - Validation: `npx tsc --noEmit` and `npm run build`
 
 ## Phase 3: Unit Tests & Push
-- [ ] Add unit tests in `tests/session.test.ts` (or `tests/qol.test.ts`) covering `getFriendlyUnitsWithRemainingAp` (player AP, construct AP, dead constructs excluded, all-zero returns empty) and verify full suite passes
+- [x] Add unit tests in `tests/session.test.ts` (or `tests/qol.test.ts`) covering `getFriendlyUnitsWithRemainingAp` (player AP, construct AP, dead constructs excluded, all-zero returns empty) and verify full suite passes
   - Validation: `npm test`, `npx tsc --noEmit`, `npm run build` all pass cleanly
-- [ ] Verify clean `git status` on `0.8.0-pixel-sprites-qol`, push to `origin`, and print PR link, summary, and playtest checklist. **STOP here — do NOT merge.**
+- [x] Verify clean `git status` on `0.8.0-pixel-sprites-qol`, push to `origin`, and print PR link, summary, and playtest checklist. **STOP here — do NOT merge.**
   - Validation: `npm test` and `npm run build` green on final commit
