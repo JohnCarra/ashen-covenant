@@ -15,9 +15,9 @@
   - Validation: `npx tsc --noEmit`
 
 ## Phase 3: Floating Wrought-Iron & Parchment HUD + Main Loop
-- [ ] Overhaul `src/styles.css` and `src/ui/hud.ts` (remove CSS sidebar; `100vw × 100vh` canvas; HUD overlay container uses `pointer-events: none` with `pointer-events: auto` only on interactive panels; Top-Left Roster portrait cards with vertical HP & Soul-Breath bars + Unbind; Top-Right interactive Area Mini-Map; Bottom-Center compact Chronicle + RPG hotbar with Shape popover, Factions/Journal modal, Save/Load/New, End Turn, central Peace/Combat toggle; Dialogue & Forbidden Vial pedestal choice modals; zero `innerHTML`)
+- [x] Overhaul `src/styles.css` and `src/ui/hud.ts` (remove CSS sidebar; `100vw × 100vh` canvas; HUD overlay container uses `pointer-events: none` with `pointer-events: auto` only on interactive panels; Top-Left Roster portrait cards with vertical HP & Soul-Breath bars + Unbind; Top-Right interactive Area Mini-Map; Bottom-Center compact Chronicle + RPG hotbar with Shape popover, Factions/Journal modal, Save/Load/New, End Turn, central Peace/Combat toggle; Dialogue & Forbidden Vial pedestal choice modals; zero `innerHTML`)
   - Validation: `npx tsc --noEmit`
-- [ ] Overhaul `src/main.ts` with `requestAnimationFrame` loop (smooth exploration path walking + construct follow, clicking NPC/pedestal auto-walks into range then interacts, camera follow, WASD/Arrow pan, Middle-Mouse drag, Mini-Map click/drag pan, mouse-wheel zoom `0.75×–2.0×`, `C` re-center, `Space` mode toggle, auto-combat snap when spotting hostile)
+- [x] Overhaul `src/main.ts` with `requestAnimationFrame` loop (smooth exploration path walking + construct follow, clicking NPC/pedestal auto-walks into range then interacts, camera follow, WASD/Arrow pan, Middle-Mouse drag, Mini-Map click/drag pan, mouse-wheel zoom `0.75×–2.0×`, `C` re-center, `Space` mode toggle, auto-combat snap when spotting hostile)
   - Validation: `npx tsc --noEmit` and `npm run build`
 
 ## Phase 4: Unit Tests & Full Verification

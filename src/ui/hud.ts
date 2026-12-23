@@ -1,7 +1,4 @@
-import {
-  getEffectiveMaxSoulBreath,
-  getReservedSoulBreath,
-} from "../core/binding";
+import { getReservedSoulBreath } from "../core/binding";
 import { getCombatOutcome } from "../core/combat";
 import type { ConstructCatalog } from "../core/constructs";
 import {
@@ -10,18 +7,35 @@ import {
 } from "../core/dialogue";
 import { getStandingTier, type FactionCatalog } from "../core/factions";
 import type { GameSessionState } from "../core/session";
+import { inferFigureKind, renderPortraitCanvas } from "../render/sprites";
 
 export interface HudCallbacks {
+  readonly onSelectUnit: (unitId: string) => void;
   readonly onShape: (templateId: string) => void;
   readonly onUnbind: (instanceId: string) => void;
-  readonly onSelectUnit: (unitId: string) => void;
-  readonly onTalkNpc: (npcId: string) => void;
+  readonly onToggleShapeMenu: () => void;
+  readonly onToggleJournal: () => void;
+  readonly onToggleMode: () => void;
   readonly onEndTurn: () => void;
+  readonly onRecenter: () => void;
   readonly onSave: () => void;
   readonly onLoad: () => void;
   readonly onNewGame: () => void;
   readonly onChooseDialogue: (choiceId: string) => void;
   readonly onCloseDialogue: () => void;
+  readonly onDrinkPedestal: () => void;
+  readonly onClosePedestal: () => void;
+}
+
+export interface HudViewState {
+  readonly session: GameSessionState;
+  readonly constructCatalog: ConstructCatalog;
+  readonly factionCatalog: FactionCatalog;
+  readonly dialogueCatalog: DialogueCatalog;
+  readonly hasSave: boolean;
+  readonly shapeMenuOpen: boolean;
+  readonly journalOpen: boolean;
+  readonly zoom: number;
 }
 
 function el<K extends keyof HTMLElementTagNameMap>(
@@ -35,274 +49,283 @@ function el<K extends keyof HTMLElementTagNameMap>(
   return node;
 }
 
+export interface HudRoots {
+  readonly layer: HTMLDivElement;
+  readonly roster: HTMLDivElement;
+  readonly minimapFrame: HTMLDivElement;
+  readonly minimapCanvas: HTMLCanvasElement;
+  readonly minimapZoomLabel: HTMLSpanElement;
+  readonly bannerSlot: HTMLDivElement;
+  readonly bottomDock: HTMLDivElement;
+  readonly modalSlot: HTMLDivElement;
+}
+
+export function createHudRoots(onRecenter: () => void): HudRoots {
+  const layer = el("div", "hud-layer");
+
+  const roster = el("div", "roster-stack hud-interactive");
+
+  const minimapFrame = el("div", "minimap-frame crpg-frame hud-interactive");
+  const mmHeader = el("div", "minimap-header");
+  mmHeader.appendChild(el("span", undefined, "Area Map"));
+  const centerBtn = el("button", "crpg-btn crpg-btn-sm", "Center (C)");
+  centerBtn.onclick = onRecenter;
+  mmHeader.appendChild(centerBtn);
+
+  const minimapCanvas = el("canvas");
+  minimapCanvas.id = "minimap-canvas";
+  minimapCanvas.width = 156;
+  minimapCanvas.height = 156;
+
+  const mmFooter = el("div", "minimap-footer");
+  mmFooter.appendChild(el("span", undefined, "Click/Drag to Pan"));
+  const minimapZoomLabel = el("span", undefined, "1.0×");
+  mmFooter.appendChild(minimapZoomLabel);
+
+  minimapFrame.append(mmHeader, minimapCanvas, mmFooter);
+
+  const bannerSlot = el("div");
+  const bottomDock = el("div", "bottom-dock hud-interactive");
+  const modalSlot = el("div");
+
+  layer.append(roster, minimapFrame, bannerSlot, bottomDock, modalSlot);
+
+  return {
+    layer,
+    roster,
+    minimapFrame,
+    minimapCanvas,
+    minimapZoomLabel,
+    bannerSlot,
+    bottomDock,
+    modalSlot,
+  };
+}
+
 export function renderHud(
-  sidebar: HTMLElement,
-  topbar: HTMLElement,
-  bannerSlot: HTMLElement,
-  modalSlot: HTMLElement,
-  session: GameSessionState,
-  constructCatalog: ConstructCatalog,
-  factionCatalog: FactionCatalog,
-  dialogueCatalog: DialogueCatalog,
-  hasSave: boolean,
+  roots: HudRoots,
+  view: HudViewState,
   callbacks: HudCallbacks
 ): void {
-  const outcome = getCombatOutcome(session.combat);
+  const { session, constructCatalog, factionCatalog, dialogueCatalog } = view;
   const binding = session.combat.bindingState;
   const reserved = getReservedSoulBreath(binding);
-  const effectiveMax = getEffectiveMaxSoulBreath(binding);
-  const player = session.combat.units.find((u) => u.isPlayer === true);
-  const selected =
-    session.combat.units.find((u) => u.id === session.selectedUnitId) ?? player;
+  const outcome = getCombatOutcome(session.combat);
 
-  // --- Top bar ---
-  topbar.replaceChildren();
-  const brand = el("div", "brand");
-  brand.appendChild(el("h1", undefined, "Ashen Covenant"));
-  brand.appendChild(
-    el("div", "subtitle", `${session.zoneName} · Round ${session.combat.round}`)
-  );
-  topbar.appendChild(brand);
+  roots.minimapZoomLabel.textContent = `${view.zoom.toFixed(2)}×`;
 
-  const actions = el("div", "topbar-actions");
-  actions.appendChild(
-    el(
-      "span",
-      "badge badge-turn",
-      session.combat.activeSide === "player" ? "Your Turn" : "Enemy Turn"
-    )
-  );
-  actions.appendChild(
-    el("span", "badge badge-corrupt", `Corruption: ${session.factions.corruption}`)
+  // --- Top-Left Roster ---
+  roots.roster.replaceChildren();
+  const partyUnits = session.combat.units.filter(
+    (u) => u.faction === "player" && u.hp > 0
   );
 
-  const saveBtn = el("button", "btn btn-sm", "Save");
-  saveBtn.onclick = callbacks.onSave;
-  const loadBtn = el("button", "btn btn-sm", "Load");
-  loadBtn.disabled = !hasSave;
-  loadBtn.onclick = callbacks.onLoad;
-  const newBtn = el("button", "btn btn-sm", "New Game");
-  newBtn.onclick = callbacks.onNewGame;
-  actions.append(saveBtn, loadBtn, newBtn);
-  topbar.appendChild(actions);
+  for (const unit of partyUnits) {
+    const card = el(
+      "div",
+      `portrait-card crpg-frame${unit.id === session.selectedUnitId ? " selected" : ""}`
+    );
+    card.onclick = () => callbacks.onSelectUnit(unit.id);
 
-  // --- Banner ---
-  bannerSlot.replaceChildren();
+    const pCanvas = el("canvas", "portrait-canvas");
+    pCanvas.width = 48;
+    pCanvas.height = 54;
+    renderPortraitCanvas(
+      pCanvas,
+      inferFigureKind(unit.name, { isPlayer: unit.isPlayer })
+    );
+    card.appendChild(pCanvas);
+
+    const vbars = el("div", "vbars");
+    const hpBar = el("div", "vbar");
+    hpBar.title = `HP ${unit.hp}/${unit.maxHp}`;
+    const hpFill = el("div", "vbar-fill vbar-hp");
+    hpFill.style.height = `${Math.max(0, Math.min(100, (unit.hp / unit.maxHp) * 100))}%`;
+    hpBar.appendChild(hpFill);
+    vbars.appendChild(hpBar);
+
+    if (unit.isPlayer) {
+      const sbBar = el("div", "vbar");
+      sbBar.title = `Soul-Breath ${binding.currentSoulBreath} avail / ${reserved} locked / ${binding.maxSoulBreath} max`;
+      const denom = Math.max(1, binding.maxSoulBreath);
+      const resFill = el("div", "vbar-fill vbar-res");
+      resFill.style.height = `${Math.max(0, Math.min(100, (reserved / denom) * 100))}%`;
+      const availFill = el("div", "vbar-fill vbar-sb");
+      availFill.style.height = `${Math.max(0, Math.min(100, (binding.currentSoulBreath / denom) * 100))}%`;
+      sbBar.append(resFill, availFill);
+      vbars.appendChild(sbBar);
+    }
+    card.appendChild(vbars);
+
+    const meta = el("div", "portrait-meta");
+    meta.appendChild(el("div", "portrait-name", unit.name));
+    meta.appendChild(
+      el("div", "portrait-stat", `HP ${unit.hp}/${unit.maxHp}`)
+    );
+
+    if (unit.isPlayer) {
+      meta.appendChild(
+        el(
+          "div",
+          "portrait-stat",
+          `SB ${binding.currentSoulBreath}/${binding.maxSoulBreath}`
+        )
+      );
+      meta.appendChild(
+        el(
+          "div",
+          "portrait-stat",
+          session.mode === "combat"
+            ? `AP ${unit.currentAp}/${unit.maxAp}`
+            : `Corrupt ${session.factions.corruption}`
+        )
+      );
+    } else {
+      meta.appendChild(
+        el(
+          "div",
+          "portrait-stat",
+          session.mode === "combat"
+            ? `AP ${unit.currentAp}/${unit.maxAp}`
+            : `${unit.attack.damage} rng ${unit.attack.range}`
+        )
+      );
+      if (unit.boundInstanceId) {
+        const unbindBtn = el("button", "portrait-unbind", "Unbind");
+        unbindBtn.onclick = (event) => {
+          event.stopPropagation();
+          callbacks.onUnbind(unit.boundInstanceId!);
+        };
+        meta.appendChild(unbindBtn);
+      }
+    }
+
+    card.appendChild(meta);
+    roots.roster.appendChild(card);
+  }
+
+  // --- Top-Center Status Banner ---
+  roots.bannerSlot.replaceChildren();
   if (outcome === "defeat") {
-    const banner = el("div", "banner banner-defeat");
-    banner.appendChild(
-      el("span", undefined, "Defeated — Your Artificer fell in the Foundry.")
-    );
-    const restart = el("button", "btn btn-sm", "Try Again");
-    restart.onclick = callbacks.onNewGame;
-    banner.appendChild(restart);
-    bannerSlot.appendChild(banner);
+    const banner = el("div", "zone-banner crpg-frame zone-banner-defeat hud-interactive");
+    banner.appendChild(el("span", undefined, "Your Artificer fell in the Foundry."));
+    const retry = el("button", "crpg-btn crpg-btn-sm", "New Game");
+    retry.onclick = callbacks.onNewGame;
+    banner.appendChild(retry);
+    roots.bannerSlot.appendChild(banner);
   } else if (session.zoneCleared) {
-    const banner = el("div", "banner banner-victory");
-    const reason =
+    const banner = el("div", "zone-banner crpg-frame zone-banner-victory hud-interactive");
+    const msg =
       session.zoneClearReason === "exit_reached"
-        ? "Exit gate reached!"
-        : "Foundry guards defeated!";
-    banner.appendChild(
-      el(
-        "span",
-        undefined,
-        `Foundry Cleared — ${reason} Save your run or keep exploring.`
-      )
-    );
-    const saveNow = el("button", "btn btn-sm", "Save Progress");
+        ? "Foundry Exit Gate reached — Zone Cleared!"
+        : "Foundry guards defeated — head east to the Gate!";
+    banner.appendChild(el("span", undefined, msg));
+    const saveNow = el("button", "crpg-btn crpg-btn-sm", "Save");
     saveNow.onclick = callbacks.onSave;
     banner.appendChild(saveNow);
-    bannerSlot.appendChild(banner);
+    roots.bannerSlot.appendChild(banner);
   }
 
-  // --- Sidebar ---
-  sidebar.replaceChildren();
+  // --- Bottom-Center Chronicle & Hotbar ---
+  roots.bottomDock.replaceChildren();
 
-  // Selected Unit & Soul-Breath Panel
-  const statusPanel = el("div", "panel");
-  const statusHead = el("h2", undefined, selected ? selected.name : "No Unit");
-  if (selected) {
-    statusHead.appendChild(
-      el("span", "muted", `AP ${selected.currentAp}/${selected.maxAp}`)
-    );
-  }
-  statusPanel.appendChild(statusHead);
-
-  if (selected) {
-    const hpRow = el("div", "row muted");
-    hpRow.appendChild(
-      el("span", undefined, `HP ${selected.hp} / ${selected.maxHp}`)
-    );
-    hpRow.appendChild(
-      el(
-        "span",
-        undefined,
-        `${selected.attack.damage} · rng ${selected.attack.range} · ${selected.attack.apCost ?? 5} AP`
-      )
-    );
-    statusPanel.appendChild(hpRow);
-
-    const hpMeter = el("div", "meter");
-    const hpFill = el("div", "meter-fill meter-hp");
-    hpFill.style.width = `${Math.max(0, Math.min(100, (selected.hp / selected.maxHp) * 100))}%`;
-    hpMeter.appendChild(hpFill);
-    statusPanel.appendChild(hpMeter);
-  }
-
-  const sbRow = el("div", "row muted");
-  sbRow.appendChild(el("span", undefined, "Soul-Breath"));
-  sbRow.appendChild(
-    el(
-      "span",
-      undefined,
-      `${binding.currentSoulBreath} avail · ${reserved} locked · ${binding.maxSoulBreath} max`
-    )
-  );
-  statusPanel.appendChild(sbRow);
-
-  const sbMeter = el("div", "meter");
-  const denom = Math.max(1, binding.maxSoulBreath);
-  const availFill = el("div", "meter-fill meter-soul");
-  availFill.style.width = `${Math.max(0, Math.min(100, (binding.currentSoulBreath / denom) * 100))}%`;
-  const spentPct = Math.max(
-    0,
-    ((effectiveMax - binding.currentSoulBreath) / denom) * 100
-  );
-  const gapSpacer = el("div", "meter-fill");
-  gapSpacer.style.width = `${spentPct}%`;
-  gapSpacer.style.background = "transparent";
-  const resFill = el("div", "meter-fill meter-reserved");
-  resFill.style.width = `${Math.max(0, Math.min(100, (reserved / denom) * 100))}%`;
-  sbMeter.append(availFill, gapSpacer, resFill);
-  statusPanel.appendChild(sbMeter);
-
-  const actionRow = el("div", "row");
-  const endTurnBtn = el("button", "btn btn-primary", "End Turn");
-  endTurnBtn.disabled =
-    session.combat.activeSide !== "player" || outcome !== "ongoing";
-  endTurnBtn.onclick = callbacks.onEndTurn;
-  actionRow.appendChild(endTurnBtn);
-
-  const firstNpc = session.npcs[0];
-  if (firstNpc) {
-    const talkBtn = el("button", "btn", `Talk: ${firstNpc.name}`);
-    talkBtn.onclick = () => callbacks.onTalkNpc(firstNpc.id);
-    actionRow.appendChild(talkBtn);
-  }
-  statusPanel.appendChild(actionRow);
-  sidebar.appendChild(statusPanel);
-
-  // Shape & Bindings Panel
-  const shapePanel = el("div", "panel");
-  const shapeHead = el("h2", undefined, "Shape Constructs");
-  shapeHead.appendChild(
-    el(
-      "span",
-      "muted",
-      `${binding.boundConstructs.length}/${binding.maxBoundConstructs}`
-    )
-  );
-  shapePanel.appendChild(shapeHead);
-
-  const shapeGrid = el("div", "shape-grid");
-  for (const template of Object.values(constructCatalog)) {
-    const btn = el("button", "btn shape-btn");
-    const canAfford =
-      binding.currentSoulBreath >= template.bindingCost &&
-      binding.boundConstructs.length < binding.maxBoundConstructs &&
-      session.combat.activeSide === "player" &&
-      outcome !== "defeat";
-    btn.disabled = !canAfford;
-    btn.appendChild(el("span", undefined, `${template.name}`));
-    btn.appendChild(
-      el(
-        "span",
-        "muted",
-        `${template.bindingCost} SB · ${template.maxHp} HP · rng ${template.attack.range}`
-      )
-    );
-    btn.onclick = () => callbacks.onShape(template.id);
-    shapeGrid.appendChild(btn);
-  }
-  shapePanel.appendChild(shapeGrid);
-
-  if (binding.boundConstructs.length > 0) {
-    const list = el("div", "construct-list");
-    for (const bound of binding.boundConstructs) {
-      const unit = session.combat.units.find(
-        (u) => u.boundInstanceId === bound.instanceId
-      );
-      const item = el(
-        "div",
-        `construct-item${unit && unit.id === session.selectedUnitId ? " selected" : ""}`
-      );
-      if (unit && unit.hp > 0) {
-        item.onclick = () => callbacks.onSelectUnit(unit.id);
-      }
-
-      const info = el("div");
-      info.appendChild(
-        el(
-          "div",
-          undefined,
-          `${unit?.name ?? bound.templateId} (${bound.lockedCost} SB)`
-        )
-      );
-      info.appendChild(
-        el(
-          "div",
-          "muted",
-          unit ? `HP ${unit.hp}/${unit.maxHp} · AP ${unit.currentAp}/${unit.maxAp}` : "Offline"
-        )
-      );
-      item.appendChild(info);
-
-      const unbindBtn = el("button", "btn btn-sm btn-danger", "Unbind");
-      unbindBtn.onclick = (event) => {
-        event.stopPropagation();
-        callbacks.onUnbind(bound.instanceId);
-      };
-      item.appendChild(unbindBtn);
-      list.appendChild(item);
-    }
-    shapePanel.appendChild(list);
-  }
-  sidebar.appendChild(shapePanel);
-
-  // Factions Panel
-  const factionPanel = el("div", "panel");
-  factionPanel.appendChild(el("h2", undefined, "Factions"));
-  const fGrid = el("div", "factions-grid");
-  for (const faction of Object.values(factionCatalog)) {
-    const standing = session.factions.standings[faction.id];
-    const tier = getStandingTier(standing.reputation);
-    const row = el("div", "faction-row");
-    row.appendChild(el("span", undefined, faction.name));
-    const right = el(
-      "span",
-      `tier-${standing.hostile ? "hostile" : tier}`,
-      `${standing.reputation >= 0 ? "+" : ""}${standing.reputation} ${standing.hostile ? "HOSTILE" : tier}`
-    );
-    row.appendChild(right);
-    fGrid.appendChild(row);
-  }
-  factionPanel.appendChild(fGrid);
-  sidebar.appendChild(factionPanel);
-
-  // Combat Log Panel
-  const logPanel = el("div", "panel");
-  logPanel.appendChild(el("h2", undefined, "Chronicle"));
-  const logBox = el("div", "log-box");
-  const recent = [...session.log].reverse();
+  const chronicle = el("div", "chronicle-box crpg-frame");
+  const recent = [...session.log].reverse().slice(0, 12);
   for (const entry of recent) {
-    logBox.appendChild(el("div", "log-entry", entry));
+    chronicle.appendChild(el("div", "chronicle-entry", entry));
   }
-  logPanel.appendChild(logBox);
-  sidebar.appendChild(logPanel);
+  roots.bottomDock.appendChild(chronicle);
 
-  // --- Dialogue Modal ---
-  modalSlot.replaceChildren();
+  const hotbar = el("div", "hotbar crpg-frame");
+
+  // Shape menu popover
+  if (view.shapeMenuOpen) {
+    const pop = el("div", "shape-popover crpg-frame");
+    const title = el("div", "shape-popover-title");
+    title.appendChild(el("span", undefined, "Shape Construct"));
+    title.appendChild(
+      el(
+        "span",
+        "shape-meta",
+        `${binding.currentSoulBreath} SB · ${binding.boundConstructs.length}/${binding.maxBoundConstructs}`
+      )
+    );
+    pop.appendChild(title);
+
+    for (const template of Object.values(constructCatalog)) {
+      const btn = el("button", "crpg-btn shape-row-btn");
+      const canAfford =
+        binding.currentSoulBreath >= template.bindingCost &&
+        binding.boundConstructs.length < binding.maxBoundConstructs &&
+        outcome !== "defeat" &&
+        (session.mode !== "combat" || session.combat.activeSide === "player");
+      btn.disabled = !canAfford;
+
+      const left = el("div");
+      left.appendChild(el("div", undefined, template.name));
+      left.appendChild(
+        el(
+          "div",
+          "shape-meta",
+          `${template.maxHp} HP · ${template.attack.damage} · rng ${template.attack.range}`
+        )
+      );
+      btn.appendChild(left);
+      btn.appendChild(el("span", "choice-tag", `${template.bindingCost} SB`));
+      btn.onclick = () => callbacks.onShape(template.id);
+      pop.appendChild(btn);
+    }
+
+    hotbar.appendChild(pop);
+  }
+
+  const shapeBtn = el("button", "crpg-btn", "Shape");
+  shapeBtn.onclick = callbacks.onToggleShapeMenu;
+
+  const journalBtn = el("button", "crpg-btn", "Journal");
+  journalBtn.onclick = callbacks.onToggleJournal;
+
+  const modeBtn = el(
+    "button",
+    `crpg-btn mode-medallion ${session.mode === "combat" ? "mode-combat" : "mode-peace"}`,
+    session.mode === "combat"
+      ? `Combat · R${session.combat.round}`
+      : "Peace Mode"
+  );
+  modeBtn.title = "Toggle Peace / Combat Mode (Space)";
+  modeBtn.onclick = callbacks.onToggleMode;
+
+  const endTurnBtn = el("button", "crpg-btn", "End Turn");
+  endTurnBtn.disabled =
+    session.mode !== "combat" ||
+    session.combat.activeSide !== "player" ||
+    outcome !== "ongoing";
+  endTurnBtn.onclick = callbacks.onEndTurn;
+
+  const saveBtn = el("button", "crpg-btn crpg-btn-sm", "Save");
+  saveBtn.onclick = callbacks.onSave;
+
+  const loadBtn = el("button", "crpg-btn crpg-btn-sm", "Load");
+  loadBtn.disabled = !view.hasSave;
+  loadBtn.onclick = callbacks.onLoad;
+
+  const newBtn = el("button", "crpg-btn crpg-btn-sm", "New");
+  newBtn.onclick = callbacks.onNewGame;
+
+  hotbar.append(
+    shapeBtn,
+    journalBtn,
+    modeBtn,
+    endTurnBtn,
+    saveBtn,
+    loadBtn,
+    newBtn
+  );
+  roots.bottomDock.appendChild(hotbar);
+
+  // --- Modals ---
+  roots.modalSlot.replaceChildren();
+
   if (session.activeDialogue) {
     const tree = dialogueCatalog[session.activeDialogue.dialogueId];
     if (tree) {
@@ -318,18 +341,18 @@ export function renderHud(
       );
       if (evaluated.ok) {
         const backdrop = el("div", "modal-backdrop");
-        const modal = el("div", "modal");
-        modal.appendChild(el("h3", "modal-speaker", evaluated.node.speaker));
+        const modal = el("div", "modal crpg-frame");
+        modal.appendChild(el("h3", "modal-title", evaluated.node.speaker));
         modal.appendChild(el("p", "modal-text", evaluated.node.text));
 
-        const choiceList = el("div", "choice-list");
+        const list = el("div", "modal-list");
         if (evaluated.node.isTerminal) {
-          const closeBtn = el("button", "btn btn-primary", "Close");
-          closeBtn.onclick = callbacks.onCloseDialogue;
-          choiceList.appendChild(closeBtn);
+          const close = el("button", "crpg-btn", "Close");
+          close.onclick = callbacks.onCloseDialogue;
+          list.appendChild(close);
         } else {
           for (const item of evaluated.choices) {
-            const btn = el("button", "btn choice-btn");
+            const btn = el("button", "crpg-btn choice-btn");
             btn.disabled = !item.available;
             if (item.skillCheckPreview) {
               const sc = item.skillCheckPreview;
@@ -348,16 +371,96 @@ export function renderHud(
               );
             }
             btn.onclick = () => callbacks.onChooseDialogue(item.choice.id);
-            choiceList.appendChild(btn);
+            list.appendChild(btn);
           }
-          const dismiss = el("button", "btn btn-sm", "Step Away");
-          dismiss.onclick = callbacks.onCloseDialogue;
-          choiceList.appendChild(dismiss);
+          const back = el("button", "crpg-btn crpg-btn-sm", "Step Away");
+          back.onclick = callbacks.onCloseDialogue;
+          list.appendChild(back);
         }
-        modal.appendChild(choiceList);
+        modal.appendChild(list);
         backdrop.appendChild(modal);
-        modalSlot.appendChild(backdrop);
+        roots.modalSlot.appendChild(backdrop);
       }
     }
+  } else if (session.activePedestal) {
+    const backdrop = el("div", "modal-backdrop");
+    const modal = el("div", "modal crpg-frame");
+    modal.appendChild(
+      el("h3", "modal-title modal-vial-title", session.activePedestal.label)
+    );
+    modal.appendChild(
+      el(
+        "p",
+        "modal-text",
+        "A sealed glass reliquary hums atop the soot-stained plinth. Inside swirls luminescent Marrow-ash — forbidden by the Crown, yet humming straight into your lungs."
+      )
+    );
+
+    const list = el("div", "modal-list");
+    const drink = el("button", "crpg-btn btn-vial choice-btn");
+    drink.appendChild(el("span", undefined, "Drink the Forbidden Vial"));
+    drink.appendChild(
+      el(
+        "span",
+        "choice-tag",
+        "+40 Max & Current Soul-Breath · +25 Corruption · -15 Crown's Vigil"
+      )
+    );
+    drink.onclick = callbacks.onDrinkPedestal;
+
+    const leave = el("button", "crpg-btn choice-btn");
+    leave.appendChild(el("span", undefined, "Leave It Untouched"));
+    leave.appendChild(
+      el("span", "shape-meta", "The vial remains glowing if you return later.")
+    );
+    leave.onclick = callbacks.onClosePedestal;
+
+    list.append(drink, leave);
+    modal.appendChild(list);
+    backdrop.appendChild(modal);
+    roots.modalSlot.appendChild(backdrop);
+  } else if (view.journalOpen) {
+    const backdrop = el("div", "modal-backdrop");
+    const modal = el("div", "modal crpg-frame");
+    modal.appendChild(el("h3", "modal-title", "Chronicle & Five-Way Factions"));
+    modal.appendChild(
+      el(
+        "p",
+        "modal-text",
+        `Corruption: ${session.factions.corruption} / 100 · Soul-Breath: ${binding.currentSoulBreath} avail / ${reserved} locked / ${binding.maxSoulBreath} max`
+      )
+    );
+
+    const list = el("div", "modal-list");
+    for (const faction of Object.values(factionCatalog)) {
+      const standing = session.factions.standings[faction.id];
+      const tier = getStandingTier(standing.reputation);
+      const row = el("div", "faction-row");
+      row.appendChild(el("span", undefined, faction.name));
+      row.appendChild(
+        el(
+          "span",
+          `tier-${standing.hostile ? "hostile" : tier}`,
+          `${standing.reputation >= 0 ? "+" : ""}${standing.reputation} (${standing.hostile ? "HOSTILE" : tier})`
+        )
+      );
+      list.appendChild(row);
+    }
+
+    const activeFlags = Object.entries(session.factions.flags)
+      .filter(([, val]) => val)
+      .map(([key]) => key);
+    if (activeFlags.length > 0) {
+      list.appendChild(
+        el("div", "shape-meta", `World Flags: ${activeFlags.join(", ")}`)
+      );
+    }
+
+    const closeBtn = el("button", "crpg-btn", "Close Journal");
+    closeBtn.onclick = callbacks.onToggleJournal;
+    list.appendChild(closeBtn);
+    modal.appendChild(list);
+    backdrop.appendChild(modal);
+    roots.modalSlot.appendChild(backdrop);
   }
 }
