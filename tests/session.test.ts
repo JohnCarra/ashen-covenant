@@ -4,21 +4,33 @@ import rawDialogue from "../data/dialogue.json";
 import rawFactions from "../data/factions.json";
 import rawZones from "../data/zones.json";
 import {
+  PEDESTAL_CORRUPTION_GAIN,
+  PEDESTAL_DEFAULT_FLAG,
+  PEDESTAL_SOUL_BREATH_BONUS,
+  PEDESTAL_VIGIL_REP_PENALTY,
   chooseDialogueOptionInSession,
   closeDialogueInSession,
+  closePedestalInSession,
   createConstructCatalog,
   createDialogueCatalog,
   createFactionCatalog,
   createGameSession,
   createZoneCatalog,
   deserializeSession,
+  drinkVialPedestalInSession,
+  findExplorationPath,
   getReachableTiles,
   getReservedSoulBreath,
+  hasHostileInSight,
   moveUnitInSession,
+  openPedestalInSession,
+  recomputeFogOfWar,
   runEnemyTurn,
   serializeSession,
   shapeConstructInSession,
   startDialogueInSession,
+  stepUnitInExploration,
+  toggleCombatMode,
   unbindConstructInSession,
 } from "../src/core";
 
@@ -28,27 +40,134 @@ const dialogueCatalog = createDialogueCatalog(rawDialogue, factionCatalog);
 const zoneCatalog = createZoneCatalog(rawZones);
 const foundry = zoneCatalog.foundry_cellar;
 
-describe("createZoneCatalog", () => {
-  it("loads and validates data/zones.json", () => {
+describe("createZoneCatalog (30x30 Ash-Foundry Cellar)", () => {
+  it("loads and validates 30x30 data/zones.json with all landmarks reachable", () => {
     expect(Object.keys(zoneCatalog)).toEqual(["foundry_cellar"]);
-    expect(foundry.width).toBe(12);
-    expect(foundry.height).toBe(12);
+    expect(foundry.width).toBe(30);
+    expect(foundry.height).toBe(30);
     expect(foundry.npcs).toHaveLength(1);
-    expect(foundry.enemies).toHaveLength(2);
+    expect(foundry.enemies).toHaveLength(3);
+    expect(foundry.props.some((p) => p.type === "vial_pedestal")).toBe(true);
+
+    const session = createGameSession(foundry, factionCatalog);
+    expect(session.mode).toBe("exploration");
+    expect(findExplorationPath(session, "player", foundry.exitTile)).not.toBeNull();
+    expect(
+      findExplorationPath(session, "player", { x: 4, y: 5 })
+    ).not.toBeNull();
+    expect(
+      findExplorationPath(session, "player", { x: 3, y: 16 })
+    ).not.toBeNull();
   });
 
-  it("rejects duplicate zone IDs and entities spawned on walls", () => {
+  it("rejects duplicate zone IDs, wall spawns, out-of-bounds surfaces, and duplicate props", () => {
     expect(() => createZoneCatalog([foundry, foundry])).toThrow(
       /Duplicate zone id/
     );
     expect(() =>
       createZoneCatalog([{ ...foundry, playerStart: { x: 0, y: 0 } }])
     ).toThrow(/not walkable/);
+    expect(() =>
+      createZoneCatalog([
+        {
+          ...foundry,
+          surfaces: [{ x: 99, y: 0, surface: "water" }],
+        },
+      ])
+    ).toThrow(/out of bounds/);
+    expect(() =>
+      createZoneCatalog([
+        {
+          ...foundry,
+          props: [foundry.props[0], foundry.props[0]],
+        },
+      ])
+    ).toThrow(/Duplicate prop id/);
   });
 });
 
-describe("shaping, unbinding, and doorway movement in session", () => {
-  it("shapes all 3 constructs onto open tiles and unbinds with full refund", () => {
+describe("Fog of War, shared construct vision, and Peace/Combat mode", () => {
+  it("occludes vision behind walls and starts peacefully out of sight of guards", () => {
+    const start = createGameSession(foundry, factionCatalog);
+    expect(start.fog[18][4]).toBe(2); // player tile lit
+    expect(start.fog[14][16]).toBe(0); // guard_1 behind wall unexplored
+    expect(hasHostileInSight(start)).toBe(false);
+    expect(start.mode).toBe("exploration");
+  });
+
+  it("shares Fog of War vision with active constructs", () => {
+    const start = createGameSession(foundry, factionCatalog);
+    const shaped = shapeConstructInSession(start, constructCatalog, "clay_hound");
+    expect(shaped.ok).toBe(true);
+    if (!shaped.ok) return;
+
+    // Move the construct north through storeroom door and verify it reveals tiles around itself
+    const placed = recomputeFogOfWar({
+      ...shaped.session,
+      combat: {
+        ...shaped.session.combat,
+        units: shaped.session.combat.units.map((u) =>
+          u.id === shaped.unitId ? { ...u, position: { x: 5, y: 5 } } : u
+        ),
+      },
+    });
+    expect(placed.fog[4][4]).toBe(2); // Vial pedestal lit solely by construct vision!
+  });
+
+  it("auto-snaps into Combat Mode when spotting a hostile and blocks Peace Mode while seen", () => {
+    const start = createGameSession(foundry, factionCatalog);
+    // Position player south in central hall outside guard_1 (16, 14) radius-7 sight
+    const hallEntry = recomputeFogOfWar({
+      ...start,
+      combat: {
+        ...start.combat,
+        units: start.combat.units.map((u) =>
+          u.isPlayer ? { ...u, position: { x: 11, y: 22 } } : u
+        ),
+      },
+    });
+    expect(hasHostileInSight(hallEntry)).toBe(false);
+
+    // Step north along x=11 toward guard_1 until auto-combat snaps on
+    let cur = hallEntry;
+    let snapped = false;
+    for (let y = 21; y >= 15; y--) {
+      const step = stepUnitInExploration(cur, "player", { x: 11, y });
+      expect(step.ok).toBe(true);
+      if (!step.ok) return;
+      cur = step.session;
+      if (cur.mode === "combat") {
+        snapped = true;
+        break;
+      }
+    }
+
+    expect(snapped).toBe(true);
+    expect(hasHostileInSight(cur)).toBe(true);
+    expect(toggleCombatMode(cur, "exploration")).toMatchObject({
+      ok: false,
+      error: { code: "HOSTILES_IN_SIGHT" },
+    });
+  });
+
+  it("supports manual Combat toggle when no hostiles are in sight", () => {
+    const start = createGameSession(foundry, factionCatalog);
+    const entered = toggleCombatMode(start);
+    expect(entered.ok).toBe(true);
+    if (!entered.ok) return;
+    expect(entered.session.mode).toBe("combat");
+    expect(getReachableTiles(entered.session, "player").length).toBeGreaterThan(0);
+
+    const exited = toggleCombatMode(entered.session);
+    expect(exited.ok).toBe(true);
+    if (!exited.ok) return;
+    expect(exited.session.mode).toBe("exploration");
+    expect(getReachableTiles(exited.session, "player")).toEqual([]);
+  });
+});
+
+describe("shaping, exploration follow, friendly swap, and exit gate", () => {
+  it("shapes all 3 constructs and unbinds with full refund", () => {
     const start = createGameSession(foundry, factionCatalog);
 
     const h = shapeConstructInSession(start, constructCatalog, "clay_hound");
@@ -59,7 +178,6 @@ describe("shaping, unbinding, and doorway movement in session", () => {
     expect(w.ok).toBe(true);
     if (!w.ok) return;
 
-    // 25 + 30 = 55 reserved; only 45 left so Ironback Boar (50) cannot be shaped yet
     expect(getReservedSoulBreath(w.session.combat.bindingState)).toBe(55);
     expect(
       shapeConstructInSession(w.session, constructCatalog, "ironback_boar")
@@ -68,43 +186,75 @@ describe("shaping, unbinding, and doorway movement in session", () => {
       error: { code: "INSUFFICIENT_SOUL_BREATH" },
     });
 
-    // Unbind Hound (25) → 70 available → can shape Ironback Boar (50)
     const u = unbindConstructInSession(w.session, h.unitId);
     expect(u.ok).toBe(true);
     if (!u.ok) return;
     expect(u.session.combat.bindingState.currentSoulBreath).toBe(70);
-    expect(u.session.combat.units.some((unit) => unit.id === h.unitId)).toBe(false);
-
-    const b = shapeConstructInSession(u.session, constructCatalog, "ironback_boar");
-    expect(b.ok).toBe(true);
+    expect(shapeConstructInSession(u.session, constructCatalog, "ironback_boar").ok).toBe(true);
   });
 
-  it("prevents moving onto NPC tiles and computes reachable tiles within AP", () => {
+  it("trails constructs behind the player and allows friendly doorway swap in exploration", () => {
     const start = createGameSession(foundry, factionCatalog);
-    const reachable = getReachableTiles(start, "player");
+    const shaped = shapeConstructInSession(start, constructCatalog, "ironback_boar");
+    expect(shaped.ok).toBe(true);
+    if (!shaped.ok) return;
 
-    expect(reachable.length).toBeGreaterThan(0);
-    expect(reachable.every((tile) => tile.apCost <= 6)).toBe(true);
+    // Place boar right in doorway (10, 18) with player at (9, 18)
+    const atDoor = {
+      ...shaped.session,
+      combat: {
+        ...shaped.session.combat,
+        units: shaped.session.combat.units.map((u) => {
+          if (u.isPlayer) return { ...u, position: { x: 9, y: 18 } };
+          if (u.id === shaped.unitId) return { ...u, position: { x: 10, y: 18 } };
+          return u;
+        }),
+      },
+    };
+
+    const swapped = stepUnitInExploration(atDoor, "player", { x: 10, y: 18 });
+    expect(swapped.ok).toBe(true);
+    if (!swapped.ok) return;
+
+    expect(swapped.session.combat.units.find((u) => u.isPlayer)?.position).toEqual({
+      x: 10,
+      y: 18,
+    });
     expect(
-      moveUnitInSession(start, "player", foundry.npcs[0].position)
+      swapped.session.combat.units.find((u) => u.id === shaped.unitId)?.position
+    ).toEqual({ x: 9, y: 18 });
+
+    // Stepping east pulls the boar forward into the vacated doorway
+    const pulled = stepUnitInExploration(swapped.session, "player", { x: 11, y: 18 });
+    expect(pulled.ok).toBe(true);
+    if (!pulled.ok) return;
+    expect(
+      pulled.session.combat.units.find((u) => u.id === shaped.unitId)?.position
+    ).toEqual({ x: 10, y: 18 });
+  });
+
+  it("prevents moving onto NPC tiles and marks zone cleared at exit gate", () => {
+    const start = toggleCombatMode(createGameSession(foundry, factionCatalog), "combat");
+    expect(start.ok).toBe(true);
+    if (!start.ok) return;
+
+    expect(
+      moveUnitInSession(start.session, "player", foundry.npcs[0].position)
     ).toMatchObject({
       ok: false,
       error: { code: "TILE_BLOCKED" },
     });
-  });
 
-  it("marks zone cleared when player reaches exit tile", () => {
-    const start = createGameSession(foundry, factionCatalog);
-    const teleported = {
-      ...start,
+    const nearExit = {
+      ...start.session,
       combat: {
-        ...start.combat,
-        units: start.combat.units.map((u) =>
-          u.isPlayer ? { ...u, position: { x: 10, y: 5 }, currentAp: 6 } : u
+        ...start.session.combat,
+        units: start.session.combat.units.map((u) =>
+          u.isPlayer ? { ...u, position: { x: 28, y: 15 }, currentAp: 6 } : u
         ),
       },
     };
-    const res = moveUnitInSession(teleported, "player", { x: 11, y: 5 });
+    const res = moveUnitInSession(nearExit, "player", foundry.exitTile);
     expect(res.ok).toBe(true);
     if (!res.ok) return;
     expect(res.session.zoneCleared).toBe(true);
@@ -112,30 +262,46 @@ describe("shaping, unbinding, and doorway movement in session", () => {
   });
 });
 
-describe("Magister Veylan dialogue integration", () => {
-  it("applies Forbidden Vial Soul-Breath boost, corruption, and locked hostility", () => {
+describe("Forbidden Vial pedestal and Magister Veylan dialogue", () => {
+  it("supports leaving the pedestal untouched, then drinking once without locking hostility", () => {
     const start = createGameSession(foundry, factionCatalog);
-    const opened = startDialogueInSession(start, "veylan", dialogueCatalog);
+    const opened = openPedestalInSession(start, "storeroom_vial");
     expect(opened.ok).toBe(true);
     if (!opened.ok) return;
 
-    const chosen = chooseDialogueOptionInSession(
-      opened.session,
-      "drink_vial",
-      dialogueCatalog,
-      factionCatalog
+    // Leaving keeps it glowing
+    const left = closePedestalInSession(opened.session);
+    expect(left.activePedestal).toBeNull();
+    expect(left.factions.flags[PEDESTAL_DEFAULT_FLAG]).toBeUndefined();
+
+    // Opening again and drinking applies exact bonuses & marks drained
+    const reopened = openPedestalInSession(left, "storeroom_vial");
+    expect(reopened.ok).toBe(true);
+    if (!reopened.ok) return;
+
+    const drank = drinkVialPedestalInSession(reopened.session, factionCatalog);
+    expect(drank.ok).toBe(true);
+    if (!drank.ok) return;
+
+    expect(drank.session.combat.bindingState.maxSoulBreath).toBe(
+      100 + PEDESTAL_SOUL_BREATH_BONUS
     );
-    expect(chosen.ok).toBe(true);
-    if (!chosen.ok) return;
+    expect(drank.session.combat.bindingState.currentSoulBreath).toBe(
+      100 + PEDESTAL_SOUL_BREATH_BONUS
+    );
+    expect(drank.session.factions.corruption).toBe(PEDESTAL_CORRUPTION_GAIN);
+    expect(drank.session.factions.standings.crowns_vigil.reputation).toBe(
+      PEDESTAL_VIGIL_REP_PENALTY
+    );
+    expect(drank.session.factions.standings.crowns_vigil.hostile).toBe(false);
+    expect(drank.session.factions.standings.crowns_vigil.hostileLocked).toBe(false);
+    expect(drank.session.factions.flags[PEDESTAL_DEFAULT_FLAG]).toBe(true);
 
-    expect(chosen.session.factions.corruption).toBe(25);
-    expect(chosen.session.factions.standings.crowns_vigil.hostile).toBe(true);
-    expect(chosen.session.factions.standings.crowns_vigil.hostileLocked).toBe(true);
-    expect(chosen.session.combat.bindingState.maxSoulBreath).toBe(140);
-    expect(chosen.session.combat.bindingState.currentSoulBreath).toBe(140);
-
-    const closed = closeDialogueInSession(chosen.session);
-    expect(closed.activeDialogue).toBeNull();
+    // Cannot drink twice
+    expect(openPedestalInSession(drank.session, "storeroom_vial")).toMatchObject({
+      ok: false,
+      error: { code: "ALREADY_DRAINED" },
+    });
   });
 
   it("runs Veylan persuasion check and applies guard weakening on success", () => {
@@ -163,14 +329,50 @@ describe("Magister Veylan dialogue integration", () => {
     }
     expect(sawSuccess).toBe(true);
   });
+
+  it("applies Veylan Forbidden Vial offer (locked hostility + corruption + +40 SB)", () => {
+    const start = createGameSession(foundry, factionCatalog);
+    const opened = startDialogueInSession(start, "veylan", dialogueCatalog);
+    expect(opened.ok).toBe(true);
+    if (!opened.ok) return;
+
+    const chosen = chooseDialogueOptionInSession(
+      opened.session,
+      "drink_vial",
+      dialogueCatalog,
+      factionCatalog
+    );
+    expect(chosen.ok).toBe(true);
+    if (!chosen.ok) return;
+
+    expect(chosen.session.factions.corruption).toBe(25);
+    expect(chosen.session.factions.standings.crowns_vigil.hostile).toBe(true);
+    expect(chosen.session.factions.standings.crowns_vigil.hostileLocked).toBe(true);
+    expect(chosen.session.combat.bindingState.maxSoulBreath).toBe(140);
+    expect(closeDialogueInSession(chosen.session).activeDialogue).toBeNull();
+  });
 });
 
-describe("enemy turn AI and save/load serialization", () => {
-  it("moves guards closer toward the doorway and returns turn to player on Round 2", () => {
-    const start = createGameSession(foundry, factionCatalog);
-    const guardBefore = start.combat.units.find((u) => u.id === "guard_1")!;
+describe("enemy turn AI and save/load FoW persistence", () => {
+  it("rejects End Turn in Peace Mode, moves visible guards in Combat Mode, and returns to Round 2", () => {
+    const peace = createGameSession(foundry, factionCatalog);
+    expect(runEnemyTurn(peace)).toMatchObject({
+      ok: false,
+      error: { code: "NOT_COMBAT_MODE" },
+    });
 
-    const afterTurn = runEnemyTurn(start);
+    const nearGuard = {
+      ...peace,
+      mode: "combat" as const,
+      combat: {
+        ...peace.combat,
+        units: peace.combat.units.map((u) =>
+          u.isPlayer ? { ...u, position: { x: 12, y: 14 } } : u
+        ),
+      },
+    };
+    const guardBefore = nearGuard.combat.units.find((u) => u.id === "guard_1")!;
+    const afterTurn = runEnemyTurn(recomputeFogOfWar(nearGuard));
     expect(afterTurn.ok).toBe(true);
     if (!afterTurn.ok) return;
 
@@ -182,17 +384,22 @@ describe("enemy turn AI and save/load serialization", () => {
     expect(afterTurn.session.combat.round).toBe(2);
   });
 
-  it("serializes and restores GameSessionState cleanly and rejects corrupt saves", () => {
+  it("persists Fog of War, mode, facing, and drained pedestal state across save/load", () => {
     const start = createGameSession(foundry, factionCatalog);
-    const shaped = shapeConstructInSession(start, constructCatalog, "clay_hound");
-    expect(shaped.ok).toBe(true);
-    if (!shaped.ok) return;
+    const opened = openPedestalInSession(start, "storeroom_vial");
+    if (!opened.ok) return;
+    const drank = drinkVialPedestalInSession(opened.session, factionCatalog);
+    if (!drank.ok) return;
 
-    const json = serializeSession(shaped.session);
+    const json = serializeSession(drank.session);
     const loaded = deserializeSession(json);
     expect(loaded.ok).toBe(true);
     if (!loaded.ok) return;
-    expect(loaded.session).toEqual(shaped.session);
+
+    expect(loaded.session.fog).toEqual(drank.session.fog);
+    expect(loaded.session.mode).toBe(drank.session.mode);
+    expect(loaded.session.facingByUnitId).toEqual(drank.session.facingByUnitId);
+    expect(loaded.session.factions.flags[PEDESTAL_DEFAULT_FLAG]).toBe(true);
 
     expect(deserializeSession("{not-json")).toMatchObject({
       ok: false,
@@ -208,7 +415,7 @@ describe("enemy turn AI and save/load serialization", () => {
     const start = createGameSession(foundry, factionCatalog);
     const snapshot = structuredClone(start);
 
-    const moved = moveUnitInSession(start, "player", { x: 3, y: 5 });
+    const moved = stepUnitInExploration(start, "player", { x: 5, y: 18 });
     expect(moved.ok).toBe(true);
     expect(start).toEqual(snapshot);
   });

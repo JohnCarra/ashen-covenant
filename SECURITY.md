@@ -12,4 +12,4 @@ Please report security vulnerabilities privately using **GitHub Security Advisor
 - **Node.js 24 native actions:** All workflows run on Node.js 24-native action releases with zero deprecated Node.js 20 actions.
 - **SHA-256 Git compatibility:** All checkout steps explicitly pass `GIT_DEFAULT_HASH: sha256`.
 - **Static & dependency scanning:** CodeQL (`javascript-typescript` and `actions`, `security-extended` query suite) and `npm audit --audit-level=high` run automatically in CI.
-- **Browser hardening:** `index.html` enforces a restrictive Content Security Policy (CSP), UI rendering avoids `innerHTML`, and `localStorage` saves are validated on load.
+- **Browser hardening:** UI rendering avoids `innerHTML` and other unsafe DOM sinks, and `localStorage` saves are validated on load. (Meta CSP was removed from `index.html` so Vite dev/HMR inline styles and sourcemaps work across browsers; configure strict CSP via HTTP headers when deploying behind a custom host.)
