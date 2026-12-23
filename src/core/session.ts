@@ -839,7 +839,7 @@ export function createGameSession(
     playerMaxAp = stats.maxAp;
     playerArmor = stats.armor;
     playerBonusDamage = stats.bonusMeleeDamage;
-    playerBonusSpellDamage = stats.bonusSpellDamage;
+    playerBonusSpellDamage = classDef.bonusSpellDamage;
     playerMeleeDamage = classDef.meleeDamage;
     combatBreathRegen = stats.combatBreathRegen;
     equippedSkillIds = [...requestedSkills];

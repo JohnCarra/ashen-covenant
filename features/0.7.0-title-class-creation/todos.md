@@ -15,7 +15,7 @@
   - Validation: `npx tsc --noEmit` and `npm run build`
 
 ## Phase 3: Unit Tests & PR Prep
-- [ ] Add unit tests in `tests/classes.test.ts` covering: Zod class catalog validation, Artificer/Iron-Warden/Ash-Hexer stat presets (including 150 SB for Artificer), 3-point allocation bounds, custom 4-skill selection, `war_ward` armor reduction & expiration, `blight_dart` damage, `formatDiceAsRange` edge cases, and save/load persistence of class & custom stats
+- [x] Add unit tests in `tests/classes.test.ts` covering: Zod class catalog validation, Artificer/Iron-Warden/Ash-Hexer stat presets (including 150 SB for Artificer), 3-point allocation bounds, custom 4-skill selection, `war_ward` armor reduction & expiration, `blight_dart` damage, `formatDiceAsRange` edge cases, and save/load persistence of class & custom stats
   - Validation: `npm test`, `npx tsc --noEmit`, `npm run build` all pass cleanly
-- [ ] Verify clean `git status` on `0.7.0-title-class-creation`, push to `origin`, and print PR title, summary, and playtest checklist. **STOP here — do NOT merge.**
+- [x] Verify clean `git status` on `0.7.0-title-class-creation`, push to `origin`, and print PR title, summary, and playtest checklist. **STOP here — do NOT merge.**
   - Validation: `npm test` and `npm run build` green on final commit
