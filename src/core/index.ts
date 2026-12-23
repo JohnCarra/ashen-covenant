@@ -149,6 +149,24 @@ export {
 } from "./dialogue";
 
 export {
+  COMBAT_BREATH_REGEN,
+  SkillTargetTypeSchema,
+  SkillVfxSchema,
+  SkillDebuffSchema,
+  SkillDefinitionSchema,
+  SkillListSchema,
+  createSkillCatalog,
+  getSortedPlayerSkills,
+  getConstructPrimarySkill,
+  type SkillTargetType,
+  type SkillVfx,
+  type SkillDebuffDefinition,
+  type SkillDefinition,
+  type SkillCatalog,
+  type ActiveDebuff,
+} from "./skills";
+
+export {
   PositionSchema,
   ZoneThemeSchema,
   SurfaceTypeSchema,
@@ -179,6 +197,10 @@ export {
   unbindConstructInSession,
   getReachableTiles,
   getAttackableTargets,
+  getUnitSkills,
+  canUseSkill,
+  getValidSkillTargets,
+  useSkill,
   moveUnitInSession,
   attackUnitInSession,
   openPedestalInSession,
@@ -206,5 +228,10 @@ export {
   type ActivePedestalState,
   type GameSessionState,
   type ReachableTile,
+  type CanUseSkillResult,
+  type ValidSkillTargets,
+  type SkillTarget,
+  type SkillHealResult,
+  type SkillEffectSummary,
   type SessionResult,
 } from "./session";
