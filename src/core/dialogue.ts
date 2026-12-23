@@ -1,0 +1,735 @@
+import { z } from "zod";
+import {
+  StandingTierSchema,
+  changeCorruption,
+  changeReputation,
+  getStandingTier,
+  setFactionHostile,
+  setWorldFlag,
+  type FactionCatalog,
+  type FactionState,
+  type ReputationShift,
+} from "./factions";
+import { nextInt } from "./rng";
+
+const NonBlankStringSchema = z
+  .string()
+  .refine((value) => value.trim().length > 0, {
+    message: "Must not be empty or whitespace-only",
+  });
+
+const MinMaxRefine = (
+  value: { readonly min?: number; readonly max?: number },
+  ctx: z.RefinementCtx
+): void => {
+  if (value.min === undefined && value.max === undefined) {
+    ctx.addIssue({
+      code: "custom",
+      message: "At least one of min or max must be specified",
+    });
+  } else if (
+    value.min !== undefined &&
+    value.max !== undefined &&
+    value.min > value.max
+  ) {
+    ctx.addIssue({
+      code: "custom",
+      message: `min (${value.min}) cannot exceed max (${value.max})`,
+    });
+  }
+};
+
+export const DialogueConditionSchema = z.discriminatedUnion("type", [
+  z.object({
+    type: z.literal("flag"),
+    flag: NonBlankStringSchema,
+    equals: z.boolean(),
+  }),
+  z
+    .object({
+      type: z.literal("skill"),
+      skill: NonBlankStringSchema,
+      min: z.number().int().optional(),
+      max: z.number().int().optional(),
+    })
+    .superRefine(MinMaxRefine),
+  z
+    .object({
+      type: z.literal("reputation"),
+      factionId: NonBlankStringSchema,
+      min: z.number().int().optional(),
+      max: z.number().int().optional(),
+    })
+    .superRefine(MinMaxRefine),
+  z.object({
+    type: z.literal("standing"),
+    factionId: NonBlankStringSchema,
+    oneOf: z.array(StandingTierSchema).min(1),
+  }),
+  z
+    .object({
+      type: z.literal("corruption"),
+      min: z.number().int().optional(),
+      max: z.number().int().optional(),
+    })
+    .superRefine(MinMaxRefine),
+  z.object({
+    type: z.literal("hostile"),
+    factionId: NonBlankStringSchema,
+    equals: z.boolean(),
+  }),
+]);
+
+export const DialogueEffectSchema = z.discriminatedUnion("type", [
+  z.object({
+    type: z.literal("reputation"),
+    factionId: NonBlankStringSchema,
+    delta: z.number().int(),
+    applySpillover: z.boolean().optional(),
+  }),
+  z.object({
+    type: z.literal("setFlag"),
+    flag: NonBlankStringSchema,
+    value: z.boolean(),
+  }),
+  z.object({
+    type: z.literal("corruption"),
+    delta: z.number().int(),
+  }),
+  z.object({
+    type: z.literal("setHostile"),
+    factionId: NonBlankStringSchema,
+    hostile: z.boolean(),
+    locked: z.boolean().optional(),
+  }),
+]);
+
+export const SkillCheckSchema = z.object({
+  skill: NonBlankStringSchema,
+  difficulty: z.number().int().min(0),
+  successNextNodeId: NonBlankStringSchema,
+  failureNextNodeId: NonBlankStringSchema,
+  successEffects: z.array(DialogueEffectSchema).default([]),
+  failureEffects: z.array(DialogueEffectSchema).default([]),
+});
+
+export const DialogueChoiceSchema = z
+  .object({
+    id: NonBlankStringSchema,
+    text: NonBlankStringSchema,
+    nextNodeId: NonBlankStringSchema.optional(),
+    conditions: z.array(DialogueConditionSchema).default([]),
+    hideWhenLocked: z.boolean().default(false),
+    effects: z.array(DialogueEffectSchema).default([]),
+    skillCheck: SkillCheckSchema.optional(),
+  })
+  .superRefine((choice, ctx) => {
+    const hasNext = choice.nextNodeId !== undefined;
+    const hasCheck = choice.skillCheck !== undefined;
+    if (hasNext === hasCheck) {
+      ctx.addIssue({
+        code: "custom",
+        message: `Choice "${choice.id}" must specify either nextNodeId or skillCheck, not both or neither`,
+      });
+    }
+  });
+
+export const DialogueNodeInputSchema = z.object({
+  id: NonBlankStringSchema,
+  speaker: NonBlankStringSchema,
+  text: NonBlankStringSchema,
+  isTerminal: z.boolean().default(false),
+  choices: z.array(DialogueChoiceSchema).default([]),
+});
+
+export const DialogueTreeInputSchema = z.object({
+  id: NonBlankStringSchema,
+  startNodeId: NonBlankStringSchema,
+  nodes: z.array(DialogueNodeInputSchema).min(1),
+});
+
+export const DialogueTreeListSchema = z.array(DialogueTreeInputSchema);
+
+export type DialogueCondition = z.infer<typeof DialogueConditionSchema>;
+export type DialogueEffect = z.infer<typeof DialogueEffectSchema>;
+export type SkillCheckDefinition = z.infer<typeof SkillCheckSchema>;
+export type DialogueChoice = z.infer<typeof DialogueChoiceSchema>;
+export type DialogueNode = z.infer<typeof DialogueNodeInputSchema>;
+
+export interface DialogueTree {
+  readonly id: string;
+  readonly startNodeId: string;
+  readonly nodes: Readonly<Record<string, DialogueNode>>;
+}
+
+export type DialogueCatalog = Readonly<Record<string, DialogueTree>>;
+
+export type LikelihoodLabel =
+  | "very_likely"
+  | "likely"
+  | "even"
+  | "unlikely"
+  | "very_unlikely";
+
+export interface DialogueContext {
+  readonly factionState: FactionState;
+  readonly skills: Readonly<Record<string, number>>;
+  readonly rngState: number;
+}
+
+export interface EvaluatedSkillCheck {
+  readonly skill: string;
+  readonly difficulty: number;
+  readonly chancePercent: number;
+  readonly likelihood: LikelihoodLabel;
+}
+
+export interface EvaluatedChoice {
+  readonly choice: DialogueChoice;
+  readonly available: boolean;
+  readonly failedReasons: readonly string[];
+  readonly skillCheckPreview: EvaluatedSkillCheck | null;
+}
+
+export interface SkillCheckOutcome {
+  readonly skill: string;
+  readonly difficulty: number;
+  readonly chancePercent: number;
+  readonly likelihood: LikelihoodLabel;
+  readonly roll: number;
+  readonly outcome: "success" | "failure";
+}
+
+export type DialogueErrorCode =
+  | "UNKNOWN_NODE"
+  | "UNKNOWN_CHOICE"
+  | "NODE_IS_TERMINAL"
+  | "CHOICE_LOCKED"
+  | "UNKNOWN_FACTION"
+  | "INVALID_AMOUNT"
+  | "INVALID_FLAG";
+
+export interface DialogueError {
+  readonly code: DialogueErrorCode;
+  readonly message: string;
+}
+
+export type DialogueResult<T extends object> =
+  | ({ readonly ok: true } & T)
+  | { readonly ok: false; readonly error: DialogueError };
+
+function fail(
+  code: DialogueErrorCode,
+  message: string
+): { readonly ok: false; readonly error: DialogueError } {
+  return { ok: false, error: { code, message } };
+}
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, value));
+}
+
+function assertFactionExists(
+  factionCatalog: FactionCatalog,
+  factionId: string,
+  contextLabel: string
+): void {
+  if (!Object.hasOwn(factionCatalog, factionId)) {
+    throw new Error(
+      `${contextLabel} references unknown faction "${factionId}"`
+    );
+  }
+}
+
+export function createDialogueCatalog(
+  rawTrees: unknown,
+  factionCatalog: FactionCatalog
+): DialogueCatalog {
+  const parsedTrees = DialogueTreeListSchema.parse(rawTrees);
+  const catalog: Record<string, DialogueTree> = {};
+
+  for (const rawTree of parsedTrees) {
+    if (Object.hasOwn(catalog, rawTree.id)) {
+      throw new Error(`Duplicate dialogue tree id: "${rawTree.id}"`);
+    }
+
+    const nodes: Record<string, DialogueNode> = {};
+    for (const node of rawTree.nodes) {
+      if (Object.hasOwn(nodes, node.id)) {
+        throw new Error(
+          `Duplicate node id "${node.id}" in dialogue "${rawTree.id}"`
+        );
+      }
+      nodes[node.id] = node;
+    }
+
+    if (!Object.hasOwn(nodes, rawTree.startNodeId)) {
+      throw new Error(
+        `Dialogue "${rawTree.id}" startNodeId "${rawTree.startNodeId}" does not exist`
+      );
+    }
+
+    for (const node of rawTree.nodes) {
+      if (!node.isTerminal && node.choices.length === 0) {
+        throw new Error(
+          `Non-terminal node "${node.id}" in dialogue "${rawTree.id}" has no choices (dead end)`
+        );
+      }
+
+      const seenChoiceIds = new Set<string>();
+      for (const choice of node.choices) {
+        if (seenChoiceIds.has(choice.id)) {
+          throw new Error(
+            `Duplicate choice id "${choice.id}" in node "${node.id}" of dialogue "${rawTree.id}"`
+          );
+        }
+        seenChoiceIds.add(choice.id);
+
+        if (choice.nextNodeId !== undefined && !Object.hasOwn(nodes, choice.nextNodeId)) {
+          throw new Error(
+            `Choice "${choice.id}" in node "${node.id}" references missing nextNodeId "${choice.nextNodeId}"`
+          );
+        }
+
+        if (choice.skillCheck !== undefined) {
+          if (!Object.hasOwn(nodes, choice.skillCheck.successNextNodeId)) {
+            throw new Error(
+              `Skill check in choice "${choice.id}" references missing successNextNodeId "${choice.skillCheck.successNextNodeId}"`
+            );
+          }
+          if (!Object.hasOwn(nodes, choice.skillCheck.failureNextNodeId)) {
+            throw new Error(
+              `Skill check in choice "${choice.id}" references missing failureNextNodeId "${choice.skillCheck.failureNextNodeId}"`
+            );
+          }
+        }
+
+        for (const condition of choice.conditions) {
+          if (
+            condition.type === "reputation" ||
+            condition.type === "standing" ||
+            condition.type === "hostile"
+          ) {
+            assertFactionExists(
+              factionCatalog,
+              condition.factionId,
+              `Condition in choice "${choice.id}"`
+            );
+          }
+        }
+
+        const allEffects = [
+          ...choice.effects,
+          ...(choice.skillCheck?.successEffects ?? []),
+          ...(choice.skillCheck?.failureEffects ?? []),
+        ];
+        for (const effect of allEffects) {
+          if (effect.type === "reputation" || effect.type === "setHostile") {
+            assertFactionExists(
+              factionCatalog,
+              effect.factionId,
+              `Effect in choice "${choice.id}"`
+            );
+          }
+        }
+      }
+    }
+
+    catalog[rawTree.id] = {
+      id: rawTree.id,
+      startNodeId: rawTree.startNodeId,
+      nodes: Object.freeze(nodes),
+    };
+  }
+
+  return Object.freeze(catalog);
+}
+
+export function getSkillCheckChance(
+  playerSkill: number,
+  difficulty: number
+): number {
+  return clamp(50 + (playerSkill - difficulty) * 10, 5, 95);
+}
+
+export function getLikelihoodLabel(chancePercent: number): LikelihoodLabel {
+  if (chancePercent >= 80) {
+    return "very_likely";
+  }
+  if (chancePercent >= 60) {
+    return "likely";
+  }
+  if (chancePercent >= 40) {
+    return "even";
+  }
+  if (chancePercent >= 20) {
+    return "unlikely";
+  }
+  return "very_unlikely";
+}
+
+export function evaluateCondition(
+  condition: DialogueCondition,
+  context: DialogueContext,
+  factionCatalog: FactionCatalog
+): { readonly passed: boolean; readonly reason: string | null } {
+  const { factionState, skills } = context;
+
+  switch (condition.type) {
+    case "flag": {
+      const actual = Object.hasOwn(factionState.flags, condition.flag)
+        ? factionState.flags[condition.flag]
+        : false;
+      return actual === condition.equals
+        ? { passed: true, reason: null }
+        : {
+            passed: false,
+            reason: `Requires flag "${condition.flag}" to be ${condition.equals}`,
+          };
+    }
+    case "skill": {
+      const actual = Object.hasOwn(skills, condition.skill)
+        ? skills[condition.skill]
+        : 0;
+      if (condition.min !== undefined && actual < condition.min) {
+        return {
+          passed: false,
+          reason: `Requires ${condition.skill} >= ${condition.min} (current: ${actual})`,
+        };
+      }
+      if (condition.max !== undefined && actual > condition.max) {
+        return {
+          passed: false,
+          reason: `Requires ${condition.skill} <= ${condition.max} (current: ${actual})`,
+        };
+      }
+      return { passed: true, reason: null };
+    }
+    case "reputation": {
+      if (!Object.hasOwn(factionCatalog, condition.factionId) || !Object.hasOwn(factionState.standings, condition.factionId)) {
+        return {
+          passed: false,
+          reason: `Unknown faction "${condition.factionId}"`,
+        };
+      }
+      const rep = factionState.standings[condition.factionId].reputation;
+      if (condition.min !== undefined && rep < condition.min) {
+        return {
+          passed: false,
+          reason: `Requires ${condition.factionId} reputation >= ${condition.min} (current: ${rep})`,
+        };
+      }
+      if (condition.max !== undefined && rep > condition.max) {
+        return {
+          passed: false,
+          reason: `Requires ${condition.factionId} reputation <= ${condition.max} (current: ${rep})`,
+        };
+      }
+      return { passed: true, reason: null };
+    }
+    case "standing": {
+      if (!Object.hasOwn(factionCatalog, condition.factionId) || !Object.hasOwn(factionState.standings, condition.factionId)) {
+        return {
+          passed: false,
+          reason: `Unknown faction "${condition.factionId}"`,
+        };
+      }
+      const tier = getStandingTier(
+        factionState.standings[condition.factionId].reputation
+      );
+      return condition.oneOf.includes(tier)
+        ? { passed: true, reason: null }
+        : {
+            passed: false,
+            reason: `Requires ${condition.factionId} standing in [${condition.oneOf.join(", ")}] (current: ${tier})`,
+          };
+    }
+    case "corruption": {
+      if (condition.min !== undefined && factionState.corruption < condition.min) {
+        return {
+          passed: false,
+          reason: `Requires corruption >= ${condition.min} (current: ${factionState.corruption})`,
+        };
+      }
+      if (condition.max !== undefined && factionState.corruption > condition.max) {
+        return {
+          passed: false,
+          reason: `Requires corruption <= ${condition.max} (current: ${factionState.corruption})`,
+        };
+      }
+      return { passed: true, reason: null };
+    }
+    case "hostile": {
+      if (!Object.hasOwn(factionCatalog, condition.factionId) || !Object.hasOwn(factionState.standings, condition.factionId)) {
+        return {
+          passed: false,
+          reason: `Unknown faction "${condition.factionId}"`,
+        };
+      }
+      const hostile = factionState.standings[condition.factionId].hostile;
+      return hostile === condition.equals
+        ? { passed: true, reason: null }
+        : {
+            passed: false,
+            reason: `Requires ${condition.factionId} hostile=${condition.equals} (current: ${hostile})`,
+          };
+    }
+  }
+}
+
+export function evaluateDialogueChoices(
+  tree: DialogueTree,
+  nodeId: string,
+  context: DialogueContext,
+  factionCatalog: FactionCatalog
+): DialogueResult<{
+  readonly node: DialogueNode;
+  readonly choices: readonly EvaluatedChoice[];
+}> {
+  if (!Object.hasOwn(tree.nodes, nodeId)) {
+    return fail(
+      "UNKNOWN_NODE",
+      `Node "${nodeId}" not found in dialogue "${tree.id}"`
+    );
+  }
+
+  const node = tree.nodes[nodeId];
+  const choices: EvaluatedChoice[] = [];
+
+  for (const choice of node.choices) {
+    const failedReasons: string[] = [];
+    for (const condition of choice.conditions) {
+      const evaluated = evaluateCondition(condition, context, factionCatalog);
+      if (!evaluated.passed && evaluated.reason !== null) {
+        failedReasons.push(evaluated.reason);
+      }
+    }
+
+    const available = failedReasons.length === 0;
+    if (!available && choice.hideWhenLocked) {
+      continue;
+    }
+
+    let skillCheckPreview: EvaluatedSkillCheck | null = null;
+    if (choice.skillCheck !== undefined) {
+      const playerSkill = Object.hasOwn(context.skills, choice.skillCheck.skill)
+        ? context.skills[choice.skillCheck.skill]
+        : 0;
+      const chancePercent = getSkillCheckChance(
+        playerSkill,
+        choice.skillCheck.difficulty
+      );
+      skillCheckPreview = {
+        skill: choice.skillCheck.skill,
+        difficulty: choice.skillCheck.difficulty,
+        chancePercent,
+        likelihood: getLikelihoodLabel(chancePercent),
+      };
+    }
+
+    choices.push({
+      choice,
+      available,
+      failedReasons,
+      skillCheckPreview,
+    });
+  }
+
+  return { ok: true, node, choices };
+}
+
+function applyEffects(
+  initialState: FactionState,
+  effects: readonly DialogueEffect[],
+  factionCatalog: FactionCatalog
+): DialogueResult<{
+  readonly factionState: FactionState;
+  readonly shifts: readonly ReputationShift[];
+}> {
+  let factionState = initialState;
+  const shifts: ReputationShift[] = [];
+
+  for (const effect of effects) {
+    switch (effect.type) {
+      case "reputation": {
+        const res = changeReputation(
+          factionState,
+          factionCatalog,
+          effect.factionId,
+          effect.delta,
+          effect.applySpillover === undefined
+            ? undefined
+            : { applySpillover: effect.applySpillover }
+        );
+        if (!res.ok) {
+          return res;
+        }
+        factionState = res.state;
+        shifts.push(...res.shifts);
+        break;
+      }
+      case "setFlag": {
+        const res = setWorldFlag(factionState, effect.flag, effect.value);
+        if (!res.ok) {
+          return res;
+        }
+        factionState = res.state;
+        break;
+      }
+      case "corruption": {
+        const res = changeCorruption(factionState, effect.delta);
+        if (!res.ok) {
+          return res;
+        }
+        factionState = res.state;
+        break;
+      }
+      case "setHostile": {
+        const res = setFactionHostile(
+          factionState,
+          factionCatalog,
+          effect.factionId,
+          effect.hostile,
+          effect.locked
+        );
+        if (!res.ok) {
+          return res;
+        }
+        factionState = res.state;
+        break;
+      }
+    }
+  }
+
+  return { ok: true, factionState, shifts };
+}
+
+export function selectDialogueChoice(
+  tree: DialogueTree,
+  nodeId: string,
+  choiceId: string,
+  context: DialogueContext,
+  factionCatalog: FactionCatalog
+): DialogueResult<{
+  readonly nextNodeId: string;
+  readonly nextNode: DialogueNode;
+  readonly isTerminal: boolean;
+  readonly factionState: FactionState;
+  readonly rngState: number;
+  readonly shifts: readonly ReputationShift[];
+  readonly skillCheckResult: SkillCheckOutcome | null;
+}> {
+  if (!Object.hasOwn(tree.nodes, nodeId)) {
+    return fail(
+      "UNKNOWN_NODE",
+      `Node "${nodeId}" not found in dialogue "${tree.id}"`
+    );
+  }
+
+  const node = tree.nodes[nodeId];
+  if (node.isTerminal) {
+    return fail(
+      "NODE_IS_TERMINAL",
+      `Node "${nodeId}" is terminal and accepts no choices`
+    );
+  }
+
+  const choice = node.choices.find((item) => item.id === choiceId);
+  if (!choice) {
+    return fail(
+      "UNKNOWN_CHOICE",
+      `Choice "${choiceId}" not found in node "${nodeId}"`
+    );
+  }
+
+  const failedReasons: string[] = [];
+  for (const condition of choice.conditions) {
+    const evaluated = evaluateCondition(condition, context, factionCatalog);
+    if (!evaluated.passed && evaluated.reason !== null) {
+      failedReasons.push(evaluated.reason);
+    }
+  }
+  if (failedReasons.length > 0) {
+    return fail(
+      "CHOICE_LOCKED",
+      `Choice "${choiceId}" is locked: ${failedReasons.join("; ")}`
+    );
+  }
+
+  const baseApplied = applyEffects(
+    context.factionState,
+    choice.effects,
+    factionCatalog
+  );
+  if (!baseApplied.ok) {
+    return baseApplied;
+  }
+
+  let factionState = baseApplied.factionState;
+  const shifts: ReputationShift[] = [...baseApplied.shifts];
+  let rngState = context.rngState;
+  let nextNodeId: string;
+  let skillCheckResult: SkillCheckOutcome | null = null;
+
+  if (choice.skillCheck !== undefined) {
+    const playerSkill = Object.hasOwn(context.skills, choice.skillCheck.skill)
+      ? context.skills[choice.skillCheck.skill]
+      : 0;
+    const chancePercent = getSkillCheckChance(
+      playerSkill,
+      choice.skillCheck.difficulty
+    );
+    const likelihood = getLikelihoodLabel(chancePercent);
+    const rollSample = nextInt(rngState, 0, 99);
+    rngState = rollSample.state;
+
+    const succeeded = rollSample.value < chancePercent;
+    const branchEffects = succeeded
+      ? choice.skillCheck.successEffects
+      : choice.skillCheck.failureEffects;
+    nextNodeId = succeeded
+      ? choice.skillCheck.successNextNodeId
+      : choice.skillCheck.failureNextNodeId;
+
+    const branchApplied = applyEffects(
+      factionState,
+      branchEffects,
+      factionCatalog
+    );
+    if (!branchApplied.ok) {
+      return branchApplied;
+    }
+    factionState = branchApplied.factionState;
+    shifts.push(...branchApplied.shifts);
+
+    skillCheckResult = {
+      skill: choice.skillCheck.skill,
+      difficulty: choice.skillCheck.difficulty,
+      chancePercent,
+      likelihood,
+      roll: rollSample.value,
+      outcome: succeeded ? "success" : "failure",
+    };
+  } else {
+    nextNodeId = choice.nextNodeId!;
+  }
+
+  if (!Object.hasOwn(tree.nodes, nextNodeId)) {
+    return fail(
+      "UNKNOWN_NODE",
+      `Target node "${nextNodeId}" not found in dialogue "${tree.id}"`
+    );
+  }
+
+  const nextNode = tree.nodes[nextNodeId];
+  return {
+    ok: true,
+    nextNodeId,
+    nextNode,
+    isTerminal: nextNode.isTerminal,
+    factionState,
+    rngState,
+    shifts,
+    skillCheckResult,
+  };
+}

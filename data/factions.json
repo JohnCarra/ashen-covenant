@@ -1,0 +1,52 @@
+[
+  {
+    "id": "crowns_vigil",
+    "name": "Crown's Vigil",
+    "description": "Royal wardens enforcing iron law across the broken marches.",
+    "initialReputation": 0,
+    "rivals": {
+      "free_hearth": 0.5,
+      "red_tithe": 0.5
+    }
+  },
+  {
+    "id": "silver_ledger",
+    "name": "Silver Ledger",
+    "description": "Merchant guild financing bridges, tollgates, and hired blades.",
+    "initialReputation": 0,
+    "rivals": {
+      "free_hearth": 0.25,
+      "crows_toll": 0.5
+    }
+  },
+  {
+    "id": "free_hearth",
+    "name": "Free-Hearth",
+    "description": "Village pact defending homesteads from noble levies and war-constructs.",
+    "initialReputation": 0,
+    "rivals": {
+      "crowns_vigil": 0.5,
+      "red_tithe": 0.5
+    }
+  },
+  {
+    "id": "red_tithe",
+    "name": "Red Tithe",
+    "description": "Zealots demanding blood-tax in exchange for ash-wrought protection.",
+    "initialReputation": 0,
+    "rivals": {
+      "crowns_vigil": 0.5,
+      "free_hearth": 0.5
+    }
+  },
+  {
+    "id": "crows_toll",
+    "name": "Crow's Toll",
+    "description": "Smugglers and scavengers who tax every caravan crossing the hollow.",
+    "initialReputation": 0,
+    "rivals": {
+      "silver_ledger": 0.5,
+      "crowns_vigil": 0.25
+    }
+  }
+]

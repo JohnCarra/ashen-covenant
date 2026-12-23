@@ -1,0 +1,154 @@
+[
+  {
+    "id": "vigil_checkpoint",
+    "startNodeId": "gate_arrival",
+    "nodes": [
+      {
+        "id": "gate_arrival",
+        "speaker": "Captain Aldric",
+        "text": "Halt, Artificer. No unsealed Marrow crosses the river bridge without my mark.",
+        "isTerminal": false,
+        "choices": [
+          {
+            "id": "persuade_entry",
+            "text": "Convince Aldric your constructs serve the peace.",
+            "skillCheck": {
+              "skill": "persuasion",
+              "difficulty": 4,
+              "successNextNodeId": "entry_granted",
+              "failureNextNodeId": "entry_refused",
+              "successEffects": [
+                {
+                  "type": "reputation",
+                  "factionId": "crowns_vigil",
+                  "delta": 10,
+                  "applySpillover": false
+                },
+                {
+                  "type": "setFlag",
+                  "flag": "checkpoint_persuaded",
+                  "value": true
+                }
+              ],
+              "failureEffects": [
+                {
+                  "type": "reputation",
+                  "factionId": "crowns_vigil",
+                  "delta": -10
+                }
+              ]
+            }
+          },
+          {
+            "id": "pledge_vigil",
+            "text": "Swear your workshop to the Crown's Vigil.",
+            "nextNodeId": "vigil_oath_taken",
+            "effects": [
+              {
+                "type": "reputation",
+                "factionId": "crowns_vigil",
+                "delta": 20
+              },
+              {
+                "type": "setFlag",
+                "flag": "pledged_vigil",
+                "value": true
+              }
+            ]
+          },
+          {
+            "id": "show_silver_seal",
+            "text": "Present the Silver Ledger writ of passage.",
+            "nextNodeId": "ledger_passage",
+            "conditions": [
+              {
+                "type": "flag",
+                "flag": "has_silver_seal",
+                "equals": true
+              }
+            ],
+            "effects": [
+              {
+                "type": "reputation",
+                "factionId": "silver_ledger",
+                "delta": 15,
+                "applySpillover": false
+              }
+            ]
+          },
+          {
+            "id": "vial_threat",
+            "text": "Uncork a Forbidden Vial and dare the guards to step closer.",
+            "nextNodeId": "checkpoint_hostile",
+            "hideWhenLocked": true,
+            "conditions": [
+              {
+                "type": "corruption",
+                "min": 40
+              }
+            ],
+            "effects": [
+              {
+                "type": "corruption",
+                "delta": 10
+              },
+              {
+                "type": "setHostile",
+                "factionId": "crowns_vigil",
+                "hostile": true,
+                "locked": true
+              }
+            ]
+          },
+          {
+            "id": "walk_away",
+            "text": "Step back from the bridge.",
+            "nextNodeId": "farewell"
+          }
+        ]
+      },
+      {
+        "id": "entry_granted",
+        "speaker": "Captain Aldric",
+        "text": "Very well. Keep your hounds leashed inside the ward.",
+        "isTerminal": true,
+        "choices": []
+      },
+      {
+        "id": "entry_refused",
+        "speaker": "Captain Aldric",
+        "text": "Silver words won't buy a blind eye today. Turn around.",
+        "isTerminal": true,
+        "choices": []
+      },
+      {
+        "id": "vigil_oath_taken",
+        "speaker": "Captain Aldric",
+        "text": "The Crown remembers its friends. Word will reach Free-Hearth and the Red Tithe soon enough.",
+        "isTerminal": true,
+        "choices": []
+      },
+      {
+        "id": "ledger_passage",
+        "speaker": "Captain Aldric",
+        "text": "A valid Ledger writ. Cross quickly.",
+        "isTerminal": true,
+        "choices": []
+      },
+      {
+        "id": "checkpoint_hostile",
+        "speaker": "Captain Aldric",
+        "text": "Heretic! Draw steel — take the Artificer alive or ash!",
+        "isTerminal": true,
+        "choices": []
+      },
+      {
+        "id": "farewell",
+        "speaker": "Captain Aldric",
+        "text": "Come back when you have proper papers.",
+        "isTerminal": true,
+        "choices": []
+      }
+    ]
+  }
+]
