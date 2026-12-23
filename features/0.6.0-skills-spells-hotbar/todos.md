@@ -15,7 +15,7 @@
   - Validation: `npx tsc --noEmit` and `npm run build`
 
 ## Phase 3: Unit Tests & PR Prep
-- [ ] Add unit tests in `tests/skills.test.ts` (and/or `tests/session.test.ts`) covering: Zod schema validation, melee/ranged/LoS checks, `cinder_bolt` SB spend + combat regen + exploration full restore, `mend_construct` heal clamping, `shatter_hex` 5-tile AoE + cooldown + `shattered` `+3` damage amplification + expiration, construct slot-1 skill, insufficient AP/SB rejection, and save/load persistence
+- [x] Add unit tests in `tests/skills.test.ts` (and/or `tests/session.test.ts`) covering: Zod schema validation, melee/ranged/LoS checks, `cinder_bolt` SB spend + combat regen + exploration full restore, `mend_construct` heal clamping, `shatter_hex` 5-tile AoE + cooldown + `shattered` `+3` damage amplification + expiration, construct slot-1 skill, insufficient AP/SB rejection, and save/load persistence
   - Validation: `npm test`, `npx tsc --noEmit`, `npm run build` all pass cleanly
-- [ ] Verify clean `git status` on `0.6.0-skills-spells-hotbar`, push to `origin`, and create a Pull Request into `main` via `gh pr create` (or output PR summary + playtest checklist). **STOP here — do NOT merge.**
+- [x] Verify clean `git status` on `0.6.0-skills-spells-hotbar`, push to `origin`, and create a Pull Request into `main` via `gh pr create` (or output PR summary + playtest checklist). **STOP here — do NOT merge.**
   - Validation: `npm test` and `npm run build` green on final commit
