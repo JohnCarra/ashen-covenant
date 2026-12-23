@@ -24,6 +24,7 @@ import {
   getAttributePointsSpent,
   getAttackableTargets,
   getCombatOutcome,
+  getFriendlyUnitsWithRemainingAp,
   getReachableTiles,
   getUnitSkills,
   getValidSkillTargets,
@@ -76,6 +77,7 @@ import {
 const SAVE_STORAGE_KEY = "ashen_covenant_save_v2";
 const EXPLORATION_STEP_MS = 160;
 const PAN_SPEED_PX_PER_SEC = 480;
+const END_TURN_CONFIRM_MS = 3500;
 
 const constructCatalog = createConstructCatalog(rawConstructs);
 const factionCatalog = createFactionCatalog(rawFactions);
@@ -104,6 +106,10 @@ let pendingInteraction:
 let stepAccumMs = 0;
 
 let cameraFollow = true;
+let cameraFocusUnitId: string | null = null;
+let endTurnConfirmActive = false;
+let endTurnConfirmDeadlineMs = 0;
+let endTurnConfirmTimer: number | null = null;
 const initialPlayer = session.combat.units.find((u) => u.isPlayer === true)!;
 const initialWorld = gridToWorld(
   initialPlayer.position.x,
@@ -211,24 +217,72 @@ function emitSkillEffectFeedback(
   }
 }
 
+function clearEndTurnConfirm(shouldSync = false): void {
+  const wasActive = endTurnConfirmActive;
+  endTurnConfirmActive = false;
+  endTurnConfirmDeadlineMs = 0;
+  if (endTurnConfirmTimer !== null) {
+    window.clearTimeout(endTurnConfirmTimer);
+    endTurnConfirmTimer = null;
+  }
+  if (wasActive && shouldSync) {
+    syncHud();
+  }
+}
+
+function armEndTurnConfirm(): void {
+  clearEndTurnConfirm(false);
+  endTurnConfirmActive = true;
+  endTurnConfirmDeadlineMs = performance.now() + END_TURN_CONFIRM_MS;
+  endTurnConfirmTimer = window.setTimeout(() => {
+    clearEndTurnConfirm(true);
+  }, END_TURN_CONFIRM_MS);
+  syncHud();
+}
+
 function handleToggleMode(): void {
+  clearEndTurnConfirm(false);
   const res = toggleCombatMode(session);
   if (!res.ok) {
     showToast(res.error.message);
+    syncHud();
     return;
   }
   session = res.session;
   armedSkillId = null;
   walkPath = [];
   pendingInteraction = null;
+  if (session.mode === "exploration") {
+    cameraFocusUnitId = null;
+  }
   syncHud();
 }
 
 function handleEndTurn(): void {
+  if (
+    session.mode !== "combat" ||
+    session.combat.activeSide !== "player" ||
+    getCombatOutcome(session.combat) !== "ongoing"
+  ) {
+    clearEndTurnConfirm(false);
+    return;
+  }
+
+  const remaining = getFriendlyUnitsWithRemainingAp(session);
+  const confirmStillValid =
+    endTurnConfirmActive && performance.now() < endTurnConfirmDeadlineMs;
+
+  if (remaining.length > 0 && !confirmStillValid) {
+    armEndTurnConfirm();
+    return;
+  }
+
+  clearEndTurnConfirm(false);
   const beforeHp = new Map(session.combat.units.map((u) => [u.id, u.hp]));
   const res = runEnemyTurn(session);
   if (!res.ok) {
     showToast(res.error.message);
+    syncHud();
     return;
   }
   session = res.session;
@@ -243,8 +297,12 @@ function handleEndTurn(): void {
 }
 
 function handleSelectSkill(skillId: string): void {
+  clearEndTurnConfirm(false);
   const unitId = session.selectedUnitId;
-  if (!unitId) return;
+  if (!unitId) {
+    syncHud();
+    return;
+  }
   if (armedSkillId === skillId) {
     armedSkillId = null;
     syncHud();
@@ -253,6 +311,7 @@ function handleSelectSkill(skillId: string): void {
   const check = canUseSkill(session, unitId, skillId, skillCatalog);
   if (!check.ok) {
     showToast(check.reason ?? "Cannot use that skill right now.");
+    syncHud();
     return;
   }
   armedSkillId = skillId;
@@ -267,15 +326,19 @@ function handleCycleUnit(reverse = false): void {
     .filter((u) => u.faction === "player" && u.hp > 0)
     .sort((a, b) => Number(Boolean(b.isPlayer)) - Number(Boolean(a.isPlayer)));
   if (party.length === 0) return;
+  clearEndTurnConfirm(false);
   const currentIdx = party.findIndex((u) => u.id === session.selectedUnitId);
   const nextIdx =
     currentIdx === -1
       ? 0
       : (currentIdx + (reverse ? -1 : 1) + party.length) % party.length;
-  const res = selectUnitInSession(session, party[nextIdx].id);
+  const targetUnit = party[nextIdx];
+  const res = selectUnitInSession(session, targetUnit.id);
   if (res.ok) {
     session = res.session;
     armedSkillId = null;
+    cameraFollow = true;
+    cameraFocusUnitId = targetUnit.isPlayer ? null : targetUnit.id;
     syncHud();
   }
 }
@@ -314,6 +377,7 @@ toastEl.hidden = true;
 
 function recenterCamera(): void {
   cameraFollow = true;
+  cameraFocusUnitId = null;
   const player = session.combat.units.find((u) => u.isPlayer === true);
   if (player) {
     const target = gridToWorld(player.position.x, player.position.y);
@@ -359,6 +423,7 @@ function loadSavedRun(): boolean {
       return false;
     }
     session = loaded.session;
+    clearEndTurnConfirm(false);
     armedSkillId = null;
     walkPath = [];
     pendingInteraction = null;
@@ -380,6 +445,7 @@ function loadSavedRun(): boolean {
 
 function returnToTitle(): void {
   appScreen = "title";
+  clearEndTurnConfirm(false);
   armedSkillId = null;
   walkPath = [];
   pendingInteraction = null;
@@ -485,6 +551,7 @@ function syncFlow(): void {
           classCatalog,
           skillCatalog,
         });
+        clearEndTurnConfirm(false);
         armedSkillId = null;
         walkPath = [];
         pendingInteraction = null;
@@ -519,6 +586,7 @@ function syncHud(): void {
       dialogueCatalog,
       skillCatalog,
       armedSkillId,
+      endTurnConfirmActive,
       hasSave: hasSavedGame(),
       shapeMenuOpen,
       journalOpen,
@@ -528,8 +596,12 @@ function syncHud(): void {
       onSelectUnit(unitId) {
         const res = selectUnitInSession(session, unitId);
         if (res.ok) {
+          clearEndTurnConfirm(false);
           session = res.session;
           armedSkillId = null;
+          const targetUnit = session.combat.units.find((u) => u.id === unitId);
+          cameraFollow = true;
+          cameraFocusUnitId = targetUnit && !targetUnit.isPlayer ? unitId : null;
           syncHud();
         }
       },
@@ -544,6 +616,7 @@ function syncHud(): void {
           showToast(res.error.message);
           return;
         }
+        clearEndTurnConfirm(false);
         session = res.session;
         armedSkillId = null;
         const shaped = session.combat.units.find((u) => u.id === res.unitId);
@@ -560,8 +633,12 @@ function syncHud(): void {
           showToast(res.error.message);
           return;
         }
+        clearEndTurnConfirm(false);
         session = res.session;
         armedSkillId = null;
+        if (cameraFocusUnitId === instanceId) {
+          cameraFocusUnitId = null;
+        }
         unitRenderPos.delete(instanceId);
         syncHud();
       },
@@ -861,6 +938,7 @@ canvas.addEventListener("click", (event) => {
         return;
       }
       session = res.session;
+      clearEndTurnConfirm(false);
       armedSkillId = null;
       walkPath = [];
       pendingInteraction = null;
@@ -886,6 +964,7 @@ canvas.addEventListener("click", (event) => {
         return;
       }
       session = res.session;
+      clearEndTurnConfirm(false);
       armedSkillId = null;
       walkPath = [];
       pendingInteraction = null;
@@ -898,8 +977,11 @@ canvas.addEventListener("click", (event) => {
     if (clickedUnit && clickedUnit.faction === "player") {
       const res = selectUnitInSession(session, clickedUnit.id);
       if (res.ok) {
+        clearEndTurnConfirm(false);
         session = res.session;
         armedSkillId = null;
+        cameraFollow = true;
+        cameraFocusUnitId = clickedUnit.isPlayer ? null : clickedUnit.id;
         syncHud();
       }
       return;
@@ -920,6 +1002,7 @@ canvas.addEventListener("click", (event) => {
       return;
     }
     session = res.session;
+    clearEndTurnConfirm(false);
     armedSkillId = null;
     walkPath = [];
     pendingInteraction = null;
@@ -951,8 +1034,11 @@ canvas.addEventListener("click", (event) => {
   if (clickedUnit && clickedUnit.faction === "player") {
     const res = selectUnitInSession(session, clickedUnit.id);
     if (res.ok) {
+      clearEndTurnConfirm(false);
       session = res.session;
       armedSkillId = null;
+      cameraFollow = true;
+      cameraFocusUnitId = clickedUnit.isPlayer ? null : clickedUnit.id;
       syncHud();
     }
     return;
@@ -977,6 +1063,7 @@ canvas.addEventListener("click", (event) => {
       showToast(res.error.message);
       return;
     }
+    clearEndTurnConfirm(false);
     session = res.session;
     walkPath = [];
     pendingInteraction = null;
@@ -987,6 +1074,7 @@ canvas.addEventListener("click", (event) => {
 
   // 5. Exploration real-time walking vs Combat AP move
   if (session.mode === "exploration") {
+    clearEndTurnConfirm(false);
     pendingInteraction = null;
     const path = findExplorationPath(session, "player", tile);
     if (!path) {
@@ -996,6 +1084,7 @@ canvas.addEventListener("click", (event) => {
     walkPath = [...path];
     stepAccumMs = EXPLORATION_STEP_MS;
     cameraFollow = true;
+    cameraFocusUnitId = null;
     return;
   }
 
@@ -1006,6 +1095,7 @@ canvas.addEventListener("click", (event) => {
     showToast(res.error.message);
     return;
   }
+  clearEndTurnConfirm(false);
   session = res.session;
   syncHud();
 });
@@ -1036,12 +1126,19 @@ window.addEventListener("mousemove", (event) => {
   panCameraToMinimapPointer(event.clientX, event.clientY);
 });
 
-// --- Keyboard controls (Space end turn, F toggle mode, Tab cycle party, 1-4 skills, Esc cancel, WASD/Arrows pan, C re-center) ---
+// --- Keyboard controls (Space end turn, F toggle mode, Q/E & Tab cycle party, 1-4 skills, Esc cancel, WASD/Arrows pan, C re-center) ---
 window.addEventListener("keydown", (event) => {
   const key = event.key.toLowerCase();
+  const activeEl = document.activeElement as HTMLElement | null;
+  const activeTag = (activeEl?.tagName ?? "").toLowerCase();
+  const typingInInput =
+    activeTag === "input" ||
+    activeTag === "textarea" ||
+    activeTag === "select" ||
+    Boolean(activeEl?.isContentEditable);
+
   if (appScreen !== "playing") {
-    const activeTag = (document.activeElement?.tagName ?? "").toLowerCase();
-    if (activeTag === "input" || activeTag === "textarea") {
+    if (typingInInput) {
       return;
     }
     if (
@@ -1059,7 +1156,10 @@ window.addEventListener("keydown", (event) => {
     }
     return;
   }
+  if (typingInInput) return;
+
   if (key === "escape") {
+    clearEndTurnConfirm(false);
     if (modalIsOpen()) {
       shapeMenuOpen = false;
       journalOpen = false;
@@ -1071,8 +1171,8 @@ window.addEventListener("keydown", (event) => {
     if (armedSkillId !== null || shapeMenuOpen) {
       armedSkillId = null;
       shapeMenuOpen = false;
-      syncHud();
     }
+    syncHud();
     return;
   }
   if (modalIsOpen()) return;
@@ -1092,6 +1192,18 @@ window.addEventListener("keydown", (event) => {
   if (key === "f") {
     event.preventDefault();
     handleToggleMode();
+    return;
+  }
+
+  if (key === "q") {
+    event.preventDefault();
+    handleCycleUnit(true);
+    return;
+  }
+
+  if (key === "e") {
+    event.preventDefault();
+    handleCycleUnit(false);
     return;
   }
 
@@ -1206,11 +1318,17 @@ function frame(nowMs: number): void {
     }
   }
 
-  // Smooth camera follow on Artificer
+  // Smooth camera follow on active party focus unit (defaults to player)
   if (cameraFollow) {
-    const player = session.combat.units.find((u) => u.isPlayer === true);
-    if (player) {
-      const visual = unitRenderPos.get(player.id) ?? player.position;
+    const focusUnit =
+      (cameraFocusUnitId
+        ? session.combat.units.find(
+            (u) =>
+              u.id === cameraFocusUnitId && u.faction === "player" && u.hp > 0
+          )
+        : undefined) ?? session.combat.units.find((u) => u.isPlayer === true);
+    if (focusUnit) {
+      const visual = unitRenderPos.get(focusUnit.id) ?? focusUnit.position;
       const target = gridToWorld(visual.x, visual.y);
       const camAlpha = 1 - Math.exp(-6.5 * dtSec);
       camera = {

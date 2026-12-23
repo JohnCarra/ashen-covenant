@@ -9,7 +9,7 @@
   - Validation: `npx tsc --noEmit`
 
 ## Phase 2: `Q`/`E` Party Cycling & Unused-AP End-Turn Guard
-- [ ] Wire `Q` (prev) and `E` (next) party cycling (modal/input-safe, alongside `Tab`), `[Q/E]` Roster hint, and the 3.5s double-tap Unused-AP End-Turn warning banner + button state + Roster AP highlight in `src/main.ts`, `src/ui/hud.ts`, and `src/styles.css` (zero `innerHTML`)
+- [x] Wire `Q` (prev) and `E` (next) party cycling (modal/input-safe, alongside `Tab`), `[Q/E]` Roster hint, and the 3.5s double-tap Unused-AP End-Turn warning banner + button state + Roster AP highlight in `src/main.ts`, `src/ui/hud.ts`, and `src/styles.css` (zero `innerHTML`)
   - Validation: `npx tsc --noEmit` and `npm run build`
 
 ## Phase 3: Unit Tests & Push
