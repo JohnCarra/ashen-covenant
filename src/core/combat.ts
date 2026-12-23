@@ -32,6 +32,7 @@ export interface AttackProfile {
   readonly ignoresWalls?: boolean;
   readonly guaranteedHit?: boolean;
   readonly allowFriendlyFire?: boolean;
+  readonly hostileOnly?: boolean;
 }
 
 export interface Combatant {
@@ -51,6 +52,7 @@ export interface Combatant {
   readonly evasion?: number;
   readonly critChance?: number;
   readonly critMultiplier?: number;
+  readonly bonusDamageTaken?: number;
   readonly attack: AttackProfile;
 }
 
@@ -471,7 +473,8 @@ function resolveHitOnTarget(
     ? Math.floor(diceResult.total * critMultiplier)
     : diceResult.total;
   const armor = Math.max(0, target.armor ?? 0);
-  const finalDamage = Math.max(1, rawDamage - armor);
+  const bonusDamage = Math.max(0, target.bonusDamageTaken ?? 0);
+  const finalDamage = Math.max(1, rawDamage - armor) + bonusDamage;
   const targetHpAfter = Math.max(0, target.hp - finalDamage);
   const killed = targetHpAfter === 0;
 
@@ -719,6 +722,9 @@ export function attackArea(
 
   for (const unit of state.units) {
     if (unit.hp <= 0) {
+      continue;
+    }
+    if (attack.hostileOnly && unit.faction === attacker.faction) {
       continue;
     }
     if (manhattanDistance(unit.position, center) > aoeRadius) {

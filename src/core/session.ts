@@ -2,17 +2,22 @@ import { z } from "zod";
 import {
   bindConstruct,
   createBindingState,
+  getEffectiveMaxSoulBreath,
   restoreSoulBreath,
   setMaxSoulBreath,
+  spendSoulBreath,
   unbindConstruct,
 } from "./binding";
 import {
+  attackArea,
   attackUnit,
   createCombatState,
   createCombatantFromConstruct,
   endTurn,
   getCombatOutcome,
   moveUnit,
+  type AttackHitResult,
+  type CombatOutcome,
   type CombatState,
   type Combatant,
 } from "./combat";
@@ -41,6 +46,15 @@ import {
   positionsEqual,
   type Position,
 } from "./grid";
+import {
+  COMBAT_BREATH_REGEN,
+  getConstructPrimarySkill,
+  getSortedPlayerSkills,
+  type ActiveDebuff,
+  type SkillCatalog,
+  type SkillDefinition,
+  type SkillVfx,
+} from "./skills";
 
 const NonBlankStringSchema = z
   .string()
@@ -177,7 +191,44 @@ export interface GameSessionState {
   readonly selectedUnitId: string | null;
   readonly activeDialogue: ActiveDialogueState | null;
   readonly activePedestal: ActivePedestalState | null;
+  readonly cooldownsByUnitId: Readonly<
+    Record<string, Readonly<Record<string, number>>>
+  >;
+  readonly debuffsByUnitId: Readonly<Record<string, readonly ActiveDebuff[]>>;
   readonly log: readonly string[];
+}
+
+export interface CanUseSkillResult {
+  readonly ok: boolean;
+  readonly skill?: SkillDefinition;
+  readonly cooldownRemaining: number;
+  readonly errorCode?: string;
+  readonly reason?: string;
+}
+
+export interface ValidSkillTargets {
+  readonly unitIds: readonly string[];
+  readonly tiles: readonly Position[];
+}
+
+export type SkillTarget =
+  | { readonly unitId: string }
+  | { readonly position: Position };
+
+export interface SkillHealResult {
+  readonly targetId: string;
+  readonly amount: number;
+  readonly targetHpAfter: number;
+}
+
+export interface SkillEffectSummary {
+  readonly vfx: SkillVfx;
+  readonly casterPosition: Position;
+  readonly targetPosition: Position;
+  readonly hits: readonly AttackHitResult[];
+  readonly heal: SkillHealResult | null;
+  readonly debuffAppliedToIds: readonly string[];
+  readonly outcome: CombatOutcome;
 }
 
 export interface ReachableTile {
@@ -287,6 +338,111 @@ function refreshPlayerSideAp(combat: CombatState): CombatState {
         ? { ...unit, currentAp: unit.maxAp }
         : unit
     ),
+  };
+}
+
+function restoreBreathToEffectiveMax(combat: CombatState): CombatState {
+  const effectiveMax = getEffectiveMaxSoulBreath(combat.bindingState);
+  const missing = Math.max(0, effectiveMax - combat.bindingState.currentSoulBreath);
+  if (missing === 0) {
+    return combat;
+  }
+  const restored = restoreSoulBreath(combat.bindingState, missing);
+  return restored.ok ? { ...combat, bindingState: restored.state } : combat;
+}
+
+function getTotalBonusDamageTaken(
+  debuffs: readonly ActiveDebuff[] | undefined
+): number {
+  if (!debuffs || debuffs.length === 0) {
+    return 0;
+  }
+  let total = 0;
+  for (const debuff of debuffs) {
+    total += Math.max(0, debuff.bonusDamageTaken);
+  }
+  return total;
+}
+
+function syncUnitsWithDebuffs(
+  units: readonly Combatant[],
+  debuffsByUnitId: Readonly<Record<string, readonly ActiveDebuff[]>>
+): readonly Combatant[] {
+  return units.map((unit) => {
+    const bonus = getTotalBonusDamageTaken(debuffsByUnitId[unit.id]);
+    if ((unit.bonusDamageTaken ?? 0) === bonus) {
+      return unit;
+    }
+    return { ...unit, bonusDamageTaken: bonus };
+  });
+}
+
+function tickCooldowns(
+  cooldownsByUnitId: Readonly<Record<string, Readonly<Record<string, number>>>>
+): Readonly<Record<string, Readonly<Record<string, number>>>> {
+  const next: Record<string, Readonly<Record<string, number>>> = {};
+  for (const [unitId, skillMap] of Object.entries(cooldownsByUnitId)) {
+    const updated: Record<string, number> = {};
+    for (const [skillId, turns] of Object.entries(skillMap)) {
+      const remaining = turns - 1;
+      if (remaining > 0) {
+        updated[skillId] = remaining;
+      }
+    }
+    if (Object.keys(updated).length > 0) {
+      next[unitId] = updated;
+    }
+  }
+  return next;
+}
+
+function tickDebuffs(
+  debuffsByUnitId: Readonly<Record<string, readonly ActiveDebuff[]>>,
+  units: readonly Combatant[]
+): Readonly<Record<string, readonly ActiveDebuff[]>> {
+  const aliveIds = new Set(units.filter((u) => u.hp > 0).map((u) => u.id));
+  const next: Record<string, readonly ActiveDebuff[]> = {};
+  for (const [unitId, list] of Object.entries(debuffsByUnitId)) {
+    if (!aliveIds.has(unitId)) {
+      continue;
+    }
+    const remaining = list
+      .map((debuff) => ({
+        ...debuff,
+        remainingRounds: debuff.remainingRounds - 1,
+      }))
+      .filter((debuff) => debuff.remainingRounds > 0);
+    if (remaining.length > 0) {
+      next[unitId] = remaining;
+    }
+  }
+  return next;
+}
+
+function applyDebuffToUnit(
+  debuffsByUnitId: Readonly<Record<string, readonly ActiveDebuff[]>>,
+  unitId: string,
+  debuff: ActiveDebuff
+): Readonly<Record<string, readonly ActiveDebuff[]>> {
+  const existing = debuffsByUnitId[unitId] ?? [];
+  const idx = existing.findIndex((item) => item.id === debuff.id);
+  const nextList =
+    idx === -1
+      ? [...existing, debuff]
+      : existing.map((item, i) =>
+          i === idx
+            ? {
+                ...debuff,
+                remainingRounds: Math.max(
+                  item.remainingRounds,
+                  debuff.remainingRounds
+                ),
+              }
+            : item
+        );
+  return {
+    ...debuffsByUnitId,
+    [unitId]: nextList,
   };
 }
 
@@ -421,7 +577,7 @@ export function toggleCombatMode(
     session: {
       ...session,
       mode: "exploration",
-      combat: refreshPlayerSideAp(session.combat),
+      combat: restoreBreathToEffectiveMax(refreshPlayerSideAp(session.combat)),
       log: appendLog(session.log, "Returned to Peace Mode."),
     },
   };
@@ -611,8 +767,10 @@ export function createGameSession(
     selectedUnitId: "player",
     activeDialogue: null,
     activePedestal: null,
+    cooldownsByUnitId: {},
+    debuffsByUnitId: {},
     log: [
-      `Entered ${zone.name}. Click to explore, speak with Magister Veylan, or press Space for Combat Mode.`,
+      `Entered ${zone.name}. Click to explore, speak with Magister Veylan, or press F for Combat Mode.`,
     ],
   };
 
@@ -831,6 +989,12 @@ export function stepUnitInExploration(
 
   nextSession = recomputeFogOfWar(nextSession);
   nextSession = checkAutoCombatTrigger(nextSession);
+  if (nextSession.mode === "exploration") {
+    nextSession = {
+      ...nextSession,
+      combat: restoreBreathToEffectiveMax(nextSession.combat),
+    };
+  }
 
   return { ok: true, session: nextSession };
 }
@@ -930,11 +1094,28 @@ export function unbindConstructInSession(
     return unbound;
   }
 
+  const removedUnitIds = new Set(
+    session.combat.units
+      .filter((unit) => unit.boundInstanceId === instanceId)
+      .map((unit) => unit.id)
+  );
   const nextUnits = session.combat.units.filter(
     (unit) => unit.boundInstanceId !== instanceId
   );
   const nextSelected =
     session.selectedUnitId === instanceId ? "player" : session.selectedUnitId;
+  const nextCooldowns: Record<string, Readonly<Record<string, number>>> = {};
+  for (const [id, map] of Object.entries(session.cooldownsByUnitId)) {
+    if (!removedUnitIds.has(id)) {
+      nextCooldowns[id] = map;
+    }
+  }
+  const nextDebuffs: Record<string, readonly ActiveDebuff[]> = {};
+  for (const [id, list] of Object.entries(session.debuffsByUnitId)) {
+    if (!removedUnitIds.has(id)) {
+      nextDebuffs[id] = list;
+    }
+  }
 
   return {
     ok: true,
@@ -945,6 +1126,8 @@ export function unbindConstructInSession(
         bindingState: unbound.state,
         units: nextUnits,
       },
+      cooldownsByUnitId: nextCooldowns,
+      debuffsByUnitId: nextDebuffs,
       selectedUnitId: nextSelected,
       log: appendLog(
         session.log,
@@ -1043,6 +1226,611 @@ export function getAttackableTargets(
       );
     })
     .map((target) => target.id);
+}
+
+export function getUnitSkills(
+  session: GameSessionState,
+  unitId: string,
+  skillCatalog: SkillCatalog
+): readonly SkillDefinition[] {
+  const unit = session.combat.units.find((item) => item.id === unitId);
+  if (!unit || unit.hp <= 0) {
+    return [];
+  }
+  if (unit.isPlayer) {
+    return getSortedPlayerSkills(skillCatalog);
+  }
+  return [getConstructPrimarySkill(unit)];
+}
+
+export function canUseSkill(
+  session: GameSessionState,
+  unitId: string,
+  skillId: string,
+  skillCatalog: SkillCatalog
+): CanUseSkillResult {
+  const unit = session.combat.units.find((item) => item.id === unitId);
+  if (!unit) {
+    return {
+      ok: false,
+      cooldownRemaining: 0,
+      errorCode: "UNIT_NOT_FOUND",
+      reason: `Unit "${unitId}" not found`,
+    };
+  }
+  if (unit.hp <= 0) {
+    return {
+      ok: false,
+      cooldownRemaining: 0,
+      errorCode: "UNIT_DEAD",
+      reason: `${unit.name} is defeated`,
+    };
+  }
+
+  const skills = getUnitSkills(session, unitId, skillCatalog);
+  const skill = skills.find((item) => item.id === skillId);
+  if (!skill) {
+    return {
+      ok: false,
+      cooldownRemaining: 0,
+      errorCode: "UNKNOWN_SKILL",
+      reason: `Skill "${skillId}" is not available to ${unit.name}`,
+    };
+  }
+
+  const cooldownRemaining = session.cooldownsByUnitId[unitId]?.[skillId] ?? 0;
+  const outcome = getCombatOutcome(session.combat);
+  if (outcome === "defeat") {
+    return {
+      ok: false,
+      skill,
+      cooldownRemaining,
+      errorCode: "COMBAT_ENDED",
+      reason: "Combat has ended",
+    };
+  }
+
+  if (session.mode === "combat") {
+    if (outcome !== "ongoing") {
+      return {
+        ok: false,
+        skill,
+        cooldownRemaining,
+        errorCode: "COMBAT_ENDED",
+        reason: "Combat has ended",
+      };
+    }
+    if (unit.faction !== session.combat.activeSide) {
+      return {
+        ok: false,
+        skill,
+        cooldownRemaining,
+        errorCode: "NOT_UNITS_TURN",
+        reason: "Not your turn",
+      };
+    }
+  }
+
+  if (cooldownRemaining > 0) {
+    return {
+      ok: false,
+      skill,
+      cooldownRemaining,
+      errorCode: "ON_COOLDOWN",
+      reason: `Cooldown: ${cooldownRemaining} turn${cooldownRemaining === 1 ? "" : "s"} left`,
+    };
+  }
+
+  const apAvailable =
+    session.mode === "combat" ? unit.currentAp : unit.maxAp;
+  if (apAvailable < skill.apCost) {
+    return {
+      ok: false,
+      skill,
+      cooldownRemaining,
+      errorCode: "INSUFFICIENT_AP",
+      reason: `Need ${skill.apCost} AP (${apAvailable} left)`,
+    };
+  }
+
+  if (unit.faction === "player" && skill.sbCost > 0) {
+    const sbAvailable = session.combat.bindingState.currentSoulBreath;
+    if (sbAvailable < skill.sbCost) {
+      return {
+        ok: false,
+        skill,
+        cooldownRemaining,
+        errorCode: "INSUFFICIENT_SOUL_BREATH",
+        reason: `Need ${skill.sbCost} SB (${sbAvailable} avail)`,
+      };
+    }
+  }
+
+  return {
+    ok: true,
+    skill,
+    cooldownRemaining: 0,
+  };
+}
+
+export function getValidSkillTargets(
+  session: GameSessionState,
+  unitId: string,
+  skillId: string,
+  skillCatalog: SkillCatalog
+): ValidSkillTargets {
+  const check = canUseSkill(session, unitId, skillId, skillCatalog);
+  if (!check.ok || !check.skill) {
+    return { unitIds: [], tiles: [] };
+  }
+
+  const unit = session.combat.units.find((item) => item.id === unitId)!;
+  const skill = check.skill;
+  const { grid } = session.combat;
+
+  if (skill.targetType === "enemy") {
+    const targets = session.combat.units.filter((target) => {
+      if (target.hp <= 0 || target.faction === unit.faction) {
+        return false;
+      }
+      if (manhattanDistance(unit.position, target.position) > skill.range) {
+        return false;
+      }
+      return (
+        !skill.requiresLoS ||
+        hasLineOfSight(grid, unit.position, target.position)
+      );
+    });
+    return {
+      unitIds: targets.map((t) => t.id),
+      tiles: targets.map((t) => ({ x: t.position.x, y: t.position.y })),
+    };
+  }
+
+  if (skill.targetType === "ally") {
+    const targets = session.combat.units.filter((target) => {
+      if (target.hp <= 0 || target.faction !== unit.faction) {
+        return false;
+      }
+      if (manhattanDistance(unit.position, target.position) > skill.range) {
+        return false;
+      }
+      return (
+        !skill.requiresLoS ||
+        hasLineOfSight(grid, unit.position, target.position)
+      );
+    });
+    return {
+      unitIds: targets.map((t) => t.id),
+      tiles: targets.map((t) => ({ x: t.position.x, y: t.position.y })),
+    };
+  }
+
+  const tiles: Position[] = [];
+  const minX = Math.max(0, unit.position.x - skill.range);
+  const maxX = Math.min(grid.width - 1, unit.position.x + skill.range);
+  const minY = Math.max(0, unit.position.y - skill.range);
+  const maxY = Math.min(grid.height - 1, unit.position.y + skill.range);
+
+  for (let y = minY; y <= maxY; y++) {
+    for (let x = minX; x <= maxX; x++) {
+      const pos = { x, y };
+      if (!isWalkable(grid, pos)) {
+        continue;
+      }
+      if (manhattanDistance(unit.position, pos) > skill.range) {
+        continue;
+      }
+      if (skill.requiresLoS && !hasLineOfSight(grid, unit.position, pos)) {
+        continue;
+      }
+      tiles.push(pos);
+    }
+  }
+
+  const validTileKeys = new Set(tiles.map((t) => `${t.x},${t.y}`));
+  const unitIds = session.combat.units
+    .filter(
+      (target) =>
+        target.hp > 0 &&
+        target.faction !== unit.faction &&
+        validTileKeys.has(`${target.position.x},${target.position.y}`)
+    )
+    .map((target) => target.id);
+
+  return { unitIds, tiles };
+}
+
+export function useSkill(
+  session: GameSessionState,
+  casterId: string,
+  skillId: string,
+  target: SkillTarget,
+  skillCatalog: SkillCatalog
+): SessionResult<{
+  readonly session: GameSessionState;
+  readonly skill: SkillDefinition;
+  readonly effect: SkillEffectSummary;
+}> {
+  const initialCheck = canUseSkill(session, casterId, skillId, skillCatalog);
+  if (!initialCheck.ok || !initialCheck.skill) {
+    return fail(
+      initialCheck.errorCode ?? "CANNOT_USE_SKILL",
+      initialCheck.reason ?? "Cannot use skill"
+    );
+  }
+
+  const skill = initialCheck.skill;
+  const workingSession: GameSessionState =
+    skill.targetType !== "ally" && session.mode === "exploration"
+      ? {
+          ...session,
+          mode: "combat",
+          combat: refreshPlayerSideAp(session.combat),
+        }
+      : session;
+
+  const caster = workingSession.combat.units.find((u) => u.id === casterId)!;
+  const setCooldown = (
+    cooldowns: Readonly<Record<string, Readonly<Record<string, number>>>>
+  ): Readonly<Record<string, Readonly<Record<string, number>>>> => {
+    if (skill.cooldown <= 0) {
+      return cooldowns;
+    }
+    return {
+      ...cooldowns,
+      [casterId]: {
+        ...(cooldowns[casterId] ?? {}),
+        [skill.id]: skill.cooldown,
+      },
+    };
+  };
+
+  if (skill.targetType === "ally") {
+    const targetUnit =
+      "unitId" in target
+        ? workingSession.combat.units.find((u) => u.id === target.unitId)
+        : workingSession.combat.units.find(
+            (u) => u.hp > 0 && positionsEqual(u.position, target.position)
+          );
+
+    if (!targetUnit) {
+      return fail("UNIT_NOT_FOUND", "Target ally not found");
+    }
+    if (targetUnit.hp <= 0) {
+      return fail("TARGET_DEAD", `${targetUnit.name} is already defeated`);
+    }
+    if (targetUnit.faction !== caster.faction) {
+      return fail("INVALID_TARGET", `${skill.name} can only target allies`);
+    }
+    const dist = manhattanDistance(caster.position, targetUnit.position);
+    if (dist > skill.range) {
+      return fail(
+        "OUT_OF_RANGE",
+        `${targetUnit.name} is at distance ${dist}, max range is ${skill.range}`
+      );
+    }
+    if (
+      skill.requiresLoS &&
+      !hasLineOfSight(
+        workingSession.combat.grid,
+        caster.position,
+        targetUnit.position
+      )
+    ) {
+      return fail(
+        "NO_LINE_OF_SIGHT",
+        `Line of sight to ${targetUnit.name} is blocked`
+      );
+    }
+
+    let nextBinding = workingSession.combat.bindingState;
+    if (caster.faction === "player" && skill.sbCost > 0) {
+      const spent = spendSoulBreath(nextBinding, skill.sbCost);
+      if (!spent.ok) {
+        return spent;
+      }
+      nextBinding = spent.state;
+    }
+
+    const healAmount = Math.max(0, skill.healAmount ?? 0);
+    const targetHpAfter = Math.min(targetUnit.maxHp, targetUnit.hp + healAmount);
+    const actualHealed = targetHpAfter - targetUnit.hp;
+    const apCost = workingSession.mode === "combat" ? skill.apCost : 0;
+
+    const nextUnits = workingSession.combat.units.map((unit) => {
+      let updated = unit;
+      if (unit.id === caster.id && apCost > 0) {
+        updated = { ...updated, currentAp: updated.currentAp - apCost };
+      }
+      if (unit.id === targetUnit.id) {
+        updated = { ...updated, hp: targetHpAfter };
+      }
+      return updated;
+    });
+
+    let nextCombat: CombatState = {
+      ...workingSession.combat,
+      units: nextUnits,
+      bindingState: nextBinding,
+    };
+    if (workingSession.mode === "exploration") {
+      nextCombat = restoreBreathToEffectiveMax(nextCombat);
+    }
+
+    const nextFacing = !positionsEqual(caster.position, targetUnit.position)
+      ? {
+          ...workingSession.facingByUnitId,
+          [caster.id]: computeFacing(caster.position, targetUnit.position),
+        }
+      : workingSession.facingByUnitId;
+
+    const healLog =
+      actualHealed > 0
+        ? `${caster.name} cast ${skill.name} on ${targetUnit.name} (+${actualHealed} HP).`
+        : `${caster.name} cast ${skill.name} on ${targetUnit.name} (already at full HP).`;
+
+    return {
+      ok: true,
+      skill,
+      effect: {
+        vfx: skill.vfx,
+        casterPosition: { x: caster.position.x, y: caster.position.y },
+        targetPosition: { x: targetUnit.position.x, y: targetUnit.position.y },
+        hits: [],
+        heal: {
+          targetId: targetUnit.id,
+          amount: actualHealed,
+          targetHpAfter,
+        },
+        debuffAppliedToIds: [],
+        outcome: getCombatOutcome(nextCombat),
+      },
+      session: {
+        ...workingSession,
+        combat: nextCombat,
+        facingByUnitId: nextFacing,
+        cooldownsByUnitId: setCooldown(workingSession.cooldownsByUnitId),
+        log: appendLog(workingSession.log, healLog),
+      },
+    };
+  }
+
+  if (skill.targetType === "enemy") {
+    const targetUnit =
+      "unitId" in target
+        ? workingSession.combat.units.find((u) => u.id === target.unitId)
+        : workingSession.combat.units.find(
+            (u) => u.hp > 0 && positionsEqual(u.position, target.position)
+          );
+
+    if (!targetUnit) {
+      return fail("UNIT_NOT_FOUND", "Target enemy not found");
+    }
+
+    const res = attackUnit(workingSession.combat, casterId, targetUnit.id, {
+      type: skill.damageType ?? "physical",
+      damage: skill.damage!,
+      range: skill.range,
+      apCost: skill.apCost,
+      ignoresWalls: !skill.requiresLoS,
+    });
+    if (!res.ok) {
+      return res;
+    }
+
+    let nextBinding = res.state.bindingState;
+    if (caster.faction === "player" && skill.sbCost > 0) {
+      const spent = spendSoulBreath(nextBinding, skill.sbCost);
+      if (!spent.ok) {
+        return spent;
+      }
+      nextBinding = spent.state;
+    }
+
+    let nextDebuffs = workingSession.debuffsByUnitId;
+    const debuffAppliedToIds: string[] = [];
+    if (res.result.hit && !res.result.killed && skill.debuff) {
+      nextDebuffs = applyDebuffToUnit(nextDebuffs, targetUnit.id, {
+        id: skill.debuff.id,
+        name: skill.debuff.name,
+        bonusDamageTaken: skill.debuff.bonusDamageTaken,
+        remainingRounds: skill.debuff.durationRounds,
+      });
+      debuffAppliedToIds.push(targetUnit.id);
+    }
+
+    const nextUnits = syncUnitsWithDebuffs(res.state.units, nextDebuffs);
+    const nextCombat: CombatState = {
+      ...res.state,
+      units: nextUnits,
+      bindingState: nextBinding,
+    };
+
+    const entries: string[] = [];
+    if (!res.result.hit) {
+      entries.push(`${caster.name}'s ${skill.name} missed ${targetUnit.name}.`);
+    } else {
+      const critTag = res.result.critical ? " (CRIT!)" : "";
+      entries.push(
+        `${caster.name}'s ${skill.name} hit ${targetUnit.name} for ${res.result.finalDamage} dmg${critTag}.`
+      );
+      if (debuffAppliedToIds.length > 0 && skill.debuff) {
+        entries.push(`${targetUnit.name} is ${skill.debuff.name}!`);
+      }
+      if (res.result.killed) {
+        entries.push(`${targetUnit.name} fell!`);
+      }
+    }
+
+    let zoneCleared = workingSession.zoneCleared;
+    let zoneClearReason = workingSession.zoneClearReason;
+    if (res.outcome === "victory" && !zoneCleared) {
+      zoneCleared = true;
+      zoneClearReason = "guards_defeated";
+      entries.push(
+        "Foundry guards defeated! Reach the eastern gate or save your progress."
+      );
+    } else if (res.outcome === "defeat") {
+      entries.push("Your Artificer fell. Load a save or start a New Game.");
+    }
+
+    const nextFacing = !positionsEqual(caster.position, targetUnit.position)
+      ? {
+          ...workingSession.facingByUnitId,
+          [caster.id]: computeFacing(caster.position, targetUnit.position),
+        }
+      : workingSession.facingByUnitId;
+
+    return {
+      ok: true,
+      skill,
+      effect: {
+        vfx: skill.vfx,
+        casterPosition: { x: caster.position.x, y: caster.position.y },
+        targetPosition: { x: targetUnit.position.x, y: targetUnit.position.y },
+        hits: [res.result],
+        heal: null,
+        debuffAppliedToIds,
+        outcome: res.outcome,
+      },
+      session: {
+        ...workingSession,
+        combat: nextCombat,
+        facingByUnitId: nextFacing,
+        cooldownsByUnitId: setCooldown(workingSession.cooldownsByUnitId),
+        debuffsByUnitId: nextDebuffs,
+        zoneCleared,
+        zoneClearReason,
+        log: appendLog(workingSession.log, ...entries),
+      },
+    };
+  }
+
+  // tile_aoe
+  let center: Position;
+  if ("position" in target) {
+    center = { x: target.position.x, y: target.position.y };
+  } else {
+    const unitTarget = workingSession.combat.units.find(
+      (u) => u.id === target.unitId
+    );
+    if (!unitTarget) {
+      return fail("UNIT_NOT_FOUND", "Target unit not found");
+    }
+    center = { x: unitTarget.position.x, y: unitTarget.position.y };
+  }
+
+  const res = attackArea(
+    workingSession.combat,
+    casterId,
+    center,
+    skill.aoeRadius,
+    {
+      type: skill.damageType ?? "arcane",
+      damage: skill.damage!,
+      range: skill.range,
+      apCost: skill.apCost,
+      ignoresWalls: !skill.requiresLoS,
+      hostileOnly: true,
+    }
+  );
+  if (!res.ok) {
+    return res;
+  }
+
+  let nextBinding = res.state.bindingState;
+  if (caster.faction === "player" && skill.sbCost > 0) {
+    const spent = spendSoulBreath(nextBinding, skill.sbCost);
+    if (!spent.ok) {
+      return spent;
+    }
+    nextBinding = spent.state;
+  }
+
+  let nextDebuffs = workingSession.debuffsByUnitId;
+  const debuffAppliedToIds: string[] = [];
+  const entries: string[] = [];
+
+  if (res.results.length === 0) {
+    entries.push(`${caster.name} cast ${skill.name}, catching no hostiles.`);
+  } else {
+    for (const hit of res.results) {
+      const targetName =
+        workingSession.combat.units.find((u) => u.id === hit.targetId)?.name ??
+        hit.targetId;
+      if (!hit.hit) {
+        entries.push(`${skill.name} missed ${targetName}.`);
+        continue;
+      }
+      const critTag = hit.critical ? " (CRIT!)" : "";
+      entries.push(
+        `${caster.name}'s ${skill.name} struck ${targetName} for ${hit.finalDamage} dmg${critTag}.`
+      );
+      if (!hit.killed && skill.debuff) {
+        nextDebuffs = applyDebuffToUnit(nextDebuffs, hit.targetId, {
+          id: skill.debuff.id,
+          name: skill.debuff.name,
+          bonusDamageTaken: skill.debuff.bonusDamageTaken,
+          remainingRounds: skill.debuff.durationRounds,
+        });
+        debuffAppliedToIds.push(hit.targetId);
+        entries.push(`${targetName} is ${skill.debuff.name}!`);
+      }
+      if (hit.killed) {
+        entries.push(`${targetName} fell!`);
+      }
+    }
+  }
+
+  let zoneCleared = workingSession.zoneCleared;
+  let zoneClearReason = workingSession.zoneClearReason;
+  if (res.outcome === "victory" && !zoneCleared) {
+    zoneCleared = true;
+    zoneClearReason = "guards_defeated";
+    entries.push(
+      "Foundry guards defeated! Reach the eastern gate or save your progress."
+    );
+  } else if (res.outcome === "defeat") {
+    entries.push("Your Artificer fell. Load a save or start a New Game.");
+  }
+
+  const nextUnits = syncUnitsWithDebuffs(res.state.units, nextDebuffs);
+  const nextCombat: CombatState = {
+    ...res.state,
+    units: nextUnits,
+    bindingState: nextBinding,
+  };
+  const nextFacing = !positionsEqual(caster.position, center)
+    ? {
+        ...workingSession.facingByUnitId,
+        [caster.id]: computeFacing(caster.position, center),
+      }
+    : workingSession.facingByUnitId;
+
+  return {
+    ok: true,
+    skill,
+    effect: {
+      vfx: skill.vfx,
+      casterPosition: { x: caster.position.x, y: caster.position.y },
+      targetPosition: center,
+      hits: res.results,
+      heal: null,
+      debuffAppliedToIds,
+      outcome: res.outcome,
+    },
+    session: {
+      ...workingSession,
+      combat: nextCombat,
+      facingByUnitId: nextFacing,
+      cooldownsByUnitId: setCooldown(workingSession.cooldownsByUnitId),
+      debuffsByUnitId: nextDebuffs,
+      zoneCleared,
+      zoneClearReason,
+      log: appendLog(workingSession.log, ...entries),
+    },
+  };
 }
 
 export function moveUnitInSession(
@@ -1601,12 +2389,38 @@ export function runEnemyTurn(session: GameSessionState): SessionResult {
   if (getCombatOutcome(current.combat) === "ongoing") {
     const backToPlayer = endTurn(current.combat);
     if (backToPlayer.ok) {
+      const regenRes = restoreSoulBreath(
+        backToPlayer.state.bindingState,
+        COMBAT_BREATH_REGEN
+      );
+      const nextBinding = regenRes.ok
+        ? regenRes.state
+        : backToPlayer.state.bindingState;
+      const nextCooldowns = tickCooldowns(current.cooldownsByUnitId);
+      const nextDebuffs = tickDebuffs(
+        current.debuffsByUnitId,
+        backToPlayer.state.units
+      );
+      const nextUnits = syncUnitsWithDebuffs(
+        backToPlayer.state.units,
+        nextDebuffs
+      );
+      const breathNote =
+        regenRes.ok && regenRes.restored > 0
+          ? ` (+${regenRes.restored} Soul-Breath)`
+          : "";
       current = {
         ...current,
-        combat: backToPlayer.state,
+        combat: {
+          ...backToPlayer.state,
+          units: nextUnits,
+          bindingState: nextBinding,
+        },
+        cooldownsByUnitId: nextCooldowns,
+        debuffsByUnitId: nextDebuffs,
         log: appendLog(
           current.log,
-          `--- Round ${backToPlayer.state.round}: Your turn ---`
+          `--- Round ${backToPlayer.state.round}: Your turn${breathNote} ---`
         ),
       };
     }
@@ -1680,9 +2494,31 @@ export function deserializeSession(rawJson: string): SessionResult {
           ? candidate.facingByUnitId
           : { player: "se" },
       activePedestal: candidate.activePedestal ?? null,
+      cooldownsByUnitId:
+        candidate.cooldownsByUnitId &&
+        typeof candidate.cooldownsByUnitId === "object"
+          ? candidate.cooldownsByUnitId
+          : {},
+      debuffsByUnitId:
+        candidate.debuffsByUnitId &&
+        typeof candidate.debuffsByUnitId === "object"
+          ? candidate.debuffsByUnitId
+          : {},
     };
 
-    return { ok: true, session: recomputeFogOfWar(restored) };
+    const syncedUnits = syncUnitsWithDebuffs(
+      restored.combat.units,
+      restored.debuffsByUnitId
+    );
+    const syncedSession: GameSessionState = {
+      ...restored,
+      combat: {
+        ...restored.combat,
+        units: syncedUnits,
+      },
+    };
+
+    return { ok: true, session: recomputeFogOfWar(syncedSession) };
   } catch (error) {
     const msg =
       error instanceof Error ? error.message : "Unknown JSON parse error";

@@ -1,0 +1,71 @@
+[
+  {
+    "id": "melee_strike",
+    "name": "Melee Strike",
+    "slot": 1,
+    "targetType": "enemy",
+    "damageType": "physical",
+    "range": 1,
+    "apCost": 4,
+    "sbCost": 0,
+    "cooldown": 0,
+    "damage": "1d8+3",
+    "aoeRadius": 0,
+    "requiresLoS": true,
+    "vfx": "melee",
+    "description": "Strike one adjacent hostile unit for 1d8+3 physical damage."
+  },
+  {
+    "id": "cinder_bolt",
+    "name": "Cinder Bolt",
+    "slot": 2,
+    "targetType": "enemy",
+    "damageType": "fire",
+    "range": 5,
+    "apCost": 4,
+    "sbCost": 8,
+    "cooldown": 0,
+    "damage": "2d6+2",
+    "aoeRadius": 0,
+    "requiresLoS": true,
+    "vfx": "ember_bolt",
+    "description": "Hurl a bolt of kiln-fire in line of sight for 2d6+2 fire damage."
+  },
+  {
+    "id": "mend_construct",
+    "name": "Mend Construct",
+    "slot": 3,
+    "targetType": "ally",
+    "range": 4,
+    "apCost": 4,
+    "sbCost": 10,
+    "cooldown": 0,
+    "healAmount": 18,
+    "aoeRadius": 0,
+    "requiresLoS": false,
+    "vfx": "heal_shimmer",
+    "description": "Restore 18 HP to yourself or one allied construct (clamped to max HP)."
+  },
+  {
+    "id": "shatter_hex",
+    "name": "Shatter Hex",
+    "slot": 4,
+    "targetType": "tile_aoe",
+    "damageType": "arcane",
+    "range": 4,
+    "apCost": 5,
+    "sbCost": 15,
+    "cooldown": 2,
+    "damage": "1d8+2",
+    "aoeRadius": 1,
+    "requiresLoS": false,
+    "debuff": {
+      "id": "shattered",
+      "name": "Shattered",
+      "bonusDamageTaken": 3,
+      "durationRounds": 2
+    },
+    "vfx": "arcane_pulse",
+    "description": "Blast a 5-tile cross for 1d8+2 arcane damage to hostiles and inflict Shattered (+3 dmg taken for 2 rounds)."
+  }
+]

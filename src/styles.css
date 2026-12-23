@@ -264,9 +264,9 @@ canvas#minimap-canvas {
 
 .chronicle-box {
   width: 100%;
-  max-height: 76px;
+  max-height: 64px;
   overflow-y: auto;
-  padding: 6px 10px;
+  padding: 5px 10px;
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -279,6 +279,254 @@ canvas#minimap-canvas {
   color: #e2d6bc;
   border-left: 2px solid rgba(163, 134, 86, 0.55);
   padding-left: 6px;
+}
+
+/* --- Ability Hotbar (Slots 1-4) --- */
+.skill-bar {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(118px, 148px));
+  gap: 6px;
+  padding: 5px 7px;
+  position: relative;
+}
+
+@media (max-width: 640px) {
+  .skill-bar {
+    grid-template-columns: repeat(2, minmax(112px, 1fr));
+  }
+}
+
+.skill-slot-wrap {
+  position: relative;
+  display: flex;
+}
+
+.skill-slot {
+  appearance: none;
+  width: 100%;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px;
+  border-radius: 5px;
+  border: 1.5px solid var(--iron-edge);
+  background: linear-gradient(180deg, #2e2822, #1b1713);
+  color: var(--parchment-text);
+  cursor: pointer;
+  position: relative;
+  text-align: left;
+  transition: border-color 120ms, background 120ms, box-shadow 120ms;
+}
+
+.skill-slot:hover {
+  border-color: var(--iron-hi);
+  background: linear-gradient(180deg, #3c342b, #26201a);
+}
+
+.skill-slot-empty {
+  cursor: default;
+  border-style: dashed;
+  border-color: rgba(111, 91, 62, 0.45);
+  background: rgba(18, 16, 14, 0.55);
+  justify-content: center;
+  opacity: 0.55;
+}
+
+.skill-slot-empty:hover {
+  border-color: rgba(111, 91, 62, 0.45);
+  background: rgba(18, 16, 14, 0.55);
+}
+
+.skill-empty-label {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.skill-hotkey {
+  position: absolute;
+  top: 2px;
+  left: 4px;
+  font-size: 9px;
+  font-weight: 700;
+  color: #f0ca7d;
+  line-height: 1;
+}
+
+.skill-glyph {
+  width: 24px;
+  height: 24px;
+  border-radius: 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  flex-shrink: 0;
+  margin-left: 6px;
+  border: 1px solid rgba(255, 240, 210, 0.16);
+  background: rgba(10, 9, 8, 0.55);
+}
+
+.skill-vfx-melee .skill-glyph {
+  color: #d8d4c9;
+  border-color: rgba(205, 195, 175, 0.4);
+}
+
+.skill-vfx-ember_bolt .skill-glyph {
+  color: #ff9c42;
+  border-color: rgba(255, 140, 50, 0.5);
+  background: rgba(74, 30, 12, 0.65);
+}
+
+.skill-vfx-heal_shimmer .skill-glyph {
+  color: #79e8a4;
+  border-color: rgba(98, 214, 142, 0.5);
+  background: rgba(18, 56, 36, 0.65);
+}
+
+.skill-vfx-arcane_pulse .skill-glyph {
+  color: #cf94ff;
+  border-color: rgba(190, 122, 255, 0.5);
+  background: rgba(54, 24, 78, 0.65);
+}
+
+.skill-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.skill-name {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #f4e6c7;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.skill-cost {
+  font-size: 9.5px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.skill-armed {
+  border-color: #f5d37f;
+  box-shadow:
+    0 0 0 1px rgba(245, 211, 127, 0.65),
+    0 0 14px rgba(245, 195, 92, 0.42);
+  background: linear-gradient(180deg, #4b3d26, #2d2314);
+}
+
+.skill-armed.skill-vfx-ember_bolt {
+  border-color: #ff8e42;
+  box-shadow: 0 0 14px rgba(255, 120, 48, 0.55);
+}
+
+.skill-armed.skill-vfx-heal_shimmer {
+  border-color: #6fe69b;
+  box-shadow: 0 0 14px rgba(96, 224, 148, 0.55);
+}
+
+.skill-armed.skill-vfx-arcane_pulse {
+  border-color: #c88aff;
+  box-shadow: 0 0 14px rgba(188, 114, 255, 0.55);
+}
+
+.skill-disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+.skill-disabled:hover {
+  border-color: var(--iron-edge);
+  background: linear-gradient(180deg, #2e2822, #1b1713);
+}
+
+.skill-cd-badge {
+  position: absolute;
+  top: 3px;
+  right: 4px;
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: rgba(74, 26, 94, 0.92);
+  border: 1px solid #c78aff;
+  color: #f2e0ff;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.skill-tooltip {
+  display: none;
+  position: absolute;
+  bottom: calc(100% + 10px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: 244px;
+  padding: 9px 11px;
+  pointer-events: none;
+  z-index: 30;
+  flex-direction: column;
+  gap: 5px;
+  border-color: var(--iron-hi);
+}
+
+.skill-slot-wrap:hover .skill-tooltip,
+.skill-slot-wrap:focus-within .skill-tooltip {
+  display: flex;
+}
+
+.skill-tip-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.skill-tip-name {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #f6e4bc;
+}
+
+.skill-tip-slot {
+  font-size: 10px;
+  font-weight: 700;
+  color: #f0ca7d;
+}
+
+.skill-tip-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #6fe0d8;
+}
+
+.skill-tip-effect {
+  font-size: 11px;
+  font-weight: 600;
+  color: #f5d896;
+}
+
+.skill-tip-desc {
+  font-size: 10.5px;
+  line-height: 1.35;
+  color: var(--muted);
+}
+
+.skill-tip-blocked {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #ff8c8c;
+  padding-top: 2px;
+  border-top: 1px solid rgba(200, 80, 80, 0.35);
 }
 
 .hotbar {

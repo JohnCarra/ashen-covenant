@@ -1,9 +1,10 @@
 import rawConstructs from "../data/constructs.json";
 import rawDialogue from "../data/dialogue.json";
 import rawFactions from "../data/factions.json";
+import rawSkills from "../data/skills.json";
 import rawZones from "../data/zones.json";
 import {
-  attackUnitInSession,
+  canUseSkill,
   chooseDialogueOptionInSession,
   closeDialogueInSession,
   closePedestalInSession,
@@ -11,12 +12,16 @@ import {
   createDialogueCatalog,
   createFactionCatalog,
   createGameSession,
+  createSkillCatalog,
   createZoneCatalog,
   deserializeSession,
   drinkVialPedestalInSession,
   findExplorationPath,
   getAttackableTargets,
+  getCombatOutcome,
   getReachableTiles,
+  getUnitSkills,
+  getValidSkillTargets,
   manhattanDistance,
   moveUnitInSession,
   openPedestalInSession,
@@ -29,12 +34,16 @@ import {
   stepUnitInExploration,
   toggleCombatMode,
   unbindConstructInSession,
+  useSkill,
   type GameSessionState,
   type Position,
+  type SkillDefinition,
+  type SkillEffectSummary,
 } from "./core";
 import {
   renderIsometricCanvas,
   type FloatingText,
+  type SpellVfxEvent,
 } from "./render/canvasRenderer";
 import {
   DEFAULT_ZOOM,
@@ -57,11 +66,13 @@ const PAN_SPEED_PX_PER_SEC = 480;
 const constructCatalog = createConstructCatalog(rawConstructs);
 const factionCatalog = createFactionCatalog(rawFactions);
 const dialogueCatalog = createDialogueCatalog(rawDialogue, factionCatalog);
+const skillCatalog = createSkillCatalog(rawSkills);
 const zoneCatalog = createZoneCatalog(rawZones);
 const startingZone = zoneCatalog.foundry_cellar;
 
 let session: GameSessionState = createGameSession(startingZone, factionCatalog);
 let hoveredTile: Position | null = null;
+let armedSkillId: string | null = null;
 let shapeMenuOpen = false;
 let journalOpen = false;
 let walkPath: Position[] = [];
@@ -96,6 +107,8 @@ for (const unit of session.combat.units) {
 
 let floatingTexts: FloatingText[] = [];
 let nextFloatingId = 1;
+let spellVfx: SpellVfxEvent[] = [];
+let nextVfxId = 1;
 let toastTimer: number | null = null;
 
 function pushFloatingText(
@@ -113,6 +126,139 @@ function pushFloatingText(
     startedAt: performance.now(),
     durationMs,
   });
+}
+
+function emitSkillEffectFeedback(
+  effect: SkillEffectSummary,
+  skill: SkillDefinition
+): void {
+  const durationByVfx: Readonly<Record<typeof effect.vfx, number>> = {
+    melee: 220,
+    ember_bolt: 360,
+    heal_shimmer: 540,
+    arcane_pulse: 520,
+  };
+  spellVfx.push({
+    id: nextVfxId++,
+    vfx: effect.vfx,
+    fromGx: effect.casterPosition.x,
+    fromGy: effect.casterPosition.y,
+    toGx: effect.targetPosition.x,
+    toGy: effect.targetPosition.y,
+    aoeRadius: skill.aoeRadius,
+    startedAt: performance.now(),
+    durationMs: durationByVfx[effect.vfx],
+  });
+
+  if (effect.heal) {
+    const label =
+      effect.heal.amount > 0 ? `+${effect.heal.amount} HP` : "FULL";
+    pushFloatingText(label, effect.targetPosition, "#7dff9e", 1250);
+  }
+
+  for (const hit of effect.hits) {
+    const targetUnit = session.combat.units.find((u) => u.id === hit.targetId);
+    const pos = targetUnit?.position ?? effect.targetPosition;
+    if (!hit.hit) {
+      pushFloatingText("MISS", pos, "#c9c4b8");
+      continue;
+    }
+    pushFloatingText(
+      hit.critical ? `-${hit.finalDamage}!` : `-${hit.finalDamage}`,
+      pos,
+      hit.critical ? "#ff9c4d" : "#ffde7a"
+    );
+    if (effect.debuffAppliedToIds.includes(hit.targetId) && skill.debuff) {
+      pushFloatingText(
+        skill.debuff.name.toUpperCase(),
+        { x: pos.x, y: pos.y - 0.2 },
+        "#cf94ff",
+        1400
+      );
+    }
+  }
+}
+
+function handleToggleMode(): void {
+  const res = toggleCombatMode(session);
+  if (!res.ok) {
+    showToast(res.error.message);
+    return;
+  }
+  session = res.session;
+  armedSkillId = null;
+  walkPath = [];
+  pendingInteraction = null;
+  syncHud();
+}
+
+function handleEndTurn(): void {
+  const beforeHp = new Map(session.combat.units.map((u) => [u.id, u.hp]));
+  const res = runEnemyTurn(session);
+  if (!res.ok) {
+    showToast(res.error.message);
+    return;
+  }
+  session = res.session;
+  armedSkillId = null;
+  for (const unit of session.combat.units) {
+    const prev = beforeHp.get(unit.id);
+    if (prev !== undefined && unit.hp < prev) {
+      pushFloatingText(`-${prev - unit.hp}`, unit.position, "#ff7878");
+    }
+  }
+  syncHud();
+}
+
+function handleSelectSkill(skillId: string): void {
+  const unitId = session.selectedUnitId;
+  if (!unitId) return;
+  if (armedSkillId === skillId) {
+    armedSkillId = null;
+    syncHud();
+    return;
+  }
+  const check = canUseSkill(session, unitId, skillId, skillCatalog);
+  if (!check.ok) {
+    showToast(check.reason ?? "Cannot use that skill right now.");
+    return;
+  }
+  armedSkillId = skillId;
+  walkPath = [];
+  pendingInteraction = null;
+  shapeMenuOpen = false;
+  syncHud();
+}
+
+function handleCycleUnit(reverse = false): void {
+  const party = session.combat.units
+    .filter((u) => u.faction === "player" && u.hp > 0)
+    .sort((a, b) => Number(Boolean(b.isPlayer)) - Number(Boolean(a.isPlayer)));
+  if (party.length === 0) return;
+  const currentIdx = party.findIndex((u) => u.id === session.selectedUnitId);
+  const nextIdx =
+    currentIdx === -1
+      ? 0
+      : (currentIdx + (reverse ? -1 : 1) + party.length) % party.length;
+  const res = selectUnitInSession(session, party[nextIdx].id);
+  if (res.ok) {
+    session = res.session;
+    armedSkillId = null;
+    syncHud();
+  }
+}
+
+function getActiveArmedSkill(): SkillDefinition | null {
+  if (!armedSkillId || !session.selectedUnitId) {
+    return null;
+  }
+  const check = canUseSkill(
+    session,
+    session.selectedUnitId,
+    armedSkillId,
+    skillCatalog
+  );
+  return check.ok && check.skill ? check.skill : null;
 }
 
 const app = document.getElementById("app");
@@ -174,6 +320,8 @@ function syncHud(): void {
       constructCatalog,
       factionCatalog,
       dialogueCatalog,
+      skillCatalog,
+      armedSkillId,
       hasSave: hasSavedGame(),
       shapeMenuOpen,
       journalOpen,
@@ -184,9 +332,11 @@ function syncHud(): void {
         const res = selectUnitInSession(session, unitId);
         if (res.ok) {
           session = res.session;
+          armedSkillId = null;
           syncHud();
         }
       },
+      onSelectSkill: handleSelectSkill,
       onShape(templateId) {
         const res = shapeConstructInSession(
           session,
@@ -198,6 +348,7 @@ function syncHud(): void {
           return;
         }
         session = res.session;
+        armedSkillId = null;
         const shaped = session.combat.units.find((u) => u.id === res.unitId);
         if (shaped) {
           unitRenderPos.set(shaped.id, { ...shaped.position });
@@ -213,6 +364,7 @@ function syncHud(): void {
           return;
         }
         session = res.session;
+        armedSkillId = null;
         unitRenderPos.delete(instanceId);
         syncHud();
       },
@@ -226,33 +378,8 @@ function syncHud(): void {
         if (journalOpen) shapeMenuOpen = false;
         syncHud();
       },
-      onToggleMode() {
-        const res = toggleCombatMode(session);
-        if (!res.ok) {
-          showToast(res.error.message);
-          return;
-        }
-        session = res.session;
-        walkPath = [];
-        pendingInteraction = null;
-        syncHud();
-      },
-      onEndTurn() {
-        const beforeHp = new Map(session.combat.units.map((u) => [u.id, u.hp]));
-        const res = runEnemyTurn(session);
-        if (!res.ok) {
-          showToast(res.error.message);
-          return;
-        }
-        session = res.session;
-        for (const unit of session.combat.units) {
-          const prev = beforeHp.get(unit.id);
-          if (prev !== undefined && unit.hp < prev) {
-            pushFloatingText(`-${prev - unit.hp}`, unit.position, "#ff7878");
-          }
-        }
-        syncHud();
-      },
+      onToggleMode: handleToggleMode,
+      onEndTurn: handleEndTurn,
       onRecenter: recenterCamera,
       onSave() {
         try {
@@ -279,8 +406,10 @@ function syncHud(): void {
             return;
           }
           session = loaded.session;
+          armedSkillId = null;
           walkPath = [];
           pendingInteraction = null;
+          spellVfx = [];
           unitRenderPos.clear();
           for (const unit of session.combat.units) {
             unitRenderPos.set(unit.id, { ...unit.position });
@@ -296,8 +425,10 @@ function syncHud(): void {
         session = createGameSession(startingZone, factionCatalog, {
           seed: Date.now() & 0xfffffff,
         });
+        armedSkillId = null;
         walkPath = [];
         pendingInteraction = null;
+        spellVfx = [];
         shapeMenuOpen = false;
         journalOpen = false;
         unitRenderPos.clear();
@@ -499,6 +630,14 @@ canvas.addEventListener(
   { passive: false }
 );
 
+canvas.addEventListener("contextmenu", (event) => {
+  if (armedSkillId !== null) {
+    event.preventDefault();
+    armedSkillId = null;
+    syncHud();
+  }
+});
+
 canvas.addEventListener("click", (event) => {
   if (event.button !== 0 || modalIsOpen()) return;
   shapeMenuOpen = false;
@@ -516,6 +655,93 @@ canvas.addEventListener("click", (event) => {
 
   // Clicking unexplored black fog does nothing
   if ((session.fog[tile.y]?.[tile.x] ?? 0) === 0) {
+    return;
+  }
+
+  const clickedUnit = session.combat.units.find(
+    (u) => u.hp > 0 && positionsEqual(u.position, tile)
+  );
+
+  // 0. If a skill is currently armed, resolve skill targeting first
+  const armedSkill = getActiveArmedSkill();
+  if (armedSkill && session.selectedUnitId) {
+    if (armedSkill.targetType === "tile_aoe") {
+      const res = useSkill(
+        session,
+        session.selectedUnitId,
+        armedSkill.id,
+        { position: tile },
+        skillCatalog
+      );
+      if (!res.ok) {
+        showToast(res.error.message);
+        return;
+      }
+      session = res.session;
+      armedSkillId = null;
+      walkPath = [];
+      pendingInteraction = null;
+      emitSkillEffectFeedback(res.effect, res.skill);
+      syncHud();
+      return;
+    }
+
+    if (armedSkill.targetType === "ally") {
+      if (!clickedUnit || clickedUnit.faction !== "player") {
+        showToast("Click yourself or an allied construct (Esc/Right-click to cancel).");
+        return;
+      }
+      const res = useSkill(
+        session,
+        session.selectedUnitId,
+        armedSkill.id,
+        { unitId: clickedUnit.id },
+        skillCatalog
+      );
+      if (!res.ok) {
+        showToast(res.error.message);
+        return;
+      }
+      session = res.session;
+      armedSkillId = null;
+      walkPath = [];
+      pendingInteraction = null;
+      emitSkillEffectFeedback(res.effect, res.skill);
+      syncHud();
+      return;
+    }
+
+    // enemy-targeted skill
+    if (clickedUnit && clickedUnit.faction === "player") {
+      const res = selectUnitInSession(session, clickedUnit.id);
+      if (res.ok) {
+        session = res.session;
+        armedSkillId = null;
+        syncHud();
+      }
+      return;
+    }
+    if (!clickedUnit || clickedUnit.faction !== "enemy") {
+      showToast("Click a hostile unit in range (Esc/Right-click to cancel).");
+      return;
+    }
+    const res = useSkill(
+      session,
+      session.selectedUnitId,
+      armedSkill.id,
+      { unitId: clickedUnit.id },
+      skillCatalog
+    );
+    if (!res.ok) {
+      showToast(res.error.message);
+      return;
+    }
+    session = res.session;
+    armedSkillId = null;
+    walkPath = [];
+    pendingInteraction = null;
+    emitSkillEffectFeedback(res.effect, res.skill);
+    syncHud();
     return;
   }
 
@@ -539,23 +765,31 @@ canvas.addEventListener("click", (event) => {
   }
 
   // 3. Clicking a living player unit selects it
-  const clickedUnit = session.combat.units.find(
-    (u) => u.hp > 0 && positionsEqual(u.position, tile)
-  );
   if (clickedUnit && clickedUnit.faction === "player") {
     const res = selectUnitInSession(session, clickedUnit.id);
     if (res.ok) {
       session = res.session;
+      armedSkillId = null;
       syncHud();
     }
     return;
   }
 
-  // 4. Clicking a visible enemy attempts attack (auto-enters combat if needed)
+  // 4. Clicking a visible enemy with no skill armed defaults to Slot 1 skill
   if (clickedUnit && clickedUnit.faction === "enemy") {
     const attackerId = session.selectedUnitId ?? "player";
-    const beforeHp = clickedUnit.hp;
-    const res = attackUnitInSession(session, attackerId, clickedUnit.id);
+    const primarySkill = getUnitSkills(session, attackerId, skillCatalog)[0];
+    if (!primarySkill) {
+      showToast("No primary attack available.");
+      return;
+    }
+    const res = useSkill(
+      session,
+      attackerId,
+      primarySkill.id,
+      { unitId: clickedUnit.id },
+      skillCatalog
+    );
     if (!res.ok) {
       showToast(res.error.message);
       return;
@@ -563,14 +797,7 @@ canvas.addEventListener("click", (event) => {
     session = res.session;
     walkPath = [];
     pendingInteraction = null;
-    const after = session.combat.units.find((u) => u.id === clickedUnit.id);
-    if (after) {
-      if (after.hp < beforeHp) {
-        pushFloatingText(`-${beforeHp - after.hp}`, after.position, "#ffde7a");
-      } else {
-        pushFloatingText("MISS", after.position, "#c9c4b8");
-      }
-    }
+    emitSkillEffectFeedback(res.effect, res.skill);
     syncHud();
     return;
   }
@@ -626,30 +853,64 @@ window.addEventListener("mousemove", (event) => {
   panCameraToMinimapPointer(event.clientX, event.clientY);
 });
 
-// --- Keyboard controls (WASD/Arrows pan, C re-center, Space toggle mode) ---
+// --- Keyboard controls (Space end turn, F toggle mode, Tab cycle party, 1-4 skills, Esc cancel, WASD/Arrows pan, C re-center) ---
 window.addEventListener("keydown", (event) => {
   const key = event.key.toLowerCase();
   if (key === "escape") {
-    shapeMenuOpen = false;
-    journalOpen = false;
-    if (session.activeDialogue) session = closeDialogueInSession(session);
-    if (session.activePedestal) session = closePedestalInSession(session);
-    syncHud();
+    if (modalIsOpen()) {
+      shapeMenuOpen = false;
+      journalOpen = false;
+      if (session.activeDialogue) session = closeDialogueInSession(session);
+      if (session.activePedestal) session = closePedestalInSession(session);
+      syncHud();
+      return;
+    }
+    if (armedSkillId !== null || shapeMenuOpen) {
+      armedSkillId = null;
+      shapeMenuOpen = false;
+      syncHud();
+    }
     return;
   }
   if (modalIsOpen()) return;
 
   if (key === " ") {
     event.preventDefault();
-    const res = toggleCombatMode(session);
-    if (!res.ok) {
-      showToast(res.error.message);
+    if (
+      session.mode === "combat" &&
+      session.combat.activeSide === "player" &&
+      getCombatOutcome(session.combat) === "ongoing"
+    ) {
+      handleEndTurn();
+    }
+    return;
+  }
+
+  if (key === "f") {
+    event.preventDefault();
+    handleToggleMode();
+    return;
+  }
+
+  if (key === "tab") {
+    event.preventDefault();
+    handleCycleUnit(event.shiftKey);
+    return;
+  }
+
+  if (key === "1" || key === "2" || key === "3" || key === "4") {
+    const slot = Number(key);
+    if (!session.selectedUnitId) return;
+    const skill = getUnitSkills(
+      session,
+      session.selectedUnitId,
+      skillCatalog
+    ).find((s) => s.slot === slot);
+    if (!skill) {
+      showToast(`No skill in slot ${slot}.`);
       return;
     }
-    session = res.session;
-    walkPath = [];
-    pendingInteraction = null;
-    syncHud();
+    handleSelectSkill(skill.id);
     return;
   }
 
@@ -757,18 +1018,32 @@ function frame(nowMs: number): void {
     }
   }
 
-  // Drop expired floating texts
+  // Drop expired floating texts & spell VFX
   floatingTexts = floatingTexts.filter(
     (ft) => nowMs - ft.startedAt <= ft.durationMs
   );
+  spellVfx = spellVfx.filter((fx) => nowMs - fx.startedAt <= fx.durationMs);
 
   const selectedId = session.selectedUnitId;
+  const activeArmedSkill = getActiveArmedSkill();
+  if (armedSkillId !== null && activeArmedSkill === null) {
+    armedSkillId = null;
+  }
+  const validTargets =
+    selectedId && activeArmedSkill
+      ? getValidSkillTargets(session, selectedId, activeArmedSkill.id, skillCatalog)
+      : { unitIds: [] as readonly string[], tiles: [] as readonly Position[] };
+  const skillTargetTileKeys = new Set(
+    validTargets.tiles.map((t) => `${t.x},${t.y}`)
+  );
+  const skillTargetUnitIds = new Set(validTargets.unitIds);
+
   const reachableTiles =
-    selectedId && session.mode === "combat"
+    selectedId && session.mode === "combat" && !activeArmedSkill
       ? getReachableTiles(session, selectedId)
       : [];
   const attackableIds =
-    selectedId && session.mode === "combat"
+    selectedId && session.mode === "combat" && !activeArmedSkill
       ? getAttackableTargets(session, selectedId)
       : [];
 
@@ -776,9 +1051,13 @@ function frame(nowMs: number): void {
     camera,
     reachableTiles,
     attackableIds,
+    armedSkill: activeArmedSkill,
+    skillTargetTileKeys,
+    skillTargetUnitIds,
     hoveredTile,
     walkPath,
     unitRenderPos,
+    spellVfx,
     floatingTexts,
     timeSeconds: nowMs / 1000,
     nowMs,
