@@ -1,5 +1,8 @@
-import { getReservedSoulBreath } from "../core/binding";
-import { getCombatOutcome } from "../core/combat";
+import {
+  getEffectiveMaxSoulBreath,
+  getReservedSoulBreath,
+} from "../core/binding";
+import { getCombatOutcome, type Combatant } from "../core/combat";
 import type { ConstructCatalog } from "../core/constructs";
 import {
   evaluateDialogueChoices,
@@ -11,7 +14,13 @@ import {
   getUnitSkills,
   type GameSessionState,
 } from "../core/session";
-import type { SkillCatalog, SkillDefinition } from "../core/skills";
+import {
+  formatDiceAsRange,
+  formatRangeLabel,
+  getUnitSkillDamageBonus,
+  type SkillCatalog,
+  type SkillDefinition,
+} from "../core/skills";
 import { inferFigureKind, renderPortraitCanvas } from "../render/sprites";
 
 export interface HudCallbacks {
@@ -20,6 +29,7 @@ export interface HudCallbacks {
   readonly onShape: (templateId: string) => void;
   readonly onUnbind: (instanceId: string) => void;
   readonly onToggleShapeMenu: () => void;
+  readonly onCloseShapeMenu: () => void;
   readonly onToggleJournal: () => void;
   readonly onToggleMode: () => void;
   readonly onEndTurn: () => void;
@@ -77,6 +87,7 @@ export function createHudRoots(onRecenter: () => void): HudRoots {
   const mmHeader = el("div", "minimap-header");
   mmHeader.appendChild(el("span", undefined, "Area Map"));
   const centerBtn = el("button", "crpg-btn crpg-btn-sm", "Center (C)");
+  centerBtn.type = "button";
   centerBtn.onclick = onRecenter;
   mmHeader.appendChild(centerBtn);
 
@@ -114,22 +125,41 @@ function getSkillGlyph(skill: SkillDefinition): string {
   if (skill.vfx === "ember_bolt") return "✹";
   if (skill.vfx === "heal_shimmer") return "✚";
   if (skill.vfx === "arcane_pulse") return "◈";
+  if (skill.vfx === "ward_shield") return "⛨";
+  if (skill.vfx === "blight_dart") return "✦";
   return "⚔";
 }
 
-function getSkillEffectSummary(skill: SkillDefinition): string {
+function getSkillEffectSummary(
+  skill: SkillDefinition,
+  caster: Combatant | undefined
+): string {
   if (skill.targetType === "ally") {
-    return `Heals ${skill.healAmount ?? 0} HP (self or ally construct)`;
+    const parts: string[] = [];
+    if ((skill.healAmount ?? 0) > 0) {
+      parts.push(`Heals ${skill.healAmount} HP (self or ally construct)`);
+    }
+    if (skill.buff) {
+      parts.push(
+        `Grants ${skill.buff.name} (-${skill.buff.damageReduction} incoming dmg, ${skill.buff.durationRounds}r)`
+      );
+    }
+    return parts.join(" · ");
   }
+
+  const bonus = caster ? getUnitSkillDamageBonus(caster, skill) : 0;
+  const dmgText = skill.damage ? formatDiceAsRange(skill.damage, bonus) : "? Dmg";
   const kind = skill.damageType ? ` ${skill.damageType}` : "";
+
   if (skill.targetType === "tile_aoe") {
-    const cross = skill.aoeRadius === 1 ? "5-tile cross" : `radius ${skill.aoeRadius}`;
+    const cross =
+      skill.aoeRadius === 1 ? "5-tile cross" : `area`;
     const debuffText = skill.debuff
       ? ` + ${skill.debuff.name} (+${skill.debuff.bonusDamageTaken} dmg taken, ${skill.debuff.durationRounds}r)`
       : "";
-    return `${skill.damage ?? "?"}${kind} dmg · ${cross}${debuffText}`;
+    return `${dmgText}${kind} · ${cross}${debuffText}`;
   }
-  return `${skill.damage ?? "?"}${kind} dmg${skill.requiresLoS ? " (LoS)" : ""}`;
+  return `${dmgText}${kind}${skill.requiresLoS ? " (LoS)" : ""}`;
 }
 
 export function renderHud(
@@ -146,6 +176,7 @@ export function renderHud(
   } = view;
   const binding = session.combat.bindingState;
   const reserved = getReservedSoulBreath(binding);
+  const effectiveMax = getEffectiveMaxSoulBreath(binding);
   const outcome = getCombatOutcome(session.combat);
 
   roots.minimapZoomLabel.textContent = `${view.zoom.toFixed(2)}×`;
@@ -181,14 +212,25 @@ export function renderHud(
     vbars.appendChild(hpBar);
 
     if (unit.isPlayer) {
-      const sbBar = el("div", "vbar");
-      sbBar.title = `Soul-Breath ${binding.currentSoulBreath} avail / ${reserved} locked / ${binding.maxSoulBreath} max`;
+      const sbBar = el("div", `vbar${reserved > 0 ? " vbar-breath" : ""}`);
+      sbBar.title =
+        reserved > 0
+          ? `Breath ${binding.currentSoulBreath}/${effectiveMax} available (${reserved} Locked of ${binding.maxSoulBreath} max)`
+          : `Breath ${binding.currentSoulBreath}/${binding.maxSoulBreath}`;
       const denom = Math.max(1, binding.maxSoulBreath);
-      const resFill = el("div", "vbar-fill vbar-res");
-      resFill.style.height = `${Math.max(0, Math.min(100, (reserved / denom) * 100))}%`;
+      const resPct = Math.max(0, Math.min(100, (reserved / denom) * 100));
+      const availPct = Math.max(
+        0,
+        Math.min(100 - resPct, (binding.currentSoulBreath / denom) * 100)
+      );
+      if (reserved > 0) {
+        const resFill = el("div", "vbar-fill vbar-res");
+        resFill.style.height = `${resPct}%`;
+        sbBar.appendChild(resFill);
+      }
       const availFill = el("div", "vbar-fill vbar-sb");
-      availFill.style.height = `${Math.max(0, Math.min(100, (binding.currentSoulBreath / denom) * 100))}%`;
-      sbBar.append(resFill, availFill);
+      availFill.style.height = `${availPct}%`;
+      sbBar.appendChild(availFill);
       vbars.appendChild(sbBar);
     }
     card.appendChild(vbars);
@@ -200,13 +242,11 @@ export function renderHud(
     );
 
     if (unit.isPlayer) {
-      meta.appendChild(
-        el(
-          "div",
-          "portrait-stat",
-          `SB ${binding.currentSoulBreath}/${binding.maxSoulBreath}`
-        )
-      );
+      const breathLabel =
+        reserved > 0
+          ? `Breath ${binding.currentSoulBreath}/${effectiveMax} (${reserved} Locked)`
+          : `Breath ${binding.currentSoulBreath}/${binding.maxSoulBreath}`;
+      meta.appendChild(el("div", "portrait-stat portrait-stat-breath", breathLabel));
       meta.appendChild(
         el(
           "div",
@@ -223,17 +263,33 @@ export function renderHud(
           "portrait-stat",
           session.mode === "combat"
             ? `AP ${unit.currentAp}/${unit.maxAp}`
-            : `${unit.attack.damage} rng ${unit.attack.range}`
+            : `${formatDiceAsRange(unit.attack.damage)} · ${formatRangeLabel(unit.attack.range)}`
         )
       );
       if (unit.boundInstanceId) {
         const unbindBtn = el("button", "portrait-unbind", "Unbind");
+        unbindBtn.type = "button";
         unbindBtn.onclick = (event) => {
           event.stopPropagation();
           callbacks.onUnbind(unit.boundInstanceId!);
         };
         meta.appendChild(unbindBtn);
       }
+    }
+
+    const activeBuffs = session.buffsByUnitId[unit.id];
+    if (activeBuffs && activeBuffs.length > 0) {
+      const tagRow = el("div", "portrait-buff-row");
+      for (const buff of activeBuffs) {
+        tagRow.appendChild(
+          el(
+            "span",
+            "status-pill status-pill-buff",
+            `${buff.name} ${buff.remainingRounds}r`
+          )
+        );
+      }
+      meta.appendChild(tagRow);
     }
 
     card.appendChild(meta);
@@ -243,20 +299,30 @@ export function renderHud(
   // --- Top-Center Status Banner ---
   roots.bannerSlot.replaceChildren();
   if (outcome === "defeat") {
-    const banner = el("div", "zone-banner crpg-frame zone-banner-defeat hud-interactive");
-    banner.appendChild(el("span", undefined, "Your Artificer fell in the Foundry."));
+    const banner = el(
+      "div",
+      "zone-banner crpg-frame zone-banner-defeat hud-interactive"
+    );
+    banner.appendChild(
+      el("span", undefined, `Your ${session.playerClassName} fell in the Foundry.`)
+    );
     const retry = el("button", "crpg-btn crpg-btn-sm", "New Game");
+    retry.type = "button";
     retry.onclick = callbacks.onNewGame;
     banner.appendChild(retry);
     roots.bannerSlot.appendChild(banner);
   } else if (session.zoneCleared) {
-    const banner = el("div", "zone-banner crpg-frame zone-banner-victory hud-interactive");
+    const banner = el(
+      "div",
+      "zone-banner crpg-frame zone-banner-victory hud-interactive"
+    );
     const msg =
       session.zoneClearReason === "exit_reached"
         ? "Foundry Exit Gate reached — Zone Cleared!"
         : "Foundry guards defeated — head east to the Gate!";
     banner.appendChild(el("span", undefined, msg));
     const saveNow = el("button", "crpg-btn crpg-btn-sm", "Save");
+    saveNow.type = "button";
     saveNow.onclick = callbacks.onSave;
     banner.appendChild(saveNow);
     roots.bannerSlot.appendChild(banner);
@@ -265,6 +331,61 @@ export function renderHud(
   // --- Bottom-Center Chronicle & Hotbar ---
   roots.bottomDock.replaceChildren();
 
+  // Shape Construct popover anchored cleanly ABOVE the entire bottom dock
+  if (view.shapeMenuOpen) {
+    const pop = el("div", "shape-popover crpg-frame");
+    const title = el("div", "shape-popover-title");
+    title.appendChild(el("span", "shape-popover-heading", "Shape Construct"));
+
+    const titleRight = el("div", "shape-popover-right");
+    titleRight.appendChild(
+      el(
+        "span",
+        "shape-meta",
+        `${binding.currentSoulBreath} Breath · ${binding.boundConstructs.length} / ${binding.maxBoundConstructs} Bound`
+      )
+    );
+    const closeBtn = el("button", "shape-close-btn", "×");
+    closeBtn.type = "button";
+    closeBtn.setAttribute("aria-label", "Close Shape Construct menu");
+    closeBtn.onclick = (event) => {
+      event.stopPropagation();
+      callbacks.onCloseShapeMenu();
+    };
+    titleRight.appendChild(closeBtn);
+    title.appendChild(titleRight);
+    pop.appendChild(title);
+
+    for (const template of Object.values(constructCatalog)) {
+      const btn = el("button", "crpg-btn shape-row-btn");
+      btn.type = "button";
+      const canAfford =
+        binding.currentSoulBreath >= template.bindingCost &&
+        binding.boundConstructs.length < binding.maxBoundConstructs &&
+        outcome !== "defeat" &&
+        (session.mode !== "combat" || session.combat.activeSide === "player");
+      btn.disabled = !canAfford;
+
+      const left = el("div", "shape-row-left");
+      left.appendChild(el("div", "shape-row-name", template.name));
+      left.appendChild(
+        el(
+          "div",
+          "shape-meta",
+          `${template.maxHp} HP · ${formatDiceAsRange(template.attack.damage)} · ${formatRangeLabel(template.attack.range)}`
+        )
+      );
+      btn.appendChild(left);
+      btn.appendChild(
+        el("span", "choice-tag shape-cost-pill", `Locks ${template.bindingCost} Breath`)
+      );
+      btn.onclick = () => callbacks.onShape(template.id);
+      pop.appendChild(btn);
+    }
+
+    roots.bottomDock.appendChild(pop);
+  }
+
   const chronicle = el("div", "chronicle-box crpg-frame");
   const recent = [...session.log].reverse().slice(0, 12);
   for (const entry of recent) {
@@ -272,8 +393,12 @@ export function renderHud(
   }
   roots.bottomDock.appendChild(chronicle);
 
-  // --- Ability Hotbar (Slots 1-4) ---
+  // --- Ability Hotbar (Slots 1-4) with selected-unit label ---
   const activeUnitId = session.selectedUnitId;
+  const activeUnit = activeUnitId
+    ? session.combat.units.find((u) => u.id === activeUnitId)
+    : undefined;
+  const isConstructSelected = Boolean(activeUnit && !activeUnit.isPlayer);
   const activeSkills = activeUnitId
     ? getUnitSkills(session, activeUnitId, skillCatalog)
     : [];
@@ -282,12 +407,40 @@ export function renderHud(
     skillsBySlot.set(skill.slot, skill);
   }
 
-  const skillBar = el("div", "skill-bar crpg-frame");
+  const skillPanel = el("div", "skill-bar-panel crpg-frame");
+  const skillBarHeader = el("div", "skill-bar-header");
+  skillBarHeader.appendChild(
+    el(
+      "span",
+      "skill-bar-owner",
+      activeUnit ? `${activeUnit.name} — Skills` : "Skills"
+    )
+  );
+  if (activeUnit) {
+    skillBarHeader.appendChild(
+      el(
+        "span",
+        "skill-bar-ap",
+        session.mode === "combat"
+          ? `${activeUnit.currentAp}/${activeUnit.maxAp} AP`
+          : `Ready · ${activeUnit.maxAp} AP/turn`
+      )
+    );
+  }
+  skillPanel.appendChild(skillBarHeader);
+
+  const skillBar = el(
+    "div",
+    `skill-bar${isConstructSelected ? " skill-bar-construct" : ""}`
+  );
   for (let slot = 1; slot <= 4; slot++) {
     const wrap = el("div", "skill-slot-wrap");
     const skill = skillsBySlot.get(slot);
     if (!skill || !activeUnitId) {
-      const empty = el("div", "skill-slot skill-slot-empty");
+      const empty = el(
+        "div",
+        `skill-slot skill-slot-empty${isConstructSelected ? " skill-slot-construct-empty" : ""}`
+      );
       empty.appendChild(el("span", "skill-hotkey", String(slot)));
       empty.appendChild(el("span", "skill-empty-label", "—"));
       wrap.appendChild(empty);
@@ -317,7 +470,7 @@ export function renderHud(
     const textCol = el("div", "skill-text");
     textCol.appendChild(el("div", "skill-name", skill.name));
     const costParts = [`${skill.apCost} AP`];
-    if (skill.sbCost > 0) costParts.push(`${skill.sbCost} SB`);
+    if (skill.sbCost > 0) costParts.push(`${skill.sbCost} Breath`);
     textCol.appendChild(el("div", "skill-cost", costParts.join(" · ")));
     btn.appendChild(textCol);
 
@@ -334,20 +487,22 @@ export function renderHud(
     tooltip.appendChild(tipHeader);
 
     const tipStats = el("div", "skill-tip-stats");
-    tipStats.appendChild(el("span", undefined, `AP: ${skill.apCost}`));
-    tipStats.appendChild(el("span", undefined, `SB: ${skill.sbCost}`));
-    tipStats.appendChild(el("span", undefined, `Range: ${skill.range}`));
+    tipStats.appendChild(el("span", undefined, `${skill.apCost} AP`));
+    tipStats.appendChild(
+      el("span", undefined, skill.sbCost > 0 ? `${skill.sbCost} Breath` : "Free")
+    );
+    tipStats.appendChild(el("span", undefined, formatRangeLabel(skill.range)));
     tipStats.appendChild(
       el(
         "span",
         undefined,
-        skill.cooldown > 0 ? `CD: ${skill.cooldown}t` : "CD: 0"
+        skill.cooldown > 0 ? `Cooldown: ${skill.cooldown}t` : "No cooldown"
       )
     );
     tooltip.appendChild(tipStats);
 
     tooltip.appendChild(
-      el("div", "skill-tip-effect", getSkillEffectSummary(skill))
+      el("div", "skill-tip-effect", getSkillEffectSummary(skill, activeUnit))
     );
     tooltip.appendChild(el("div", "skill-tip-desc", skill.description));
 
@@ -358,55 +513,22 @@ export function renderHud(
     wrap.append(btn, tooltip);
     skillBar.appendChild(wrap);
   }
-  roots.bottomDock.appendChild(skillBar);
+  skillPanel.appendChild(skillBar);
+  roots.bottomDock.appendChild(skillPanel);
 
   const hotbar = el("div", "hotbar crpg-frame");
 
-  // Shape menu popover
-  if (view.shapeMenuOpen) {
-    const pop = el("div", "shape-popover crpg-frame");
-    const title = el("div", "shape-popover-title");
-    title.appendChild(el("span", undefined, "Shape Construct"));
-    title.appendChild(
-      el(
-        "span",
-        "shape-meta",
-        `${binding.currentSoulBreath} SB · ${binding.boundConstructs.length}/${binding.maxBoundConstructs}`
-      )
-    );
-    pop.appendChild(title);
-
-    for (const template of Object.values(constructCatalog)) {
-      const btn = el("button", "crpg-btn shape-row-btn");
-      const canAfford =
-        binding.currentSoulBreath >= template.bindingCost &&
-        binding.boundConstructs.length < binding.maxBoundConstructs &&
-        outcome !== "defeat" &&
-        (session.mode !== "combat" || session.combat.activeSide === "player");
-      btn.disabled = !canAfford;
-
-      const left = el("div");
-      left.appendChild(el("div", undefined, template.name));
-      left.appendChild(
-        el(
-          "div",
-          "shape-meta",
-          `${template.maxHp} HP · ${template.attack.damage} · rng ${template.attack.range}`
-        )
-      );
-      btn.appendChild(left);
-      btn.appendChild(el("span", "choice-tag", `${template.bindingCost} SB`));
-      btn.onclick = () => callbacks.onShape(template.id);
-      pop.appendChild(btn);
-    }
-
-    hotbar.appendChild(pop);
-  }
-
-  const shapeBtn = el("button", "crpg-btn", "Shape");
+  const shapeBtn = el(
+    "button",
+    `crpg-btn shape-toggle-btn${view.shapeMenuOpen ? " btn-active" : ""}`,
+    "Shape"
+  );
+  shapeBtn.type = "button";
+  shapeBtn.setAttribute("aria-expanded", view.shapeMenuOpen ? "true" : "false");
   shapeBtn.onclick = callbacks.onToggleShapeMenu;
 
   const journalBtn = el("button", "crpg-btn", "Journal");
+  journalBtn.type = "button";
   journalBtn.onclick = callbacks.onToggleJournal;
 
   const modeBtn = el(
@@ -416,10 +538,12 @@ export function renderHud(
       ? `Combat · R${session.combat.round} [F]`
       : "Peace Mode [F]"
   );
+  modeBtn.type = "button";
   modeBtn.title = "Toggle Peace / Combat Mode (F)";
   modeBtn.onclick = callbacks.onToggleMode;
 
   const endTurnBtn = el("button", "crpg-btn", "End Turn [Space]");
+  endTurnBtn.type = "button";
   endTurnBtn.title = "End Turn (Space, combat only)";
   endTurnBtn.disabled =
     session.mode !== "combat" ||
@@ -428,13 +552,16 @@ export function renderHud(
   endTurnBtn.onclick = callbacks.onEndTurn;
 
   const saveBtn = el("button", "crpg-btn crpg-btn-sm", "Save");
+  saveBtn.type = "button";
   saveBtn.onclick = callbacks.onSave;
 
   const loadBtn = el("button", "crpg-btn crpg-btn-sm", "Load");
+  loadBtn.type = "button";
   loadBtn.disabled = !view.hasSave;
   loadBtn.onclick = callbacks.onLoad;
 
   const newBtn = el("button", "crpg-btn crpg-btn-sm", "New");
+  newBtn.type = "button";
   newBtn.onclick = callbacks.onNewGame;
 
   hotbar.append(
@@ -473,11 +600,13 @@ export function renderHud(
         const list = el("div", "modal-list");
         if (evaluated.node.isTerminal) {
           const close = el("button", "crpg-btn", "Close");
+          close.type = "button";
           close.onclick = callbacks.onCloseDialogue;
           list.appendChild(close);
         } else {
           for (const item of evaluated.choices) {
             const btn = el("button", "crpg-btn choice-btn");
+            btn.type = "button";
             btn.disabled = !item.available;
             if (item.skillCheckPreview) {
               const sc = item.skillCheckPreview;
@@ -499,6 +628,7 @@ export function renderHud(
             list.appendChild(btn);
           }
           const back = el("button", "crpg-btn crpg-btn-sm", "Step Away");
+          back.type = "button";
           back.onclick = callbacks.onCloseDialogue;
           list.appendChild(back);
         }
@@ -523,17 +653,19 @@ export function renderHud(
 
     const list = el("div", "modal-list");
     const drink = el("button", "crpg-btn btn-vial choice-btn");
+    drink.type = "button";
     drink.appendChild(el("span", undefined, "Drink the Forbidden Vial"));
     drink.appendChild(
       el(
         "span",
         "choice-tag",
-        "+40 Max & Current Soul-Breath · +25 Corruption · -15 Crown's Vigil"
+        "+40 Max & Current Breath · +25 Corruption · -15 Crown's Vigil"
       )
     );
     drink.onclick = callbacks.onDrinkPedestal;
 
     const leave = el("button", "crpg-btn choice-btn");
+    leave.type = "button";
     leave.appendChild(el("span", undefined, "Leave It Untouched"));
     leave.appendChild(
       el("span", "shape-meta", "The vial remains glowing if you return later.")
@@ -548,11 +680,22 @@ export function renderHud(
     const backdrop = el("div", "modal-backdrop");
     const modal = el("div", "modal crpg-frame");
     modal.appendChild(el("h3", "modal-title", "Chronicle & Five-Way Factions"));
+    const breathSummary =
+      reserved > 0
+        ? `${binding.currentSoulBreath}/${effectiveMax} (${reserved} Locked of ${binding.maxSoulBreath} Max)`
+        : `${binding.currentSoulBreath}/${binding.maxSoulBreath}`;
     modal.appendChild(
       el(
         "p",
         "modal-text",
-        `Corruption: ${session.factions.corruption} / 100 · Soul-Breath: ${binding.currentSoulBreath} avail / ${reserved} locked / ${binding.maxSoulBreath} max`
+        `Class: ${session.playerClassName} · Corruption: ${session.factions.corruption} / 100 · Breath: ${breathSummary}`
+      )
+    );
+    modal.appendChild(
+      el(
+        "div",
+        "shape-meta",
+        `Combat Breath Regen: +${session.combatBreathRegen}/turn · Persuasion ${session.skills.persuasion ?? 0} · Lore ${session.skills.lore ?? 0}`
       )
     );
 
@@ -582,6 +725,7 @@ export function renderHud(
     }
 
     const closeBtn = el("button", "crpg-btn", "Close Journal");
+    closeBtn.type = "button";
     closeBtn.onclick = callbacks.onToggleJournal;
     list.appendChild(closeBtn);
     modal.appendChild(list);

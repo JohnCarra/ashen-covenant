@@ -9,9 +9,9 @@
   - Validation: `npx tsc --noEmit`; verify zero DOM/Canvas imports in `src/core/`
 
 ## Phase 2: Title Screen, Creation Flow & HUD Readability Polish (`src/ui/`, `src/main.ts`)
-- [ ] Add Title Screen (`New Game`, `Continue`), Class & Skill Creation screen (class cards, 3-point allocator, 4-of-6 skill picker with plain-English `min–max Dmg` previews), and skippable Intro Scroll in `src/ui/titleFlow.ts` (or `src/ui/hud.ts`), `src/styles.css`, and `src/main.ts`; zero `innerHTML`
+- [x] Add Title Screen (`New Game`, `Continue`), Class & Skill Creation screen (class cards, 3-point allocator, 4-of-6 skill picker with plain-English `min–max Dmg` previews), and skippable Intro Scroll in `src/ui/titleFlow.ts` (or `src/ui/hud.ts`), `src/styles.css`, and `src/main.ts`; zero `innerHTML`
   - Validation: `npx tsc --noEmit`
-- [ ] Overhaul HUD readability in `src/ui/hud.ts` and `src/styles.css`: use `formatDiceAsRange` everywhere (no raw `1d6+2`), replace `rng 1`/`rng 5`/`SB`/`1/10` with `Melee`/`Range 5`/`Locks X Breath`/`X / 10 Bound`, show locked vs available Breath clearly on the Roster card + bar, add selected-unit label above the `1`–`4` hotbar, and reposition the Shape Construct popover so it never overlaps the Chronicle or hotbar
+- [x] Overhaul HUD readability in `src/ui/hud.ts` and `src/styles.css`: use `formatDiceAsRange` everywhere (no raw `1d6+2`), replace `rng 1`/`rng 5`/`SB`/`1/10` with `Melee`/`Range 5`/`Locks X Breath`/`X / 10 Bound`, show locked vs available Breath clearly on the Roster card + bar, add selected-unit label above the `1`–`4` hotbar, and reposition the Shape Construct popover so it never overlaps the Chronicle or hotbar
   - Validation: `npx tsc --noEmit` and `npm run build`
 
 ## Phase 3: Unit Tests & PR Prep
