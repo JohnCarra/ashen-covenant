@@ -22,6 +22,8 @@ import {
   type SkillCatalog,
   type SkillDefinition,
 } from "../core/skills";
+import { getAssetPath, getSkillIconKey } from "../render/assetLoader";
+import { inferFigureKind, renderPortraitCanvas } from "../render/sprites";
 
 export type AppScreen = "title" | "create" | "intro" | "playing";
 
@@ -72,6 +74,27 @@ function getSkillGlyph(skill: SkillDefinition): string {
   if (skill.vfx === "ward_shield") return "⛨";
   if (skill.vfx === "blight_dart") return "✦";
   return "⚔";
+}
+
+function createCreationSkillIcon(skill: SkillDefinition): HTMLElement {
+  const iconKey = getSkillIconKey(skill.id);
+  if (!iconKey) {
+    return el("span", "skill-glyph creation-glyph", getSkillGlyph(skill));
+  }
+  const img = document.createElement("img");
+  img.className = "skill-icon-img creation-icon-img";
+  img.src = getAssetPath(iconKey);
+  img.width = 48;
+  img.height = 48;
+  img.alt = "";
+  img.decoding = "async";
+  img.draggable = false;
+  img.onerror = () => {
+    img.replaceWith(
+      el("span", "skill-glyph creation-glyph", getSkillGlyph(skill))
+    );
+  };
+  return img;
 }
 
 function formatCreationSkillEffect(
@@ -252,12 +275,25 @@ export function renderTitleFlow(
       card.type = "button";
       card.onclick = () => callbacks.onSelectClass(cls.id);
 
+      const headRow = el("div", "class-card-head");
+      const portrait = el("canvas", "class-portrait-canvas");
+      portrait.width = 52;
+      portrait.height = 58;
+      portrait.dataset.classId = cls.id;
+      renderPortraitCanvas(
+        portrait,
+        inferFigureKind(cls.name, { isPlayer: true, playerClassId: cls.id })
+      );
+      headRow.appendChild(portrait);
+
+      const headInfo = el("div", "class-card-head-info");
       const top = el("div", "class-card-top");
       top.appendChild(el("span", "class-card-name", cls.name));
       top.appendChild(el("span", "class-card-role", cls.archetype));
-      card.appendChild(top);
-
-      card.appendChild(el("div", "class-card-tagline", cls.tagline));
+      headInfo.appendChild(top);
+      headInfo.appendChild(el("div", "class-card-tagline", cls.tagline));
+      headRow.appendChild(headInfo);
+      card.appendChild(headRow);
 
       const statList = el("div", "class-stat-list");
       statList.appendChild(el("span", undefined, `${cls.maxHp} HP`));
@@ -434,7 +470,7 @@ export function renderTitleFlow(
 
       const top = el("div", "creation-skill-top");
       const left = el("div", "creation-skill-title-row");
-      left.appendChild(el("span", "skill-glyph creation-glyph", getSkillGlyph(skill)));
+      left.appendChild(createCreationSkillIcon(skill));
       left.appendChild(el("span", "creation-skill-name", skill.name));
       top.appendChild(left);
       top.appendChild(

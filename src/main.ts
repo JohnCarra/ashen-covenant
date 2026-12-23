@@ -67,6 +67,7 @@ import {
   minimapPointerToGrid,
   renderMinimapCanvas,
 } from "./render/minimapRenderer";
+import { inferFigureKind, renderPortraitCanvas } from "./render/sprites";
 import "./styles.css";
 import { createHudRoots, renderHud } from "./ui/hud";
 import {
@@ -1532,6 +1533,22 @@ syncHud();
 syncFlow();
 void startAssetPreload(() => {
   syncHud();
+  const activeTag = (document.activeElement?.tagName ?? "").toLowerCase();
+  if (appScreen === "create" && activeTag === "input") {
+    const canvases = flowLayer.querySelectorAll<HTMLCanvasElement>(
+      ".class-portrait-canvas"
+    );
+    canvases.forEach((pCanvas) => {
+      const classId = pCanvas.dataset.classId;
+      const cls = classId ? classCatalog[classId] : undefined;
+      if (!cls) return;
+      renderPortraitCanvas(
+        pCanvas,
+        inferFigureKind(cls.name, { isPlayer: true, playerClassId: cls.id })
+      );
+    });
+    return;
+  }
   syncFlow();
 });
 window.requestAnimationFrame(frame);
