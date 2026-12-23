@@ -32,6 +32,7 @@ export interface HudCallbacks {
   readonly onToggleShapeMenu: () => void;
   readonly onCloseShapeMenu: () => void;
   readonly onToggleJournal: () => void;
+  readonly onToggleWorldMap: () => void;
   readonly onToggleMode: () => void;
   readonly onEndTurn: () => void;
   readonly onRecenter: () => void;
@@ -343,9 +344,15 @@ export function renderHud(
     );
     const msg =
       session.zoneClearReason === "exit_reached"
-        ? "Foundry Exit Gate reached — Zone Cleared!"
-        : "Foundry guards defeated — head east to the Gate!";
+        ? `${session.zoneName} Exit Gate reached — Zone Cleared!`
+        : `${session.zoneName} guards defeated — head to the Exit Gate!`;
     banner.appendChild(el("span", undefined, msg));
+    if (session.mode === "exploration") {
+      const openMap = el("button", "crpg-btn crpg-btn-sm", "Map [M]");
+      openMap.type = "button";
+      openMap.onclick = callbacks.onToggleWorldMap;
+      banner.appendChild(openMap);
+    }
     const saveNow = el("button", "crpg-btn crpg-btn-sm", "Save");
     saveNow.type = "button";
     saveNow.onclick = callbacks.onSave;
@@ -572,6 +579,12 @@ export function renderHud(
   journalBtn.type = "button";
   journalBtn.onclick = callbacks.onToggleJournal;
 
+  const mapBtn = el("button", "crpg-btn", "Map [M]");
+  mapBtn.type = "button";
+  mapBtn.disabled = session.mode !== "exploration" || outcome === "defeat";
+  mapBtn.title = "Open Overworld Map (M, Peace Mode only)";
+  mapBtn.onclick = callbacks.onToggleWorldMap;
+
   const modeBtn = el(
     "button",
     `crpg-btn mode-medallion ${session.mode === "combat" ? "mode-combat" : "mode-peace"}`,
@@ -610,6 +623,7 @@ export function renderHud(
   hotbar.append(
     shapeBtn,
     journalBtn,
+    mapBtn,
     modeBtn,
     endTurnBtn,
     saveBtn,
@@ -731,7 +745,7 @@ export function renderHud(
       el(
         "p",
         "modal-text",
-        `Class: ${session.playerClassName} · Corruption: ${session.factions.corruption} / 100 · Breath: ${breathSummary}`
+        `Day ${session.day} · ${session.zoneName} · Class: ${session.playerClassName} · Corruption: ${session.factions.corruption} / 100 · Breath: ${breathSummary}`
       )
     );
     modal.appendChild(

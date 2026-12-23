@@ -9,9 +9,9 @@
   - Validation: `npx tsc --noEmit`; verify zero DOM/Canvas imports in `src/core/`
 
 ## Phase 2: Parchment Overworld Map UI & Exit/Hotkey Wiring (`src/ui/`, `src/main.ts`)
-- [ ] Create `src/ui/worldMap.ts` (stylized parchment Canvas backdrop of The Ashen Marches with roads, compass rose, clickable Crimson/Emerald wax-seal nodes, `Zone · Day N` banner, legend, node preview card, Travel & Return buttons, and Chapter 1 Victory modal; zero `innerHTML`) and add styles in `src/styles.css`
+- [x] Create `src/ui/worldMap.ts` (stylized parchment Canvas backdrop of The Ashen Marches with roads, compass rose, clickable Crimson/Emerald wax-seal nodes, `Zone · Day N` banner, legend, node preview card, Travel & Return buttons, and Chapter 1 Victory modal; zero `innerHTML`) and add styles in `src/styles.css`
   - Validation: `npx tsc --noEmit`
-- [ ] Wire Exit Gate auto-open, `Map [M]` HUD button, `M` / `Esc` hotkeys (modal/combat safe), and zone-switch camera/render refresh in `src/ui/hud.ts` and `src/main.ts`
+- [x] Wire Exit Gate auto-open, `Map [M]` HUD button, `M` / `Esc` hotkeys (modal/combat safe), and zone-switch camera/render refresh in `src/ui/hud.ts` and `src/main.ts`
   - Validation: `npx tsc --noEmit` and `npm run build`
 
 ## Phase 3: Unit Tests & Push
