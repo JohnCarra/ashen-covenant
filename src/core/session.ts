@@ -1270,8 +1270,6 @@ export function shapeConstructInSession(
     template,
     position: spawnTile,
     faction: "player",
-    armor: template.id === "ironback_boar" ? 2 : 0,
-    attackApCost: 5,
   });
 
   const nextSession = recomputeFogOfWar({

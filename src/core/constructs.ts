@@ -10,15 +10,18 @@ export const ConstructAttackSchema = z.object({
   type: NonBlankStringSchema,
   damage: NonBlankStringSchema,
   range: z.number().int().min(0),
+  apCost: z.number().int().min(0).optional(),
 });
 
 export const ConstructTemplateSchema = z.object({
   id: NonBlankStringSchema,
   name: NonBlankStringSchema,
   tier: z.number().int().min(1),
+  unlockLevel: z.number().int().min(1).optional(),
   bindingCost: z.number().int().min(0),
   maxHp: z.number().int().min(1),
   ap: z.number().int().min(0),
+  armor: z.number().int().min(0).optional(),
   attack: ConstructAttackSchema,
   tags: z.array(NonBlankStringSchema),
   lore: z.string(),

@@ -3,9 +3,9 @@
 *Agent: Full end-to-end autonomous execution is pre-approved. Conserve quota with surgical edits. Execute all phases in order without stopping, validate after every item, check it off `[x]`, commit per phase, and push the branch at the end. Do NOT merge to `main`.*
 
 ## Phase 1: Cleanup & Construct AP Rebalance
-- [ ] Clean up leftover temporary root scripts (e.g. `append_zones.mjs` if present), add `raw_assets/` to `.gitignore`, and remove dead/unused procedural render helpers in `src/render/` while preserving safe fallback drawing
+- [x] Clean up leftover temporary root scripts (e.g. `append_zones.mjs` if present), add `raw_assets/` to `.gitignore`, and remove dead/unused procedural render helpers in `src/render/` while preserving safe fallback drawing
   - Validation: `npx tsc --noEmit` and `npm test`
-- [ ] Update `data/constructs.json` and `src/core/session.ts` so newly shaped constructs spawn with full `maxAp`, rebalance construct AP/attack costs (`clay_hound` 9 AP / 3 AP, `lantern_wisp` 8 AP / 3 AP, `ironback_boar` 8 AP / 4 AP), and add the Level-2 unlockable `ash_golem` construct
+- [x] Update `data/constructs.json` and `src/core/session.ts` so newly shaped constructs spawn with full `maxAp`, rebalance construct AP/attack costs (`clay_hound` 9 AP / 3 AP, `lantern_wisp` 8 AP / 3 AP, `ironback_boar` 8 AP / 4 AP), and add the Level-2 unlockable `ash_golem` construct
   - Validation: `npx tsc --noEmit` and `npm test`
 
 ## Phase 2: Core XP, Leveling, Items, Equipment & Potions (`data/`, `src/core/`)

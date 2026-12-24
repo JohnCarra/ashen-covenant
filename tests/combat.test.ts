@@ -289,7 +289,7 @@ describe("attacks, AP, LoS, friendly fire, AoE, and combat math", () => {
       ],
     });
 
-    // Ranged attack shoots right past ally meat shield, leaving 2 AP (7 - 5)
+    // Ranged attack shoots right past ally meat shield, leaving 5 AP (8 - 3)
     const shot = attackUnit(state, "wisp", "enemy_open", {
       ...wisp.attack,
       guaranteedHit: true,
@@ -297,7 +297,7 @@ describe("attacks, AP, LoS, friendly fire, AoE, and combat math", () => {
     expect(shot.ok).toBe(true);
     if (!shot.ok) return;
     expect(shot.result.hit).toBe(true);
-    expect(shot.state.units.find((u) => u.id === "wisp")?.currentAp).toBe(2);
+    expect(shot.state.units.find((u) => u.id === "wisp")?.currentAp).toBe(5);
 
     // Physical/normal ranged attack blocked by wall at (2, 0)
     expect(
@@ -322,7 +322,7 @@ describe("attacks, AP, LoS, friendly fire, AoE, and combat math", () => {
     expect(magicShot.ok).toBe(true);
   });
 
-  it("enforces fixed 5 AP cost so an ironback_boar ends turn after attacking", () => {
+  it("applies ironback_boar 4 AP attack cost (leaving 4 AP out of 8) and still blocks over-budget moves", () => {
     const grid = createGridMap(4, 3);
     const bound = bindConstruct(createBindingState(), catalog, "ironback_boar");
     expect(bound.ok).toBe(true);
@@ -351,8 +351,15 @@ describe("attacks, AP, LoS, friendly fire, AoE, and combat math", () => {
     });
     expect(hit.ok).toBe(true);
     if (!hit.ok) return;
-    expect(hit.state.units.find((u) => u.id === "boar")?.currentAp).toBe(0);
-    expect(moveUnit(hit.state, "boar", { x: 1, y: 0 })).toMatchObject({
+    expect(hit.state.units.find((u) => u.id === "boar")?.currentAp).toBe(4);
+    const hit2 = attackUnit(hit.state, "boar", "enemy_1", {
+      ...boar.attack,
+      guaranteedHit: true,
+    });
+    expect(hit2.ok).toBe(true);
+    if (!hit2.ok) return;
+    expect(hit2.state.units.find((u) => u.id === "boar")?.currentAp).toBe(0);
+    expect(moveUnit(hit2.state, "boar", { x: 1, y: 0 })).toMatchObject({
       ok: false,
       error: { code: "INSUFFICIENT_AP" },
     });
