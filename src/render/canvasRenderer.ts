@@ -21,13 +21,17 @@ import {
   type WallDrawSpec,
 } from "./assetLoader";
 import {
+  clampCameraToBounds,
+  getZoneWorldBounds,
+  type CameraState,
+} from "./camera";
+import {
   HALF_TILE_H,
   HALF_TILE_W,
   gridToScreen,
   gridToWorld,
   screenToWorld,
   worldToGrid,
-  type CameraState,
 } from "./isoProjection";
 import {
   drawIsometricFigure,
@@ -1048,7 +1052,11 @@ export function renderIsometricCanvas(
   const { grid } = session.combat;
   const w = grid.width;
   const h = grid.height;
-  const { camera, timeSeconds } = options;
+  const { timeSeconds } = options;
+  const camera = clampCameraToBounds(
+    options.camera,
+    getZoneWorldBounds(w, h)
+  );
   const zoom = camera.zoom;
   const hw = HALF_TILE_W * zoom;
   const hh = HALF_TILE_H * zoom;

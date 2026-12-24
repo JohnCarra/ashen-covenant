@@ -71,18 +71,30 @@ import {
 } from "./core";
 import { startAssetPreload } from "./render/assetLoader";
 import {
+  DEFAULT_ZOOM,
+  PAN_SPEED_PX_PER_SEC,
+  beginPointerDrag,
+  centerCameraOnWorldPoint,
+  clampCameraToBounds,
+  computeWheelZoomFactor,
+  createIdleDragState,
+  getZoneWorldBounds,
+  panCamera,
+  panCameraByDirection,
+  stepCameraZoom,
+  updatePointerDrag,
+  zoomCameraAtScreenPoint,
+  type CameraDragState,
+  type CameraState,
+  type WorldBounds,
+} from "./render/camera";
+import {
   renderIsometricCanvas,
   type ActionAnimState,
   type FloatingText,
   type SpellVfxEvent,
 } from "./render/canvasRenderer";
-import {
-  DEFAULT_ZOOM,
-  clampZoom,
-  gridToWorld,
-  screenToTile,
-  type CameraState,
-} from "./render/isoProjection";
+import { gridToWorld, screenToTile } from "./render/isoProjection";
 import {
   minimapPointerToGrid,
   renderMinimapCanvas,
@@ -111,7 +123,6 @@ import {
 
 const SAVE_STORAGE_KEY = "ashen_covenant_save_v2";
 const EXPLORATION_STEP_MS = 160;
-const PAN_SPEED_PX_PER_SEC = 480;
 const END_TURN_CONFIRM_MS = 3500;
 
 const constructCatalog = createConstructCatalog(rawConstructs);
@@ -171,9 +182,10 @@ let camera: CameraState = {
 };
 
 const keysHeld = new Set<string>();
-let middleDragging = false;
-let lastMouseX = 0;
-let lastMouseY = 0;
+let dragState: CameraDragState = createIdleDragState();
+let capturedPointerId: number | null = null;
+let suppressNextCanvasClick = false;
+let suppressNextContextMenu = false;
 let minimapDragging = false;
 
 const unitRenderPos = new Map<string, { x: number; y: number }>();
@@ -603,11 +615,56 @@ if (!app) {
 const canvas = document.createElement("canvas");
 canvas.id = "game-canvas";
 
+function getActiveZoneBounds(): WorldBounds {
+  return getZoneWorldBounds(
+    session.combat.grid.width,
+    session.combat.grid.height
+  );
+}
+
+function getCanvasViewportMetrics(): {
+  readonly left: number;
+  readonly top: number;
+  readonly width: number;
+  readonly height: number;
+} {
+  const rect = canvas.getBoundingClientRect();
+  return {
+    left: rect.left,
+    top: rect.top,
+    width: rect.width > 0 ? rect.width : viewportW,
+    height: rect.height > 0 ? rect.height : viewportH,
+  };
+}
+
+function releaseCanvasPointerCapture(pointerId: number | null): void {
+  if (pointerId === null) return;
+  try {
+    if (canvas.hasPointerCapture(pointerId)) {
+      canvas.releasePointerCapture(pointerId);
+    }
+  } catch {
+    // Ignore if pointer capture is already released or unsupported
+  }
+}
+
+function clearInteractionInputs(): void {
+  releaseCanvasPointerCapture(capturedPointerId);
+  capturedPointerId = null;
+  dragState = createIdleDragState();
+  suppressNextCanvasClick = false;
+  suppressNextContextMenu = false;
+  minimapDragging = false;
+  keysHeld.clear();
+  canvas.classList.remove("camera-dragging");
+}
+
 function syncCanvasDisplaySize(): void {
   viewportW = Math.max(1, window.innerWidth || 1280);
   viewportH = Math.max(1, window.innerHeight || 720);
   canvas.style.width = `${viewportW}px`;
   canvas.style.height = `${viewportH}px`;
+  camera = clampCameraToBounds(camera, getActiveZoneBounds());
   invalidateFrameCaches();
   if (worldMapOpen) {
     syncWorldMapOverlay();
@@ -620,17 +677,70 @@ const toastEl = document.createElement("div");
 toastEl.className = "toast";
 toastEl.hidden = true;
 
-function recenterCamera(): void {
-  cameraFollow = true;
-  cameraFocusUnitId = null;
-  const player = session.combat.units.find((u) => u.isPlayer === true);
-  if (player) {
-    const target = gridToWorld(player.position.x, player.position.y);
-    camera = { ...camera, x: target.wx, y: target.wy };
-  }
+function syncZoomUi(): void {
+  hudRoots.minimapZoomLabel.textContent = `${camera.zoom.toFixed(2)}×`;
+  hudRoots.minimapZoomResetBtn.textContent = `${Math.round(camera.zoom * 100)}%`;
 }
 
-const hudRoots = createHudRoots(recenterCamera);
+function recenterCamera(resetZoom = true): void {
+  cameraFollow = true;
+  const selectedFriendly = session.selectedUnitId
+    ? session.combat.units.find(
+        (u) =>
+          u.id === session.selectedUnitId && u.faction === "player" && u.hp > 0
+      )
+    : undefined;
+  const activeUnit =
+    selectedFriendly ?? session.combat.units.find((u) => u.isPlayer === true);
+  cameraFocusUnitId =
+    activeUnit && !activeUnit.isPlayer ? activeUnit.id : null;
+  if (activeUnit) {
+    const target = gridToWorld(activeUnit.position.x, activeUnit.position.y);
+    camera = centerCameraOnWorldPoint(camera, target.wx, target.wy, {
+      zoom: resetZoom ? DEFAULT_ZOOM : camera.zoom,
+      bounds: getActiveZoneBounds(),
+    });
+  } else if (resetZoom) {
+    camera = clampCameraToBounds(
+      { ...camera, zoom: DEFAULT_ZOOM },
+      getActiveZoneBounds()
+    );
+  }
+  syncZoomUi();
+}
+
+function zoomCameraByButton(direction: -1 | 0 | 1): void {
+  if (appScreen !== "playing" || modalIsOpen()) return;
+  const metrics = getCanvasViewportMetrics();
+  const bounds = getActiveZoneBounds();
+  if (direction === 0) {
+    camera = zoomCameraAtScreenPoint(
+      camera,
+      DEFAULT_ZOOM,
+      metrics.width / 2,
+      metrics.height / 2,
+      metrics.width,
+      metrics.height,
+      bounds
+    );
+  } else {
+    camera = stepCameraZoom(
+      camera,
+      direction,
+      metrics.width,
+      metrics.height,
+      undefined,
+      bounds
+    );
+  }
+  syncZoomUi();
+}
+
+const hudRoots = createHudRoots(() => recenterCamera(true), {
+  onZoomOut: () => zoomCameraByButton(-1),
+  onZoomReset: () => zoomCameraByButton(0),
+  onZoomIn: () => zoomCameraByButton(1),
+});
 const worldMapLayer = document.createElement("div");
 worldMapLayer.className = "world-map-layer";
 const flowLayer = document.createElement("div");
@@ -717,7 +827,7 @@ function openShop(tab: ShopTab = "buy"): void {
   armedSkillId = null;
   walkPath = [];
   pendingInteraction = null;
-  keysHeld.clear();
+  clearInteractionInputs();
   shopTab = tab;
   shopOpen = true;
   soundEngine.play("ui_click");
@@ -745,7 +855,7 @@ function openWorldMap(): void {
   armedSkillId = null;
   walkPath = [];
   pendingInteraction = null;
-  keysHeld.clear();
+  clearInteractionInputs();
   worldMapSelectedZoneId = session.zoneId;
   worldMapOpen = true;
   soundEngine.play("ui_click");
@@ -806,7 +916,7 @@ function handleTravelToZone(targetZoneId: string): void {
   inventoryOpen = false;
   shopOpen = false;
   cameraFocusUnitId = null;
-  keysHeld.clear();
+  clearInteractionInputs();
   unitRenderPos.clear();
   for (const unit of session.combat.units) {
     unitRenderPos.set(unit.id, { x: unit.position.x, y: unit.position.y });
@@ -893,7 +1003,7 @@ function returnToTitle(): void {
   worldMapOpen = false;
   chapterVictoryOpen = false;
   campaignVictoryOpen = false;
-  keysHeld.clear();
+  clearInteractionInputs();
   creationDraft = createInitialCreationDraft(classCatalog);
   syncHud();
   syncWorldMapOverlay();
@@ -1254,7 +1364,7 @@ function syncHud(): void {
       onToggleWorldMap: handleToggleWorldMap,
       onToggleMode: handleToggleMode,
       onEndTurn: handleEndTurn,
-      onRecenter: recenterCamera,
+      onRecenter: () => recenterCamera(true),
       onSave() {
         try {
           window.localStorage.setItem(
@@ -1485,69 +1595,187 @@ document.addEventListener(
   { passive: true }
 );
 
-// --- Pointer events on main isometric canvas ---
-canvas.addEventListener("mousemove", (event) => {
+// --- Pointer events on main isometric canvas (360° drag-pan + cursor-anchored zoom) ---
+function captureDragPointer(pointerId: number): void {
+  if (capturedPointerId === pointerId) return;
+  try {
+    canvas.setPointerCapture(pointerId);
+    capturedPointerId = pointerId;
+  } catch {
+    // Ignore if browser rejects pointer capture
+  }
+}
+
+function endPointerDrag(event: PointerEvent): void {
+  if (event.button === 0) {
+    minimapDragging = false;
+  }
+  if (!dragState.active || dragState.pointerId !== event.pointerId) {
+    return;
+  }
+  const dragged = dragState.movedPastDeadzone;
+  const button = dragState.button;
+  releaseCanvasPointerCapture(capturedPointerId);
+  capturedPointerId = null;
+  dragState = createIdleDragState();
+  canvas.classList.remove("camera-dragging");
+  if (event.type === "pointerup" && dragged) {
+    if (button === 0) {
+      suppressNextCanvasClick = true;
+    } else if (button === 2) {
+      suppressNextContextMenu = true;
+    }
+  }
+}
+
+canvas.addEventListener("pointerdown", (event) => {
+  if (event.button !== 0 && event.button !== 1 && event.button !== 2) return;
+  if (event.button === 1) {
+    event.preventDefault();
+  }
+  if (appScreen !== "playing" || modalIsOpen()) return;
+  suppressNextCanvasClick = false;
+  dragState = beginPointerDrag(
+    event.pointerId,
+    event.button,
+    event.clientX,
+    event.clientY
+  );
+  if (event.button === 1 || event.button === 2) {
+    captureDragPointer(event.pointerId);
+  }
+});
+
+canvas.addEventListener("pointermove", (event) => {
   lastMouseClientX = event.clientX;
   lastMouseClientY = event.clientY;
-  if (middleDragging) {
-    const dx = event.clientX - lastMouseX;
-    const dy = event.clientY - lastMouseY;
-    lastMouseX = event.clientX;
-    lastMouseY = event.clientY;
-    cameraFollow = false;
-    camera = {
-      ...camera,
-      x: camera.x - dx / camera.zoom,
-      y: camera.y - dy / camera.zoom,
-    };
-    updateTacticalPill(hudRoots, null);
-    return;
+  const metrics = getCanvasViewportMetrics();
+  const sx = event.clientX - metrics.left;
+  const sy = event.clientY - metrics.top;
+
+  if (
+    dragState.active &&
+    dragState.pointerId === event.pointerId &&
+    appScreen === "playing" &&
+    !modalIsOpen()
+  ) {
+    const updated = updatePointerDrag(
+      dragState,
+      event.pointerId,
+      event.clientX,
+      event.clientY
+    );
+    dragState = updated.state;
+    if (dragState.movedPastDeadzone) {
+      captureDragPointer(event.pointerId);
+      canvas.classList.add("camera-dragging");
+      if (dragState.button === 0) {
+        suppressNextCanvasClick = true;
+      } else if (dragState.button === 2) {
+        suppressNextContextMenu = true;
+      }
+      if (updated.shouldPan) {
+        cameraFollow = false;
+        camera = panCamera(
+          camera,
+          updated.dx,
+          updated.dy,
+          getActiveZoneBounds()
+        );
+      }
+      updateTacticalPill(hudRoots, null);
+      return;
+    }
   }
 
   hoveredTile = screenToTile(
-    event.clientX,
-    event.clientY,
+    sx,
+    sy,
     camera,
-    window.innerWidth,
-    window.innerHeight,
+    metrics.width,
+    metrics.height,
     session.combat.grid.width,
     session.combat.grid.height
   );
 });
 
-canvas.addEventListener("mouseleave", () => {
+canvas.addEventListener("pointerleave", () => {
   hoveredTile = null;
-  middleDragging = false;
-  updateTacticalPill(hudRoots, null);
-});
-
-canvas.addEventListener("mousedown", (event) => {
-  if (event.button === 1) {
-    event.preventDefault();
-    middleDragging = true;
-    lastMouseX = event.clientX;
-    lastMouseY = event.clientY;
+  if (!dragState.active) {
+    updateTacticalPill(hudRoots, null);
   }
 });
 
-window.addEventListener("mouseup", (event) => {
-  if (event.button === 1) middleDragging = false;
-  if (event.button === 0) minimapDragging = false;
+canvas.addEventListener("pointerup", endPointerDrag);
+canvas.addEventListener("pointercancel", (event) => {
+  endPointerDrag(event);
+  clearInteractionInputs();
+});
+
+window.addEventListener("pointerup", endPointerDrag);
+window.addEventListener("pointercancel", () => {
+  clearInteractionInputs();
+});
+window.addEventListener("blur", clearInteractionInputs);
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) {
+    clearInteractionInputs();
+  }
 });
 
 canvas.addEventListener(
   "wheel",
   (event) => {
-    if (appScreen !== "playing" || modalIsOpen()) return;
+    if (appScreen !== "playing") return;
+    if (modalIsOpen()) {
+      if (event.ctrlKey || event.metaKey) {
+        event.preventDefault();
+      }
+      return;
+    }
     event.preventDefault();
-    const factor = event.deltaY < 0 ? 1.1 : 0.9;
-    camera = { ...camera, zoom: clampZoom(camera.zoom * factor) };
-    hudRoots.minimapZoomLabel.textContent = `${camera.zoom.toFixed(2)}×`;
+    const metrics = getCanvasViewportMetrics();
+    const sx = event.clientX - metrics.left;
+    const sy = event.clientY - metrics.top;
+    const factor = computeWheelZoomFactor(
+      {
+        deltaY: event.deltaY,
+        deltaMode: event.deltaMode,
+        ctrlKey: event.ctrlKey,
+        metaKey: event.metaKey,
+      },
+      metrics.height
+    );
+    if (factor === 1) return;
+    camera = zoomCameraAtScreenPoint(
+      camera,
+      camera.zoom * factor,
+      sx,
+      sy,
+      metrics.width,
+      metrics.height,
+      getActiveZoneBounds()
+    );
+    hoveredTile = screenToTile(
+      sx,
+      sy,
+      camera,
+      metrics.width,
+      metrics.height,
+      session.combat.grid.width,
+      session.combat.grid.height
+    );
+    syncZoomUi();
   },
   { passive: false }
 );
 
 canvas.addEventListener("contextmenu", (event) => {
+  if (suppressNextContextMenu) {
+    suppressNextContextMenu = false;
+    event.preventDefault();
+    return;
+  }
   if (armedSkillId !== null) {
     event.preventDefault();
     armedSkillId = null;
@@ -1556,15 +1784,20 @@ canvas.addEventListener("contextmenu", (event) => {
 });
 
 canvas.addEventListener("click", (event) => {
+  if (suppressNextCanvasClick) {
+    suppressNextCanvasClick = false;
+    return;
+  }
   if (event.button !== 0 || modalIsOpen()) return;
   shapeMenuOpen = false;
 
+  const metrics = getCanvasViewportMetrics();
   const tile = screenToTile(
-    event.clientX,
-    event.clientY,
+    event.clientX - metrics.left,
+    event.clientY - metrics.top,
     camera,
-    window.innerWidth,
-    window.innerHeight,
+    metrics.width,
+    metrics.height,
     session.combat.grid.width,
     session.combat.grid.height
   );
@@ -1794,16 +2027,18 @@ function panCameraToMinimapPointer(clientX: number, clientY: number): void {
   if (!pos) return;
   const world = gridToWorld(pos.gx, pos.gy);
   cameraFollow = false;
-  camera = { ...camera, x: world.wx, y: world.wy };
+  camera = centerCameraOnWorldPoint(camera, world.wx, world.wy, {
+    bounds: getActiveZoneBounds(),
+  });
 }
 
-hudRoots.minimapCanvas.addEventListener("mousedown", (event) => {
+hudRoots.minimapCanvas.addEventListener("pointerdown", (event) => {
   if (event.button !== 0) return;
   minimapDragging = true;
   panCameraToMinimapPointer(event.clientX, event.clientY);
 });
 
-window.addEventListener("mousemove", (event) => {
+window.addEventListener("pointermove", (event) => {
   if (!minimapDragging) return;
   panCameraToMinimapPointer(event.clientX, event.clientY);
 });
@@ -1839,7 +2074,10 @@ window.addEventListener("keydown", (event) => {
     }
     return;
   }
-  if (typingInInput) return;
+  if (typingInInput) {
+    keysHeld.clear();
+    return;
+  }
 
   if (key === "escape") {
     clearEndTurnConfirm(false);
@@ -1982,7 +2220,7 @@ window.addEventListener("keydown", (event) => {
   }
 
   if (key === "c") {
-    recenterCamera();
+    recenterCamera(true);
     return;
   }
 
@@ -2006,21 +2244,36 @@ function frame(nowMs: number): void {
   const dtSec = Math.min(0.05, Math.max(0, (nowMs - lastFrameMs) / 1000));
   lastFrameMs = nowMs;
 
-  // Manual keyboard camera pan (edge panning intentionally OFF)
-  let panX = 0;
-  let panY = 0;
-  if (keysHeld.has("w") || keysHeld.has("arrowup")) panY -= 1;
-  if (keysHeld.has("s") || keysHeld.has("arrowdown")) panY += 1;
-  if (keysHeld.has("a") || keysHeld.has("arrowleft")) panX -= 1;
-  if (keysHeld.has("d") || keysHeld.has("arrowright")) panX += 1;
-  if (panX !== 0 || panY !== 0) {
-    cameraFollow = false;
-    const len = Math.hypot(panX, panY);
-    camera = {
-      ...camera,
-      x: camera.x + ((panX / len) * PAN_SPEED_PX_PER_SEC * dtSec) / camera.zoom,
-      y: camera.y + ((panY / len) * PAN_SPEED_PX_PER_SEC * dtSec) / camera.zoom,
-    };
+  const isModalActive = modalIsOpen();
+  const activeEl = document.activeElement as HTMLElement | null;
+  const activeTag = (activeEl?.tagName ?? "").toLowerCase();
+  const typingInInput =
+    activeTag === "input" ||
+    activeTag === "textarea" ||
+    activeTag === "select" ||
+    Boolean(activeEl?.isContentEditable);
+
+  // Manual 360° keyboard camera pan (suppressed in modals/inputs; edge panning OFF)
+  if (isModalActive || typingInInput) {
+    keysHeld.clear();
+  } else {
+    let panX = 0;
+    let panY = 0;
+    if (keysHeld.has("w") || keysHeld.has("arrowup")) panY -= 1;
+    if (keysHeld.has("s") || keysHeld.has("arrowdown")) panY += 1;
+    if (keysHeld.has("a") || keysHeld.has("arrowleft")) panX -= 1;
+    if (keysHeld.has("d") || keysHeld.has("arrowright")) panX += 1;
+    if (panX !== 0 || panY !== 0) {
+      cameraFollow = false;
+      camera = panCameraByDirection(
+        camera,
+        panX,
+        panY,
+        PAN_SPEED_PX_PER_SEC,
+        dtSec,
+        getActiveZoneBounds()
+      );
+    }
   }
 
   // Real-time exploration path stepping
@@ -2142,11 +2395,14 @@ function frame(nowMs: number): void {
       const dy = target.wy - camera.y;
       if (Math.abs(dx) >= 0.05 || Math.abs(dy) >= 0.05) {
         const camAlpha = 1 - Math.exp(-6.5 * dtSec);
-        camera = {
-          x: camera.x + dx * camAlpha,
-          y: camera.y + dy * camAlpha,
-          zoom: camera.zoom,
-        };
+        camera = clampCameraToBounds(
+          {
+            x: camera.x + dx * camAlpha,
+            y: camera.y + dy * camAlpha,
+            zoom: camera.zoom,
+          },
+          getActiveZoneBounds()
+        );
       }
     }
   }
@@ -2163,7 +2419,6 @@ function frame(nowMs: number): void {
   }
 
   // Recompute targeting/movement overlays only when session, armed skill, or hovered skill changes
-  const isModalActive = modalIsOpen();
   if (isModalActive && hoveredSkillId !== null) {
     hoveredSkillId = null;
   }

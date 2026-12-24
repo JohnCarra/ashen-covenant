@@ -3,9 +3,9 @@
 *Agent: Full end-to-end autonomous execution is pre-approved. Do NOT open or read `data/zones.json`. Execute all phases in order without stopping, validate after every item, check off `[x]`, commit per phase, and push the branch at the end. Do NOT merge to `main`.*
 
 ## Phase 1: Pure Camera Controller & 360° Pan/Zoom Overhaul (`src/render/`, `src/main.ts`, `src/ui/`)
-- [ ] Create pure `src/render/camera.ts` with cursor-anchored zoom clamping (`0.65`–`2.0`), `WheelEvent.deltaMode` normalization & delta clamping, 360° pan math, and strict isometric zone-bounds clamping
+- [x] Create pure `src/render/camera.ts` with cursor-anchored zoom clamping (`0.65`–`2.0`), `WheelEvent.deltaMode` normalization & delta clamping, 360° pan math, and strict isometric zone-bounds clamping
   - Validation: `npx tsc --noEmit`
-- [ ] Wire `src/render/camera.ts` into `src/render/canvasRenderer.ts`, `src/main.ts`, and `src/ui/hud.ts`: `{ passive: false }` wheel listener with `preventDefault()`, drag-to-pan (left-drag deadzone + right/middle drag) with `pointerup`/`pointercancel`/`blur`/`visibilitychange` release guards, `WASD`/Arrow panning (suppressed in modals/inputs), `C` center+reset, and compact `-` / `100%` / `+` minimap zoom buttons (zero `innerHTML`)
+- [x] Wire `src/render/camera.ts` into `src/render/canvasRenderer.ts`, `src/main.ts`, and `src/ui/hud.ts`: `{ passive: false }` wheel listener with `preventDefault()`, drag-to-pan (left-drag deadzone + right/middle drag) with `pointerup`/`pointercancel`/`blur`/`visibilitychange` release guards, `WASD`/Arrow panning (suppressed in modals/inputs), `C` center+reset, and compact `-` / `100%` / `+` minimap zoom buttons (zero `innerHTML`)
   - Validation: `npx tsc --noEmit` and `npm run build`
 
 ## Phase 2: Core Domain Split, Unified Unlock Rules & Zone-Aware Logs (`src/core/`, `data/worldMap.json`)

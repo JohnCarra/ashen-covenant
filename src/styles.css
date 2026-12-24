@@ -41,6 +41,11 @@ canvas#game-canvas {
   height: 100vh;
   display: block;
   cursor: pointer;
+  touch-action: none;
+}
+
+canvas#game-canvas.camera-dragging {
+  cursor: grabbing;
 }
 
 .hud-layer {
@@ -283,12 +288,32 @@ canvas#game-canvas {
 
 .minimap-header {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
   font-family: Georgia, "Times New Roman", serif;
   font-size: 11px;
   color: #eedcb5;
+}
+
+.minimap-header-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.minimap-zoom-controls {
+  display: grid;
+  grid-template-columns: 1fr 1.6fr 1fr;
+  gap: 4px;
+}
+
+.minimap-zoom-btn {
+  text-align: center;
+  padding: 2px 4px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
 }
 
 canvas#minimap-canvas {
