@@ -3,9 +3,9 @@
 *Agent: Full end-to-end autonomous execution is pre-approved. Conserve quota with surgical edits. Execute all phases in order without stopping, validate after every item, check it off `[x]`, commit per phase, and push the branch at the end. Do NOT merge to `main`.*
 
 ## Phase 1: Core Quests, Gold Economy & Merchant Trade (`data/`, `src/core/`)
-- [ ] Add `data/quests.json` with Zod validation in `src/core/quests.ts`, and add `value` (Gold price) to `data/items.json` / `src/core/items.ts`
+- [x] Add `data/quests.json` with Zod validation in `src/core/quests.ts`, and add `value` (Gold price) to `data/items.json` / `src/core/items.ts`
   - Validation: `npx tsc --noEmit`
-- [ ] Extend `src/core/session.ts` and `src/core/index.ts` with `gold`, `completedQuestIds`, Gold drops from kills & chests, pure `getQuestStates(session)` / `evaluateQuests(session)` (auto-granting XP/Gold/potion rewards and triggering level-up cleanly), and pure `getMerchantStock` / `buyMerchantItem` / `sellInventoryItem` (Peace Mode only, backward-compatible save/load)
+- [x] Extend `src/core/session.ts` and `src/core/index.ts` with `gold`, `completedQuestIds`, Gold drops from kills & chests, pure `getQuestStates(session)` / `evaluateQuests(session)` (auto-granting XP/Gold/potion rewards and triggering level-up cleanly), and pure `getMerchantStock` / `buyMerchantItem` / `sellInventoryItem` (Peace Mode only, backward-compatible save/load)
   - Validation: `npx tsc --noEmit`; verify zero DOM/Canvas/AudioContext imports in `src/core/`
 
 ## Phase 2: Procedural Web Audio Engine (`src/audio/`)

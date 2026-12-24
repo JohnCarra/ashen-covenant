@@ -1,0 +1,68 @@
+[
+  {
+    "id": "escape_cellar",
+    "title": "Break the Cellar Lockdown",
+    "description": "Clear all hostile guards holding The Ash-Foundry Cellar.",
+    "objective": {
+      "type": "clear_zone",
+      "zoneId": "foundry_cellar"
+    },
+    "rewards": {
+      "xp": 60,
+      "gold": 40,
+      "items": []
+    }
+  },
+  {
+    "id": "forbidden_vial",
+    "title": "Whispers of the Vial",
+    "description": "Inspect and decide the fate of a Forbidden Vial pedestal.",
+    "objective": {
+      "type": "any_flag",
+      "flags": [
+        "foundry_pedestal_drained",
+        "courtyard_pedestal_drained",
+        "vial_accepted"
+      ]
+    },
+    "rewards": {
+      "xp": 40,
+      "gold": 35,
+      "items": []
+    }
+  },
+  {
+    "id": "purge_courtyard",
+    "title": "Purge the Foundry Courtyard",
+    "description": "Defeat every hostile guard stationed in Foundry Courtyard.",
+    "objective": {
+      "type": "clear_zone",
+      "zoneId": "foundry_courtyard"
+    },
+    "rewards": {
+      "xp": 80,
+      "gold": 60,
+      "items": [
+        {
+          "itemId": "crimson_draught",
+          "quantity": 1
+        }
+      ]
+    }
+  },
+  {
+    "id": "topple_varek",
+    "title": "Topple Gate-Captain Varek",
+    "description": "Defeat Gate-Captain Varek at Warden's Gate.",
+    "objective": {
+      "type": "defeat_enemy",
+      "zoneId": "wardens_gate",
+      "enemyId": "gate_captain_varek"
+    },
+    "rewards": {
+      "xp": 120,
+      "gold": 100,
+      "items": []
+    }
+  }
+]

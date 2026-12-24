@@ -41,6 +41,7 @@ export const EquipmentItemSchema = z.object({
   kind: z.literal("equipment"),
   tier: ItemTierSchema,
   slot: EquipmentSlotSchema,
+  value: z.number().int().min(0).default(30),
   description: NonBlankStringSchema,
   bonuses: EquipmentBonusesSchema,
 });
@@ -50,6 +51,7 @@ export const ConsumableItemSchema = z.object({
   name: NonBlankStringSchema,
   kind: z.literal("consumable"),
   tier: ItemTierSchema,
+  value: z.number().int().min(0).default(25),
   description: NonBlankStringSchema,
   effect: ConsumableEffectSchema,
 });
@@ -101,6 +103,30 @@ export const ARBALEST_XP = 35;
 export const DEFAULT_ENEMY_XP = 40;
 export const BOSS_VAREK_XP = 120;
 
+export const STARTING_GOLD = 25;
+export const SELL_VALUE_RATIO = 0.5;
+export const STANDARD_GUARD_GOLD = 18;
+export const ARBALEST_GOLD = 12;
+export const DEFAULT_ENEMY_GOLD = 15;
+export const BOSS_VAREK_GOLD = 65;
+
+export const MERCHANT_POTION_IDS: readonly string[] = Object.freeze([
+  "crimson_draught",
+  "aether_vial",
+]);
+
+export const MERCHANT_GEAR_IDS: readonly string[] = Object.freeze([
+  "iron_dagger",
+  "soot_gambeson",
+  "brass_binding_ring",
+  "ash_tempered_blade",
+  "riveted_brigandine",
+  "cinder_lens",
+  "vareks_breaker_edge",
+  "wardens_cuirass",
+  "sovereign_signet",
+]);
+
 export function createItemCatalog(rawItems: unknown): ItemCatalog {
   const items = ItemListSchema.parse(rawItems);
   const catalog: Record<string, ItemDefinition> = {};
@@ -149,6 +175,29 @@ export function getEnemyXpReward(enemy: {
     return STANDARD_GUARD_XP;
   }
   return DEFAULT_ENEMY_XP;
+}
+
+export function getEnemyGoldReward(enemy: {
+  readonly id: string;
+  readonly name: string;
+}): number {
+  const label = `${enemy.id} ${enemy.name}`.toLowerCase();
+  if (label.includes("varek") || label.includes("gate captain")) {
+    return BOSS_VAREK_GOLD;
+  }
+  if (label.includes("arbalest") || label.includes("crossbow")) {
+    return ARBALEST_GOLD;
+  }
+  if (label.includes("warden") || label.includes("guard")) {
+    return STANDARD_GUARD_GOLD;
+  }
+  return DEFAULT_ENEMY_GOLD;
+}
+
+export function getItemSellValue(
+  item: Pick<ItemDefinition, "value">
+): number {
+  return Math.max(0, Math.floor(item.value * SELL_VALUE_RATIO));
 }
 
 export function formatItemBonusSummary(item: ItemDefinition): string {
