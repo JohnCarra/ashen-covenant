@@ -81,6 +81,9 @@ function makeTestZone(overrides: Partial<ZoneDefinition> = {}): ZoneDefinition {
     playerStart: { x: 2, y: 2 },
     exitTile: { x: 3, y: 2 },
     npcs: [],
+    doors: [],
+    levers: [],
+    traps: [],
     enemies: [
       {
         id: "cistern_guard",

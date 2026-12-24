@@ -62,6 +62,9 @@ const testArenaZone: ZoneDefinition = {
   playerStart: { x: 2, y: 5 },
   exitTile: { x: 9, y: 9 },
   npcs: [],
+  doors: [],
+  levers: [],
+  traps: [],
   enemies: [
     {
       id: "warden_1",

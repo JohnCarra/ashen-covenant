@@ -3,7 +3,7 @@
 *Agent: Full end-to-end autonomous execution is pre-approved. Execute all phases in order, validate after every item (`npm run check:hygiene`, `npx tsc --noEmit`, `npm test`, `npm run build`), check off `[x]`, commit per phase, and push. Do NOT merge to `main`.*
 
 ## Phase 1: Pure Core Schema, Mechanics Skill, Interactables & Persistence (`src/core/`)
-- [ ] Extend `src/core/zoneSchema.ts` with optional `doors`, `levers`, and `traps` schemas (defaulting to `[]`), add the player `Mechanics` rating, create pure `src/core/interactivity.ts` (door lock/key/lever toggle, closed-door movement & LoS blocking, passive trap detection, step-trigger, and Mechanics disarm + XP), re-export from `src/core/session.ts` & `src/core/index.ts`, and persist interactable states in `src/core/persistence.ts` with legacy save defaults
+- [x] Extend `src/core/zoneSchema.ts` with optional `doors`, `levers`, and `traps` schemas (defaulting to `[]`), add the player `Mechanics` rating, create pure `src/core/interactivity.ts` (door lock/key/lever toggle, closed-door movement & LoS blocking, passive trap detection, step-trigger, and Mechanics disarm + XP), re-export from `src/core/session.ts` & `src/core/index.ts`, and persist interactable states in `src/core/persistence.ts` with legacy save defaults
   - Validation: `npm run check:hygiene`, `npx tsc --noEmit`, and `npm test`
 
 ## Phase 2: Tiled Importer Extension & Showcase Map Content (`scripts/`, `maps/`, `data/zones/`)

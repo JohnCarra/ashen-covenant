@@ -538,5 +538,8 @@
         "apCost": 5
       }
     }
-  ]
+  ],
+  "doors": [],
+  "levers": [],
+  "traps": []
 }

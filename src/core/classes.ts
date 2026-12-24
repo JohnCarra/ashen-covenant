@@ -8,9 +8,18 @@ export const VITALITY_HP_PER_POINT = 15;
 export const SOUL_BREATH_PER_POINT = 20;
 export const POWER_DAMAGE_PER_POINT = 2;
 export const GUILE_CHECK_BONUS_PER_POINT = 2;
+export const GUILE_MECHANICS_BONUS_PER_POINT = 1;
 export const BASE_PERSUASION_SKILL = 4;
 export const BASE_LORE_SKILL = 3;
+export const BASE_MECHANICS_SKILL = 1;
 export const MAX_CHARACTER_NAME_LENGTH = 28;
+
+export function getClassMechanicsBonus(classId: string): number {
+  if (classId === "artificer" || classId === "ash_hexer") {
+    return 1;
+  }
+  return 0;
+}
 
 export const DEFAULT_EQUIPPED_SKILL_IDS: readonly string[] = Object.freeze([
   "melee_strike",
@@ -56,6 +65,7 @@ export const PlayableClassDefinitionSchema = z
     bonusSpellDamage: z.number().int().min(0).default(0),
     persuasionBonus: z.number().int().min(0).default(0),
     loreBonus: z.number().int().min(0).default(0),
+    mechanicsBonus: z.number().int().min(0).default(0),
     meleeDamage: NonBlankStringSchema,
     defaultSkills: z.array(NonBlankStringSchema).length(STARTING_SKILL_COUNT),
     tagline: NonBlankStringSchema,
@@ -105,6 +115,7 @@ export interface ComputedCharacterStats {
   readonly bonusSpellDamage: number;
   readonly persuasion: number;
   readonly lore: number;
+  readonly mechanics: number;
   readonly pointsSpent: number;
   readonly pointsRemaining: number;
 }
@@ -184,6 +195,10 @@ export function computeCharacterStats(
       BASE_LORE_SKILL +
       classDef.loreBonus +
       valid.guile * GUILE_CHECK_BONUS_PER_POINT,
+    mechanics:
+      BASE_MECHANICS_SKILL +
+      classDef.mechanicsBonus +
+      valid.guile * GUILE_MECHANICS_BONUS_PER_POINT,
     pointsSpent,
     pointsRemaining: STARTING_ATTRIBUTE_POINTS - pointsSpent,
   };

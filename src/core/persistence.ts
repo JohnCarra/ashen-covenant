@@ -1,7 +1,10 @@
 import { z } from "zod";
 import {
+  BASE_MECHANICS_SKILL,
   DEFAULT_EQUIPPED_SKILL_IDS,
   EMPTY_ATTRIBUTE_ALLOCATION,
+  GUILE_MECHANICS_BONUS_PER_POINT,
+  getClassMechanicsBonus,
 } from "./classes";
 import {
   EMPTY_EQUIPPED_ITEMS,
@@ -12,9 +15,12 @@ import {
   NonBlankStringSchema,
   PositionSchema,
   SurfaceTypeSchema,
+  ZoneDoorSchema,
+  ZoneLeverSchema,
   ZoneNpcSchema,
   ZonePropSchema,
   ZoneThemeSchema,
+  ZoneTrapSchema,
   createEmptyFog,
   fail,
   recomputeFogOfWar,
@@ -222,6 +228,9 @@ const ZoneSnapshotSchema = z
     fog: z.array(z.array(VisibilityStateSchema)),
     npcs: z.array(ZoneNpcSchema).default([]),
     enemies: z.array(CombatantSchema).default([]),
+    doors: z.array(ZoneDoorSchema).default([]),
+    levers: z.array(ZoneLeverSchema).default([]),
+    traps: z.array(ZoneTrapSchema).default([]),
     facingByUnitId: z.record(z.string(), FacingDirectionSchema).default({}),
     playerReturnPos: PositionSchema,
   })
@@ -278,6 +287,9 @@ export const GameSessionSchema = z
     factions: FactionStateSchema,
     surfaces: z.array(z.array(SurfaceTypeSchema)).optional(),
     props: z.array(ZonePropSchema).default([]),
+    doors: z.array(ZoneDoorSchema).default([]),
+    levers: z.array(ZoneLeverSchema).default([]),
+    traps: z.array(ZoneTrapSchema).default([]),
     fog: z.array(z.array(VisibilityStateSchema)).optional(),
     facingByUnitId: z
       .record(z.string(), FacingDirectionSchema)
@@ -421,6 +433,15 @@ export function deserializeSession(rawJson: string): SessionResult {
     data.buffsByUnitId
   );
 
+  const defaultMechanics =
+    BASE_MECHANICS_SKILL +
+    getClassMechanicsBonus(data.playerClassId) +
+    data.attributes.guile * GUILE_MECHANICS_BONUS_PER_POINT;
+  const restoredSkills =
+    data.skills.mechanics === undefined
+      ? { ...data.skills, mechanics: defaultMechanics }
+      : data.skills;
+
   const restored: GameSessionState = {
     zoneId: data.zoneId,
     zoneName: data.zoneName,
@@ -443,6 +464,9 @@ export function deserializeSession(rawJson: string): SessionResult {
     factions: data.factions,
     surfaces,
     props: data.props,
+    doors: data.doors,
+    levers: data.levers,
+    traps: data.traps,
     fog,
     facingByUnitId: data.facingByUnitId,
     npcs: data.npcs,
@@ -459,7 +483,7 @@ export function deserializeSession(rawJson: string): SessionResult {
     inventory: data.inventory,
     equippedItemIds: data.equippedItemIds,
     equippedSkillIds: data.equippedSkillIds,
-    skills: data.skills,
+    skills: restoredSkills,
     selectedUnitId:
       data.selectedUnitId === undefined
         ? (playerUnit?.id ?? null)

@@ -1,5 +1,6 @@
 import { getCombatOutcome, type CombatState, type Combatant } from "./combat";
 import { createGridMap, isWalkable, type Position } from "./grid";
+import { detectNearbyTraps } from "./interactivity";
 import {
   appendLog,
   buildSurfaceGrid,
@@ -99,6 +100,9 @@ function snapshotCurrentZone(session: GameSessionState): ZoneSnapshot {
       position: { x: npc.position.x, y: npc.position.y },
     })),
     enemies,
+    doors: session.doors.map((door) => ({ ...door })),
+    levers: session.levers.map((lever) => ({ ...lever })),
+    traps: session.traps.map((trap) => ({ ...trap })),
     facingByUnitId,
     playerReturnPos: player
       ? { x: player.position.x, y: player.position.y }
@@ -343,6 +347,15 @@ export function travelToZone(
         ...npc,
         position: { x: npc.position.x, y: npc.position.y },
       }));
+  const targetDoors = existingSnapshot
+    ? existingSnapshot.doors.map((door) => ({ ...door }))
+    : (targetZone.doors ?? []).map((door) => ({ ...door }));
+  const targetLevers = existingSnapshot
+    ? existingSnapshot.levers.map((lever) => ({ ...lever }))
+    : (targetZone.levers ?? []).map((lever) => ({ ...lever }));
+  const targetTraps = existingSnapshot
+    ? existingSnapshot.traps.map((trap) => ({ ...trap }))
+    : (targetZone.traps ?? []).map((trap) => ({ ...trap }));
   const targetEnemies: Combatant[] = existingSnapshot
     ? existingSnapshot.enemies.map((enemy) => ({
         ...enemy,
@@ -386,6 +399,11 @@ export function travelToZone(
   for (const enemy of targetEnemies) {
     if (enemy.hp > 0) {
       blockedKeys.add(`${enemy.position.x},${enemy.position.y}`);
+    }
+  }
+  for (const door of targetDoors) {
+    if (!door.isOpen) {
+      blockedKeys.add(`${door.x},${door.y}`);
     }
   }
 
@@ -470,6 +488,9 @@ export function travelToZone(
     combat: restedCombat,
     surfaces: targetSurfaces,
     props: targetProps,
+    doors: targetDoors,
+    levers: targetLevers,
+    traps: targetTraps,
     fog: targetFog,
     facingByUnitId: nextFacing,
     npcs: targetNpcs,
@@ -485,5 +506,8 @@ export function travelToZone(
     ),
   };
 
-  return { ok: true, session: recomputeFogOfWar(arrivedSession) };
+  return {
+    ok: true,
+    session: detectNearbyTraps(recomputeFogOfWar(arrivedSession)).session,
+  };
 }
