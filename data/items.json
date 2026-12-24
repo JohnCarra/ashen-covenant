@@ -5,6 +5,7 @@
     "kind": "equipment",
     "tier": "starter",
     "slot": "weapon",
+    "value": 30,
     "description": "A stout smithing dirk honed on ash-stone.",
     "bonuses": {
       "damage": 2
@@ -16,6 +17,7 @@
     "kind": "equipment",
     "tier": "common",
     "slot": "weapon",
+    "value": 65,
     "description": "Quenched in foundry cinders for a biting edge and conductive fuller.",
     "bonuses": {
       "damage": 4
@@ -27,6 +29,7 @@
     "kind": "equipment",
     "tier": "rare",
     "slot": "weapon",
+    "value": 120,
     "description": "Gate-Captain Varek's heavy masterwork blade, etched with Vigil oaths.",
     "bonuses": {
       "damage": 7
@@ -38,6 +41,7 @@
     "kind": "equipment",
     "tier": "starter",
     "slot": "armor",
+    "value": 30,
     "description": "Quilted linen reinforced with foundry leather.",
     "bonuses": {
       "armor": 1,
@@ -50,6 +54,7 @@
     "kind": "equipment",
     "tier": "common",
     "slot": "armor",
+    "value": 65,
     "description": "Overlapping iron plates sewn between thick oxhide.",
     "bonuses": {
       "armor": 2,
@@ -62,6 +67,7 @@
     "kind": "equipment",
     "tier": "rare",
     "slot": "armor",
+    "value": 120,
     "description": "Heavy steel breastplate forged for the Crown's inner gate officers.",
     "bonuses": {
       "armor": 3,
@@ -74,6 +80,7 @@
     "kind": "equipment",
     "tier": "starter",
     "slot": "relic",
+    "value": 30,
     "description": "Steadies the bearer's breath when shaping clay and ember.",
     "bonuses": {
       "maxSoulBreath": 15,
@@ -86,6 +93,7 @@
     "kind": "equipment",
     "tier": "common",
     "slot": "relic",
+    "value": 65,
     "description": "A smoked prism worn by foundry clerks to spot subtle wards and lies.",
     "bonuses": {
       "maxSoulBreath": 25,
@@ -99,6 +107,7 @@
     "kind": "equipment",
     "tier": "rare",
     "slot": "relic",
+    "value": 120,
     "description": "An heirloom seal pulsing with bound ash-marrow and authority.",
     "bonuses": {
       "maxSoulBreath": 40,
@@ -111,6 +120,7 @@
     "name": "Crimson Draught",
     "kind": "consumable",
     "tier": "common",
+    "value": 25,
     "description": "A bitter iron-bark tonic that knits wounds swiftly.",
     "effect": {
       "healHp": 40,
@@ -123,6 +133,7 @@
     "name": "Aether Vial",
     "kind": "consumable",
     "tier": "common",
+    "value": 30,
     "description": "Distilled vapor that refills spendable Soul-Breath.",
     "effect": {
       "restoreSoulBreath": 45,

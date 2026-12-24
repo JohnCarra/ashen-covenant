@@ -1,0 +1,345 @@
+export type SoundId =
+  | "ui_click"
+  | "footstep"
+  | "melee_hit"
+  | "spell_fire"
+  | "spell_arcane"
+  | "heal"
+  | "shape"
+  | "loot"
+  | "level_up"
+  | "turn_end"
+  | "travel";
+
+const MUTE_STORAGE_KEY = "ashen_covenant_sfx_muted_v1";
+
+type AudioContextCtor = typeof AudioContext;
+
+function readInitialMuted(): boolean {
+  try {
+    if (typeof window === "undefined" || !window.localStorage) {
+      return false;
+    }
+    return window.localStorage.getItem(MUTE_STORAGE_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function writeMuted(muted: boolean): void {
+  try {
+    if (typeof window === "undefined" || !window.localStorage) {
+      return;
+    }
+    window.localStorage.setItem(MUTE_STORAGE_KEY, muted ? "1" : "0");
+  } catch {
+    // Ignore storage errors (private mode, quotas, headless).
+  }
+}
+
+function getAudioContextCtor(): AudioContextCtor | null {
+  if (typeof window === "undefined") {
+    return null;
+  }
+  const win = window as unknown as {
+    AudioContext?: AudioContextCtor;
+    webkitAudioContext?: AudioContextCtor;
+  };
+  return win.AudioContext ?? win.webkitAudioContext ?? null;
+}
+
+/**
+ * Zero-asset procedural Web Audio synthesizer for dark-fantasy retro CRPG SFX.
+ * Lazily unlocks on first user gesture and safely no-ops in headless/test runtimes.
+ */
+export class SoundEngine {
+  private ctx: AudioContext | null = null;
+  private masterGain: GainNode | null = null;
+  private noiseBuffer: AudioBuffer | null = null;
+  private muted: boolean;
+  private unlocked = false;
+
+  constructor() {
+    this.muted = readInitialMuted();
+  }
+
+  public isMuted(): boolean {
+    return this.muted;
+  }
+
+  public setMuted(muted: boolean): void {
+    this.muted = muted;
+    writeMuted(muted);
+    if (this.masterGain && this.ctx) {
+      try {
+        this.masterGain.gain.setValueAtTime(
+          muted ? 0 : 0.34,
+          this.ctx.currentTime
+        );
+      } catch {
+        // Ignore scheduling errors.
+      }
+    }
+  }
+
+  public toggleMute(): boolean {
+    const next = !this.muted;
+    this.setMuted(next);
+    if (!next) {
+      this.unlock();
+      this.play("ui_click");
+    }
+    return next;
+  }
+
+  public unlock(): void {
+    if (this.unlocked && this.ctx && this.ctx.state === "running") {
+      return;
+    }
+    const Ctor = getAudioContextCtor();
+    if (!Ctor) {
+      return;
+    }
+    try {
+      if (!this.ctx) {
+        this.ctx = new Ctor();
+        this.masterGain = this.ctx.createGain();
+        this.masterGain.gain.value = this.muted ? 0 : 0.34;
+        this.masterGain.connect(this.ctx.destination);
+      }
+      if (this.ctx.state === "suspended") {
+        void this.ctx.resume().catch(() => undefined);
+      }
+      this.unlocked = true;
+    } catch {
+      this.ctx = null;
+      this.masterGain = null;
+    }
+  }
+
+  public play(id: SoundId): void {
+    if (this.muted) {
+      return;
+    }
+    if (!this.ctx || !this.masterGain) {
+      this.unlock();
+    }
+    const ctx = this.ctx;
+    const out = this.masterGain;
+    if (!ctx || !out || ctx.state === "closed") {
+      return;
+    }
+    if (ctx.state === "suspended") {
+      void ctx.resume().catch(() => undefined);
+    }
+
+    const now = ctx.currentTime;
+    try {
+      switch (id) {
+        case "ui_click":
+          this.synthUiClick(ctx, out, now);
+          break;
+        case "footstep":
+          this.synthFootstep(ctx, out, now);
+          break;
+        case "melee_hit":
+          this.synthMeleeHit(ctx, out, now);
+          break;
+        case "spell_fire":
+          this.synthSpellFire(ctx, out, now);
+          break;
+        case "spell_arcane":
+          this.synthSpellArcane(ctx, out, now);
+          break;
+        case "heal":
+          this.synthHeal(ctx, out, now);
+          break;
+        case "shape":
+          this.synthShape(ctx, out, now);
+          break;
+        case "loot":
+          this.synthLoot(ctx, out, now);
+          break;
+        case "level_up":
+          this.synthLevelUp(ctx, out, now);
+          break;
+        case "turn_end":
+        case "travel":
+          this.synthFrameDrum(ctx, out, now, id === "travel" ? 1.15 : 1.0);
+          break;
+      }
+    } catch {
+      // Safe no-op on any Web Audio driver quirk.
+    }
+  }
+
+  private getNoiseBuffer(ctx: AudioContext): AudioBuffer {
+    if (this.noiseBuffer && this.noiseBuffer.sampleRate === ctx.sampleRate) {
+      return this.noiseBuffer;
+    }
+    const length = Math.max(1, Math.floor(ctx.sampleRate * 0.45));
+    const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    // Deterministic-feeling gritty noise burst
+    let seed = 0x51a7b3d;
+    for (let i = 0; i < length; i++) {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      data[i] = (seed / 0xffffffff) * 2 - 1;
+    }
+    this.noiseBuffer = buffer;
+    return buffer;
+  }
+
+  private tone(
+    ctx: AudioContext,
+    out: AudioNode,
+    type: OscillatorType,
+    startFreq: number,
+    endFreq: number,
+    startTime: number,
+    duration: number,
+    peakGain: number
+  ): void {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(Math.max(20, startFreq), startTime);
+    if (endFreq !== startFreq) {
+      osc.frequency.exponentialRampToValueAtTime(
+        Math.max(20, endFreq),
+        startTime + duration
+      );
+    }
+    gain.gain.setValueAtTime(0.0001, startTime);
+    gain.gain.linearRampToValueAtTime(peakGain, startTime + Math.min(0.015, duration * 0.25));
+    gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+    osc.connect(gain);
+    gain.connect(out);
+    osc.start(startTime);
+    osc.stop(startTime + duration + 0.02);
+  }
+
+  private noiseBurst(
+    ctx: AudioContext,
+    out: AudioNode,
+    filterType: BiquadFilterType,
+    startFreq: number,
+    endFreq: number,
+    q: number,
+    startTime: number,
+    duration: number,
+    peakGain: number
+  ): void {
+    const src = ctx.createBufferSource();
+    src.buffer = this.getNoiseBuffer(ctx);
+    const filter = ctx.createBiquadFilter();
+    filter.type = filterType;
+    filter.frequency.setValueAtTime(Math.max(40, startFreq), startTime);
+    if (endFreq !== startFreq) {
+      filter.frequency.exponentialRampToValueAtTime(
+        Math.max(40, endFreq),
+        startTime + duration
+      );
+    }
+    filter.Q.value = q;
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, startTime);
+    gain.gain.linearRampToValueAtTime(peakGain, startTime + 0.012);
+    gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+
+    src.connect(filter);
+    filter.connect(gain);
+    gain.connect(out);
+    src.start(startTime);
+    src.stop(startTime + duration + 0.02);
+  }
+
+  private synthUiClick(ctx: AudioContext, out: AudioNode, now: number): void {
+    this.tone(ctx, out, "triangle", 760, 420, now, 0.045, 0.14);
+  }
+
+  private synthFootstep(ctx: AudioContext, out: AudioNode, now: number): void {
+    const pitchJitter = 0.92 + ((now * 97) % 1) * 0.16;
+    this.noiseBurst(
+      ctx,
+      out,
+      "lowpass",
+      520 * pitchJitter,
+      200 * pitchJitter,
+      1.8,
+      now,
+      0.06,
+      0.16
+    );
+    this.tone(ctx, out, "sine", 130 * pitchJitter, 68, now, 0.05, 0.1);
+  }
+
+  private synthMeleeHit(ctx: AudioContext, out: AudioNode, now: number): void {
+    // Low punch + metallic clang
+    this.tone(ctx, out, "triangle", 170, 52, now, 0.13, 0.34);
+    this.tone(ctx, out, "square", 640, 290, now, 0.065, 0.1);
+    this.noiseBurst(ctx, out, "bandpass", 1500, 650, 2.2, now, 0.09, 0.22);
+  }
+
+  private synthSpellFire(ctx: AudioContext, out: AudioNode, now: number): void {
+    // Filtered whoosh + cinder crackle
+    this.noiseBurst(ctx, out, "bandpass", 1400, 260, 1.4, now, 0.28, 0.28);
+    this.tone(ctx, out, "sawtooth", 240, 95, now, 0.2, 0.1);
+    this.noiseBurst(ctx, out, "highpass", 2400, 1200, 1.0, now + 0.05, 0.14, 0.11);
+  }
+
+  private synthSpellArcane(ctx: AudioContext, out: AudioNode, now: number): void {
+    // Resonant dark chime shimmer
+    this.tone(ctx, out, "sine", 494, 587, now, 0.24, 0.16);
+    this.tone(ctx, out, "triangle", 740, 988, now + 0.04, 0.22, 0.12);
+    this.tone(ctx, out, "sine", 1175, 880, now + 0.08, 0.26, 0.08);
+  }
+
+  private synthHeal(ctx: AudioContext, out: AudioNode, now: number): void {
+    // Warm ascending harmonic triad (D major)
+    const notes = [293.66, 369.99, 440.0, 587.33];
+    notes.forEach((freq, i) => {
+      this.tone(ctx, out, "sine", freq, freq * 1.005, now + i * 0.06, 0.26, 0.14);
+    });
+  }
+
+  private synthShape(ctx: AudioContext, out: AudioNode, now: number): void {
+    // Deep resonant hum + bright binding spark
+    this.tone(ctx, out, "sawtooth", 82, 110, now, 0.36, 0.16);
+    this.tone(ctx, out, "triangle", 164, 220, now, 0.34, 0.12);
+    this.tone(ctx, out, "sine", 660, 1046, now + 0.14, 0.2, 0.14);
+  }
+
+  private synthLoot(ctx: AudioContext, out: AudioNode, now: number): void {
+    // Crisp coin/latch chime
+    this.tone(ctx, out, "triangle", 987.77, 987.77, now, 0.09, 0.17);
+    this.tone(ctx, out, "sine", 1318.51, 1318.51, now + 0.065, 0.22, 0.18);
+  }
+
+  private synthLevelUp(ctx: AudioContext, out: AudioNode, now: number): void {
+    // Medieval brass/bell fanfare
+    const chord = [
+      { freq: 293.66, t: 0.0, d: 0.16 },
+      { freq: 369.99, t: 0.11, d: 0.16 },
+      { freq: 440.0, t: 0.22, d: 0.18 },
+      { freq: 587.33, t: 0.34, d: 0.42 },
+    ];
+    for (const note of chord) {
+      this.tone(ctx, out, "triangle", note.freq, note.freq, now + note.t, note.d, 0.17);
+      this.tone(ctx, out, "sine", note.freq * 2, note.freq * 2, now + note.t, note.d * 0.85, 0.07);
+    }
+  }
+
+  private synthFrameDrum(
+    ctx: AudioContext,
+    out: AudioNode,
+    now: number,
+    scale: number
+  ): void {
+    this.tone(ctx, out, "sine", 118, 46, now, 0.22 * scale, 0.32);
+    this.noiseBurst(ctx, out, "lowpass", 340, 120, 1.2, now, 0.1 * scale, 0.14);
+  }
+}
+
+export const soundEngine = new SoundEngine();

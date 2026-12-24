@@ -3,12 +3,15 @@ import rawConstructs from "../data/constructs.json";
 import rawDialogue from "../data/dialogue.json";
 import rawFactions from "../data/factions.json";
 import rawItems from "../data/items.json";
+import rawQuests from "../data/quests.json";
 import rawSkills from "../data/skills.json";
 import rawWorldMap from "../data/worldMap.json";
 import rawZones from "../data/zones.json";
+import { soundEngine } from "./audio/soundEngine";
 import {
   STARTING_ATTRIBUTE_POINTS,
   STARTING_SKILL_COUNT,
+  buyMerchantItem,
   canUseSkill,
   chooseDialogueOptionInSession,
   closeDialogueInSession,
@@ -19,6 +22,7 @@ import {
   createFactionCatalog,
   createGameSession,
   createItemCatalog,
+  createQuestCatalog,
   createSkillCatalog,
   createWorldMapCatalog,
   createZoneCatalog,
@@ -42,6 +46,7 @@ import {
   runEnemyTurn,
   sanitizeCharacterName,
   selectUnitInSession,
+  sellInventoryItem,
   serializeSession,
   shapeConstructInSession,
   spendAttributePoint,
@@ -82,6 +87,7 @@ import {
 import { inferFigureKind, renderPortraitCanvas } from "./render/sprites";
 import "./styles.css";
 import { createHudRoots, renderHud } from "./ui/hud";
+import type { ShopTab } from "./ui/shopModal";
 import {
   createInitialCreationDraft,
   draftToCreationConfig,
@@ -104,6 +110,7 @@ const factionCatalog = createFactionCatalog(rawFactions);
 const dialogueCatalog = createDialogueCatalog(rawDialogue, factionCatalog);
 const skillCatalog = createSkillCatalog(rawSkills);
 const itemCatalog = createItemCatalog(rawItems);
+const questCatalog = createQuestCatalog(rawQuests);
 const classCatalog = createClassCatalog(rawClasses, skillCatalog);
 const zoneCatalog = createZoneCatalog(rawZones);
 const worldMapCatalog = createWorldMapCatalog(rawWorldMap, zoneCatalog);
@@ -121,6 +128,8 @@ let armedSkillId: string | null = null;
 let shapeMenuOpen = false;
 let journalOpen = false;
 let inventoryOpen = false;
+let shopOpen = false;
+let shopTab: ShopTab = "buy";
 let worldMapOpen = false;
 let worldMapSelectedZoneId: string = startingZone.id;
 let chapterVictoryOpen = false;
@@ -259,6 +268,22 @@ function emitSkillEffectFeedback(
     durationMs: durationByVfx[effect.vfx],
   });
 
+  if (effect.vfx === "ember_bolt") {
+    soundEngine.play("spell_fire");
+  } else if (effect.vfx === "heal_shimmer") {
+    soundEngine.play("heal");
+  } else if (
+    effect.vfx === "arcane_pulse" ||
+    effect.vfx === "blight_dart" ||
+    effect.vfx === "ward_shield"
+  ) {
+    soundEngine.play("spell_arcane");
+  } else if (effect.hits.some((h) => h.hit)) {
+    soundEngine.play("melee_hit");
+  } else {
+    soundEngine.play("ui_click");
+  }
+
   if (effect.heal) {
     const label =
       effect.heal.amount > 0 ? `+${effect.heal.amount} HP` : "FULL";
@@ -317,12 +342,22 @@ function emitProgressFeedback(
     );
   }
 
-  // Diff newly gained items (from enemy drops or zone rewards)
+  const goldDelta = next.gold - prev.gold;
+  if (goldDelta > 0) {
+    pushFloatingText(
+      `+${goldDelta} Gold`,
+      { x: dropPos.x, y: dropPos.y - (xpDelta > 0 ? 0.65 : 0.4) },
+      "#ffd966",
+      1550
+    );
+  }
+
+  // Diff newly gained items (from enemy drops or quest rewards)
   const prevCounts = new Map<string, number>();
   for (const entry of prev.inventory) {
     prevCounts.set(entry.itemId, entry.quantity);
   }
-  let offset = 0;
+  let offset = goldDelta > 0 && xpDelta > 0 ? 1 : 0;
   for (const entry of next.inventory) {
     const before = prevCounts.get(entry.itemId) ?? 0;
     const gained = entry.quantity - before;
@@ -338,7 +373,30 @@ function emitProgressFeedback(
     }
   }
 
+  // Newly completed quests (auto-triggered without double-firing)
+  const prevCompleted = new Set(prev.completedQuestIds);
+  const newlyCompleted = next.completedQuestIds.filter(
+    (id) => !prevCompleted.has(id)
+  );
+  if (newlyCompleted.length > 0) {
+    soundEngine.play("loot");
+    if (player) {
+      pushFloatingText(
+        "QUEST COMPLETE!",
+        { x: player.position.x, y: player.position.y - 0.9 },
+        "#ffe28a",
+        2400
+      );
+    }
+    const firstTitle =
+      questCatalog.byId[newlyCompleted[0]]?.title ?? newlyCompleted[0];
+    if (next.level <= prev.level) {
+      showToast(`Quest Complete: ${firstTitle}!`);
+    }
+  }
+
   if (next.level > prev.level && player) {
+    soundEngine.play("level_up");
     pushFloatingText(
       "LEVEL UP!",
       { x: player.position.x, y: player.position.y - 0.55 },
@@ -415,6 +473,7 @@ function handleEndTurn(): void {
   }
 
   clearEndTurnConfirm(false);
+  soundEngine.play("turn_end");
   const beforeHp = new Map(session.combat.units.map((u) => [u.id, u.hp]));
   const res = runEnemyTurn(session);
   if (!res.ok) {
@@ -455,6 +514,7 @@ function handleSelectSkill(skillId: string): void {
   walkPath = [];
   pendingInteraction = null;
   shapeMenuOpen = false;
+  soundEngine.play("ui_click");
   syncHud();
 }
 
@@ -576,17 +636,51 @@ function syncWorldMapOverlay(): void {
   const mapState = getWorldMapState(session, worldMapCatalog, zoneCatalog);
   renderWorldMapOverlay(worldMapLayer, mapState, worldMapSelectedZoneId, {
     onSelectNode(zoneId) {
+      soundEngine.play("ui_click");
       worldMapSelectedZoneId = zoneId;
       syncWorldMapOverlay();
     },
     onTravel(zoneId) {
       handleTravelToZone(zoneId);
     },
+    onOpenTrade() {
+      openShop();
+    },
     onClose() {
+      soundEngine.play("ui_click");
       worldMapOpen = false;
       syncWorldMapOverlay();
     },
   });
+}
+
+function openShop(tab: ShopTab = "buy"): void {
+  if (appScreen !== "playing") return;
+  if (getCombatOutcome(session.combat) === "defeat") {
+    showToast("Cannot trade while defeated.");
+    return;
+  }
+  if (session.mode !== "exploration") {
+    showToast("Return to Peace Mode to trade supplies.");
+    return;
+  }
+  clearEndTurnConfirm(false);
+  if (session.activeDialogue) {
+    session = closeDialogueInSession(session);
+  }
+  worldMapOpen = false;
+  shapeMenuOpen = false;
+  journalOpen = false;
+  inventoryOpen = false;
+  armedSkillId = null;
+  walkPath = [];
+  pendingInteraction = null;
+  keysHeld.clear();
+  shopTab = tab;
+  shopOpen = true;
+  soundEngine.play("ui_click");
+  syncWorldMapOverlay();
+  syncHud();
 }
 
 function openWorldMap(): void {
@@ -603,6 +697,7 @@ function openWorldMap(): void {
   shapeMenuOpen = false;
   journalOpen = false;
   inventoryOpen = false;
+  shopOpen = false;
   chapterVictoryOpen = false;
   armedSkillId = null;
   walkPath = [];
@@ -610,12 +705,14 @@ function openWorldMap(): void {
   keysHeld.clear();
   worldMapSelectedZoneId = session.zoneId;
   worldMapOpen = true;
+  soundEngine.play("ui_click");
   syncHud();
   syncWorldMapOverlay();
 }
 
 function handleToggleWorldMap(): void {
   if (worldMapOpen) {
+    soundEngine.play("ui_click");
     worldMapOpen = false;
     syncWorldMapOverlay();
     return;
@@ -625,6 +722,7 @@ function handleToggleWorldMap(): void {
     session.activePedestal ||
     journalOpen ||
     inventoryOpen ||
+    shopOpen ||
     chapterVictoryOpen
   ) {
     return;
@@ -660,6 +758,7 @@ function handleTravelToZone(targetZoneId: string): void {
   shapeMenuOpen = false;
   journalOpen = false;
   inventoryOpen = false;
+  shopOpen = false;
   cameraFocusUnitId = null;
   keysHeld.clear();
   unitRenderPos.clear();
@@ -667,6 +766,7 @@ function handleTravelToZone(targetZoneId: string): void {
     unitRenderPos.set(unit.id, { x: unit.position.x, y: unit.position.y });
   }
   recenterCamera();
+  soundEngine.play("travel");
   showToast(`Day ${session.day} — ${session.zoneName}`);
   syncHud();
   syncWorldMapOverlay();
@@ -713,6 +813,7 @@ function loadSavedRun(): boolean {
     shapeMenuOpen = false;
     journalOpen = false;
     inventoryOpen = false;
+    shopOpen = false;
     worldMapOpen = false;
     chapterVictoryOpen = false;
     worldMapSelectedZoneId = session.zoneId;
@@ -739,6 +840,7 @@ function returnToTitle(): void {
   shapeMenuOpen = false;
   journalOpen = false;
   inventoryOpen = false;
+  shopOpen = false;
   worldMapOpen = false;
   chapterVictoryOpen = false;
   keysHeld.clear();
@@ -850,6 +952,7 @@ function syncFlow(): void {
         shapeMenuOpen = false;
         journalOpen = false;
         inventoryOpen = false;
+        shopOpen = false;
         worldMapOpen = false;
         chapterVictoryOpen = false;
         worldMapSelectedZoneId = session.zoneId;
@@ -882,12 +985,17 @@ function syncHud(): void {
       dialogueCatalog,
       skillCatalog,
       itemCatalog,
+      questCatalog,
+      zoneCatalog,
       armedSkillId,
       endTurnConfirmActive,
       hasSave: hasSavedGame(),
       shapeMenuOpen,
       journalOpen,
       inventoryOpen,
+      shopOpen,
+      shopTab,
+      sfxMuted: soundEngine.isMuted(),
       zoom: camera.zoom,
     },
     {
@@ -900,6 +1008,7 @@ function syncHud(): void {
           const targetUnit = session.combat.units.find((u) => u.id === unitId);
           cameraFollow = true;
           cameraFocusUnitId = targetUnit && !targetUnit.isPlayer ? unitId : null;
+          soundEngine.play("ui_click");
           syncHud();
         }
       },
@@ -923,6 +1032,7 @@ function syncHud(): void {
           pushFloatingText("BOUND", shaped.position, "#6ee8e0", 900);
         }
         shapeMenuOpen = false;
+        soundEngine.play("shape");
         syncHud();
       },
       onUnbind(instanceId) {
@@ -938,6 +1048,7 @@ function syncHud(): void {
           cameraFocusUnitId = null;
         }
         unitRenderPos.delete(instanceId);
+        soundEngine.play("ui_click");
         syncHud();
       },
       onToggleShapeMenu() {
@@ -945,12 +1056,15 @@ function syncHud(): void {
         if (shapeMenuOpen) {
           journalOpen = false;
           inventoryOpen = false;
+          shopOpen = false;
         }
+        soundEngine.play("ui_click");
         syncHud();
       },
       onCloseShapeMenu() {
         if (!shapeMenuOpen) return;
         shapeMenuOpen = false;
+        soundEngine.play("ui_click");
         syncHud();
       },
       onToggleJournal() {
@@ -958,7 +1072,9 @@ function syncHud(): void {
         if (journalOpen) {
           shapeMenuOpen = false;
           inventoryOpen = false;
+          shopOpen = false;
         }
+        soundEngine.play("ui_click");
         syncHud();
       },
       onToggleInventory() {
@@ -966,7 +1082,51 @@ function syncHud(): void {
         if (inventoryOpen) {
           shapeMenuOpen = false;
           journalOpen = false;
+          shopOpen = false;
         }
+        soundEngine.play("ui_click");
+        syncHud();
+      },
+      onOpenShop() {
+        openShop();
+      },
+      onCloseShop() {
+        shopOpen = false;
+        soundEngine.play("ui_click");
+        syncHud();
+      },
+      onSwitchShopTab(tab) {
+        shopTab = tab;
+        soundEngine.play("ui_click");
+        syncHud();
+      },
+      onBuyItem(itemId) {
+        const res = buyMerchantItem(session, itemId, itemCatalog);
+        if (!res.ok) {
+          showToast(res.error.message);
+          return;
+        }
+        session = res.session;
+        soundEngine.play("loot");
+        const boughtName = itemCatalog[itemId]?.name ?? itemId;
+        showToast(`Bought ${boughtName} (-${res.cost} Gold).`);
+        syncHud();
+      },
+      onSellItem(itemId) {
+        const res = sellInventoryItem(session, itemId, itemCatalog);
+        if (!res.ok) {
+          showToast(res.error.message);
+          return;
+        }
+        session = res.session;
+        soundEngine.play("loot");
+        const soldName = itemCatalog[itemId]?.name ?? itemId;
+        showToast(`Sold ${soldName} (+${res.goldEarned} Gold).`);
+        syncHud();
+      },
+      onToggleMute() {
+        const muted = soundEngine.toggleMute();
+        showToast(muted ? "SFX muted." : "SFX enabled.");
         syncHud();
       },
       onSpendAttribute(key) {
@@ -976,6 +1136,7 @@ function syncHud(): void {
           return;
         }
         session = res.session;
+        soundEngine.play("ui_click");
         syncHud();
       },
       onEquipItem(itemId) {
@@ -985,6 +1146,7 @@ function syncHud(): void {
           return;
         }
         session = res.session;
+        soundEngine.play("ui_click");
         syncHud();
       },
       onUnequipSlot(slot) {
@@ -994,6 +1156,7 @@ function syncHud(): void {
           return;
         }
         session = res.session;
+        soundEngine.play("ui_click");
         syncHud();
       },
       onUsePotion(itemId) {
@@ -1004,6 +1167,7 @@ function syncHud(): void {
         }
         clearEndTurnConfirm(false);
         session = res.session;
+        soundEngine.play("heal");
         const player = session.combat.units.find((u) => u.isPlayer === true);
         if (player) {
           if (res.healedHp > 0) {
@@ -1030,6 +1194,7 @@ function syncHud(): void {
             SAVE_STORAGE_KEY,
             serializeSession(session)
           );
+          soundEngine.play("ui_click");
           showToast("Game saved to browser.");
           syncHud();
         } catch {
@@ -1038,6 +1203,7 @@ function syncHud(): void {
       },
       onLoad() {
         if (loadSavedRun()) {
+          soundEngine.play("ui_click");
           appScreen = "playing";
           syncHud();
           syncFlow();
@@ -1045,48 +1211,63 @@ function syncHud(): void {
       },
       onNewGame: returnToTitle,
       onChooseDialogue(choiceId) {
+        const prev = session;
         const res = chooseDialogueOptionInSession(
           session,
           choiceId,
           dialogueCatalog,
-          factionCatalog
+          factionCatalog,
+          questCatalog,
+          itemCatalog
         );
         if (!res.ok) {
           showToast(res.error.message);
           return;
         }
         session = res.session;
-        if (res.skillCheckResult) {
-          const player = session.combat.units.find((u) => u.isPlayer);
-          if (player) {
-            pushFloatingText(
-              res.skillCheckResult.outcome.toUpperCase(),
-              player.position,
-              res.skillCheckResult.outcome === "success" ? "#8ce8a5" : "#ff8888"
-            );
-          }
+        soundEngine.play("ui_click");
+        const player = session.combat.units.find((u) => u.isPlayer);
+        if (res.skillCheckResult && player) {
+          pushFloatingText(
+            res.skillCheckResult.outcome.toUpperCase(),
+            player.position,
+            res.skillCheckResult.outcome === "success" ? "#8ce8a5" : "#ff8888"
+          );
+        }
+        if (player) {
+          emitProgressFeedback(prev, session, player.position);
         }
         syncHud();
       },
       onCloseDialogue() {
         session = closeDialogueInSession(session);
+        soundEngine.play("ui_click");
         syncHud();
       },
       onDrinkPedestal() {
-        const res = drinkVialPedestalInSession(session, factionCatalog);
+        const prev = session;
+        const res = drinkVialPedestalInSession(
+          session,
+          factionCatalog,
+          questCatalog,
+          itemCatalog
+        );
         if (!res.ok) {
           showToast(res.error.message);
           return;
         }
         session = res.session;
+        soundEngine.play("spell_arcane");
         const player = session.combat.units.find((u) => u.isPlayer);
         if (player) {
           pushFloatingText("+40 MAX BREATH", player.position, "#c785ff", 1600);
+          emitProgressFeedback(prev, session, player.position);
         }
         syncHud();
       },
       onClosePedestal() {
         session = closePedestalInSession(session);
+        soundEngine.play("ui_click");
         syncHud();
       },
     }
@@ -1134,7 +1315,17 @@ function tryOpenPendingInteraction(): boolean {
       walkPath = [];
       if (res.ok) {
         session = res.session;
+        soundEngine.play("loot");
         let offset = 0;
+        if (res.goldLooted > 0) {
+          pushFloatingText(
+            `+${res.goldLooted} Gold`,
+            { x: prop.position.x, y: prop.position.y - offset * 0.3 },
+            "#ffd966",
+            1750
+          );
+          offset++;
+        }
         for (const entry of res.itemsLooted) {
           const itemName = itemCatalog[entry.itemId]?.name ?? entry.itemId;
           pushFloatingText(
@@ -1146,7 +1337,7 @@ function tryOpenPendingInteraction(): boolean {
           offset++;
         }
         showToast(
-          res.itemsLooted.length > 0
+          res.itemsLooted.length > 0 || res.goldLooted > 0
             ? `Looted ${prop.label ?? "Chest"} — press I for Gear.`
             : `${prop.label ?? "Chest"} was empty.`
         );
@@ -1213,25 +1404,31 @@ function modalIsOpen(): boolean {
       session.activeDialogue ||
         session.activePedestal ||
         journalOpen ||
-        inventoryOpen
+        inventoryOpen ||
+        shopOpen
     )
   );
 }
 
-// Click-outside dismiss for the Shape Construct popover
-document.addEventListener("pointerdown", (event) => {
-  if (appScreen !== "playing" || !shapeMenuOpen) return;
-  const target = event.target as HTMLElement | null;
-  if (!target) return;
-  if (
-    target.closest(".shape-popover") ||
-    target.closest(".shape-toggle-btn")
-  ) {
-    return;
-  }
-  shapeMenuOpen = false;
-  syncHud();
-});
+// Lazy Web Audio unlock & click-outside dismiss for the Shape Construct popover
+document.addEventListener(
+  "pointerdown",
+  (event) => {
+    soundEngine.unlock();
+    if (appScreen !== "playing" || !shapeMenuOpen) return;
+    const target = event.target as HTMLElement | null;
+    if (!target) return;
+    if (
+      target.closest(".shape-popover") ||
+      target.closest(".shape-toggle-btn")
+    ) {
+      return;
+    }
+    shapeMenuOpen = false;
+    syncHud();
+  },
+  { passive: true }
+);
 
 // --- Pointer events on main isometric canvas ---
 canvas.addEventListener("mousemove", (event) => {
@@ -1334,7 +1531,8 @@ canvas.addEventListener("click", (event) => {
         armedSkill.id,
         { position: tile },
         skillCatalog,
-        itemCatalog
+        itemCatalog,
+        questCatalog
       );
       if (!res.ok) {
         showToast(res.error.message);
@@ -1362,7 +1560,8 @@ canvas.addEventListener("click", (event) => {
         armedSkill.id,
         { unitId: clickedUnit.id },
         skillCatalog,
-        itemCatalog
+        itemCatalog,
+        questCatalog
       );
       if (!res.ok) {
         showToast(res.error.message);
@@ -1478,7 +1677,8 @@ canvas.addEventListener("click", (event) => {
       primarySkill.id,
       { unitId: clickedUnit.id },
       skillCatalog,
-      itemCatalog
+      itemCatalog,
+      questCatalog
     );
     if (!res.ok) {
       showToast(res.error.message);
@@ -1518,6 +1718,7 @@ canvas.addEventListener("click", (event) => {
   }
   clearEndTurnConfirm(false);
   session = res.session;
+  soundEngine.play("footstep");
   syncHud();
 });
 
@@ -1549,6 +1750,7 @@ window.addEventListener("mousemove", (event) => {
 
 // --- Keyboard controls (Space end turn, F toggle mode, Q/E & Tab cycle party, 1-4 skills, Esc cancel, WASD/Arrows pan, C re-center) ---
 window.addEventListener("keydown", (event) => {
+  soundEngine.unlock();
   const key = event.key.toLowerCase();
   const activeEl = document.activeElement as HTMLElement | null;
   const activeTag = (activeEl?.tagName ?? "").toLowerCase();
@@ -1595,6 +1797,7 @@ window.addEventListener("keydown", (event) => {
       shapeMenuOpen = false;
       journalOpen = false;
       inventoryOpen = false;
+      shopOpen = false;
       if (session.activeDialogue) session = closeDialogueInSession(session);
       if (session.activePedestal) session = closePedestalInSession(session);
       syncHud();
@@ -1612,6 +1815,7 @@ window.addEventListener("keydown", (event) => {
     if (inventoryOpen) {
       event.preventDefault();
       inventoryOpen = false;
+      soundEngine.play("ui_click");
       syncHud();
       return;
     }
@@ -1619,7 +1823,28 @@ window.addEventListener("keydown", (event) => {
     event.preventDefault();
     shapeMenuOpen = false;
     journalOpen = false;
+    shopOpen = false;
     inventoryOpen = true;
+    soundEngine.play("ui_click");
+    syncHud();
+    return;
+  }
+
+  if (key === "j") {
+    if (journalOpen) {
+      event.preventDefault();
+      journalOpen = false;
+      soundEngine.play("ui_click");
+      syncHud();
+      return;
+    }
+    if (modalIsOpen()) return;
+    event.preventDefault();
+    shapeMenuOpen = false;
+    inventoryOpen = false;
+    shopOpen = false;
+    journalOpen = true;
+    soundEngine.play("ui_click");
     syncHud();
     return;
   }
@@ -1750,6 +1975,7 @@ function frame(nowMs: number): void {
         pendingInteraction = null;
       } else {
         session = res.session;
+        soundEngine.play("footstep");
         const player = session.combat.units.find((u) => u.isPlayer === true);
         const nowOnExit = Boolean(
           player && positionsEqual(player.position, session.exitTile)
