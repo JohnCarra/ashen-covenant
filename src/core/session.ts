@@ -133,6 +133,11 @@ import {
   type ActivePedestalState,
   type CanUseSkillResult,
   type ChestLootEntry,
+  type CombatVisualActionKind,
+  type CombatVisualEvent,
+  type CombatVisualSummonInfo,
+  type CombatVisualTarget,
+  type CombatVisualVfxKey,
   type CreateGameSessionOptions,
   type FacingDirection,
   type GameMode,
@@ -205,6 +210,11 @@ export {
   type ActivePedestalState,
   type CanUseSkillResult,
   type ChestLootEntry,
+  type CombatVisualActionKind,
+  type CombatVisualEvent,
+  type CombatVisualSummonInfo,
+  type CombatVisualTarget,
+  type CombatVisualVfxKey,
   type CreateGameSessionOptions,
   type FacingDirection,
   type GameMode,
@@ -1077,7 +1087,11 @@ export function shapeConstructInSession(
   questCatalog?: QuestCatalog,
   itemCatalog?: ItemCatalog,
   targetTile?: Position
-): SessionResult<{ readonly session: GameSessionState; readonly unitId: string }> {
+): SessionResult<{
+  readonly session: GameSessionState;
+  readonly unitId: string;
+  readonly combatEvent: CombatVisualEvent;
+}> {
   if (session.mode === "combat" && session.combat.activeSide !== "player") {
     return fail("NOT_PLAYERS_TURN", "Cannot shape constructs during the enemy turn");
   }
@@ -1167,10 +1181,31 @@ export function shapeConstructInSession(
     finalSession = evaluateQuests(finalSession, questCatalog, itemCatalog).session;
   }
 
+  const combatEvent: CombatVisualEvent = {
+    kind: "summon",
+    actorId: player.id,
+    actorName: player.name,
+    actorFaction: player.faction,
+    actorIsPlayer: player.isPlayer,
+    actorPosition: { x: player.position.x, y: player.position.y },
+    targetPosition: { x: spawnTile.x, y: spawnTile.y },
+    skillKey: "shape_construct",
+    vfx: "summon",
+    aoeRadius: 0,
+    targets: [],
+    summonedActor: {
+      unitId: combatant.id,
+      name: combatant.name,
+      templateId: template.id,
+      position: { x: spawnTile.x, y: spawnTile.y },
+    },
+  };
+
   return {
     ok: true,
     unitId: combatant.id,
     session: finalSession,
+    combatEvent,
   };
 }
 
@@ -1558,6 +1593,7 @@ export function useSkill(
   readonly session: GameSessionState;
   readonly skill: SkillDefinition;
   readonly effect: SkillEffectSummary;
+  readonly combatEvent: CombatVisualEvent;
 }> {
   const initialCheck = canUseSkill(session, casterId, skillId, skillCatalog);
   if (!initialCheck.ok || !initialCheck.skill) {
@@ -1706,6 +1742,35 @@ export function useSkill(
       );
     }
 
+    const allyCombatEvent: CombatVisualEvent = {
+      kind: skill.buff && healAmount === 0 ? "status" : "spell",
+      actorId: caster.id,
+      actorName: caster.name,
+      actorFaction: caster.faction,
+      actorIsPlayer: caster.isPlayer,
+      actorPosition: { x: caster.position.x, y: caster.position.y },
+      targetPosition: { x: targetUnit.position.x, y: targetUnit.position.y },
+      skillKey: skill.id,
+      vfx: skill.vfx,
+      aoeRadius: skill.aoeRadius,
+      targets: [
+        {
+          targetId: targetUnit.id,
+          targetName: targetUnit.name,
+          targetPosition: { x: targetUnit.position.x, y: targetUnit.position.y },
+          targetFaction: targetUnit.faction,
+          hit: true,
+          critical: false,
+          damage: 0,
+          heal: actualHealed,
+          hpBefore: targetUnit.hp,
+          hpAfter: targetHpAfter,
+          killed: false,
+          appliedStatuses: skill.buff ? [skill.buff.name] : [],
+        },
+      ],
+    };
+
     return {
       ok: true,
       skill,
@@ -1726,6 +1791,7 @@ export function useSkill(
         buffAppliedToIds,
         outcome: getCombatOutcome(nextCombat),
       },
+      combatEvent: allyCombatEvent,
       session: {
         ...workingSession,
         combat: nextCombat,
@@ -1846,6 +1912,44 @@ export function useSkill(
       questCatalog
     );
 
+    const enemyActionKind: CombatVisualActionKind =
+      skill.vfx === "melee"
+        ? "melee"
+        : skill.id.startsWith("primary_") && skill.range > 1
+          ? "ranged"
+          : "spell";
+    const enemyCombatEvent: CombatVisualEvent = {
+      kind: enemyActionKind,
+      actorId: caster.id,
+      actorName: caster.name,
+      actorFaction: caster.faction,
+      actorIsPlayer: caster.isPlayer,
+      actorPosition: { x: caster.position.x, y: caster.position.y },
+      targetPosition: { x: targetUnit.position.x, y: targetUnit.position.y },
+      skillKey: skill.id,
+      vfx: skill.vfx,
+      aoeRadius: skill.aoeRadius,
+      targets: [
+        {
+          targetId: targetUnit.id,
+          targetName: targetUnit.name,
+          targetPosition: { x: targetUnit.position.x, y: targetUnit.position.y },
+          targetFaction: targetUnit.faction,
+          hit: res.result.hit,
+          critical: res.result.critical,
+          damage: res.result.finalDamage,
+          heal: 0,
+          hpBefore: targetUnit.hp,
+          hpAfter: res.result.targetHpAfter,
+          killed: res.result.killed,
+          appliedStatuses:
+            debuffAppliedToIds.includes(targetUnit.id) && skill.debuff
+              ? [skill.debuff.name]
+              : [],
+        },
+      ],
+    };
+
     return {
       ok: true,
       skill,
@@ -1859,6 +1963,7 @@ export function useSkill(
         buffAppliedToIds: [],
         outcome: res.outcome,
       },
+      combatEvent: enemyCombatEvent,
       session: {
         ...rewarded.session,
         log: appendLog(workingSession.log, ...entries, ...rewarded.logEntries),
@@ -1995,6 +2100,45 @@ export function useSkill(
     questCatalog
   );
 
+  const aoeTargets: CombatVisualTarget[] = res.results.map((hit) => {
+    const unitBefore = workingSession.combat.units.find(
+      (u) => u.id === hit.targetId
+    );
+    return {
+      targetId: hit.targetId,
+      targetName: unitBefore?.name ?? hit.targetId,
+      targetPosition: unitBefore
+        ? { x: unitBefore.position.x, y: unitBefore.position.y }
+        : center,
+      targetFaction: unitBefore?.faction ?? "enemy",
+      hit: hit.hit,
+      critical: hit.critical,
+      damage: hit.finalDamage,
+      heal: 0,
+      hpBefore: unitBefore?.hp ?? 0,
+      hpAfter: hit.targetHpAfter,
+      killed: hit.killed,
+      appliedStatuses:
+        debuffAppliedToIds.includes(hit.targetId) && skill.debuff
+          ? [skill.debuff.name]
+          : [],
+    };
+  });
+
+  const aoeCombatEvent: CombatVisualEvent = {
+    kind: "spell",
+    actorId: caster.id,
+    actorName: caster.name,
+    actorFaction: caster.faction,
+    actorIsPlayer: caster.isPlayer,
+    actorPosition: { x: caster.position.x, y: caster.position.y },
+    targetPosition: center,
+    skillKey: skill.id,
+    vfx: skill.vfx,
+    aoeRadius: skill.aoeRadius,
+    targets: aoeTargets,
+  };
+
   return {
     ok: true,
     skill,
@@ -2008,6 +2152,7 @@ export function useSkill(
       buffAppliedToIds: [],
       outcome: res.outcome,
     },
+    combatEvent: aoeCombatEvent,
     session: {
       ...rewarded.session,
       log: appendLog(workingSession.log, ...entries, ...rewarded.logEntries),
@@ -2107,7 +2252,10 @@ export function attackUnitInSession(
   targetId: string,
   itemCatalog?: ItemCatalog,
   questCatalog?: QuestCatalog
-): SessionResult {
+): SessionResult<{
+  readonly session: GameSessionState;
+  readonly combatEvent?: CombatVisualEvent;
+}> {
   const attacker = session.combat.units.find((u) => u.id === attackerId);
   const target = session.combat.units.find((u) => u.id === targetId);
   const combatSession =
@@ -2178,12 +2326,61 @@ export function attackUnitInSession(
     questCatalog
   );
 
+  let combatEvent: CombatVisualEvent | undefined;
+  if (attacker && target) {
+    const attackType = attacker.attack.type.toLowerCase();
+    const kind: CombatVisualActionKind =
+      attackType === "ranged" || attacker.attack.range > 1
+        ? "ranged"
+        : attackType === "arcane" ||
+            attackType === "fire" ||
+            attackType === "magic" ||
+            attackType === "spell"
+          ? "spell"
+          : "melee";
+    const vfx: CombatVisualVfxKey =
+      kind === "ranged"
+        ? "ember_bolt"
+        : kind === "spell"
+          ? "arcane_pulse"
+          : "melee";
+    combatEvent = {
+      kind,
+      actorId: attacker.id,
+      actorName: attacker.name,
+      actorFaction: attacker.faction,
+      actorIsPlayer: attacker.isPlayer,
+      actorPosition: { x: attacker.position.x, y: attacker.position.y },
+      targetPosition: { x: target.position.x, y: target.position.y },
+      skillKey: `attack_${attackType}`,
+      vfx,
+      aoeRadius: 0,
+      targets: [
+        {
+          targetId: target.id,
+          targetName: target.name,
+          targetPosition: { x: target.position.x, y: target.position.y },
+          targetFaction: target.faction,
+          hit: res.result.hit,
+          critical: res.result.critical,
+          damage: res.result.finalDamage,
+          heal: 0,
+          hpBefore: target.hp,
+          hpAfter: res.result.targetHpAfter,
+          killed: res.result.killed,
+          appliedStatuses: [],
+        },
+      ],
+    };
+  }
+
   return {
     ok: true,
     session: {
       ...rewarded.session,
       log: appendLog(combatSession.log, ...entries, ...rewarded.logEntries),
     },
+    combatEvent,
   };
 }
 
@@ -2462,7 +2659,10 @@ export function closeDialogueInSession(
 function tryAttackClosestTarget(
   session: GameSessionState,
   enemyId: string
-): GameSessionState | null {
+): {
+  readonly session: GameSessionState;
+  readonly combatEvent?: CombatVisualEvent;
+} | null {
   const enemy = session.combat.units.find((u) => u.id === enemyId);
   if (!enemy || enemy.hp <= 0) {
     return null;
@@ -2494,10 +2694,17 @@ function tryAttackClosestTarget(
   }
 
   const hit = attackUnitInSession(session, enemy.id, targets[0].id);
-  return hit.ok ? hit.session : null;
+  return hit.ok
+    ? { session: hit.session, combatEvent: hit.combatEvent }
+    : null;
 }
 
-export function runEnemyTurn(session: GameSessionState): SessionResult {
+export function runEnemyTurn(
+  session: GameSessionState
+): SessionResult<{
+  readonly session: GameSessionState;
+  readonly events: readonly CombatVisualEvent[];
+}> {
   if (getCombatOutcome(session.combat) !== "ongoing") {
     return fail("COMBAT_ENDED", "Combat has already ended");
   }
@@ -2518,6 +2725,7 @@ export function runEnemyTurn(session: GameSessionState): SessionResult {
     combat: startedEnemy.state,
     activeDialogue: null,
   };
+  const events: CombatVisualEvent[] = [];
 
   const enemyIds = current.combat.units
     .filter((u) => u.faction === "enemy" && u.hp > 0)
@@ -2530,7 +2738,10 @@ export function runEnemyTurn(session: GameSessionState): SessionResult {
 
     const immediateAttack = tryAttackClosestTarget(current, enemyId);
     if (immediateAttack) {
-      current = immediateAttack;
+      current = immediateAttack.session;
+      if (immediateAttack.combatEvent) {
+        events.push(immediateAttack.combatEvent);
+      }
       continue;
     }
 
@@ -2583,18 +2794,27 @@ export function runEnemyTurn(session: GameSessionState): SessionResult {
       }
     }
 
+    let movedSteps: readonly Position[] | undefined;
     if (bestPath && bestPath.length > 0) {
       const steps = Math.min(enemy.currentAp, bestPath.length);
       const stepDest = bestPath[steps - 1];
       const moved = moveUnitInSession(current, enemy.id, stepDest);
       if (moved.ok) {
         current = moved.session;
+        movedSteps = bestPath.slice(0, steps);
       }
     }
 
     const postMoveAttack = tryAttackClosestTarget(current, enemyId);
     if (postMoveAttack) {
-      current = postMoveAttack;
+      current = postMoveAttack.session;
+      if (postMoveAttack.combatEvent) {
+        events.push(
+          movedSteps
+            ? { ...postMoveAttack.combatEvent, movedPath: movedSteps }
+            : postMoveAttack.combatEvent
+        );
+      }
     }
   }
 
@@ -2658,7 +2878,7 @@ export function runEnemyTurn(session: GameSessionState): SessionResult {
     };
   }
 
-  return { ok: true, session: recomputeFogOfWar(current) };
+  return { ok: true, session: recomputeFogOfWar(current), events };
 }
 
 

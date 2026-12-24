@@ -307,6 +307,11 @@ export {
   type SkillTarget,
   type SkillHealResult,
   type SkillEffectSummary,
+  type CombatVisualActionKind,
+  type CombatVisualVfxKey,
+  type CombatVisualTarget,
+  type CombatVisualSummonInfo,
+  type CombatVisualEvent,
   type SessionResult,
 } from "./session";
 
