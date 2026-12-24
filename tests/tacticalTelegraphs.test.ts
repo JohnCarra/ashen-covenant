@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import rawFactions from "../data/factions.json";
 import rawSkills from "../data/skills.json";
-import rawZones from "../data/zones.json";
+import { rawZones } from "../src/data/zoneData";
 import {
   createFactionCatalog,
   createGameSession,

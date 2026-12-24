@@ -3,7 +3,7 @@ import rawFactions from "../data/factions.json";
 import rawItems from "../data/items.json";
 import rawQuests from "../data/quests.json";
 import rawWorldMap from "../data/worldMap.json";
-import rawZones from "../data/zones.json";
+import { rawZones } from "../src/data/zoneData";
 import {
   BOSS_MALAKOR_GOLD,
   BOSS_MALAKOR_XP,

@@ -5,6 +5,8 @@ const ROOT = process.cwd();
 const CORE_DIR = path.join(ROOT, "src", "core");
 const UI_DIR = path.join(ROOT, "src", "ui");
 const DATA_DIR = path.join(ROOT, "data");
+const ZONES_DIR = path.join(DATA_DIR, "zones");
+const MAPS_DIR = path.join(ROOT, "maps");
 
 const CORE_FORBIDDEN = [
   {
@@ -66,16 +68,53 @@ function scanDirectory(dir, ext, rules, violations) {
   return files.length;
 }
 
-function checkJsonNoBom(dir, violations) {
-  const files = listFiles(dir, ".json");
+function checkJsonNoBom(dir, violations, ext = ".json") {
+  // listFiles is recursive, so DATA_DIR covers data/*.json AND data/zones/*.json.
+  const files = listFiles(dir, ext);
   for (const filePath of files) {
     const buf = fs.readFileSync(filePath);
     if (buf.length >= 3 && buf[0] === 0xef && buf[1] === 0xbb && buf[2] === 0xbf) {
       const relPath = path.relative(ROOT, filePath).replace(/\\/g, "/");
-      violations.push(`${relPath}:1 — UTF-8 BOM detected (data/*.json must be UTF-8 without BOM)`);
+      violations.push(`${relPath}:1 — UTF-8 BOM detected (JSON data files must be UTF-8 without BOM)`);
     }
   }
   return files.length;
+}
+
+function checkZoneManifest(violations) {
+  if (fs.existsSync(path.join(DATA_DIR, "zones.json"))) {
+    violations.push("data/zones.json — legacy monolithic zone file must not exist (use data/zones/<zoneId>.json)");
+  }
+  const indexPath = path.join(ZONES_DIR, "index.json");
+  if (!fs.existsSync(indexPath)) {
+    violations.push("data/zones/index.json — zone manifest is missing");
+    return 0;
+  }
+  let index;
+  try {
+    index = JSON.parse(fs.readFileSync(indexPath, "utf8"));
+  } catch (error) {
+    violations.push(`data/zones/index.json — invalid JSON: ${error.message}`);
+    return 0;
+  }
+  const registered = Array.isArray(index?.zones) ? index.zones : [];
+  if (registered.length === 0) {
+    violations.push("data/zones/index.json — `zones` must be a non-empty array of zone ids");
+  }
+  const zoneFiles = fs
+    .readdirSync(ZONES_DIR)
+    .filter((name) => name.endsWith(".json") && name !== "index.json");
+  for (const zoneId of registered) {
+    if (!zoneFiles.includes(`${zoneId}.json`)) {
+      violations.push(`data/zones/index.json — registered zone "${zoneId}" has no data/zones/${zoneId}.json`);
+    }
+  }
+  for (const fileName of zoneFiles) {
+    if (!registered.includes(fileName.replace(/\.json$/, ""))) {
+      violations.push(`data/zones/${fileName} — zone file is not registered in data/zones/index.json`);
+    }
+  }
+  return zoneFiles.length;
 }
 
 function checkChangelogVersionSync(violations) {
@@ -106,6 +145,8 @@ const violations = [];
 const coreCount = scanDirectory(CORE_DIR, ".ts", CORE_FORBIDDEN, violations);
 const uiCount = scanDirectory(UI_DIR, ".ts", UI_FORBIDDEN, violations);
 const dataCount = checkJsonNoBom(DATA_DIR, violations);
+const zoneCount = checkZoneManifest(violations);
+const mapCount = checkJsonNoBom(MAPS_DIR, violations, ".tmj");
 const version = checkChangelogVersionSync(violations);
 
 if (violations.length > 0) {
@@ -117,5 +158,5 @@ if (violations.length > 0) {
 }
 
 console.log(
-  `Hygiene check passed (v${version}, ${coreCount} src/core files, ${uiCount} src/ui files, ${dataCount} data/*.json files).`,
+  `Hygiene check passed (v${version}, ${coreCount} src/core files, ${uiCount} src/ui files, ${dataCount} data JSON files incl. ${zoneCount} data/zones/*.json zones, ${mapCount} maps/*.tmj sources).`,
 );

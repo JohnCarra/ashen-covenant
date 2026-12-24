@@ -5,7 +5,7 @@ import rawItems from "../data/items.json";
 import rawQuests from "../data/quests.json";
 import rawSkills from "../data/skills.json";
 import rawWorldMap from "../data/worldMap.json";
-import rawZones from "../data/zones.json";
+import { rawZones } from "../src/data/zoneData";
 import { SoundEngine } from "../src/audio/soundEngine";
 import {
   ARBALEST_GOLD,

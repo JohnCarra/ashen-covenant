@@ -4,7 +4,7 @@ import rawFactions from "../data/factions.json";
 import rawItems from "../data/items.json";
 import rawSkills from "../data/skills.json";
 import rawWorldMap from "../data/worldMap.json";
-import rawZones from "../data/zones.json";
+import { rawZones } from "../src/data/zoneData";
 import {
   ATTRIBUTE_POINTS_PER_LEVEL,
   BOSS_VAREK_XP,

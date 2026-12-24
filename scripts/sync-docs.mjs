@@ -23,8 +23,16 @@ function countFiles(relDir, suffix) {
   return count;
 }
 
+function readZones() {
+  const index = readJson("data/zones/index.json");
+  if (!Array.isArray(index.zones)) {
+    throw new Error("data/zones/index.json must contain a `zones` array");
+  }
+  return index.zones.map((zoneId) => readJson(`data/zones/${zoneId}.json`));
+}
+
 const pkg = readJson("package.json");
-const zones = readJson("data/zones.json");
+const zones = readZones();
 const items = readJson("data/items.json");
 const quests = readJson("data/quests.json");
 const dialogues = readJson("data/dialogue.json");

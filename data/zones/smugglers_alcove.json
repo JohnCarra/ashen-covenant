@@ -1,0 +1,542 @@
+{
+  "id": "smugglers_alcove",
+  "name": "The Smuggler's Alcove",
+  "description": "A forgotten contraband vault behind the Foundry Courtyard's drainage grate. A Smuggler Cutthroat and a Smuggler Crossbowman guard two stashes of stolen Crown supplies beyond the braziers.",
+  "theme": "foundry_interior",
+  "width": 14,
+  "height": 14,
+  "walls": [
+    {
+      "x": 0,
+      "y": 0
+    },
+    {
+      "x": 1,
+      "y": 0
+    },
+    {
+      "x": 2,
+      "y": 0
+    },
+    {
+      "x": 3,
+      "y": 0
+    },
+    {
+      "x": 4,
+      "y": 0
+    },
+    {
+      "x": 5,
+      "y": 0
+    },
+    {
+      "x": 6,
+      "y": 0
+    },
+    {
+      "x": 7,
+      "y": 0
+    },
+    {
+      "x": 8,
+      "y": 0
+    },
+    {
+      "x": 9,
+      "y": 0
+    },
+    {
+      "x": 10,
+      "y": 0
+    },
+    {
+      "x": 11,
+      "y": 0
+    },
+    {
+      "x": 12,
+      "y": 0
+    },
+    {
+      "x": 13,
+      "y": 0
+    },
+    {
+      "x": 0,
+      "y": 1
+    },
+    {
+      "x": 6,
+      "y": 1
+    },
+    {
+      "x": 7,
+      "y": 1
+    },
+    {
+      "x": 13,
+      "y": 1
+    },
+    {
+      "x": 0,
+      "y": 2
+    },
+    {
+      "x": 6,
+      "y": 2
+    },
+    {
+      "x": 7,
+      "y": 2
+    },
+    {
+      "x": 13,
+      "y": 2
+    },
+    {
+      "x": 0,
+      "y": 3
+    },
+    {
+      "x": 6,
+      "y": 3
+    },
+    {
+      "x": 7,
+      "y": 3
+    },
+    {
+      "x": 13,
+      "y": 3
+    },
+    {
+      "x": 0,
+      "y": 4
+    },
+    {
+      "x": 13,
+      "y": 4
+    },
+    {
+      "x": 0,
+      "y": 5
+    },
+    {
+      "x": 13,
+      "y": 5
+    },
+    {
+      "x": 0,
+      "y": 6
+    },
+    {
+      "x": 1,
+      "y": 6
+    },
+    {
+      "x": 2,
+      "y": 6
+    },
+    {
+      "x": 4,
+      "y": 6
+    },
+    {
+      "x": 5,
+      "y": 6
+    },
+    {
+      "x": 6,
+      "y": 6
+    },
+    {
+      "x": 7,
+      "y": 6
+    },
+    {
+      "x": 8,
+      "y": 6
+    },
+    {
+      "x": 9,
+      "y": 6
+    },
+    {
+      "x": 11,
+      "y": 6
+    },
+    {
+      "x": 12,
+      "y": 6
+    },
+    {
+      "x": 13,
+      "y": 6
+    },
+    {
+      "x": 0,
+      "y": 7
+    },
+    {
+      "x": 13,
+      "y": 7
+    },
+    {
+      "x": 0,
+      "y": 8
+    },
+    {
+      "x": 13,
+      "y": 8
+    },
+    {
+      "x": 0,
+      "y": 9
+    },
+    {
+      "x": 13,
+      "y": 9
+    },
+    {
+      "x": 0,
+      "y": 10
+    },
+    {
+      "x": 13,
+      "y": 10
+    },
+    {
+      "x": 0,
+      "y": 11
+    },
+    {
+      "x": 13,
+      "y": 11
+    },
+    {
+      "x": 0,
+      "y": 12
+    },
+    {
+      "x": 13,
+      "y": 12
+    },
+    {
+      "x": 0,
+      "y": 13
+    },
+    {
+      "x": 1,
+      "y": 13
+    },
+    {
+      "x": 2,
+      "y": 13
+    },
+    {
+      "x": 3,
+      "y": 13
+    },
+    {
+      "x": 4,
+      "y": 13
+    },
+    {
+      "x": 5,
+      "y": 13
+    },
+    {
+      "x": 6,
+      "y": 13
+    },
+    {
+      "x": 8,
+      "y": 13
+    },
+    {
+      "x": 9,
+      "y": 13
+    },
+    {
+      "x": 10,
+      "y": 13
+    },
+    {
+      "x": 11,
+      "y": 13
+    },
+    {
+      "x": 12,
+      "y": 13
+    },
+    {
+      "x": 13,
+      "y": 13
+    }
+  ],
+  "surfaces": [
+    {
+      "x": 1,
+      "y": 1,
+      "surface": "flagstone"
+    },
+    {
+      "x": 2,
+      "y": 1,
+      "surface": "flagstone"
+    },
+    {
+      "x": 11,
+      "y": 1,
+      "surface": "flagstone"
+    },
+    {
+      "x": 12,
+      "y": 1,
+      "surface": "flagstone"
+    },
+    {
+      "x": 1,
+      "y": 2,
+      "surface": "flagstone"
+    },
+    {
+      "x": 2,
+      "y": 2,
+      "surface": "flagstone"
+    },
+    {
+      "x": 11,
+      "y": 2,
+      "surface": "flagstone"
+    },
+    {
+      "x": 12,
+      "y": 2,
+      "surface": "flagstone"
+    },
+    {
+      "x": 1,
+      "y": 5,
+      "surface": "ash"
+    },
+    {
+      "x": 2,
+      "y": 5,
+      "surface": "ash"
+    },
+    {
+      "x": 11,
+      "y": 5,
+      "surface": "ash"
+    },
+    {
+      "x": 12,
+      "y": 5,
+      "surface": "ash"
+    },
+    {
+      "x": 2,
+      "y": 8,
+      "surface": "ash"
+    },
+    {
+      "x": 6,
+      "y": 8,
+      "surface": "cobblestone"
+    },
+    {
+      "x": 7,
+      "y": 8,
+      "surface": "cobblestone"
+    },
+    {
+      "x": 11,
+      "y": 8,
+      "surface": "ash"
+    },
+    {
+      "x": 6,
+      "y": 9,
+      "surface": "cobblestone"
+    },
+    {
+      "x": 7,
+      "y": 9,
+      "surface": "cobblestone"
+    },
+    {
+      "x": 6,
+      "y": 10,
+      "surface": "cobblestone"
+    },
+    {
+      "x": 7,
+      "y": 10,
+      "surface": "cobblestone"
+    },
+    {
+      "x": 6,
+      "y": 11,
+      "surface": "cobblestone"
+    },
+    {
+      "x": 7,
+      "y": 11,
+      "surface": "cobblestone"
+    },
+    {
+      "x": 6,
+      "y": 12,
+      "surface": "cobblestone"
+    },
+    {
+      "x": 7,
+      "y": 12,
+      "surface": "cobblestone"
+    },
+    {
+      "x": 7,
+      "y": 13,
+      "surface": "cobblestone"
+    }
+  ],
+  "props": [
+    {
+      "id": "smugglers_alcove_pillar_3_4",
+      "type": "pillar",
+      "position": {
+        "x": 3,
+        "y": 4
+      }
+    },
+    {
+      "id": "smugglers_alcove_pillar_10_4",
+      "type": "pillar",
+      "position": {
+        "x": 10,
+        "y": 4
+      }
+    },
+    {
+      "id": "smugglers_alcove_brazier_2_10",
+      "type": "brazier",
+      "position": {
+        "x": 2,
+        "y": 10
+      }
+    },
+    {
+      "id": "smugglers_alcove_brazier_11_10",
+      "type": "brazier",
+      "position": {
+        "x": 11,
+        "y": 10
+      }
+    },
+    {
+      "id": "smugglers_alcove_doorway_7_13",
+      "type": "doorway",
+      "position": {
+        "x": 7,
+        "y": 13
+      }
+    },
+    {
+      "id": "alcove_west_stash",
+      "type": "chest",
+      "position": {
+        "x": 2,
+        "y": 1
+      },
+      "flagId": "chest_opened_alcove_west_stash",
+      "label": "Smuggler's Stash",
+      "gold": 30,
+      "loot": [
+        {
+          "itemId": "crimson_draught",
+          "quantity": 2
+        }
+      ]
+    },
+    {
+      "id": "alcove_contraband_strongbox",
+      "type": "chest",
+      "position": {
+        "x": 11,
+        "y": 1
+      },
+      "flagId": "chest_opened_alcove_contraband_strongbox",
+      "label": "Contraband Strongbox",
+      "gold": 45,
+      "loot": [
+        {
+          "itemId": "aether_vial",
+          "quantity": 1
+        },
+        {
+          "itemId": "crimson_draught",
+          "quantity": 1
+        }
+      ]
+    }
+  ],
+  "playerStart": {
+    "x": 7,
+    "y": 11
+  },
+  "exitTile": {
+    "x": 7,
+    "y": 13
+  },
+  "npcs": [],
+  "enemies": [
+    {
+      "id": "alcove_cutthroat",
+      "name": "Smuggler Cutthroat",
+      "position": {
+        "x": 3,
+        "y": 3
+      },
+      "hp": 30,
+      "maxHp": 30,
+      "maxAp": 6,
+      "initiative": 6,
+      "armor": 1,
+      "accuracy": 2,
+      "evasion": 5,
+      "critChance": 15,
+      "critMultiplier": 1.5,
+      "attack": {
+        "type": "melee",
+        "damage": "1d6+3",
+        "range": 1,
+        "apCost": 4
+      }
+    },
+    {
+      "id": "alcove_crossbowman",
+      "name": "Smuggler Crossbowman",
+      "position": {
+        "x": 10,
+        "y": 3
+      },
+      "hp": 24,
+      "maxHp": 24,
+      "maxAp": 6,
+      "initiative": 5,
+      "armor": 0,
+      "accuracy": 5,
+      "evasion": 5,
+      "critChance": 10,
+      "critMultiplier": 1.5,
+      "attack": {
+        "type": "ranged",
+        "damage": "1d6+2",
+        "range": 5,
+        "apCost": 5
+      }
+    }
+  ]
+}

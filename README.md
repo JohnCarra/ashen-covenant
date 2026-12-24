@@ -23,7 +23,7 @@ A medieval fantasy turn-based isometric CRPG inspired by *Geneforge 5*, built wi
 
 ---
 
-## Current State (`0.19.0`)
+## Current State (`0.20.0`)
 
 `main` ships a playable **Chapters 1–2** branching campaign across **The Ashen Marches**:
 
@@ -31,22 +31,23 @@ A medieval fantasy turn-based isometric CRPG inspired by *Geneforge 5*, built wi
 <!-- AUTO-STATS:START -->
 | Metric | Count |
 | --- | --- |
-| Release Version | `0.19.0` |
-| Playable Zones | 5 (4 NPCs) |
+| Release Version | `0.20.0` |
+| Playable Zones | 6 (4 NPCs) |
 | Factions / Dialogues | 5 factions · 5 dialogue trees |
 | Quests & Items | 12 quests · 17 items |
-| Pure Core Modules | 21 modules (`src/core/`) · 9 Zod JSON files |
+| Pure Core Modules | 23 modules (`src/core/`) · 15 Zod JSON files |
 | Bundled Art Assets | 47 PNGs (21 sprites) |
-| Automated Test Suites | 24 Vitest suites (`tests/`) |
+| Automated Test Suites | 26 Vitest suites (`tests/`) |
 <!-- AUTO-STATS:END -->
 
-- **5 Playable Zones (Linear Campaign Progression):**
+- **6 Playable Zones (5-Zone Linear Campaign + Optional Bonus Side Vault):**
   1. *The Ash-Foundry Cellar* (`30×30`) — Tutorial dungeon, Magister Veylan encounter, and Forbidden Vial pedestal.
   2. *Foundry Courtyard* (`20×20`) — Outer ash-yard with Iron Wardens, Vigil Arbalest, and a second vial pedestal.
+     - *The Smuggler's Alcove* (`14×14`, optional side vault) — Authored in Tiled (`maps/smugglers_alcove.tmj`) and imported via `npm run import:tiled`; unlocks alongside *Foundry Courtyard* with 2 smugglers and 2 loot stashes.
   3. *Warden's Gate* (`20×20`) — Fortified gatehouse finale for Chapter 1 featuring boss **Gate-Captain Varek**.
   4. *The Sunken Cistern* — Flooded stone aqueduct with veteran guards, drowned vaults, and a vial pedestal.
   5. *The Crucible Sanctum* — Inner ritual chamber culminating in final boss **Arch-Warden Malakor** (with dedicated boss sprite) and a **Chapter Two Complete — Victory** epilogue modal.
-  - Persistent per-zone snapshots preserve defeated hostiles, Fog of War, drained pedestals, and opened chests across travel and saves, with unified unlock rules driven from `data/worldMap.json`.
+  - Zones are stored as modular per-zone files (`data/zones/<zoneId>.json` + `data/zones/index.json`), with persistent per-zone snapshots preserving defeated hostiles, Fog of War, drained pedestals, and opened chests across travel and saves, and unified unlock rules driven from `data/worldMap.json`.
 - **3 Playable Classes & Character Creation:** Custom naming, 3 starting Attribute Points (`Vitality`, `Soul-Breath`, `Power`, `Guile`), and 4 starting skills chosen from 6:
 
 | Class | Archetype | Base HP | Max Soul-Breath | AP / Turn | Combat Regen | Specialty |
@@ -90,14 +91,15 @@ See [CHANGELOG.md](CHANGELOG.md) for detailed release notes across every version
 | `0.17.1` | CI/CD least-privilege hardening, automated `check:hygiene` gate, updated branch/tag workflow, security & project docs sync |
 | `0.18.0` | Civil War Faction Envoys, standing/corruption conditional dialogue, mutually exclusive faction quests & exclusive rewards, standing-based merchant pricing, 5 corruption-aware campaign endings (`src/core/endings.ts`), and `npm run docs:sync` + changelog hygiene guard |
 | `0.19.0` | Kinetic combat animations (`src/render/combatAnimations.ts`), class `attack`/`cast` poses, distinct enemy/construct/boss telegraphs & projectiles, silhouette hit-flashes, micro-screen-shake, summon materialization, death fades, beat-synced audio & sequenced enemy turns |
+| `0.20.0` | Modular per-zone data split (`data/zones/<zoneId>.json` + `index.json`), Tiled isometric JSON importer (`npm run import:tiled`), optional bonus side vault (*The Smuggler's Alcove*), and automated BFS map-reachability & importer CI regression gates |
 
 ---
 
 ## Roadmap
 
-### Planned Next (`0.20.0`+)
+### Planned Next (`0.21.0`+)
 - **World & Tactical Expansion:** Add outdoor/daylight tile palettes, Chapter 3 regions, new construct archetypes, and deeper skill synergies.
-- **Tooling & QA:** Introduce ESLint/Prettier formatting gates in CI plus automated map-reachability and save-migration regression tests.
+- **Tooling & QA:** Introduce ESLint/Prettier formatting gates in CI plus save-migration regression fixtures.
 
 ---
 
@@ -126,7 +128,7 @@ See [CHANGELOG.md](CHANGELOG.md) for detailed release notes across every version
 ```text
 ashen-covenant/
 ├── src/
-│   ├── core/               # Pure headless TypeScript simulation (21 modules; ZERO DOM/Canvas/Audio/Storage)
+│   ├── core/               # Pure headless TypeScript simulation (23 modules; ZERO DOM/Canvas/Audio/Storage)
 │   │   ├── binding.ts          # Soul-Breath capacity locking, bind/unbind/kill rules
 │   │   ├── classes.ts          # Playable classes, attribute allocation, stat computation
 │   │   ├── combat.ts           # Grid combat, AP, turns, LoS, AoE, hit/crit/armor math
@@ -147,7 +149,10 @@ ashen-covenant/
 │   │   ├── trade.ts            # Gold economy, standing price modifiers & buy/sell transactions
 │   │   ├── travel.ts           # Zone transitions, unified worldMap unlocks & zone memory
 │   │   ├── worldMap.ts         # Overworld node schemas, unlock predicates & catalog
+│   │   ├── zoneRegistry.ts     # Pure per-zone manifest validator & ordered list assembler
+│   │   ├── zoneSchema.ts       # Dependency-free Zod zone schemas (shared by core & Node tooling)
 │   │   └── index.ts            # Public core barrel export
+│   ├── data/               # Bundler-side data loaders (zoneData.ts via import.meta.glob)
 │   ├── render/             # Canvas 2D isometric renderer, 360° camera, combat animations, minimap & asset loader
 │   │   ├── assetLoader.ts, camera.ts, canvasRenderer.ts, combatAnimations.ts,
 │   │   ├── isoProjection.ts, minimapRenderer.ts, sprites.ts
@@ -156,15 +161,18 @@ ashen-covenant/
 │   ├── audio/              # Procedural Web Audio SFX synthesizer (soundEngine.ts)
 │   ├── main.ts             # Application loop, input wiring, save/load integration
 │   └── styles.css          # Medieval wrought-iron & parchment UI styling
-├── data/                   # Zod-validated UTF-8 (no BOM) JSON game data (9 files)
+├── data/                   # Zod-validated UTF-8 (no BOM) JSON game data
 │   ├── classes.json, constructs.json, dialogue.json, factions.json,
-│   ├── items.json, quests.json, skills.json, worldMap.json, zones.json
+│   ├── items.json, quests.json, skills.json, worldMap.json
+│   └── zones/              # Modular per-zone JSON files (<zoneId>.json) + ordered index.json manifest
+├── maps/                   # Tiled isometric JSON source maps (*.tmj) & tileset mapping guide (README.md)
 ├── public/assets/          # 47 bundled PNGs + manifest.json (icons, sprites, tiles, vfx)
 ├── scripts/
-│   ├── check-hygiene.mjs   # Automated CI/local check for src/core purity, UI safety, JSON BOMs & changelog sync
+│   ├── check-hygiene.mjs   # Automated CI/local check for src/core purity, UI safety, JSON/zone BOMs & changelog sync
+│   ├── import-tiled.mjs    # Validated Tiled (.tmj/.json) isometric map importer (npm run import:tiled)
 │   ├── sync-docs.mjs       # Auto-updates README.md AUTO-STATS snapshot from live repo data
 │   └── slice_assets.py     # Offline Pillow sprite-sheet slicer & manifest generator (reads raw_assets/)
-├── tests/                  # Vitest unit test suites covering pure core & content invariants
+├── tests/                  # Vitest unit, map-reachability (zoneIntegrity) & importer integration suites
 ├── docs/                   # Game Design Document (GDD.md)
 ├── features/               # Versioned feature specs (overview.md, questions.md, todos.md)
 ├── .agents/                # Mandatory feature-branch, PR & release workflow rules
@@ -176,7 +184,7 @@ ashen-covenant/
 ### Design Invariants (Enforced in CI)
 - **`src/core/` purity:** Zero DOM, Canvas, `AudioContext`, or `localStorage` imports; state is immutable and JSON-serializable (`npm run check:hygiene`).
 - **Safe plain-English UI:** `src/ui/` enforces zero `innerHTML` / `outerHTML` / `insertAdjacentHTML` / `eval` sinks and formats combat math into readable ranges with zero raw dice notation like `2d6+4` (`npm run check:hygiene`).
-- **Validated data & saves:** All `data/*.json` files are UTF-8 (no BOM) and validated with **Zod**; `localStorage` saves pass strict **Zod `safeParse`** deserialization in `src/core/persistence.ts`.
+- **Validated data, maps & saves:** All `data/*.json`, `data/zones/*.json`, and `maps/*.tmj` files are UTF-8 (no BOM) and validated with **Zod**; `tests/zoneIntegrity.test.ts` runs automated BFS flood-fill reachability checks across every registered zone in CI; `localStorage` saves pass strict **Zod `safeParse`** deserialization in `src/core/persistence.ts`.
 
 ---
 
@@ -189,11 +197,20 @@ npm ci                 # Clean install from package-lock.json
 npm run dev            # Start local Vite dev server
 npm run check:hygiene  # Run src/core purity, src/ui DOM/dice, JSON BOM & changelog sync checks
 npm run docs:sync      # Refresh dynamic AUTO-STATS snapshot in README.md
+npm run import:tiled -- <input.tmj> <zoneId> [--dry-run]  # Convert a Tiled isometric map into data/zones/<zoneId>.json
 npm run typecheck      # Run strict TypeScript check (tsc --noEmit)
 npm test               # Run Vitest unit test suite
 npm run test:watch     # Run Vitest in watch mode
 npm run build          # Type-check + build production bundle into dist/
 npm run preview        # Preview the production dist/ build locally
+```
+
+### Authoring Maps with Tiled
+Isometric source maps live in `maps/*.tmj` and compile into `data/zones/<zoneId>.json` (registered in `data/zones/index.json`). See [maps/README.md](maps/README.md) for the `ashen_terrain` tile GID mapping and object-layer schema (`spawns`, `npcs`, `chests`, `enemies`).
+
+```bash
+npm run import:tiled -- maps/smugglers_alcove.tmj smugglers_alcove --dry-run  # Validate only
+npm run import:tiled -- maps/smugglers_alcove.tmj smugglers_alcove            # Write & register
 ```
 
 ### Regenerating Art Assets

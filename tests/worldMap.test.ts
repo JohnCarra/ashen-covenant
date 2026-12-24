@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import rawConstructs from "../data/constructs.json";
 import rawFactions from "../data/factions.json";
 import rawWorldMap from "../data/worldMap.json";
-import rawZones from "../data/zones.json";
+import { rawZones } from "../src/data/zoneData";
 import {
   createConstructCatalog,
   createFactionCatalog,
@@ -51,6 +51,7 @@ describe("World Map catalog validation & 20x20 zones", () => {
       "wardens_gate",
       "sunken_cistern",
       "crucible_sanctum",
+      "smugglers_alcove",
     ]);
     expect(worldMap.nodesById.foundry_cellar.unlockedAtStart).toBe(true);
     expect(worldMap.nodesById.foundry_courtyard.unlockedAtStart).toBe(true);
@@ -59,6 +60,11 @@ describe("World Map catalog validation & 20x20 zones", () => {
     expect(worldMap.nodesById.sunken_cistern.unlockedAtStart).toBe(false);
     expect(worldMap.nodesById.crucible_sanctum.unlockedAtStart).toBe(false);
     expect(worldMap.nodesById.crucible_sanctum.isVictoryZone).toBe(true);
+    // 0.20.0 optional Tiled-imported side vault unlocks alongside Foundry Courtyard.
+    expect(worldMap.nodesById.smugglers_alcove.neighbors).toEqual(["foundry_courtyard"]);
+    expect(worldMap.nodesById.foundry_courtyard.neighbors).toContain("smugglers_alcove");
+    expect(worldMap.nodesById.smugglers_alcove.unlockRequiresQuestId).toBe("escape_cellar");
+    expect(worldMap.nodesById.smugglers_alcove.isVictoryZone).toBe(false);
   });
 
   it("rejects duplicate IDs, bad neighbors, self-loops, unknown prerequisites, bad coords, and missing zones", () => {
