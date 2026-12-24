@@ -3,7 +3,7 @@
 *Agent: Full end-to-end autonomous execution is pre-approved. Conserve quota with surgical edits. Execute all phases in order without stopping, validate after every item, check it off `[x]`, commit per phase, and push the branch at the end. Do NOT merge to `main`.*
 
 ## Phase 1: Pure Core Skill Range & LoS Helper (`src/core/`)
-- [ ] Add pure `getSkillRangeTiles(session, casterId, skillId)` in `src/core/skills.ts` (exported from `src/core/index.ts`) returning all tiles within skill range with exact `hasLineOfSight` and `isValidTarget` flags matching actual cast validation
+- [x] Add pure `getSkillRangeTiles(session, casterId, skillId)` in `src/core/skills.ts` (exported from `src/core/index.ts`) returning all tiles within skill range with exact `hasLineOfSight` and `isValidTarget` flags matching actual cast validation
   - Validation: `npx tsc --noEmit`; verify zero DOM/Canvas imports in `src/core/`
 
 ## Phase 2: Range Grids, Stacked Tall Walls & Occlusion Fade (`src/render/`, `src/ui/`, `src/main.ts`)
