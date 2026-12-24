@@ -2,6 +2,18 @@
 
 All notable changes to **Ashen Covenant** are documented in this file.
 
+## [0.19.0] — Kinetic Combat Animations, Projectiles, Hit-Feel & Turn Pacing
+### Combat Visuals & Animation Pipeline
+- Extended pure `src/core/session.ts` and `src/core/sessionShared.ts` to emit structured `CombatVisualEvent` payloads from skills, melee/ranged strikes, construct summons, and sequenced enemy turns (`runEnemyTurn`) while keeping `src/core/` 100% headless.
+- Created pure, Canvas-free `src/render/combatAnimations.ts` timeline & cue engine managing sequenced combat beats (`windup` → `action` → `impact` → `recover`) with overlapping tail recovery, directional isometric pullbacks/lunges/recoil, hit-flashes, projectiles, VFX bursts, procedural particles, jittered floating popups, construct summon materialization, persistent death collapse/fade-outs, camera shake trauma decay, and a hard input-lock watchdog with `flush()`/`clear()` hooks.
+- Mapped playable classes (`Artificer`, `Iron-Warden`, `Ash-Hexer`) to switch to their `attack`/`cast` sprite frames (`128×104`) on strikes and spells, and gave all 8 enemies, constructs, and `128×120` bosses (**Iron Wardens**, **Vigil Arbalests**, **Clay Hounds**, **Lantern Wisps**, **Ironback Boars**, **Ash Golems**, **Gate-Captain Varek**, and **Arch-Warden Malakor**) distinct wind-up telegraphs, motion curves, projectiles, and impact bursts.
+
+### Renderer, Camera Shake, Audio & Tests
+- Integrated sprite-masked silhouette hit-flashes, telegraph auras, summon binding rings, death fade ghosts, traveling projectiles, `public/assets/vfx/` impact sprites, and procedural particle bursts into `src/render/sprites.ts`, `src/render/canvasRenderer.ts`, and `src/main.ts`.
+- Added immutable `applyCameraShakeOffset` in `src/render/camera.ts` for micro-screen-shake on crits, heavy hits, and boss strikes without drifting the authoritative camera target.
+- Added beat-synchronized procedural Web Audio SFX (`melee_swing`, `ranged_shoot`, `crit_hit`, `actor_death`) in `src/audio/soundEngine.ts` and sequenced enemy turn playback (~220–380ms active beat windows).
+- Added unit tests in `tests/combatAnimations.test.ts` covering queue sequencing, overlapping recovery, playable pose selection, all 8 enemy/construct/boss cues, projectile interpolation, summon/death animations, camera shake decay, and watchdog/clear fail-safes.
+
 ## [0.18.0] — Civil War Factions, Competing Quests, Branching Endings & Auto-Docs Sync
 ### Gameplay & Narrative
 - Added 3 Faction Envoy NPCs placed on verified walkable tiles across existing zones: **Warden-Envoy Brenna** (Crown's Vigil, *Foundry Courtyard*), **Hearth-Keeper Maren** (Free-Hearth, *Warden's Gate*), and **Factor Cassian** (Silver Ledger, *The Sunken Cistern*).
