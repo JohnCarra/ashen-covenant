@@ -1018,12 +1018,57 @@ export function getFriendlyUnitsWithRemainingAp(
     .sort((a, b) => Number(Boolean(b.isPlayer)) - Number(Boolean(a.isPlayer)));
 }
 
+export const DEFAULT_SUMMON_RANGE = 2;
+
+/**
+ * Returns every in-bounds, walkable, unoccupied tile within Chebyshev `range`
+ * tiles of the player that also has clear Line of Sight from the player.
+ */
+export function getValidSummonTiles(
+  session: GameSessionState,
+  range = DEFAULT_SUMMON_RANGE
+): readonly Position[] {
+  const player = session.combat.units.find((unit) => unit.isPlayer === true);
+  if (!player || player.hp <= 0 || !Number.isFinite(range) || range < 1) {
+    return [];
+  }
+
+  const maxRange = Math.floor(range);
+  const blocked = new Set(
+    getBlockedPositions(session).map((pos) => `${pos.x},${pos.y}`)
+  );
+  const valid: Position[] = [];
+
+  for (let dy = -maxRange; dy <= maxRange; dy++) {
+    for (let dx = -maxRange; dx <= maxRange; dx++) {
+      if (dx === 0 && dy === 0) continue;
+      if (Math.max(Math.abs(dx), Math.abs(dy)) > maxRange) continue;
+
+      const candidate = {
+        x: player.position.x + dx,
+        y: player.position.y + dy,
+      };
+      const key = `${candidate.x},${candidate.y}`;
+      if (blocked.has(key)) continue;
+      if (!isWalkable(session.combat.grid, candidate)) continue;
+      if (!hasLineOfSight(session.combat.grid, player.position, candidate)) {
+        continue;
+      }
+
+      valid.push(candidate);
+    }
+  }
+
+  return valid;
+}
+
 export function shapeConstructInSession(
   session: GameSessionState,
   constructCatalog: ConstructCatalog,
   templateId: string,
   questCatalog?: QuestCatalog,
-  itemCatalog?: ItemCatalog
+  itemCatalog?: ItemCatalog,
+  targetTile?: Position
 ): SessionResult<{ readonly session: GameSessionState; readonly unitId: string }> {
   if (session.mode === "combat" && session.combat.activeSide !== "player") {
     return fail("NOT_PLAYERS_TURN", "Cannot shape constructs during the enemy turn");
@@ -1037,9 +1082,22 @@ export function shapeConstructInSession(
     return fail("UNIT_DEAD", "Artificer is defeated");
   }
 
-  const spawnTile = findNearestOpenTile(session, player.position);
-  if (!spawnTile) {
-    return fail("NO_SPAWN_TILE", "No free tile adjacent to the Artificer");
+  let spawnTile: Position | null;
+  if (targetTile !== undefined) {
+    const validTiles = getValidSummonTiles(session);
+    const isValid = validTiles.some((tile) => positionsEqual(tile, targetTile));
+    if (!isValid) {
+      return fail(
+        "INVALID_SPAWN_TILE",
+        "Selected tile is blocked, occupied, or out of summon range."
+      );
+    }
+    spawnTile = { x: targetTile.x, y: targetTile.y };
+  } else {
+    spawnTile = findNearestOpenTile(session, player.position);
+    if (!spawnTile) {
+      return fail("NO_SPAWN_TILE", "No free tile adjacent to the Artificer");
+    }
   }
 
   const template = constructCatalog[templateId];

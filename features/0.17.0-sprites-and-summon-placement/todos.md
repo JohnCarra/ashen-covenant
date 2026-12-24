@@ -3,7 +3,7 @@
 *Agent: Full end-to-end autonomous execution is pre-approved. STRICT QUOTA BUDGET (~13%): DO NOT read `data/zones.json`. Keep reads and diffs surgical. Execute all phases in order, validate, check off `[x]`, commit per phase, and push. Do NOT merge to `main`.*
 
 ## Phase 1: Pure Core Summon Placement Validation (`src/core/`)
-- [ ] Add pure `getValidSummonTiles(session, range = 2)` (walkable, unoccupied, clear LoS) and optional `targetTile?: { x: number; y: number }` support to `shapeConstructInSession` (preserving backward-compatible auto-spawn when omitted), exported from `src/core/index.ts`
+- [x] Add pure `getValidSummonTiles(session, range = 2)` (walkable, unoccupied, clear LoS) and optional `targetTile?: { x: number; y: number }` support to `shapeConstructInSession` (preserving backward-compatible auto-spawn when omitted), exported from `src/core/index.ts`
   - Validation: `npx tsc --noEmit` and `npm test`; verify zero DOM/Canvas imports in `src/core/`
 
 ## Phase 2: Custom Sprites & Interactive Summon Placement UI (`src/render/`, `src/ui/`, `src/main.ts`, `src/styles.css`)
