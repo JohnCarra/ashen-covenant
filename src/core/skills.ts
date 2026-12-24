@@ -1,6 +1,13 @@
 import { z } from "zod";
 import type { Combatant } from "./combat";
 import { parseDice } from "./dice";
+import {
+  hasLineOfSight,
+  isInBounds,
+  isWalkable,
+  manhattanDistance,
+} from "./grid";
+import type { GameSessionState } from "./session";
 
 export const COMBAT_BREATH_REGEN = 8;
 
@@ -202,4 +209,93 @@ export function getConstructPrimarySkill(unit: Combatant): SkillDefinition {
     vfx: isRanged ? "ember_bolt" : "melee",
     description: `${unit.name}'s primary attack: ${dmgLabel} ${unit.attack.type} · ${rangeLabel}.`,
   };
+}
+
+export interface SkillRangeTile {
+  readonly x: number;
+  readonly y: number;
+  readonly inRange: true;
+  readonly hasLineOfSight: boolean;
+  readonly isValidTarget: boolean;
+}
+
+/**
+ * Returns every in-bounds walkable tile within `skillId`'s range from `casterId`,
+ * annotated with exact Line-of-Sight (matching cast validation) and target validity.
+ */
+export function getSkillRangeTiles(
+  session: GameSessionState,
+  casterId: string,
+  skillId: string,
+  skillCatalog?: SkillCatalog
+): readonly SkillRangeTile[] {
+  const caster = session.combat.units.find((u) => u.id === casterId);
+  if (!caster || caster.hp <= 0) {
+    return [];
+  }
+
+  let skill: SkillDefinition | undefined;
+  if (!caster.isPlayer && skillId === `primary_${caster.id}`) {
+    skill = getConstructPrimarySkill(caster);
+  } else if (skillCatalog && Object.hasOwn(skillCatalog, skillId)) {
+    skill = skillCatalog[skillId];
+  }
+  if (!skill) {
+    return [];
+  }
+
+  const { grid } = session.combat;
+  const livingByTile = new Map<string, Combatant[]>();
+  for (let i = 0; i < session.combat.units.length; i++) {
+    const unit = session.combat.units[i];
+    if (unit.hp <= 0) continue;
+    const key = `${unit.position.x},${unit.position.y}`;
+    const list = livingByTile.get(key);
+    if (list) {
+      list.push(unit);
+    } else {
+      livingByTile.set(key, [unit]);
+    }
+  }
+
+  const results: SkillRangeTile[] = [];
+  const minX = Math.max(0, caster.position.x - skill.range);
+  const maxX = Math.min(grid.width - 1, caster.position.x + skill.range);
+  const minY = Math.max(0, caster.position.y - skill.range);
+  const maxY = Math.min(grid.height - 1, caster.position.y + skill.range);
+
+  for (let y = minY; y <= maxY; y++) {
+    for (let x = minX; x <= maxX; x++) {
+      const pos = { x, y };
+      if (!isInBounds(grid, pos) || !isWalkable(grid, pos)) {
+        continue;
+      }
+      if (manhattanDistance(caster.position, pos) > skill.range) {
+        continue;
+      }
+
+      const tileHasLoS =
+        !skill.requiresLoS || hasLineOfSight(grid, caster.position, pos);
+      let isValidTarget = false;
+      if (tileHasLoS) {
+        const occupants = livingByTile.get(`${x},${y}`);
+        if (occupants) {
+          isValidTarget =
+            skill.targetType === "ally"
+              ? occupants.some((u) => u.faction === caster.faction)
+              : occupants.some((u) => u.faction !== caster.faction);
+        }
+      }
+
+      results.push({
+        x,
+        y,
+        inRange: true,
+        hasLineOfSight: tileHasLoS,
+        isValidTarget,
+      });
+    }
+  }
+
+  return results;
 }

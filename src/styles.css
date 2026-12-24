@@ -2612,3 +2612,37 @@ canvas#minimap-canvas {
   font-size: 10px;
   color: #9ce8ff;
 }
+
+/* --- Floating Tactical Preview & Enemy Inspect Pill --- */
+.tactical-pill {
+  position: fixed;
+  z-index: 25;
+  pointer-events: none;
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-family: Inter, "Segoe UI", system-ui, sans-serif;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: #f6e9c8;
+  white-space: nowrap;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.72);
+}
+
+.tactical-pill-offensive {
+  border-color: rgba(248, 104, 104, 0.88);
+  background: linear-gradient(180deg, rgba(64, 20, 22, 0.96), rgba(34, 11, 13, 0.96));
+  color: #ffdcd8;
+}
+
+.tactical-pill-support {
+  border-color: rgba(102, 232, 158, 0.88);
+  background: linear-gradient(180deg, rgba(16, 52, 34, 0.96), rgba(10, 30, 20, 0.96));
+  color: #d6fce4;
+}
+
+.tactical-pill-inspect {
+  border-color: rgba(235, 192, 92, 0.82);
+  background: linear-gradient(180deg, rgba(38, 32, 26, 0.96), rgba(20, 17, 14, 0.96));
+  color: #f4e2b8;
+}

@@ -35,6 +35,7 @@ import {
   getCombatOutcome,
   getFriendlyUnitsWithRemainingAp,
   getReachableTiles,
+  getSkillRangeTiles,
   getUnitSkills,
   getValidSkillTargets,
   getWorldMapState,
@@ -65,6 +66,7 @@ import {
   type ReachableTile,
   type SkillDefinition,
   type SkillEffectSummary,
+  type SkillRangeTile,
 } from "./core";
 import { startAssetPreload } from "./render/assetLoader";
 import {
@@ -86,7 +88,13 @@ import {
 } from "./render/minimapRenderer";
 import { inferFigureKind, renderPortraitCanvas } from "./render/sprites";
 import "./styles.css";
-import { createHudRoots, renderHud } from "./ui/hud";
+import {
+  createHudRoots,
+  formatEnemyInspectPill,
+  formatSkillPreviewPill,
+  renderHud,
+  updateTacticalPill,
+} from "./ui/hud";
 import type { ShopTab } from "./ui/shopModal";
 import {
   createInitialCreationDraft,
@@ -124,7 +132,10 @@ let session: GameSessionState = createGameSession(startingZone, factionCatalog, 
   skillCatalog,
 });
 let hoveredTile: Position | null = null;
+let lastMouseClientX = 0;
+let lastMouseClientY = 0;
 let armedSkillId: string | null = null;
+let hoveredSkillId: string | null = null;
 let shapeMenuOpen = false;
 let journalOpen = false;
 let inventoryOpen = false;
@@ -180,13 +191,17 @@ let viewportW = Math.max(1, window.innerWidth || 1280);
 let viewportH = Math.max(1, window.innerHeight || 720);
 let lastOverlaySession: GameSessionState | null = null;
 let lastOverlayArmedSkillId: string | null = null;
+let lastOverlayHoveredSkillId: string | null = null;
 let cachedActiveArmedSkill: SkillDefinition | null = null;
+let cachedPreviewSkill: SkillDefinition | null = null;
+let cachedSkillRangeTiles: readonly SkillRangeTile[] = [];
 let cachedReachableTiles: readonly ReachableTile[] = [];
 let cachedAttackableIds: readonly string[] = [];
 let cachedAttackableSet = new Set<string>();
 let cachedSkillTargetTiles: readonly Position[] = [];
 let cachedSkillTargetTileKeys = new Set<string>();
 let cachedSkillTargetUnitIds = new Set<string>();
+let cachedPreviewSkillUnitIds = new Set<string>();
 let lastMinimapSession: GameSessionState | null = null;
 let lastMinimapCamX = Number.NaN;
 let lastMinimapCamY = Number.NaN;
@@ -445,6 +460,7 @@ function handleToggleMode(): void {
   }
   session = res.session;
   armedSkillId = null;
+  hoveredSkillId = null;
   walkPath = [];
   pendingInteraction = null;
   if (session.mode === "exploration") {
@@ -483,6 +499,7 @@ function handleEndTurn(): void {
   }
   session = res.session;
   armedSkillId = null;
+  hoveredSkillId = null;
   for (const unit of session.combat.units) {
     const prev = beforeHp.get(unit.id);
     if (prev !== undefined && unit.hp < prev) {
@@ -511,6 +528,7 @@ function handleSelectSkill(skillId: string): void {
     return;
   }
   armedSkillId = skillId;
+  hoveredSkillId = null;
   walkPath = [];
   pendingInteraction = null;
   shapeMenuOpen = false;
@@ -534,6 +552,7 @@ function handleCycleUnit(reverse = false): void {
   if (res.ok) {
     session = res.session;
     armedSkillId = null;
+    hoveredSkillId = null;
     cameraFollow = true;
     cameraFocusUnitId = targetUnit.isPlayer ? null : targetUnit.id;
     syncHud();
@@ -748,6 +767,7 @@ function handleTravelToZone(targetZoneId: string): void {
   worldMapSelectedZoneId = session.zoneId;
   clearEndTurnConfirm(false);
   armedSkillId = null;
+  hoveredSkillId = null;
   walkPath = [];
   pendingInteraction = null;
   hoveredTile = null;
@@ -807,6 +827,7 @@ function loadSavedRun(): boolean {
     session = loaded.session;
     clearEndTurnConfirm(false);
     armedSkillId = null;
+    hoveredSkillId = null;
     walkPath = [];
     pendingInteraction = null;
     spellVfx = [];
@@ -835,6 +856,7 @@ function returnToTitle(): void {
   appScreen = "title";
   clearEndTurnConfirm(false);
   armedSkillId = null;
+  hoveredSkillId = null;
   walkPath = [];
   pendingInteraction = null;
   shapeMenuOpen = false;
@@ -1005,6 +1027,7 @@ function syncHud(): void {
           clearEndTurnConfirm(false);
           session = res.session;
           armedSkillId = null;
+          hoveredSkillId = null;
           const targetUnit = session.combat.units.find((u) => u.id === unitId);
           cameraFollow = true;
           cameraFocusUnitId = targetUnit && !targetUnit.isPlayer ? unitId : null;
@@ -1013,6 +1036,11 @@ function syncHud(): void {
         }
       },
       onSelectSkill: handleSelectSkill,
+      onHoverSkill(skillId) {
+        if (hoveredSkillId === skillId) return;
+        hoveredSkillId = skillId;
+        lastOverlaySession = null;
+      },
       onShape(templateId) {
         const res = shapeConstructInSession(
           session,
@@ -1432,6 +1460,8 @@ document.addEventListener(
 
 // --- Pointer events on main isometric canvas ---
 canvas.addEventListener("mousemove", (event) => {
+  lastMouseClientX = event.clientX;
+  lastMouseClientY = event.clientY;
   if (middleDragging) {
     const dx = event.clientX - lastMouseX;
     const dy = event.clientY - lastMouseY;
@@ -1443,6 +1473,7 @@ canvas.addEventListener("mousemove", (event) => {
       x: camera.x - dx / camera.zoom,
       y: camera.y - dy / camera.zoom,
     };
+    updateTacticalPill(hudRoots, null);
     return;
   }
 
@@ -1460,6 +1491,7 @@ canvas.addEventListener("mousemove", (event) => {
 canvas.addEventListener("mouseleave", () => {
   hoveredTile = null;
   middleDragging = false;
+  updateTacticalPill(hudRoots, null);
 });
 
 canvas.addEventListener("mousedown", (event) => {
@@ -2092,10 +2124,16 @@ function frame(nowMs: number): void {
     }
   }
 
-  // Recompute targeting/movement overlays only when session or armed skill changes
+  // Recompute targeting/movement overlays only when session, armed skill, or hovered skill changes
+  const isModalActive = modalIsOpen();
+  if (isModalActive && hoveredSkillId !== null) {
+    hoveredSkillId = null;
+  }
+
   if (
     lastOverlaySession !== session ||
-    lastOverlayArmedSkillId !== armedSkillId
+    lastOverlayArmedSkillId !== armedSkillId ||
+    lastOverlayHoveredSkillId !== hoveredSkillId
   ) {
     const selectedId = session.selectedUnitId;
     cachedActiveArmedSkill = getActiveArmedSkill();
@@ -2103,8 +2141,57 @@ function frame(nowMs: number): void {
       armedSkillId = null;
     }
 
+    cachedPreviewSkill = null;
+    if (!isModalActive && selectedId && hoveredSkillId) {
+      cachedPreviewSkill =
+        getUnitSkills(session, selectedId, skillCatalog).find(
+          (s) => s.id === hoveredSkillId
+        ) ?? null;
+    }
+
     cachedSkillTargetTileKeys.clear();
     cachedSkillTargetUnitIds.clear();
+    cachedPreviewSkillUnitIds.clear();
+
+    const displayRangeSkill = cachedPreviewSkill ?? cachedActiveArmedSkill;
+    if (selectedId && displayRangeSkill) {
+      cachedSkillRangeTiles = getSkillRangeTiles(
+        session,
+        selectedId,
+        displayRangeSkill.id,
+        skillCatalog
+      );
+    } else {
+      cachedSkillRangeTiles = [];
+    }
+
+    if (selectedId && cachedPreviewSkill) {
+      const validKeys = new Set<string>();
+      for (let i = 0; i < cachedSkillRangeTiles.length; i++) {
+        const t = cachedSkillRangeTiles[i];
+        if (t.hasLineOfSight && t.isValidTarget) {
+          validKeys.add(`${t.x},${t.y}`);
+        }
+      }
+      const isSupportPreview = cachedPreviewSkill.targetType === "ally";
+      const casterUnit = session.combat.units.find((u) => u.id === selectedId);
+      if (casterUnit) {
+        for (let i = 0; i < session.combat.units.length; i++) {
+          const u = session.combat.units[i];
+          if (u.hp <= 0) continue;
+          const matchesFaction = isSupportPreview
+            ? u.faction === casterUnit.faction
+            : u.faction !== casterUnit.faction;
+          if (
+            matchesFaction &&
+            validKeys.has(`${u.position.x},${u.position.y}`)
+          ) {
+            cachedPreviewSkillUnitIds.add(u.id);
+          }
+        }
+      }
+    }
+
     if (selectedId && cachedActiveArmedSkill) {
       const validTargets = getValidSkillTargets(
         session,
@@ -2141,6 +2228,75 @@ function frame(nowMs: number): void {
 
     lastOverlaySession = session;
     lastOverlayArmedSkillId = armedSkillId;
+    lastOverlayHoveredSkillId = hoveredSkillId;
+  }
+
+  // Update floating plain-English preview / enemy inspect pill (O(1), no full HUD re-render)
+  if (
+    isModalActive ||
+    !hoveredTile ||
+    (session.fog[hoveredTile.y]?.[hoveredTile.x] ?? 0) === 0
+  ) {
+    updateTacticalPill(hudRoots, null);
+  } else if (cachedActiveArmedSkill && session.selectedUnitId && !cachedPreviewSkill) {
+    const caster = session.combat.units.find(
+      (u) => u.id === session.selectedUnitId
+    );
+    const hoveredVis = session.fog[hoveredTile.y]?.[hoveredTile.x] ?? 0;
+    const hoveredUnit = session.combat.units.find(
+      (u) => u.hp > 0 && positionsEqual(u.position, hoveredTile!)
+    );
+    let showPreview = false;
+    if (caster) {
+      if (cachedActiveArmedSkill.targetType === "tile_aoe") {
+        showPreview = cachedSkillTargetTileKeys.has(
+          `${hoveredTile.x},${hoveredTile.y}`
+        );
+      } else if (hoveredUnit && cachedSkillTargetUnitIds.has(hoveredUnit.id)) {
+        showPreview =
+          cachedActiveArmedSkill.targetType === "ally" || hoveredVis === 2;
+      }
+    }
+    if (showPreview && caster) {
+      updateTacticalPill(hudRoots, {
+        text: formatSkillPreviewPill(cachedActiveArmedSkill, caster),
+        tone:
+          cachedActiveArmedSkill.targetType === "ally"
+            ? "support"
+            : "offensive",
+        clientX: lastMouseClientX,
+        clientY: lastMouseClientY,
+        viewportWidth: viewportW,
+        viewportHeight: viewportH,
+      });
+    } else {
+      updateTacticalPill(hudRoots, null);
+    }
+  } else if (session.mode === "combat" && !cachedActiveArmedSkill && !cachedPreviewSkill) {
+    const hoveredVis = session.fog[hoveredTile.y]?.[hoveredTile.x] ?? 0;
+    const hoveredEnemy =
+      hoveredVis === 2
+        ? session.combat.units.find(
+            (u) =>
+              u.hp > 0 &&
+              u.faction === "enemy" &&
+              positionsEqual(u.position, hoveredTile!)
+          )
+        : undefined;
+    if (hoveredEnemy) {
+      updateTacticalPill(hudRoots, {
+        text: formatEnemyInspectPill(hoveredEnemy),
+        tone: "inspect",
+        clientX: lastMouseClientX,
+        clientY: lastMouseClientY,
+        viewportWidth: viewportW,
+        viewportHeight: viewportH,
+      });
+    } else {
+      updateTacticalPill(hudRoots, null);
+    }
+  } else {
+    updateTacticalPill(hudRoots, null);
   }
 
   renderIsometricCanvas(canvas, session, {
@@ -2149,9 +2305,13 @@ function frame(nowMs: number): void {
     attackableIds: cachedAttackableIds,
     attackableSet: cachedAttackableSet,
     armedSkill: cachedActiveArmedSkill,
+    previewSkill: cachedPreviewSkill,
+    skillRangeTiles: cachedSkillRangeTiles,
     skillTargetTileKeys: cachedSkillTargetTileKeys,
     skillTargetTiles: cachedSkillTargetTiles,
-    skillTargetUnitIds: cachedSkillTargetUnitIds,
+    skillTargetUnitIds: cachedPreviewSkill
+      ? cachedPreviewSkillUnitIds
+      : cachedSkillTargetUnitIds,
     hoveredTile,
     walkPath,
     unitRenderPos,

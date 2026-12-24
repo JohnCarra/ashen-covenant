@@ -7,7 +7,7 @@ import {
   type SurfaceType,
   type ZoneNpc,
 } from "../core/session";
-import type { SkillDefinition, SkillVfx } from "../core/skills";
+import type { SkillDefinition, SkillRangeTile, SkillVfx } from "../core/skills";
 import {
   FIRE_BURST_VFX_KEY,
   WALL_TILE_KEYS,
@@ -68,6 +68,8 @@ export interface IsoRenderOptions {
   readonly attackableIds: readonly string[];
   readonly attackableSet?: ReadonlySet<string>;
   readonly armedSkill: SkillDefinition | null;
+  readonly previewSkill?: SkillDefinition | null;
+  readonly skillRangeTiles?: readonly SkillRangeTile[];
   readonly skillTargetTileKeys: ReadonlySet<string>;
   readonly skillTargetTiles?: readonly Position[];
   readonly skillTargetUnitIds: ReadonlySet<string>;
@@ -84,9 +86,37 @@ export interface IsoRenderOptions {
 }
 
 const WALL_HEIGHT = 44;
+const WALL_TIER_OFFSET_PX = 26; // Matches ~0.42 * wall PNG height so 2 tiers stack seamlessly
+const WALL_OCCLUDED_ALPHA = 0.35;
 const TILE_IMG_SCALE = HALF_TILE_W / 32; // 72 / 64 = 1.125
 const WALL_IMG_SCALE = HALF_TILE_W / 48; // 36 / 48 = 0.75
 const VOID_BG_COLOR = "#07080c";
+
+export interface OccluderActorPos {
+  readonly x: number;
+  readonly y: number;
+}
+
+/**
+ * Pure helper returning true when any living visible actor stands behind the wall
+ * tile at (wx, wy) in isometric painter's order (ax + ay < wx + wy within 2 tiles).
+ */
+export function isWallOccludingActor(
+  wx: number,
+  wy: number,
+  actors: readonly OccluderActorPos[],
+  actorCount = actors.length
+): boolean {
+  for (let i = 0; i < actorCount; i++) {
+    const a = actors[i];
+    const dx = wx - a.x;
+    const dy = wy - a.y;
+    if (dx >= 0 && dx <= 2 && dy >= 0 && dy <= 2 && a.x + a.y < wx + wy) {
+      return true;
+    }
+  }
+  return false;
+}
 
 interface ZoneStaticCache {
   zoneId: string;
@@ -119,7 +149,22 @@ let vignetteCache: VignetteCache | null = null;
 let brazierGlowCache: HTMLCanvasElement | null = null;
 let vialGlowCache: HTMLCanvasElement | null = null;
 let exitGlowCache: HTMLCanvasElement | null = null;
+let wallScratchCanvas: HTMLCanvasElement | null = null;
 const cachedAttackableSet = new Set<string>();
+const visibleActorPool: { x: number; y: number }[] = [];
+let visibleActorCount = 0;
+
+function pushVisibleActor(x: number, y: number): void {
+  let entry = visibleActorPool[visibleActorCount];
+  if (!entry) {
+    entry = { x, y };
+    visibleActorPool.push(entry);
+  } else {
+    entry.x = x;
+    entry.y = y;
+  }
+  visibleActorCount++;
+}
 
 export function invalidateFloorCache(): void {
   zoneCache = null;
@@ -364,7 +409,11 @@ function getOrBuildZoneCache(session: GameSessionState): ZoneStaticCache {
       for (let x = startX; x <= endX; x++) {
         const y = sum - x;
         const idx = y * w + x;
-        if (wallMask[idx] === 1) continue;
+        const rawSurface = session.surfaces[y]?.[x] ?? "cobblestone";
+        const floorSurface =
+          wallMask[idx] === 1 && rawSurface === "water"
+            ? "cobblestone"
+            : rawSurface;
         const wp = gridToWorld(x, y);
         drawStaticFloorTile(
           fctx,
@@ -372,7 +421,7 @@ function getOrBuildZoneCache(session: GameSessionState): ZoneStaticCache {
           wp.wy - originY,
           x,
           y,
-          session.surfaces[y]?.[x] ?? "cobblestone",
+          floorSurface,
           doorwayMask[idx] === 1
         );
       }
@@ -416,7 +465,8 @@ function drawWallImage(
   cx: number,
   cy: number,
   zoom: number,
-  flipX: boolean
+  flipX: boolean,
+  tierOffsetY = 0
 ): void {
   const s = WALL_IMG_SCALE * zoom;
   const drawW = Math.max(1, Math.ceil(img.width * s));
@@ -427,7 +477,7 @@ function drawWallImage(
       : key === WALL_TILE_KEYS.cross
         ? 57
         : 48;
-  const drawY = Math.floor(cy - anchorY * s);
+  const drawY = Math.floor(cy - anchorY * s - tierOffsetY);
 
   if (flipX) {
     ctx.save();
@@ -440,6 +490,27 @@ function drawWallImage(
   ctx.drawImage(img, Math.floor(cx - drawW / 2), drawY, drawW, drawH);
 }
 
+function drawWallTiers(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  zoom: number,
+  specs: readonly WallDrawSpec[]
+): void {
+  const tierOffsetY = Math.round(WALL_TIER_OFFSET_PX * zoom);
+  // Tier 0 (base), then Tier 1 stacked seamlessly above to match actor height
+  for (let tier = 0; tier < 2; tier++) {
+    const dy = tier === 0 ? 0 : tierOffsetY;
+    for (let i = 0; i < specs.length; i++) {
+      const spec = specs[i];
+      const img = getAsset(spec.key);
+      if (img) {
+        drawWallImage(ctx, img, spec.key, cx, cy, zoom, spec.flipX, dy);
+      }
+    }
+  }
+}
+
 function drawWallBlock(
   ctx: CanvasRenderingContext2D,
   cx: number,
@@ -449,15 +520,18 @@ function drawWallBlock(
   zoom: number,
   isPillar: boolean,
   dimmed: boolean,
+  occluded: boolean,
   specs: readonly WallDrawSpec[] | null
 ): void {
+  const wallAlpha = occluded ? WALL_OCCLUDED_ALPHA : dimmed ? 0.45 : 1;
+
   if (isPillar) {
     const pillarImg = getAsset(getPropAssetKey("pillar"));
     if (pillarImg) {
       const s = TILE_IMG_SCALE * zoom;
       const drawW = Math.max(1, Math.ceil(pillarImg.width * s));
       const drawH = Math.max(1, Math.ceil(pillarImg.height * s));
-      if (dimmed) ctx.globalAlpha = 0.45;
+      if (wallAlpha !== 1) ctx.globalAlpha = wallAlpha;
       ctx.drawImage(
         pillarImg,
         Math.floor(cx - drawW / 2),
@@ -465,30 +539,62 @@ function drawWallBlock(
         drawW,
         drawH
       );
-      if (dimmed) ctx.globalAlpha = 1;
+      if (wallAlpha !== 1) ctx.globalAlpha = 1;
       return;
     }
   } else if (specs && specs.length > 0) {
     const firstImg = getAsset(specs[0].key);
     if (firstImg) {
-      if (dimmed) ctx.globalAlpha = 0.45;
-      drawWallImage(ctx, firstImg, specs[0].key, cx, cy, zoom, specs[0].flipX);
-      for (let i = 1; i < specs.length; i++) {
-        const extra = getAsset(specs[i].key);
-        if (extra) {
-          drawWallImage(ctx, extra, specs[i].key, cx, cy, zoom, specs[i].flipX);
+      if (occluded) {
+        // Composite both tiers opaque first so the 0.35 cutaway has no double-blended seam
+        const scratchW = Math.max(64, Math.ceil(116 * zoom));
+        const scratchH = Math.max(96, Math.ceil(140 * zoom));
+        if (!wallScratchCanvas) {
+          wallScratchCanvas = document.createElement("canvas");
+        }
+        if (wallScratchCanvas.width < scratchW) {
+          wallScratchCanvas.width = scratchW;
+        }
+        if (wallScratchCanvas.height < scratchH) {
+          wallScratchCanvas.height = scratchH;
+        }
+        const sctx = wallScratchCanvas.getContext("2d");
+        if (sctx) {
+          const anchorX = Math.floor(scratchW / 2);
+          const anchorY = Math.floor(scratchH - 28 * zoom);
+          sctx.clearRect(0, 0, scratchW, scratchH);
+          sctx.imageSmoothingEnabled = false;
+          drawWallTiers(sctx, anchorX, anchorY, zoom, specs);
+          ctx.globalAlpha = WALL_OCCLUDED_ALPHA;
+          ctx.drawImage(
+            wallScratchCanvas,
+            0,
+            0,
+            scratchW,
+            scratchH,
+            Math.floor(cx - anchorX),
+            Math.floor(cy - anchorY),
+            scratchW,
+            scratchH
+          );
+          ctx.globalAlpha = 1;
+          return;
         }
       }
-      if (dimmed) ctx.globalAlpha = 1;
+      if (wallAlpha !== 1) ctx.globalAlpha = wallAlpha;
+      drawWallTiers(ctx, cx, cy, zoom, specs);
+      if (wallAlpha !== 1) ctx.globalAlpha = 1;
       return;
     }
   }
 
   // Minimal block fallback while wall/pillar PNGs are loading
-  const h = (isPillar ? WALL_HEIGHT * 1.12 : WALL_HEIGHT) * zoom;
+  const h = (isPillar ? WALL_HEIGHT * 1.12 : WALL_HEIGHT * 1.6) * zoom;
   const s = isPillar ? 0.66 : 1.0;
   const w = hw * s;
   const d = hh * s;
+
+  if (wallAlpha !== 1) ctx.globalAlpha = wallAlpha;
 
   ctx.fillStyle = dimmed ? "#1a1c22" : isPillar ? "#3c3b3d" : "#2f323b";
   ctx.beginPath();
@@ -511,6 +617,8 @@ function drawWallBlock(
   ctx.fillStyle = dimmed ? "#262830" : isPillar ? "#5c5955" : "#4b505d";
   traceDiamond(ctx, cx, cy - h, w, d);
   ctx.fill();
+
+  if (wallAlpha !== 1) ctx.globalAlpha = 1;
 }
 
 function drawBrazier(
@@ -813,6 +921,8 @@ interface DrawableEntry {
   sortKey: number;
   sx: number;
   sy: number;
+  gx: number;
+  gy: number;
   vis: number;
   flag: number; // isPillar / drained / isSelected
   extra: number; // phase / bitmask (1=attackable, 2=healable, 4=inAoe, 8=acting)
@@ -834,7 +944,9 @@ function pushDrawable(
   extra: number,
   specs: readonly WallDrawSpec[] | null,
   unit: Combatant | null,
-  npc: ZoneNpc | null
+  npc: ZoneNpc | null,
+  gx = 0,
+  gy = 0
 ): void {
   let entry = drawablePool[drawableCount];
   if (!entry) {
@@ -843,6 +955,8 @@ function pushDrawable(
       sortKey,
       sx,
       sy,
+      gx,
+      gy,
       vis,
       flag,
       extra,
@@ -856,6 +970,8 @@ function pushDrawable(
     entry.sortKey = sortKey;
     entry.sx = sx;
     entry.sy = sy;
+    entry.gx = gx;
+    entry.gy = gy;
     entry.vis = vis;
     entry.flag = flag;
     entry.extra = extra;
@@ -994,15 +1110,14 @@ export function renderIsometricCanvas(
   const cullLeft = -hw * 2.5;
   const cullRight = vw + hw * 2.5;
   const cullTop = -hh * 4;
-  const cullBottom = vh + Math.max(hh * 5, 130 * zoom);
+  const cullBottom = vh + Math.max(hh * 5, 160 * zoom);
 
-  // Layer 1.5: Batched Fog-of-War overlay (2 draw calls total, viewport-culled)
+  // Layer 1.5: Batched Fog-of-War overlay (covers floor underlays beneath walls too)
   ctx.beginPath();
   for (let y = minGy; y <= maxGy; y++) {
     const fogRow = session.fog[y];
     for (let x = minGx; x <= maxGx; x++) {
       if ((fogRow?.[x] ?? 0) !== 0) continue;
-      if (cache.wallMask[y * w + x] === 1) continue;
       const sx = (x - y) * hw - camera.x * zoom + vw / 2;
       const sy = (x + y) * hh - camera.y * zoom + vh / 2;
       if (sx < cullLeft || sx > cullRight || sy < cullTop || sy > cullBottom) {
@@ -1019,7 +1134,6 @@ export function renderIsometricCanvas(
     const fogRow = session.fog[y];
     for (let x = minGx; x <= maxGx; x++) {
       if ((fogRow?.[x] ?? 0) !== 1) continue;
-      if (cache.wallMask[y * w + x] === 1) continue;
       const sx = (x - y) * hw - camera.x * zoom + vw / 2;
       const sy = (x + y) * hh - camera.y * zoom + vh / 2;
       if (sx < cullLeft || sx > cullRight || sy < cullTop || sy > cullBottom) {
@@ -1052,9 +1166,10 @@ export function renderIsometricCanvas(
     ctx.stroke();
   }
 
-  // Layer 2: Tile highlights (move tiles OR armed skill targeting + AoE preview)
+  // Layer 2: Tile highlights (move tiles OR armed/hovered skill range grid + AoE preview)
   const armedSkill = options.armedSkill;
-  if (!armedSkill) {
+  const rangeSkill = options.previewSkill ?? armedSkill;
+  if (!rangeSkill) {
     if (options.reachableTiles.length > 0) {
       ctx.beginPath();
       for (let i = 0; i < options.reachableTiles.length; i++) {
@@ -1074,24 +1189,20 @@ export function renderIsometricCanvas(
       ctx.stroke();
     }
   } else {
-    const isHeal = armedSkill.targetType === "ally";
-    const isAoe = armedSkill.targetType === "tile_aoe";
-    const fill = isHeal
-      ? "rgba(86, 214, 134, 0.26)"
-      : isAoe
-        ? "rgba(176, 108, 255, 0.22)"
-        : "rgba(232, 82, 82, 0.26)";
-    const stroke = isHeal
-      ? "rgba(126, 240, 168, 0.85)"
-      : isAoe
-        ? "rgba(206, 152, 255, 0.72)"
-        : "rgba(255, 118, 118, 0.85)";
+    const isSupport = rangeSkill.targetType === "ally";
+    const isAoe = rangeSkill.targetType === "tile_aoe";
+    const rangeTiles = options.skillRangeTiles;
 
-    ctx.beginPath();
-    if (options.skillTargetTiles) {
-      for (let i = 0; i < options.skillTargetTiles.length; i++) {
-        const tile = options.skillTargetTiles[i];
-        if ((session.fog[tile.y]?.[tile.x] ?? 0) === 0) continue;
+    if (rangeTiles && rangeTiles.length > 0) {
+      // Pass 1: Clear-LoS non-target tiles (crimson offensive / emerald support)
+      ctx.beginPath();
+      for (let i = 0; i < rangeTiles.length; i++) {
+        const tile = rangeTiles[i];
+        if (!tile.hasLineOfSight) continue;
+        const vis = session.fog[tile.y]?.[tile.x] ?? 0;
+        if (vis === 0) continue;
+        const showAsTarget = tile.isValidTarget && (isSupport || vis === 2);
+        if (showAsTarget) continue;
         const sx = (tile.x - tile.y) * hw - camera.x * zoom + vw / 2;
         const sy = (tile.x + tile.y) * hh - camera.y * zoom + vh / 2;
         if (sx < cullLeft || sx > cullRight || sy < cullTop || sy > cullBottom) {
@@ -1099,28 +1210,110 @@ export function renderIsometricCanvas(
         }
         appendDiamond(ctx, sx, sy, hw * 0.9, hh * 0.9);
       }
-    } else {
-      for (const key of options.skillTargetTileKeys) {
-        const comma = key.indexOf(",");
-        const tx = Number(key.slice(0, comma));
-        const ty = Number(key.slice(comma + 1));
-        if ((session.fog[ty]?.[tx] ?? 0) === 0) continue;
-        const sx = (tx - ty) * hw - camera.x * zoom + vw / 2;
-        const sy = (tx + ty) * hh - camera.y * zoom + vh / 2;
+      ctx.fillStyle = isSupport
+        ? "rgba(48, 198, 118, 0.22)"
+        : "rgba(220, 56, 56, 0.22)";
+      ctx.fill();
+      ctx.strokeStyle = isSupport
+        ? "rgba(94, 236, 158, 0.74)"
+        : "rgba(248, 96, 96, 0.72)";
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+
+      // Pass 2: In-range tiles blocked by walls/pillars (muted & dashed)
+      ctx.save();
+      ctx.beginPath();
+      for (let i = 0; i < rangeTiles.length; i++) {
+        const tile = rangeTiles[i];
+        if (tile.hasLineOfSight) continue;
+        if ((session.fog[tile.y]?.[tile.x] ?? 0) === 0) continue;
+        const sx = (tile.x - tile.y) * hw - camera.x * zoom + vw / 2;
+        const sy = (tile.x + tile.y) * hh - camera.y * zoom + vh / 2;
         if (sx < cullLeft || sx > cullRight || sy < cullTop || sy > cullBottom) {
           continue;
         }
-        appendDiamond(ctx, sx, sy, hw * 0.9, hh * 0.9);
+        appendDiamond(ctx, sx, sy, hw * 0.88, hh * 0.88);
       }
+      ctx.fillStyle = isSupport
+        ? "rgba(22, 74, 48, 0.24)"
+        : "rgba(92, 24, 28, 0.26)";
+      ctx.fill();
+      ctx.setLineDash([Math.max(3, 5 * zoom), Math.max(2, 4 * zoom)]);
+      ctx.strokeStyle = isSupport
+        ? "rgba(74, 148, 108, 0.45)"
+        : "rgba(156, 68, 72, 0.48)";
+      ctx.lineWidth = 1.1;
+      ctx.stroke();
+      ctx.restore();
+
+      // Pass 3: Bright highlight on valid target tiles (fog-safe for enemies)
+      ctx.beginPath();
+      for (let i = 0; i < rangeTiles.length; i++) {
+        const tile = rangeTiles[i];
+        if (!tile.hasLineOfSight || !tile.isValidTarget) continue;
+        const vis = session.fog[tile.y]?.[tile.x] ?? 0;
+        if (vis === 0 || (!isSupport && vis !== 2)) continue;
+        const sx = (tile.x - tile.y) * hw - camera.x * zoom + vw / 2;
+        const sy = (tile.x + tile.y) * hh - camera.y * zoom + vh / 2;
+        if (sx < cullLeft || sx > cullRight || sy < cullTop || sy > cullBottom) {
+          continue;
+        }
+        appendDiamond(ctx, sx, sy, hw * 0.91, hh * 0.91);
+      }
+      ctx.fillStyle = isSupport
+        ? "rgba(84, 236, 146, 0.36)"
+        : "rgba(255, 86, 86, 0.40)";
+      ctx.fill();
+      ctx.strokeStyle = isSupport
+        ? "rgba(196, 255, 214, 0.96)"
+        : "rgba(255, 192, 140, 0.96)";
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
+    } else {
+      const fill = isSupport
+        ? "rgba(48, 198, 118, 0.22)"
+        : "rgba(220, 56, 56, 0.22)";
+      const stroke = isSupport
+        ? "rgba(94, 236, 158, 0.74)"
+        : "rgba(248, 96, 96, 0.72)";
+
+      ctx.beginPath();
+      if (options.skillTargetTiles) {
+        for (let i = 0; i < options.skillTargetTiles.length; i++) {
+          const tile = options.skillTargetTiles[i];
+          if ((session.fog[tile.y]?.[tile.x] ?? 0) === 0) continue;
+          const sx = (tile.x - tile.y) * hw - camera.x * zoom + vw / 2;
+          const sy = (tile.x + tile.y) * hh - camera.y * zoom + vh / 2;
+          if (sx < cullLeft || sx > cullRight || sy < cullTop || sy > cullBottom) {
+            continue;
+          }
+          appendDiamond(ctx, sx, sy, hw * 0.9, hh * 0.9);
+        }
+      } else {
+        for (const key of options.skillTargetTileKeys) {
+          const comma = key.indexOf(",");
+          const tx = Number(key.slice(0, comma));
+          const ty = Number(key.slice(comma + 1));
+          if ((session.fog[ty]?.[tx] ?? 0) === 0) continue;
+          const sx = (tx - ty) * hw - camera.x * zoom + vw / 2;
+          const sy = (tx + ty) * hh - camera.y * zoom + vh / 2;
+          if (sx < cullLeft || sx > cullRight || sy < cullTop || sy > cullBottom) {
+            continue;
+          }
+          appendDiamond(ctx, sx, sy, hw * 0.9, hh * 0.9);
+        }
+      }
+      ctx.fillStyle = fill;
+      ctx.fill();
+      ctx.strokeStyle = stroke;
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
     }
-    ctx.fillStyle = fill;
-    ctx.fill();
-    ctx.strokeStyle = stroke;
-    ctx.lineWidth = 1.4;
-    ctx.stroke();
 
     if (
       isAoe &&
+      armedSkill &&
+      !options.previewSkill &&
       options.hoveredTile &&
       options.skillTargetTileKeys.has(
         `${options.hoveredTile.x},${options.hoveredTile.y}`
@@ -1180,6 +1373,7 @@ export function renderIsometricCanvas(
 
   // Layer 3: Strict painter's order (x + y ascending), viewport-culled, pooled entries
   drawableCount = 0;
+  visibleActorCount = 0;
   let attackableSet: ReadonlySet<string>;
   if (options.attackableSet) {
     attackableSet = options.attackableSet;
@@ -1216,7 +1410,9 @@ export function renderIsometricCanvas(
         0,
         cache.wallSpecs[idx],
         null,
-        null
+        null,
+        x,
+        y
       );
     }
   }
@@ -1299,6 +1495,7 @@ export function renderIsometricCanvas(
     const npc = session.npcs[i];
     const vis = session.fog[npc.position.y]?.[npc.position.x] ?? 0;
     if (vis === 0) continue;
+    pushVisibleActor(npc.position.x, npc.position.y);
     const sx = (npc.position.x - npc.position.y) * hw - camera.x * zoom + vw / 2;
     const sy = (npc.position.x + npc.position.y) * hh - camera.y * zoom + vh / 2;
     if (sx < cullLeft || sx > cullRight || sy < cullTop || sy > cullBottom) {
@@ -1320,6 +1517,7 @@ export function renderIsometricCanvas(
 
   const hoverAoeActive =
     armedSkill !== null &&
+    !options.previewSkill &&
     armedSkill.targetType === "tile_aoe" &&
     options.hoveredTile !== null &&
     options.skillTargetTileKeys.has(
@@ -1334,6 +1532,10 @@ export function renderIsometricCanvas(
       continue;
     }
     if (tileVis === 0) continue;
+
+    if (unit.hp > 0) {
+      pushVisibleActor(renderPos.x, renderPos.y);
+    }
 
     const sx = (renderPos.x - renderPos.y) * hw - camera.x * zoom + vw / 2;
     const sy = (renderPos.x + renderPos.y) * hh - camera.y * zoom + vh / 2;
@@ -1359,19 +1561,19 @@ export function renderIsometricCanvas(
 
     const isSelected = unit.id === session.selectedUnitId;
     const isSkillTarget =
-      armedSkill !== null && options.skillTargetUnitIds.has(unit.id);
+      rangeSkill !== null && options.skillTargetUnitIds.has(unit.id);
     const inAoePreview =
       hoverAoeActive &&
       unit.faction === "enemy" &&
       manhattanDistance(unit.position, options.hoveredTile!) <=
         armedSkill!.aoeRadius;
     const isAttackable =
-      armedSkill === null
+      rangeSkill === null
         ? attackableSet.has(unit.id)
-        : armedSkill.targetType !== "ally" && (isSkillTarget || inAoePreview);
+        : rangeSkill.targetType !== "ally" && (isSkillTarget || inAoePreview);
     const isHealable =
-      armedSkill !== null &&
-      armedSkill.targetType === "ally" &&
+      rangeSkill !== null &&
+      rangeSkill.targetType === "ally" &&
       isSkillTarget;
     const actionAnim = options.actionAnimByUnitId?.get(unit.id);
     const isActing =
@@ -1404,7 +1606,15 @@ export function renderIsometricCanvas(
   for (let i = 0; i < drawableCount; i++) {
     const entry = drawablePool[i];
     switch (entry.kind) {
-      case DrawableKind.Wall:
+      case DrawableKind.Wall: {
+        const occluded =
+          visibleActorCount > 0 &&
+          isWallOccludingActor(
+            entry.gx,
+            entry.gy,
+            visibleActorPool,
+            visibleActorCount
+          );
         drawWallBlock(
           ctx,
           entry.sx,
@@ -1414,9 +1624,11 @@ export function renderIsometricCanvas(
           zoom,
           entry.flag === 1,
           entry.vis === 1,
+          occluded,
           entry.specs
         );
         break;
+      }
       case DrawableKind.Brazier:
         drawBrazier(
           ctx,
