@@ -15,7 +15,7 @@
   - Validation: `npx tsc --noEmit` and `npm test`
 
 ## Phase 3: Full Zod Save Validation (`src/core/persistence.ts`)
-- [ ] Extract `serializeSession` / `deserializeSession` into `src/core/persistence.ts` (re-exported from `src/core/session.ts` & `src/core/index.ts`) with full Zod `safeParse` validation covering all session fields, legacy save migration defaults (pre-0.11 through pre-0.15), and clean rejection of corrupted/malformed save payloads
+- [x] Extract `serializeSession` / `deserializeSession` into `src/core/persistence.ts` (re-exported from `src/core/session.ts` & `src/core/index.ts`) with full Zod `safeParse` validation covering all session fields, legacy save migration defaults (pre-0.11 through pre-0.15), and clean rejection of corrupted/malformed save payloads
   - Validation: `npx tsc --noEmit`, `npm test`, and `npm run build`
 
 ## Phase 4: Unit Tests & Push

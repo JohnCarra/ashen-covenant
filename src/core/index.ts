@@ -268,6 +268,7 @@ export {
   canTravelToZone,
   getWorldMapState,
   travelToZone,
+  GameSessionSchema,
   serializeSession,
   deserializeSession,
   type ZoneTheme,

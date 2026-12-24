@@ -60,6 +60,11 @@ import {
   type ItemCatalog,
 } from "./items";
 import {
+  GameSessionSchema,
+  deserializeSession,
+  serializeSession,
+} from "./persistence";
+import {
   applyKillAndClearRewards,
   equipItem,
   getChestFlagId,
@@ -164,9 +169,11 @@ export {
   ZonePropSchema,
   ZoneSurfacePatchSchema,
   ZoneThemeSchema,
+  GameSessionSchema,
   buyMerchantItem,
   canAffordGold,
   canTravelToZone,
+  deserializeSession,
   equipItem,
   evaluateQuests,
   formatExitReachedLog,
@@ -182,6 +189,7 @@ export {
   openLootChest,
   recomputeFogOfWar,
   sellInventoryItem,
+  serializeSession,
   spendAttributePoint,
   travelToZone,
   unequipSlot,
@@ -2588,197 +2596,3 @@ export function runEnemyTurn(session: GameSessionState): SessionResult {
 }
 
 
-export function serializeSession(session: GameSessionState): string {
-  return JSON.stringify(session);
-}
-
-export function deserializeSession(rawJson: string): SessionResult {
-  try {
-    const parsed: unknown = JSON.parse(rawJson);
-    if (typeof parsed !== "object" || parsed === null) {
-      return fail("INVALID_SAVE", "Save data is not an object");
-    }
-
-    const candidate = parsed as Partial<GameSessionState>;
-    if (
-      typeof candidate.zoneId !== "string" ||
-      typeof candidate.zoneName !== "string" ||
-      !candidate.combat ||
-      !candidate.factions ||
-      !Array.isArray(candidate.combat.units) ||
-      !Array.isArray(candidate.npcs) ||
-      !Array.isArray(candidate.log) ||
-      !candidate.combat.grid ||
-      !candidate.combat.bindingState
-    ) {
-      return fail(
-        "INVALID_SAVE",
-        "Save data is missing required game state fields"
-      );
-    }
-
-    const width = candidate.combat.grid.width;
-    const height = candidate.combat.grid.height;
-    const playerUnit = candidate.combat.units.find((u) => u.isPlayer === true);
-    const restored: GameSessionState = {
-      ...(candidate as GameSessionState),
-      day:
-        typeof candidate.day === "number" &&
-        Number.isInteger(candidate.day) &&
-        candidate.day >= 1
-          ? candidate.day
-          : 1,
-      zoneStatesById:
-        candidate.zoneStatesById &&
-        typeof candidate.zoneStatesById === "object" &&
-        !Array.isArray(candidate.zoneStatesById)
-          ? candidate.zoneStatesById
-          : {},
-      mode:
-        candidate.mode === "combat" || candidate.mode === "exploration"
-          ? candidate.mode
-          : "exploration",
-      surfaces: Array.isArray(candidate.surfaces)
-        ? candidate.surfaces
-        : Array.from({ length: height }, () =>
-            Array.from<SurfaceType>({ length: width }).fill("cobblestone")
-          ),
-      props: Array.isArray(candidate.props) ? candidate.props : [],
-      fog: Array.isArray(candidate.fog)
-        ? candidate.fog
-        : createEmptyFog(width, height),
-      facingByUnitId:
-        candidate.facingByUnitId && typeof candidate.facingByUnitId === "object"
-          ? candidate.facingByUnitId
-          : { player: "se" },
-      playerClassId:
-        typeof candidate.playerClassId === "string"
-          ? candidate.playerClassId
-          : "artificer",
-      playerClassName:
-        typeof candidate.playerClassName === "string"
-          ? candidate.playerClassName
-          : (playerUnit?.name ?? "Artificer"),
-      combatBreathRegen:
-        typeof candidate.combatBreathRegen === "number" &&
-        Number.isInteger(candidate.combatBreathRegen) &&
-        candidate.combatBreathRegen >= 0
-          ? candidate.combatBreathRegen
-          : COMBAT_BREATH_REGEN,
-      attributes:
-        candidate.attributes &&
-        typeof candidate.attributes === "object" &&
-        typeof candidate.attributes.vitality === "number" &&
-        typeof candidate.attributes.soulBreath === "number" &&
-        typeof candidate.attributes.power === "number" &&
-        typeof candidate.attributes.guile === "number"
-          ? candidate.attributes
-          : { ...EMPTY_ATTRIBUTE_ALLOCATION },
-      level:
-        typeof candidate.level === "number" &&
-        Number.isInteger(candidate.level) &&
-        candidate.level >= 1
-          ? candidate.level
-          : 1,
-      xp:
-        typeof candidate.xp === "number" &&
-        Number.isInteger(candidate.xp) &&
-        candidate.xp >= 0
-          ? candidate.xp
-          : 0,
-      gold:
-        typeof candidate.gold === "number" &&
-        Number.isInteger(candidate.gold) &&
-        candidate.gold >= 0
-          ? candidate.gold
-          : STARTING_GOLD,
-      completedQuestIds:
-        Array.isArray(candidate.completedQuestIds) &&
-        candidate.completedQuestIds.every((id) => typeof id === "string")
-          ? [...candidate.completedQuestIds]
-          : [],
-      unspentAttributePoints:
-        typeof candidate.unspentAttributePoints === "number" &&
-        Number.isInteger(candidate.unspentAttributePoints) &&
-        candidate.unspentAttributePoints >= 0
-          ? candidate.unspentAttributePoints
-          : 0,
-      clearedBonusZones:
-        Array.isArray(candidate.clearedBonusZones) &&
-        candidate.clearedBonusZones.every((id) => typeof id === "string")
-          ? candidate.clearedBonusZones
-          : [],
-      inventory:
-        Array.isArray(candidate.inventory) &&
-        candidate.inventory.every(
-          (entry) =>
-            entry &&
-            typeof entry === "object" &&
-            typeof entry.itemId === "string" &&
-            typeof entry.quantity === "number" &&
-            Number.isInteger(entry.quantity) &&
-            entry.quantity > 0
-        )
-          ? candidate.inventory.map((entry) => ({
-              itemId: entry.itemId,
-              quantity: entry.quantity,
-            }))
-          : STARTER_INVENTORY.map((entry) => ({ ...entry })),
-      equippedItemIds:
-        candidate.equippedItemIds &&
-        typeof candidate.equippedItemIds === "object" &&
-        EQUIPMENT_SLOTS.every(
-          (slot) =>
-            candidate.equippedItemIds![slot] === null ||
-            candidate.equippedItemIds![slot] === undefined ||
-            typeof candidate.equippedItemIds![slot] === "string"
-        )
-          ? {
-              weapon: candidate.equippedItemIds.weapon ?? null,
-              armor: candidate.equippedItemIds.armor ?? null,
-              relic: candidate.equippedItemIds.relic ?? null,
-            }
-          : { ...EMPTY_EQUIPPED_ITEMS },
-      equippedSkillIds:
-        Array.isArray(candidate.equippedSkillIds) &&
-        candidate.equippedSkillIds.length > 0 &&
-        candidate.equippedSkillIds.every((id) => typeof id === "string")
-          ? candidate.equippedSkillIds
-          : [...DEFAULT_EQUIPPED_SKILL_IDS],
-      activePedestal: candidate.activePedestal ?? null,
-      cooldownsByUnitId:
-        candidate.cooldownsByUnitId &&
-        typeof candidate.cooldownsByUnitId === "object"
-          ? candidate.cooldownsByUnitId
-          : {},
-      debuffsByUnitId:
-        candidate.debuffsByUnitId &&
-        typeof candidate.debuffsByUnitId === "object"
-          ? candidate.debuffsByUnitId
-          : {},
-      buffsByUnitId:
-        candidate.buffsByUnitId && typeof candidate.buffsByUnitId === "object"
-          ? candidate.buffsByUnitId
-          : {},
-    };
-
-    const syncedUnits = syncUnitsWithStatuses(
-      restored.combat.units,
-      restored.debuffsByUnitId,
-      restored.buffsByUnitId
-    );
-    const syncedSession: GameSessionState = {
-      ...restored,
-      combat: {
-        ...restored.combat,
-        units: syncedUnits,
-      },
-    };
-
-    return { ok: true, session: recomputeFogOfWar(syncedSession) };
-  } catch (error) {
-    const msg =
-      error instanceof Error ? error.message : "Unknown JSON parse error";
-    return fail("INVALID_SAVE", `Could not parse save data: ${msg}`);
-  }
-}
