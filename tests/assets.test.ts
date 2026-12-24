@@ -12,6 +12,7 @@ import {
   getSkillIconKey,
   getVfxAssetKey,
   selectWallDrawSpecs,
+  shouldFlipExitArchway,
 } from "../src/render/assetLoader";
 import {
   inferFigureKind,
@@ -121,9 +122,18 @@ describe("custom assets manifest & render mapping", () => {
     expect(selectWallDrawSpecs({ n: true, s: true, w: true, e: true })).toEqual([
       { key: WALL_TILE_KEYS.cross, flipX: false },
     ]);
-    expect(selectWallDrawSpecs({ n: false, s: false, w: false, e: false })).toEqual([
-      { key: WALL_TILE_KEYS.cross, flipX: false },
-    ]);
+    expect(
+      selectWallDrawSpecs({ n: false, s: false, w: false, e: false })
+    ).toEqual([{ key: WALL_TILE_KEYS.cross, flipX: false }]);
+
+    // Exit archway flips horizontally for east/west (SW-NE) walls like foundry_cellar (29, 15)
+    expect(
+      shouldFlipExitArchway({ n: true, s: true, w: false, e: false })
+    ).toBe(true);
+    // North/south (NW-SE) walls keep native archway orientation
+    expect(
+      shouldFlipExitArchway({ n: false, s: false, w: true, e: true })
+    ).toBe(false);
   });
 
   it("maps every playable class, construct, NPC, and enemy pose to manifest PNGs", () => {

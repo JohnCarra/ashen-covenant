@@ -16,6 +16,7 @@ import {
   getPropAssetKey,
   getVfxAssetKey,
   selectWallDrawSpecs,
+  shouldFlipExitArchway,
   type WallDrawSpec,
 } from "./assetLoader";
 import {
@@ -93,6 +94,8 @@ interface ZoneStaticCache {
   floorAssetVersion: number;
   surfacesRef: GameSessionState["surfaces"];
   propsRef: GameSessionState["props"];
+  exitX: number;
+  exitY: number;
   originX: number;
   originY: number;
   floorCanvas: HTMLCanvasElement;
@@ -100,6 +103,7 @@ interface ZoneStaticCache {
   pillarMask: Uint8Array;
   doorwayMask: Uint8Array;
   wallSpecs: (readonly WallDrawSpec[] | null)[];
+  exitFlipX: boolean;
 }
 
 let zoneCache: ZoneStaticCache | null = null;
@@ -302,7 +306,9 @@ function getOrBuildZoneCache(session: GameSessionState): ZoneStaticCache {
     zoneCache.gridHeight === h &&
     zoneCache.floorAssetVersion === floorVer &&
     zoneCache.surfacesRef === session.surfaces &&
-    zoneCache.propsRef === session.props
+    zoneCache.propsRef === session.props &&
+    zoneCache.exitX === session.exitTile.x &&
+    zoneCache.exitY === session.exitTile.y
   ) {
     return zoneCache;
   }
@@ -390,6 +396,15 @@ function getOrBuildZoneCache(session: GameSessionState): ZoneStaticCache {
     }
   }
 
+  const ex = session.exitTile.x;
+  const ey = session.exitTile.y;
+  const exitFlipX = shouldFlipExitArchway({
+    n: ey > 0 && wallMask[(ey - 1) * w + ex] === 1,
+    s: ey + 1 < h && wallMask[(ey + 1) * w + ex] === 1,
+    w: ex > 0 && wallMask[ey * w + (ex - 1)] === 1,
+    e: ex + 1 < w && wallMask[ey * w + (ex + 1)] === 1,
+  });
+
   zoneCache = {
     zoneId: session.zoneId,
     gridWidth: w,
@@ -397,6 +412,8 @@ function getOrBuildZoneCache(session: GameSessionState): ZoneStaticCache {
     floorAssetVersion: floorVer,
     surfacesRef: session.surfaces,
     propsRef: session.props,
+    exitX: ex,
+    exitY: ey,
     originX,
     originY,
     floorCanvas,
@@ -404,6 +421,7 @@ function getOrBuildZoneCache(session: GameSessionState): ZoneStaticCache {
     pillarMask,
     doorwayMask,
     wallSpecs,
+    exitFlipX,
   };
   return zoneCache;
 }
@@ -728,7 +746,8 @@ function drawExitArch(
   cx: number,
   cy: number,
   zoom: number,
-  time: number
+  time: number,
+  flipX: boolean
 ): void {
   const img = getAsset(getPropAssetKey("exit_archway"));
   if (img) {
@@ -745,16 +764,19 @@ function drawExitArch(
     );
     ctx.globalAlpha = 1;
 
-    const s = 1.25 * zoom;
+    const s = 1.2 * zoom;
     const drawW = Math.max(1, Math.ceil(img.width * s));
     const drawH = Math.max(1, Math.ceil(img.height * s));
-    ctx.drawImage(
-      img,
-      Math.floor(cx - 21 * s),
-      Math.floor(cy - 52 * s),
-      drawW,
-      drawH
-    );
+    const drawY = Math.floor(cy - 52 * s);
+    if (flipX) {
+      ctx.save();
+      ctx.translate(Math.floor(cx), drawY);
+      ctx.scale(-1, 1);
+      ctx.drawImage(img, Math.floor(-drawW / 2), 0, drawW, drawH);
+      ctx.restore();
+    } else {
+      ctx.drawImage(img, Math.floor(cx - drawW / 2), drawY, drawW, drawH);
+    }
 
     ctx.fillStyle = "#d9ffe3";
     ctx.font = "bold 9px Georgia, serif";
@@ -1416,7 +1438,14 @@ export function renderIsometricCanvas(
         );
         break;
       case DrawableKind.ExitArch:
-        drawExitArch(ctx, entry.sx, entry.sy, zoom, timeSeconds);
+        drawExitArch(
+          ctx,
+          entry.sx,
+          entry.sy,
+          zoom,
+          timeSeconds,
+          cache.exitFlipX
+        );
         break;
       case DrawableKind.Npc:
         if (entry.npc) {

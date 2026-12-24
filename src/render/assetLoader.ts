@@ -124,6 +124,17 @@ export function getVfxAssetKey(vfx: SkillVfx): string | null {
   return VFX_ASSET_KEYS[vfx] ?? null;
 }
 
+export function shouldFlipExitArchway(neighbors: {
+  readonly n: boolean;
+  readonly s: boolean;
+  readonly w: boolean;
+  readonly e: boolean;
+}): boolean {
+  // prop_exit_archway.png natively spans NW-SE (matching north/south walls).
+  // Flip horizontally when framed by N/S wall tiles along the SW-NE axis.
+  return (neighbors.n || neighbors.s) && !neighbors.w && !neighbors.e;
+}
+
 /**
  * Selects isometric wall tile draw specs from cardinal wall neighbors.
  * - `wall_straight.png` runs SW-NE unflipped (matches N/S neighbors along y).
