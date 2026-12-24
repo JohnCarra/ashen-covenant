@@ -4,26 +4,51 @@
 [![CodeQL](https://github.com/JohnCarra/ashen-covenant/actions/workflows/codeql.yml/badge.svg)](https://github.com/JohnCarra/ashen-covenant/actions/workflows/codeql.yml)
 [![Deploy to GitHub Pages](https://github.com/JohnCarra/ashen-covenant/actions/workflows/pages.yml/badge.svg)](https://github.com/JohnCarra/ashen-covenant/actions/workflows/pages.yml)
 
-A medieval fantasy turn-based isometric CRPG inspired by *Geneforge 5*, built with a strict headless TypeScript simulation (`src/core/`), Zod-validated JSON game data (`data/`), custom isometric PNG art + procedural Web Audio SFX, Vitest unit tests (`tests/`), and a Canvas 2D browser client bundled with Vite.
+A medieval fantasy turn-based isometric CRPG inspired by *Geneforge 5*, built with a pure headless TypeScript simulation (`src/core/`), Zod-validated JSON content (`data/`), custom isometric PNG art, a zero-asset procedural Web Audio synthesizer, Vitest unit tests (`tests/`), and a full-viewport Canvas 2D browser client bundled with Vite.
 
 **Live Play (GitHub Pages):** https://johncarra.github.io/ashen-covenant/  
-*(Deploys automatically when pull requests merge into `main`.)*
+*(100% client-side static build — no backend, accounts, or tracking. Deploys automatically when PRs merge into `main`.)*
 
 ---
 
-## Current State (`main` — `0.14.0`)
+## Tech Stack
 
-`main` currently ships a complete **Chapter 1** playable experience across **The Ashen Marches**, backed by **180 passing unit tests across 19 test files**:
+| Layer | Technology |
+| --- | --- |
+| Core Simulation | Pure TypeScript (`^7.1.2`, strict mode), Mulberry32 deterministic PRNG, Zod (`^4.6.7`) |
+| Client & Build | HTML5 Canvas 2D (2:1 isometric), Vite (`^8.4.5`), Web Audio API |
+| Testing | Vitest (`^5.1.2`) — 20 test suites / 187 unit tests |
+| Art Pipeline | Python 3 + Pillow (`scripts/slice_assets.py`) → 45 PNGs + `public/assets/manifest.json` |
+| CI/CD & Security | GitHub Actions (Node.js 24, SHA-pinned), CodeQL (`security-extended`), Dependabot, `npm audit` |
 
-- **3 Playable Zones:** *The Ash-Foundry Cellar* (`30×30`, tutorial & Magister Veylan encounter), *Foundry Courtyard* (`20×20`), and *Warden's Gate* (`20×20`, Gate-Captain Varek boss gatehouse) with persistent zone memory (dead hostiles, Fog of War, drained vials, opened chests).
-- **3 Playable Classes & Character Creation:** **Artificer** (Shaper), **Iron-Warden** (Guardian), and **Ash-Hexer** (Agent), custom naming, 3 starting attribute points (`Vitality`, `Soul-Breath`, `Power`, `Guile`), and 4 starting skills picked from 6.
-- **Soul-Breath Binding Economy:** Geneforge-style capacity locking (`currentSoulBreath` / `reservedSoulBreath` / `maxSoulBreath`), active construct cap (`10`), unbind refunds vs. death capacity-only release, and 4 constructs: **Hound of Clay**, **Lantern Wisp**, **Ironback Boar**, and Level-2 **Ash Golem**.
-- **6 Skills & Spells:** `Melee Strike`, `Cinder Bolt`, `Mend Construct`, `Shatter Hex` (5-tile cross AoE + *Shattered* debuff), `War-Ward` (*Warded* mitigation buff), and `Blight Dart`, with plain-English tooltips, hotbar range previews, and spell VFX.
-- **Isometric Tactical Combat & Exploration:** Full-screen 2:1 Canvas 2D viewport, real-time BFS exploration pathfinding with Fog of War, auto-triggered seamless turn-based AP combat, Bresenham wall LoS, 2-tier stacked walls with actor occlusion fade, tactical crimson/emerald range grids, target/enemy hover inspect pills, `Q`/`E` party cycling, and a double-tap unused-AP End Turn guard.
-- **Progression, Gear, Gold & Quests:** XP leveling with unspent Attribute Points, 9 handcrafted equipment items (`weapon`, `armor`, `relic` across starter/common/rare tiers) in a visual **Paper-Doll Character & Gear** modal, 2 quick consumables (**Crimson Draught**, **Aether Vial**), loot chests, enemy drops, Gold economy with Buy/Sell merchant trading, and 6 auto-tracking quests (including 2 cellar onboarding quests).
-- **Dialogue & Five-Way Factions:** Branching conversations with split back-and-forth speaker portraits (`vigil_checkpoint`, `foundry_veylan`), Witcher-style probabilistic skill checks, Forbidden Vial corruption (`0..100`), and 5 rival factions (`Crown's Vigil`, `Silver Ledger`, `Free-Hearth`, `Red Tithe`, `Crow's Toll`) with single-hop spillover and hostility hysteresis.
-- **Custom Art & Audio:** 45 manifest-driven PNG assets (`public/assets/manifest.json`: 19 sprites, 14 tiles/walls/props, 6 skill icons, 6 VFX sprites) with pre-baked floor caching, frustum culling, fallback silhouettes, and a zero-asset procedural Web Audio SFX engine with persistent mute toggle.
-- **Persistence:** Backward-compatible `localStorage` Save / Load / New Game validated on load.
+---
+
+## Current State (`main` — `0.15.0`)
+
+`main` ships a playable **Chapter 1 & Chapter 2** campaign across **The Ashen Marches**:
+
+- **5 Playable Zones (Linear Campaign Progression):**
+  1. *The Ash-Foundry Cellar* (`30×30`) — Tutorial dungeon, Magister Veylan encounter, and Forbidden Vial pedestal.
+  2. *Foundry Courtyard* (`20×20`) — Outer ash-yard with Iron Wardens, Vigil Arbalest, and a second vial pedestal.
+  3. *Warden's Gate* (`20×20`) — Fortified gatehouse finale for Chapter 1 featuring boss **Gate-Captain Varek**.
+  4. *The Sunken Cistern* — Flooded stone aqueduct with veteran guards, drowned vaults, and a vial pedestal.
+  5. *The Crucible Sanctum* — Inner ritual chamber culminating in final boss **Arch-Warden Malakor** and a **Chapter Two Complete — Victory** epilogue modal.
+  - Persistent per-zone snapshots preserve defeated hostiles, Fog of War, drained pedestals, and opened chests across travel and saves.
+- **3 Playable Classes & Character Creation:** Custom naming, 3 starting Attribute Points (`Vitality`, `Soul-Breath`, `Power`, `Guile`), and 4 starting skills chosen from 6:
+
+| Class | Archetype | Base HP | Max Soul-Breath | AP / Turn | Combat Regen | Specialty |
+| --- | --- | --- | --- | --- | --- | --- |
+| **Artificer** | Shaper | 75 | 150 | 7 | +12 | Deepest Soul-Breath reserves for construct armies |
+| **Iron-Warden** | Guardian | 110 | 80 | 7 | +8 | +2 natural armor, heavy melee, protective wards |
+| **Ash-Hexer** | Agent | 85 | 130 | 6 | +10 | +3 bonus spell damage, +2 Persuasion & Lore |
+
+- **Soul-Breath Binding Economy:** Geneforge-style capacity locking (`currentSoulBreath` / `reservedSoulBreath` / `maxSoulBreath`), active construct cap (`10`), unbind refunds vs. death capacity-only release, and 4 constructs: **Hound of Clay** (25), **Lantern Wisp** (30), **Ironback Boar** (50), and Level-2 **Ash Golem** (65).
+- **6 Skills & Spells:** `Melee Strike`, `Cinder Bolt`, `Mend Construct`, `Shatter Hex` (5-tile cross AoE + *Shattered* debuff), `War-Ward` (*Warded* mitigation buff), and `Blight Dart`, with plain-English tooltips, hotbar hover range grids, target damage pills, and spell VFX.
+- **Isometric Exploration & Tactical Combat:** Full-screen 2:1 Canvas 2D viewport with pre-baked floor caching and frustum culling, real-time BFS exploration with shared party Fog of War, automatic seamless transition into turn-based AP combat, Bresenham wall LoS, 2-tier stacked walls with automatic actor occlusion fade, `Q`/`E` party cycling, and a double-tap unused-AP End Turn guard.
+- **Progression, Gear, Gold & Quests:** XP leveling (+2 Attribute Points per level), **14 handcrafted items** (12 equipment items across `weapon`, `armor`, and `relic` slots—including *Crucible Edge*, *Sanctum Aegis Plate*, and *Heart of the Kiln*—plus **Crimson Draught** and **Aether Vial** consumables), visual **Paper-Doll Character & Gear** modal, loot chests, seeded enemy drops, Gold economy with Buy/Sell merchant trading, and **8 auto-tracking quests** (from *Awaken the Clay* through *Shatter the Crucible*).
+- **Dialogue & Five-Way Factions:** Branching dialogue trees (`vigil_checkpoint`, `foundry_veylan`) with split back-and-forth speaker portraits, probabilistic skill checks, Forbidden Vial corruption (`0..100`), and 5 rival factions (**Crown's Vigil**, **Silver Ledger**, **Free-Hearth**, **Red Tithe**, **Crow's Toll**) with single-hop rival spillover and hostility hysteresis.
+- **Custom Art & Procedural Audio:** 45 manifest-driven PNGs (`19` sprites normalized to uniform `128×104` / `84px` standing humanoid height, `14` tiles/walls/props, `6` skill icons, `6` VFX sprites) with silhouette fallbacks, paired with a zero-asset Web Audio SFX synthesizer and persistent mute toggle (`localStorage`).
+- **Local Saves:** Backward-compatible `localStorage` Save / Load / New Game.
 
 ### Feature Milestones on `main`
 | Version | Milestone |
@@ -43,22 +68,18 @@ A medieval fantasy turn-based isometric CRPG inspired by *Geneforge 5*, built wi
 | `0.12.0` | Procedural Web Audio SFX, Gold economy, Buy/Sell merchant modal, active quest journal |
 | `0.13.0` | Isometric skill range grids, hotbar hover previews, target pills, stacked occlusion-fading walls |
 | `0.14.0` | Paper-doll Character & Gear modal, split dialogue portraits, linear progression & tutorial quests |
+| `0.14.1` | Repo audit, BOM cleanup, `scripts/slice_assets.py`, updated metadata & GitHub templates |
+| `0.15.0` | Uniform `128×104` sprite calibration, Chapter Two (*Sunken Cistern*, *Crucible Sanctum*), Arch-Warden Malakor, 3 rare items, 2 quests & Victory modal |
 
 ---
 
 ## Roadmap
 
-### Ready on Feature Branch (`0.15.0-chapter-two` — awaiting PR merge)
-- **Uniform `128×104` Sprite Scale Calibration:** Locks all humanoid poses to a consistent `84px` standing body height anchored bottom-center so scale never jumps across directions, with updated bust-portrait framing.
-- **Chapter Two Zones:** Adds **The Sunken Cistern** (`sunken_cistern`) and **The Crucible Sanctum** (`crucible_sanctum`) extending linear unlocking (`wardens_gate` → `sunken_cistern` → `crucible_sanctum`).
-- **New Boss, Gear & Quests:** Adds final boss **Arch-Warden Malakor**, 3 high-tier equipment items (weapon, armor, relic), and 2 quests (*Drain the Sunken Cistern*, *Shatter the Crucible*).
-- **Campaign Victory Epilogue Modal:** Plain-English victory summary (Class, Level, Day, Gold, Quests, Faction highlights) with **Continue Exploring** and **Start New Run**.
-
 ### Planned Next (`0.16.0`+)
-- **Art & Visuals:** Dedicated `ash_golem` PNG sprite (currently uses silhouette fallback) and expanded daylight/outdoor tile variety for post-cellar zones.
-- **Civil War & Branching Endings:** Deepen the five-way faction arc outlined in [docs/GDD.md](docs/GDD.md) with additional NPC dialogue trees, faction-gated quests, and corruption-aware endings.
-- **Data & Architecture Cleanup:** Modularize `src/core/session.ts` into smaller focused domain modules (progression, trade, travel, persistence), and align `data/worldMap.json` `unlockedAtStart` metadata with the `0.14.0+` linear progression rules once legacy assertions migrate.
-- **Tooling & QA:** Add ESLint/formatting checks in CI, plus automated headless/smoke checks for zone reachability and full save/load migration paths.
+- **Art & Visuals:** Dedicated `ash_golem` PNG sprite (currently uses silhouette fallback), unique boss sprite for **Arch-Warden Malakor** (currently reuses Varek's boss sprite), and expanded outdoor/daylight tile variety.
+- **Civil War & Branching Endings:** Expand the five-way faction arc in [docs/GDD.md](docs/GDD.md) with additional NPC dialogue trees, faction-gated quests, and corruption-aware endings.
+- **Architecture & Save Hardening:** Split `src/core/session.ts` into focused domain modules (progression, quests, trade, travel, persistence), replace shallow save checks in `deserializeSession` with full Zod schema validation, unify `data/worldMap.json` unlock rules with `getUnlockedZoneIds`, and clean up remaining zone-specific victory/defeat log strings.
+- **Tooling & QA:** Add linting/formatting checks in CI plus automated reachability and save-migration regression tests.
 
 ---
 
@@ -87,25 +108,25 @@ A medieval fantasy turn-based isometric CRPG inspired by *Geneforge 5*, built wi
 ```text
 ashen-covenant/
 ├── src/
-│   ├── core/          # Pure headless TypeScript simulation (ZERO DOM/Canvas/Audio imports)
+│   ├── core/          # Pure headless TypeScript simulation (ZERO DOM/Canvas/Audio/Storage imports)
 │   │   ├── binding.ts     # Soul-Breath capacity locking, bind/unbind/kill rules
 │   │   ├── classes.ts     # Playable classes, attribute allocation, stat computation
 │   │   ├── combat.ts      # Grid combat, AP, turns, LoS, AoE, hit/crit/armor math
 │   │   ├── constructs.ts  # Zod schema & catalog for construct templates
 │   │   ├── dialogue.ts    # Branching graph evaluator, conditions, skill checks
-│   │   ├── dice.ts        # Dice formula parser & roller
+│   │   ├── dice.ts        # Dice formula parser & deterministic roller
 │   │   ├── factions.ts    # Reputation tiers, rival spillover, hysteresis, corruption
 │   │   ├── grid.ts        # Coordinates, Manhattan distance, BFS pathing, Bresenham LoS
 │   │   ├── items.ts       # Equipment/consumable schemas, XP/level curve, gold & drops
 │   │   ├── quests.ts      # Quest schemas, catalog & reward formatting
-│   │   ├── rng.ts         # Deterministic seeded PRNG
-│   │   ├── session.ts     # GameSession state, travel, shops, quests, saves
+│   │   ├── rng.ts         # Deterministic Mulberry32 PRNG
+│   │   ├── session.ts     # GameSession orchestration, travel, shops, quests, saves
 │   │   ├── skills.ts      # Skill schemas, range/LoS grid helper, plain-English formatters
 │   │   ├── worldMap.ts    # Overworld node schemas & catalog
 │   │   └── index.ts       # Public core barrel export
-│   ├── render/        # Canvas 2D isometric renderer, minimap, asset loader, sprites
-│   ├── ui/            # HUD, paper-doll inventory, shop, title flow, world map overlays
-│   ├── audio/         # Procedural Web Audio SFX synthesizer (no external audio assets)
+│   ├── render/        # Canvas 2D isometric renderer, minimap, asset loader, sprite fallbacks
+│   ├── ui/            # HUD, paper-doll inventory, shop, title flow, overworld map overlays
+│   ├── audio/         # Procedural Web Audio SFX synthesizer (no external audio files)
 │   ├── main.ts        # Application loop, input wiring, save/load integration
 │   └── styles.css     # Medieval wrought-iron & parchment UI styling
 ├── data/              # Zod-validated JSON game data (9 files)
@@ -113,17 +134,18 @@ ashen-covenant/
 │   ├── items.json, quests.json, skills.json, worldMap.json, zones.json
 ├── public/assets/     # 45 bundled PNGs + manifest.json (icons, sprites, tiles, vfx)
 ├── scripts/
-│   └── slice_assets.py # Asset sheet slicer & manifest generator (reads raw_assets/)
-├── tests/             # 19 Vitest unit test files (180 tests)
+│   └── slice_assets.py # Asset sheet slicer & manifest generator (reads local raw_assets/)
+├── tests/             # 20 Vitest unit test files (187 tests)
 ├── docs/              # Game Design Document (GDD.md)
 ├── features/          # Versioned feature specs (overview.md, questions.md, todos.md)
+├── .agents/           # Mandatory feature-branch & review workflow rules
 └── .github/           # CI, CodeQL, Pages workflows, Dependabot, templates, CODEOWNERS
 ```
 
 ### Design Invariants
-- `src/core/` must remain **100% pure TypeScript** (no DOM, Canvas, `AudioContext`, or `localStorage`).
-- `src/ui/` avoids unsafe DOM sinks (`innerHTML`, `outerHTML`, `eval`) and displays **plain-English** combat values (no raw dice notation like `2d6+4` in player-facing UI).
-- All game content lives in `data/*.json` and is validated at load time with **Zod**.
+- **`src/core/` purity:** Zero DOM, Canvas, `AudioContext`, or `localStorage` imports; state is immutable and JSON-serializable.
+- **Safe plain-English UI:** `src/ui/` avoids unsafe DOM sinks (`innerHTML`, `outerHTML`, `eval`) and formats combat math into readable ranges (no raw dice notation like `2d6+4`).
+- **Validated data:** All `data/*.json` files are UTF-8 (no BOM) and validated at load time with **Zod**.
 
 ---
 
@@ -135,14 +157,14 @@ ashen-covenant/
 npm ci              # Clean install from package-lock.json
 npm run dev         # Start local Vite dev server
 npm run typecheck   # Run strict TypeScript check (tsc --noEmit)
-npm test            # Run Vitest unit test suite (180 tests)
+npm test            # Run Vitest unit test suite
 npm run test:watch  # Run Vitest in watch mode
 npm run build       # Type-check + build production bundle into dist/
 npm run preview     # Preview the production dist/ build locally
 ```
 
 ### Regenerating Art Assets
-Source sprite sheets live in `raw_assets/` (gitignored). With Python 3 and Pillow installed:
+Source sprite sheets live in `raw_assets/` (gitignored) with stems `playable_classes`, `npcs_constructs`, `dungeon_tiles_props`, and `skills_vfx` (`.png`/`.webp`/`.jpg`). With Python 3 and Pillow installed:
 
 ```bash
 python scripts/slice_assets.py
@@ -155,9 +177,10 @@ This normalizes PNGs into `public/assets/` and regenerates `public/assets/manife
 ## Contributing, Workflow & Security
 
 - **Feature Workflow:** Follow [.agents/rules/feature-workflow.md](.agents/rules/feature-workflow.md) — every feature lives in `features/<version>-<feature-name>/` (`overview.md`, `questions.md`, `todos.md`) on a matching branch.
-- **Branch Protection & PRs:** Never push or merge directly to `main`. Open a Pull Request and merge only after GitHub Actions checks pass:
+- **Branch Protection & PRs:** Never push or merge directly to `main`. Open a Pull Request and merge only after required checks pass:
   - `Type-check, Audit, Test & Build` (`ci.yml`)
   - `Analyze (javascript-typescript)` (`codeql.yml`)
   - `Analyze (actions)` (`codeql.yml`)
 - **SHA-256 Git Format:** This repository uses **SHA-256** Git object format; workflow checkouts explicitly set `GIT_DEFAULT_HASH: sha256`.
-- **Security:** See [SECURITY.md](SECURITY.md) for supported versions, private vulnerability reporting, and CI/CD hardening details (SHA-pinned Actions, least-privilege permissions, Dependabot, CodeQL, `npm audit --audit-level=high`).
+- **Security:** See [SECURITY.md](SECURITY.md) for supported versions, private vulnerability reporting, threat model, and CI/CD hardening details.
+- **License:** ISC (see `package.json`).
