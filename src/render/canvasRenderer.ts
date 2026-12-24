@@ -5,7 +5,10 @@ import {
   type GameSessionState,
   type ReachableTile,
   type SurfaceType,
+  type ZoneDoor,
+  type ZoneLever,
   type ZoneNpc,
+  type ZoneTrap,
 } from "../core/session";
 import type { SkillDefinition, SkillRangeTile, SkillVfx } from "../core/skills";
 import {
@@ -923,6 +926,295 @@ function drawLootChest(
   ctx.restore();
 }
 
+function drawDetectedTrap(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  hw: number,
+  hh: number,
+  zoom: number,
+  time: number,
+  trap: ZoneTrap,
+  visible: boolean
+): void {
+  ctx.save();
+  if (!visible) ctx.globalAlpha = 0.5;
+
+  if (!trap.armed) {
+    // Disarmed / sprung floor plate
+    traceDiamond(ctx, cx, cy, hw * 0.52, hh * 0.52);
+    ctx.fillStyle = "rgba(56, 52, 50, 0.55)";
+    ctx.fill();
+    ctx.strokeStyle = "rgba(130, 122, 114, 0.55)";
+    ctx.lineWidth = Math.max(1, 1.3 * zoom);
+    ctx.stroke();
+    ctx.restore();
+    return;
+  }
+
+  const palette =
+    trap.effect === "poison"
+      ? { glow: "rgba(116, 232, 90, ", stroke: "#8ef274", core: "#d2ffba" }
+      : trap.effect === "snare"
+        ? { glow: "rgba(240, 193, 90, ", stroke: "#f5c85c", core: "#fff0b8" }
+        : trap.effect === "blast"
+          ? { glow: "rgba(196, 118, 255, ", stroke: "#d99cff", core: "#f3dcff" }
+          : { glow: "rgba(255, 112, 48, ", stroke: "#ff8c42", core: "#ffe2a8" };
+
+  const pulse = 0.24 + Math.sin(time * 5.2 + trap.x * 1.3 + trap.y) * 0.12;
+  traceDiamond(ctx, cx, cy, hw * 0.78, hh * 0.78);
+  ctx.fillStyle = `${palette.glow}${pulse})`;
+  ctx.fill();
+  ctx.strokeStyle = palette.stroke;
+  ctx.lineWidth = Math.max(1.2, 1.8 * zoom);
+  ctx.stroke();
+
+  // Inner iron pressure plate / rune seal
+  traceDiamond(ctx, cx, cy, hw * 0.44, hh * 0.44);
+  ctx.fillStyle = "rgba(28, 22, 22, 0.85)";
+  ctx.fill();
+  ctx.strokeStyle = palette.core;
+  ctx.lineWidth = Math.max(1, 1.4 * zoom);
+  ctx.stroke();
+
+  // Hazard cross prongs
+  const pr = 6.5 * zoom;
+  ctx.strokeStyle = palette.stroke;
+  ctx.lineWidth = Math.max(1.2, 1.6 * zoom);
+  ctx.beginPath();
+  ctx.moveTo(cx - pr, cy - pr * 0.5);
+  ctx.lineTo(cx + pr, cy + pr * 0.5);
+  ctx.moveTo(cx + pr, cy - pr * 0.5);
+  ctx.lineTo(cx - pr, cy + pr * 0.5);
+  ctx.stroke();
+
+  ctx.restore();
+}
+
+function drawDoor(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  hw: number,
+  hh: number,
+  zoom: number,
+  time: number,
+  door: ZoneDoor,
+  visible: boolean,
+  spanAlongY: boolean
+): void {
+  ctx.save();
+  if (!visible) ctx.globalAlpha = 0.5;
+
+  // Compute isometric span endpoints matching neighboring walls
+  const dx = spanAlongY ? -hw * 0.58 : hw * 0.58;
+  const dy = hh * 0.58;
+  const ax = cx - dx;
+  const ay = cy - dy;
+  const bx = cx + dx;
+  const by = cy + dy;
+
+  // Stone threshold sill
+  ctx.strokeStyle = "rgba(18, 16, 15, 0.75)";
+  ctx.lineWidth = Math.max(3, 5 * zoom);
+  ctx.beginPath();
+  ctx.moveTo(ax, ay + 2 * zoom);
+  ctx.lineTo(bx, by + 2 * zoom);
+  ctx.stroke();
+
+  const postH = (door.isOpen ? 26 : 44) * zoom;
+  const postW = Math.max(3, 5.5 * zoom);
+
+  // Back post
+  ctx.fillStyle = "#4c505c";
+  ctx.fillRect(ax - postW / 2, ay - postH, postW, postH);
+  ctx.strokeStyle = "#1c1f26";
+  ctx.lineWidth = Math.max(1, 1.2 * zoom);
+  ctx.strokeRect(ax - postW / 2, ay - postH, postW, postH);
+
+  if (!door.isOpen) {
+    const isPortcullis = Boolean(door.linkedLeverId);
+    if (isPortcullis) {
+      // Iron portcullis bars + crossbeams
+      ctx.fillStyle = "rgba(18, 22, 28, 0.58)";
+      ctx.beginPath();
+      ctx.moveTo(ax, ay);
+      ctx.lineTo(bx, by);
+      ctx.lineTo(bx, by - postH + 4 * zoom);
+      ctx.lineTo(ax, ay - postH + 4 * zoom);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.strokeStyle = "#8a94a6";
+      ctx.lineWidth = Math.max(1.5, 2.2 * zoom);
+      const bars = 4;
+      for (let i = 1; i <= bars; i++) {
+        const t = i / (bars + 1);
+        const px = ax + (bx - ax) * t;
+        const py = ay + (by - ay) * t;
+        ctx.beginPath();
+        ctx.moveTo(px, py);
+        ctx.lineTo(px, py - postH + 5 * zoom);
+        ctx.stroke();
+      }
+      // Horizontal iron crossbars
+      for (const hFrac of [0.32, 0.68]) {
+        const yOff = postH * hFrac;
+        ctx.beginPath();
+        ctx.moveTo(ax, ay - yOff);
+        ctx.lineTo(bx, by - yOff);
+        ctx.stroke();
+      }
+    } else {
+      // Heavy iron-banded oak door slab
+      ctx.fillStyle = door.locked ? "#5c3b24" : "#6c482d";
+      ctx.beginPath();
+      ctx.moveTo(ax, ay);
+      ctx.lineTo(bx, by);
+      ctx.lineTo(bx, by - postH + 4 * zoom);
+      ctx.lineTo(ax, ay - postH + 4 * zoom);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = "#26180f";
+      ctx.lineWidth = Math.max(1.2, 1.6 * zoom);
+      ctx.stroke();
+
+      // Iron reinforcement bands
+      ctx.strokeStyle = "#7a8290";
+      ctx.lineWidth = Math.max(1.5, 2.4 * zoom);
+      for (const hFrac of [0.25, 0.72]) {
+        const yOff = postH * hFrac;
+        ctx.beginPath();
+        ctx.moveTo(ax, ay - yOff);
+        ctx.lineTo(bx, by - yOff);
+        ctx.stroke();
+      }
+    }
+
+    // Top stone/iron lintel
+    ctx.strokeStyle = "#6c7282";
+    ctx.lineWidth = Math.max(3, 5 * zoom);
+    ctx.beginPath();
+    ctx.moveTo(ax - 2 * zoom, ay - postH);
+    ctx.lineTo(bx + 2 * zoom, by - postH);
+    ctx.stroke();
+
+    // Lock / lever seal emblem at center
+    const midX = (ax + bx) / 2;
+    const midY = (ay + by) / 2 - postH * 0.48;
+    if (door.locked) {
+      const pulse = 0.72 + Math.sin(time * 4.5) * 0.25;
+      const isLeverSeal = Boolean(door.linkedLeverId && door.lockDifficulty <= 0);
+      ctx.fillStyle = isLeverSeal
+        ? `rgba(98, 230, 222, ${pulse})`
+        : `rgba(245, 200, 92, ${pulse})`;
+      ctx.strokeStyle = "#161412";
+      ctx.lineWidth = Math.max(1, 1.4 * zoom);
+      ctx.beginPath();
+      ctx.arc(midX, midY, 5.2 * zoom, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    } else {
+      ctx.fillStyle = "#c9a56b";
+      ctx.beginPath();
+      ctx.arc(midX, midY, 3.2 * zoom, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else {
+    // Open doorway threshold markers
+    ctx.strokeStyle = "rgba(176, 152, 114, 0.65)";
+    ctx.lineWidth = Math.max(1.4, 2 * zoom);
+    ctx.beginPath();
+    ctx.moveTo(ax, ay);
+    ctx.lineTo(bx, by);
+    ctx.stroke();
+  }
+
+  // Front post
+  ctx.fillStyle = "#5c6170";
+  ctx.fillRect(bx - postW / 2, by - postH, postW, postH);
+  ctx.strokeStyle = "#1c1f26";
+  ctx.lineWidth = Math.max(1, 1.2 * zoom);
+  ctx.strokeRect(bx - postW / 2, by - postH, postW, postH);
+
+  ctx.restore();
+}
+
+function drawLever(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  zoom: number,
+  time: number,
+  lever: ZoneLever,
+  visible: boolean
+): void {
+  ctx.save();
+  ctx.translate(Math.floor(cx), Math.floor(cy));
+  ctx.scale(zoom, zoom);
+  if (!visible) ctx.globalAlpha = 0.5;
+
+  // Ground shadow
+  ctx.fillStyle = "rgba(0,0,0,0.42)";
+  ctx.beginPath();
+  ctx.ellipse(0, 3, 13, 6, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Subtle interactive halo when visible
+  if (visible) {
+    const pulse = 0.22 + Math.sin(time * 4.4) * 0.1;
+    ctx.fillStyle = lever.pulled
+      ? `rgba(108, 230, 184, ${pulse})`
+      : `rgba(98, 212, 255, ${pulse})`;
+    ctx.beginPath();
+    ctx.ellipse(0, -10, 16, 11, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Stone/iron pedestal base
+  ctx.fillStyle = "#484d59";
+  ctx.beginPath();
+  ctx.moveTo(-10, 0);
+  ctx.lineTo(0, 5);
+  ctx.lineTo(10, 0);
+  ctx.lineTo(10, -8);
+  ctx.lineTo(0, -3);
+  ctx.lineTo(-10, -8);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = "#626878";
+  ctx.beginPath();
+  ctx.moveTo(0, -13);
+  ctx.lineTo(10, -8);
+  ctx.lineTo(0, -3);
+  ctx.lineTo(-10, -8);
+  ctx.closePath();
+  ctx.fill();
+
+  // Lever shaft angled left (unpulled) or right (pulled)
+  const tipX = lever.pulled ? 11 : -11;
+  const tipY = -27;
+  ctx.strokeStyle = "#b8c2d1";
+  ctx.lineWidth = 3;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(0, -8);
+  ctx.lineTo(tipX, tipY);
+  ctx.stroke();
+
+  // Glowing pommel knob
+  ctx.fillStyle = lever.pulled ? "#6ce6b8" : "#f5c258";
+  ctx.strokeStyle = "#1d1a16";
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.arc(tipX, tipY, 4.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.restore();
+}
+
 const enum DrawableKind {
   Wall = 0,
   Brazier = 1,
@@ -933,6 +1225,8 @@ const enum DrawableKind {
   Unit = 6,
   Chest = 7,
   DeathFade = 8,
+  Door = 9,
+  Lever = 10,
 }
 
 interface DrawableEntry {
@@ -943,12 +1237,14 @@ interface DrawableEntry {
   gx: number;
   gy: number;
   vis: number;
-  flag: number; // isPillar / drained / isSelected
+  flag: number; // isPillar / drained / isSelected / doorSpanAlongY
   extra: number; // phase / bitmask (1=attackable, 2=healable, 4=inAoe, 8=acting)
   specs: readonly WallDrawSpec[] | null;
   unit: Combatant | null;
   npc: ZoneNpc | null;
   deathFade: DeathFadeEffect | null;
+  door: ZoneDoor | null;
+  lever: ZoneLever | null;
 }
 
 const drawablePool: DrawableEntry[] = [];
@@ -967,7 +1263,9 @@ function pushDrawable(
   npc: ZoneNpc | null,
   gx = 0,
   gy = 0,
-  deathFade: DeathFadeEffect | null = null
+  deathFade: DeathFadeEffect | null = null,
+  door: ZoneDoor | null = null,
+  lever: ZoneLever | null = null
 ): void {
   let entry = drawablePool[drawableCount];
   if (!entry) {
@@ -985,6 +1283,8 @@ function pushDrawable(
       unit,
       npc,
       deathFade,
+      door,
+      lever,
     };
     drawablePool.push(entry);
   } else {
@@ -1001,6 +1301,8 @@ function pushDrawable(
     entry.unit = unit;
     entry.npc = npc;
     entry.deathFade = deathFade;
+    entry.door = door;
+    entry.lever = lever;
   }
   drawableCount++;
 }
@@ -1176,6 +1478,20 @@ export function renderIsometricCanvas(
   }
   ctx.fillStyle = "rgba(6, 7, 10, 0.56)";
   ctx.fill();
+
+  // Layer 1.75: Detected floor traps (rendered beneath actors & walls)
+  for (let i = 0; i < session.traps.length; i++) {
+    const trap = session.traps[i];
+    if (!trap.detected) continue;
+    const vis = session.fog[trap.y]?.[trap.x] ?? 0;
+    if (vis === 0) continue;
+    const sx = (trap.x - trap.y) * hw - camera.x * zoom + vw / 2;
+    const sy = (trap.x + trap.y) * hh - camera.y * zoom + vh / 2;
+    if (sx < cullLeft || sx > cullRight || sy < cullTop || sy > cullBottom) {
+      continue;
+    }
+    drawDetectedTrap(ctx, sx, sy, hw, hh, zoom, timeSeconds, trap, vis === 2);
+  }
 
   // Animated exit floor pulse (only when visible and in viewport)
   const exitVis = session.fog[session.exitTile.y]?.[session.exitTile.x] ?? 0;
@@ -1547,6 +1863,70 @@ export function renderIsometricCanvas(
     }
   }
 
+  // Doors & Levers (painter-sorted alongside walls and actors)
+  for (let i = 0; i < session.doors.length; i++) {
+    const door = session.doors[i];
+    const vis = session.fog[door.y]?.[door.x] ?? 0;
+    if (vis === 0) continue;
+    const sx = (door.x - door.y) * hw - camera.x * zoom + vw / 2;
+    const sy = (door.x + door.y) * hh - camera.y * zoom + vh / 2;
+    if (sx < cullLeft || sx > cullRight || sy < cullTop || sy > cullBottom) {
+      continue;
+    }
+    const wallN = door.y > 0 && cache.wallMask[(door.y - 1) * w + door.x] === 1;
+    const wallS =
+      door.y + 1 < h && cache.wallMask[(door.y + 1) * w + door.x] === 1;
+    const wallW = door.x > 0 && cache.wallMask[door.y * w + (door.x - 1)] === 1;
+    const wallE =
+      door.x + 1 < w && cache.wallMask[door.y * w + (door.x + 1)] === 1;
+    const spanAlongY = (wallN || wallS) && !(wallW || wallE) ? 1 : 0;
+    pushDrawable(
+      DrawableKind.Door,
+      door.x + door.y + (door.isOpen ? 0.08 : 0.26),
+      sx,
+      sy,
+      vis,
+      spanAlongY,
+      0,
+      null,
+      null,
+      null,
+      door.x,
+      door.y,
+      null,
+      door,
+      null
+    );
+  }
+
+  for (let i = 0; i < session.levers.length; i++) {
+    const lever = session.levers[i];
+    const vis = session.fog[lever.y]?.[lever.x] ?? 0;
+    if (vis === 0) continue;
+    const sx = (lever.x - lever.y) * hw - camera.x * zoom + vw / 2;
+    const sy = (lever.x + lever.y) * hh - camera.y * zoom + vh / 2;
+    if (sx < cullLeft || sx > cullRight || sy < cullTop || sy > cullBottom) {
+      continue;
+    }
+    pushDrawable(
+      DrawableKind.Lever,
+      lever.x + lever.y + 0.24,
+      sx,
+      sy,
+      vis,
+      0,
+      0,
+      null,
+      null,
+      null,
+      lever.x,
+      lever.y,
+      null,
+      null,
+      lever
+    );
+  }
+
   if (exitVis > 0 && exitInView) {
     pushDrawable(
       DrawableKind.ExitArch,
@@ -1772,6 +2152,35 @@ export function renderIsometricCanvas(
           entry.flag === 1,
           entry.vis === 2
         );
+        break;
+      case DrawableKind.Door:
+        if (entry.door) {
+          drawDoor(
+            ctx,
+            entry.sx,
+            entry.sy,
+            hw,
+            hh,
+            zoom,
+            timeSeconds,
+            entry.door,
+            entry.vis === 2,
+            entry.flag === 1
+          );
+        }
+        break;
+      case DrawableKind.Lever:
+        if (entry.lever) {
+          drawLever(
+            ctx,
+            entry.sx,
+            entry.sy,
+            zoom,
+            timeSeconds,
+            entry.lever,
+            entry.vis === 2
+          );
+        }
         break;
       case DrawableKind.ExitArch:
         drawExitArch(

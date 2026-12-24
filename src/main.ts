@@ -26,20 +26,31 @@ import {
   createSkillCatalog,
   createWorldMapCatalog,
   createZoneCatalog,
+  describeDoorTooltip,
+  describeLeverTooltip,
+  describeTrapTooltip,
   deserializeSession,
+  disarmTrap,
   drinkVialPedestalInSession,
   equipItem,
   findExplorationPath,
   getAttributePointsSpent,
   getAttackableTargets,
   getCombatOutcome,
+  getDetectedTrapAt,
+  getDoorAt,
   getFriendlyUnitsWithRemainingAp,
+  getItemQuantity,
+  getLeverAt,
+  getPlayerMechanics,
   getReachableTiles,
   getSkillRangeTiles,
   getUnitSkills,
   getValidSkillTargets,
   getValidSummonTiles,
   getWorldMapState,
+  interactWithDoor,
+  interactWithLever,
   manhattanDistance,
   moveUnitInSession,
   openLootChest,
@@ -71,6 +82,7 @@ import {
   type SkillDefinition,
   type SkillEffectSummary,
   type SkillRangeTile,
+  type ZoneTrap,
 } from "./core";
 import { startAssetPreload } from "./render/assetLoader";
 import {
@@ -180,6 +192,9 @@ let pendingInteraction:
   | { readonly type: "npc"; readonly id: string }
   | { readonly type: "pedestal"; readonly id: string }
   | { readonly type: "chest"; readonly id: string }
+  | { readonly type: "door"; readonly id: string }
+  | { readonly type: "lever"; readonly id: string }
+  | { readonly type: "trap"; readonly id: string }
   | null = null;
 let stepAccumMs = 0;
 
@@ -1522,6 +1537,35 @@ function syncHud(): void {
   );
 }
 
+function handleMoveTrapFeedback(feedback: {
+  readonly detectedTraps?: readonly ZoneTrap[];
+  readonly trapEvent?: CombatVisualEvent | null;
+}): void {
+  if (feedback.detectedTraps && feedback.detectedTraps.length > 0) {
+    soundEngine.play("trap_detect");
+    for (const trap of feedback.detectedTraps) {
+      pushFloatingText("TRAP SPOTTED!", { x: trap.x, y: trap.y }, "#ffbe5c", 1600);
+    }
+    walkPath = [];
+    pendingInteraction = null;
+    showToast(
+      `Trap spotted: ${feedback.detectedTraps[0].name} — click to disarm!`
+    );
+  }
+  if (feedback.trapEvent) {
+    soundEngine.play("trap_trigger");
+    walkPath = [];
+    pendingInteraction = null;
+    enqueueCombatEvent(combatAnim, feedback.trapEvent, {
+      nowMs: performance.now(),
+      playerClassId: session.playerClassId,
+      facingByUnitId: session.facingByUnitId,
+      lockInput: false,
+    });
+    showToast(`Triggered ${feedback.trapEvent.actorName}!`);
+  }
+}
+
 function tryOpenPendingInteraction(): boolean {
   if (!pendingInteraction) return false;
   const player = session.combat.units.find((u) => u.isPlayer === true);
@@ -1555,7 +1599,7 @@ function tryOpenPendingInteraction(): boolean {
       }
       showToast(res.error.message);
     }
-  } else {
+  } else if (pendingInteraction.type === "chest") {
     const prop = session.props.find((p) => p.id === pendingInteraction!.id);
     if (prop && manhattanDistance(player.position, prop.position) <= 2) {
       const prev = session;
@@ -1576,6 +1620,117 @@ function tryOpenPendingInteraction(): boolean {
       }
       showToast(res.error.message);
     }
+  } else if (pendingInteraction.type === "door") {
+    const door = session.doors.find((d) => d.id === pendingInteraction!.id);
+    if (door && manhattanDistance(player.position, { x: door.x, y: door.y }) <= 1) {
+      const prevMode = session.mode;
+      const res = interactWithDoor(session, door.id, itemCatalog);
+      pendingInteraction = null;
+      walkPath = [];
+      if (res.ok) {
+        session = res.session;
+        const pos = { x: door.x, y: door.y };
+        if (
+          res.outcome === "opened" ||
+          res.outcome === "closed" ||
+          res.outcome === "unlocked_key" ||
+          res.outcome === "unlocked_mechanics"
+        ) {
+          soundEngine.play("door_open");
+          pushFloatingText(
+            res.outcome === "closed"
+              ? "CLOSED"
+              : res.outcome === "opened"
+                ? "OPENED"
+                : "UNLOCKED!",
+            pos,
+            "#8ce8a5",
+            1200
+          );
+          if (prevMode === "exploration" && session.mode === "combat") {
+            showToast("Hostile spotted beyond the door — Combat Mode engaged!");
+          } else {
+            showToast(session.log[session.log.length - 1] ?? `${door.name} opened.`);
+          }
+        } else {
+          soundEngine.play("door_locked");
+          pushFloatingText("LOCKED", pos, "#ff9e66", 1200);
+          showToast(session.log[session.log.length - 1] ?? `${door.name} is locked.`);
+        }
+        syncHud();
+        return true;
+      }
+      showToast(res.error.message);
+    }
+  } else if (pendingInteraction.type === "lever") {
+    const lever = session.levers.find((l) => l.id === pendingInteraction!.id);
+    if (lever && manhattanDistance(player.position, { x: lever.x, y: lever.y }) <= 1) {
+      const prevMode = session.mode;
+      const res = interactWithLever(session, lever.id);
+      pendingInteraction = null;
+      walkPath = [];
+      if (res.ok) {
+        session = res.session;
+        soundEngine.play("lever_pull");
+        if (res.targetDoor) {
+          soundEngine.play("door_open");
+          pushFloatingText(
+            res.doorOpened ? "GATE OPENED!" : "GATE CLOSED",
+            { x: res.targetDoor.x, y: res.targetDoor.y },
+            res.doorOpened ? "#7ef0c8" : "#e8b468",
+            1400
+          );
+        }
+        pushFloatingText(
+          res.lever.pulled ? "LEVER PULLED" : "LEVER RESET",
+          { x: lever.x, y: lever.y },
+          "#7ee6e0",
+          1100
+        );
+        if (prevMode === "exploration" && session.mode === "combat") {
+          showToast("Hostile spotted beyond the gate — Combat Mode engaged!");
+        } else {
+          showToast(session.log[session.log.length - 1] ?? `${lever.name} toggled.`);
+        }
+        syncHud();
+        return true;
+      }
+      showToast(res.error.message);
+    }
+  } else if (pendingInteraction.type === "trap") {
+    const trap = session.traps.find((t) => t.id === pendingInteraction!.id);
+    if (trap && manhattanDistance(player.position, { x: trap.x, y: trap.y }) <= 1) {
+      const prev = session;
+      const res = disarmTrap(session, trap.id, questCatalog, itemCatalog);
+      pendingInteraction = null;
+      walkPath = [];
+      if (res.ok) {
+        session = res.session;
+        const trapPos = { x: trap.x, y: trap.y };
+        if (res.disarmed) {
+          soundEngine.play("trap_disarm");
+          pushFloatingText("DISARMED!", trapPos, "#8ce8a5", 1300);
+          emitProgressFeedback(prev, session, trapPos);
+          showToast(
+            `Disarmed ${trap.name} (+${res.xpAwarded} XP).`
+          );
+        } else {
+          soundEngine.play("trap_trigger");
+          if (res.combatEvent) {
+            enqueueCombatEvent(combatAnim, res.combatEvent, {
+              nowMs: performance.now(),
+              playerClassId: session.playerClassId,
+              facingByUnitId: session.facingByUnitId,
+              lockInput: false,
+            });
+          }
+          showToast(`Disarm failed — ${trap.name} detonated!`);
+        }
+        syncHud();
+        return true;
+      }
+      showToast(res.error.message);
+    }
   }
   return false;
 }
@@ -1586,6 +1741,9 @@ function walkPlayerToAdjacent(
     | { readonly type: "npc"; readonly id: string }
     | { readonly type: "pedestal"; readonly id: string }
     | { readonly type: "chest"; readonly id: string }
+    | { readonly type: "door"; readonly id: string }
+    | { readonly type: "lever"; readonly id: string }
+    | { readonly type: "trap"; readonly id: string }
 ): void {
   const player = session.combat.units.find((u) => u.isPlayer === true);
   if (!player) return;
@@ -2068,6 +2226,36 @@ canvas.addEventListener("click", (event) => {
     return;
   }
 
+  // 2.6. Closed door click → open/unlock (or auto-walk adjacent)
+  const door = getDoorAt(session, tile);
+  if (door && !door.isOpen) {
+    walkPlayerToAdjacent({ x: door.x, y: door.y }, {
+      type: "door",
+      id: door.id,
+    });
+    return;
+  }
+
+  // 2.7. Lever click → pull/reset (or auto-walk adjacent)
+  const lever = getLeverAt(session, tile);
+  if (lever) {
+    walkPlayerToAdjacent({ x: lever.x, y: lever.y }, {
+      type: "lever",
+      id: lever.id,
+    });
+    return;
+  }
+
+  // 2.8. Detected armed trap click → disarm (or auto-walk adjacent)
+  const detectedTrap = getDetectedTrapAt(session, tile);
+  if (detectedTrap && detectedTrap.armed) {
+    walkPlayerToAdjacent({ x: detectedTrap.x, y: detectedTrap.y }, {
+      type: "trap",
+      id: detectedTrap.id,
+    });
+    return;
+  }
+
   // 3. Clicking a living player unit selects it
   if (clickedUnit && clickedUnit.faction === "player") {
     const res = selectUnitInSession(session, clickedUnit.id);
@@ -2139,6 +2327,7 @@ canvas.addEventListener("click", (event) => {
   clearEndTurnConfirm(false);
   session = res.session;
   soundEngine.play("footstep");
+  handleMoveTrapFeedback(res);
   syncHud();
 });
 
@@ -2422,6 +2611,7 @@ function frame(nowMs: number): void {
       } else {
         session = res.session;
         soundEngine.play("footstep");
+        handleMoveTrapFeedback(res);
         const player = session.combat.units.find((u) => u.isPlayer === true);
         const nowOnExit = Boolean(
           player && positionsEqual(player.position, session.exitTile)
@@ -2727,10 +2917,10 @@ function frame(nowMs: number): void {
     } else {
       updateTacticalPill(hudRoots, null);
     }
-  } else if (session.mode === "combat" && !cachedActiveArmedSkill && !cachedPreviewSkill) {
+  } else if (!cachedActiveArmedSkill && !cachedPreviewSkill) {
     const hoveredVis = session.fog[hoveredTile.y]?.[hoveredTile.x] ?? 0;
     const hoveredEnemy =
-      hoveredVis === 2
+      session.mode === "combat" && hoveredVis === 2
         ? session.combat.units.find(
             (u) =>
               u.hp > 0 &&
@@ -2748,7 +2938,52 @@ function frame(nowMs: number): void {
         viewportHeight: viewportH,
       });
     } else {
-      updateTacticalPill(hudRoots, null);
+      const hoveredDoor = getDoorAt(session, hoveredTile);
+      const hoveredLever = getLeverAt(session, hoveredTile);
+      const hoveredTrap = getDetectedTrapAt(session, hoveredTile);
+      const mechanics = getPlayerMechanics(session);
+
+      if (hoveredDoor) {
+        const hasKey =
+          Boolean(hoveredDoor.keyItemId) &&
+          getItemQuantity(session.inventory, hoveredDoor.keyItemId!) > 0;
+        const keyName =
+          hoveredDoor.keyItemId &&
+          Object.hasOwn(itemCatalog, hoveredDoor.keyItemId)
+            ? itemCatalog[hoveredDoor.keyItemId].name
+            : hoveredDoor.keyItemId;
+        updateTacticalPill(hudRoots, {
+          text: describeDoorTooltip(hoveredDoor, mechanics, hasKey, keyName),
+          tone: "inspect",
+          clientX: lastMouseClientX,
+          clientY: lastMouseClientY,
+          viewportWidth: viewportW,
+          viewportHeight: viewportH,
+        });
+      } else if (hoveredLever) {
+        const linkedDoor = session.doors.find(
+          (d) => d.id === hoveredLever.targetDoorId
+        );
+        updateTacticalPill(hudRoots, {
+          text: describeLeverTooltip(hoveredLever, linkedDoor),
+          tone: "inspect",
+          clientX: lastMouseClientX,
+          clientY: lastMouseClientY,
+          viewportWidth: viewportW,
+          viewportHeight: viewportH,
+        });
+      } else if (hoveredTrap) {
+        updateTacticalPill(hudRoots, {
+          text: describeTrapTooltip(hoveredTrap, mechanics),
+          tone: hoveredTrap.armed ? "offensive" : "inspect",
+          clientX: lastMouseClientX,
+          clientY: lastMouseClientY,
+          viewportWidth: viewportW,
+          viewportHeight: viewportH,
+        });
+      } else {
+        updateTacticalPill(hudRoots, null);
+      }
     }
   } else {
     updateTacticalPill(hudRoots, null);

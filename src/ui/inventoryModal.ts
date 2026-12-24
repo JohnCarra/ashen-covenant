@@ -13,7 +13,7 @@ import {
   type EquipmentSlot,
   type ItemCatalog,
 } from "../core/items";
-import type { GameSessionState } from "../core/session";
+import { getPlayerMechanics, type GameSessionState } from "../core/session";
 
 export interface InventoryModalCallbacks {
   readonly onClose: () => void;
@@ -254,7 +254,11 @@ const ATTRIBUTE_ROWS: readonly {
   { key: "vitality", label: "Vitality", effect: "+15 Max HP" },
   { key: "soulBreath", label: "Soul-Breath", effect: "+20 Max Breath" },
   { key: "power", label: "Power", effect: "+2 Attack & Spell Damage" },
-  { key: "guile", label: "Guile", effect: "+2 Persuasion & Lore" },
+  {
+    key: "guile",
+    label: "Guile",
+    effect: "+2 Persuasion & Lore · +1 Mechanics",
+  },
 ];
 
 export function renderInventoryModal(
@@ -347,6 +351,7 @@ export function renderInventoryModal(
     ["Breath/Turn", `+${session.combatBreathRegen}`],
     ["Persuasion", String(session.skills.persuasion ?? 0)],
     ["Lore", String(session.skills.lore ?? 0)],
+    ["Mechanics", String(getPlayerMechanics(session))],
   ];
   for (const [label, value] of stats) {
     const chip = el("div", "gear-stat-chip");

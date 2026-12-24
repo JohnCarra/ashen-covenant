@@ -161,7 +161,7 @@ export function describeDoorTooltip(
   keyName?: string
 ): string {
   if (door.isOpen) {
-    return `${door.name} (Open) · Click to Close`;
+    return `${door.name} (Open)`;
   }
   if (!door.locked) {
     return `${door.name} · Click to Open`;

@@ -11,7 +11,7 @@
   - Validation: `npm run check:hygiene`, `npx tsc --noEmit`, and `npm run build`
 
 ## Phase 3: Canvas Rendering, Click Interaction, Procedural SFX & HUD (`src/render/`, `src/ui/`, `src/main.ts`)
-- [ ] Render doors (closed/locked/open), levers (pulled/unpulled), and detected traps in `canvasRenderer.ts` with hover tooltips, wire click/walk-to-interact and trap step triggers in `main.ts`, add procedural SFX (`door_open`, `door_locked`, `lever_pull`, `trap_detect`, `trap_disarm`, `trap_trigger`), and display player `Mechanics` rating in the Character/Inventory sheet (zero `innerHTML`, zero raw dice notation)
+- [x] Render doors (closed/locked/open), levers (pulled/unpulled), and detected traps in `canvasRenderer.ts` with hover tooltips, wire click/walk-to-interact and trap step triggers in `main.ts`, add procedural SFX (`door_open`, `door_locked`, `lever_pull`, `trap_detect`, `trap_disarm`, `trap_trigger`), and display player `Mechanics` rating in the Character/Inventory sheet (zero `innerHTML`, zero raw dice notation)
   - Validation: `npm run check:hygiene`, `npx tsc --noEmit`, and `npm run build`
 
 ## Phase 4: Unit/Integration Tests, Docs Sync & Push (`tests/`, `package.json`, `CHANGELOG.md`, `README.md`, `docs/GDD.md`)
