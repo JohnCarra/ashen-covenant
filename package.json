@@ -1,29 +1,40 @@
 {
   "name": "ashen-covenant",
-  "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "version": "0.14.0",
+  "private": true,
+  "description": "Medieval fantasy turn-based isometric CRPG inspired by Geneforge 5, built with headless TypeScript, Canvas 2D, Vite, and Vitest.",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
   "directories": {
     "doc": "docs",
     "test": "tests"
   },
   "scripts": {
     "dev": "vite",
+    "typecheck": "tsc --noEmit",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest"
   },
-  "keywords": [],
-  "author": "",
+  "keywords": [
+    "rpg",
+    "crpg",
+    "turn-based",
+    "isometric",
+    "typescript",
+    "vite",
+    "canvas"
+  ],
   "license": "ISC",
-  "type": "module",
+  "dependencies": {
+    "zod": "^4.6.7"
+  },
   "devDependencies": {
     "typescript": "^7.1.2",
     "vite": "^8.4.5",
     "vitest": "^5.1.2"
-  },
-  "dependencies": {
-    "zod": "^4.6.7"
   }
 }
