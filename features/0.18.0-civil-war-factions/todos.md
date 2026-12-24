@@ -21,7 +21,7 @@
   - Validation: `npm run check:hygiene`, `npx tsc --noEmit`, and `npm run build`
 
 ## Phase 4: Unit Tests & Push
-- [ ] Add unit tests in `tests/civilWarAndEndings.test.ts` covering: envoy dialogue standing/corruption gating, mutually exclusive faction quest lockout, faction merchant discount/markup math, all 4+ `resolveCampaignEnding` paths (high corruption override, loyalist, rebel/liberation, independent), and legacy save compatibility; update any hardcoded quest/item count assertions in existing tests
+- [x] Add unit tests in `tests/civilWarAndEndings.test.ts` covering: envoy dialogue standing/corruption gating, mutually exclusive faction quest lockout, faction merchant discount/markup math, all 4+ `resolveCampaignEnding` paths (high corruption override, loyalist, rebel/liberation, independent), and legacy save compatibility; update any hardcoded quest/item count assertions in existing tests
   - Validation: `npm run check:hygiene`, `npx tsc --noEmit`, `npm test`, `npm run build` all pass cleanly
-- [ ] Verify clean `git status` (no leftover generator script) on `0.18.0-civil-war-factions`, push to `origin`, and print PR link, summary, and playtest checklist. **STOP here — do NOT merge.**
+- [x] Verify clean `git status` (no leftover generator script) on `0.18.0-civil-war-factions`, push to `origin`, and print PR link, summary, and playtest checklist. **STOP here — do NOT merge.**
   - Validation: All checks green on final commit

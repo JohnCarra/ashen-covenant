@@ -37,7 +37,7 @@ A medieval fantasy turn-based isometric CRPG inspired by *Geneforge 5*, built wi
 | Quests & Items | 12 quests · 17 items |
 | Pure Core Modules | 21 modules (`src/core/`) · 9 Zod JSON files |
 | Bundled Art Assets | 47 PNGs (21 sprites) |
-| Automated Test Suites | 22 Vitest suites (`tests/`) |
+| Automated Test Suites | 23 Vitest suites (`tests/`) |
 <!-- AUTO-STATS:END -->
 
 - **5 Playable Zones (Linear Campaign Progression):**
