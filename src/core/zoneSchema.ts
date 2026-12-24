@@ -86,6 +86,42 @@ export const ZoneEnemySchema = z.object({
   }),
 });
 
+export const TrapEffectSchema = z.enum(["burn", "poison", "snare", "blast"]);
+
+export const ZoneDoorSchema = z.object({
+  id: NonBlankStringSchema,
+  name: NonBlankStringSchema,
+  x: z.number().int().min(0),
+  y: z.number().int().min(0),
+  locked: z.boolean().default(false),
+  lockDifficulty: z.number().int().min(0).default(0),
+  linkedLeverId: NonBlankStringSchema.optional(),
+  keyItemId: NonBlankStringSchema.optional(),
+  isOpen: z.boolean().default(false),
+});
+
+export const ZoneLeverSchema = z.object({
+  id: NonBlankStringSchema,
+  name: NonBlankStringSchema,
+  x: z.number().int().min(0),
+  y: z.number().int().min(0),
+  targetDoorId: NonBlankStringSchema,
+  pulled: z.boolean().default(false),
+});
+
+export const ZoneTrapSchema = z.object({
+  id: NonBlankStringSchema,
+  name: NonBlankStringSchema,
+  x: z.number().int().min(0),
+  y: z.number().int().min(0),
+  armed: z.boolean().default(true),
+  detected: z.boolean().default(false),
+  disarmDifficulty: z.number().int().min(0).default(1),
+  detectDifficulty: z.number().int().min(0).default(1),
+  damage: z.number().int().min(0).default(10),
+  effect: TrapEffectSchema.optional(),
+});
+
 export const ZoneDefinitionSchema = z.object({
   id: NonBlankStringSchema,
   name: NonBlankStringSchema,
@@ -100,6 +136,9 @@ export const ZoneDefinitionSchema = z.object({
   exitTile: PositionSchema,
   npcs: z.array(ZoneNpcSchema).default([]),
   enemies: z.array(ZoneEnemySchema).default([]),
+  doors: z.array(ZoneDoorSchema).default([]),
+  levers: z.array(ZoneLeverSchema).default([]),
+  traps: z.array(ZoneTrapSchema).default([]),
 });
 
 export const ZoneListSchema = z.array(ZoneDefinitionSchema);
@@ -107,10 +146,14 @@ export const ZoneListSchema = z.array(ZoneDefinitionSchema);
 export type ZoneTheme = z.infer<typeof ZoneThemeSchema>;
 export type SurfaceType = z.infer<typeof SurfaceTypeSchema>;
 export type PropType = z.infer<typeof PropTypeSchema>;
+export type TrapEffect = z.infer<typeof TrapEffectSchema>;
 export type ZoneSurfacePatch = z.infer<typeof ZoneSurfacePatchSchema>;
 export type ChestLootEntry = z.infer<typeof ChestLootEntrySchema>;
 export type ZoneProp = z.infer<typeof ZonePropSchema>;
 export type ZoneNpc = z.infer<typeof ZoneNpcSchema>;
 export type ZoneEnemy = z.infer<typeof ZoneEnemySchema>;
+export type ZoneDoor = z.infer<typeof ZoneDoorSchema>;
+export type ZoneLever = z.infer<typeof ZoneLeverSchema>;
+export type ZoneTrap = z.infer<typeof ZoneTrapSchema>;
 export type ZoneDefinition = z.infer<typeof ZoneDefinitionSchema>;
 export type ZoneCatalog = Readonly<Record<string, ZoneDefinition>>;

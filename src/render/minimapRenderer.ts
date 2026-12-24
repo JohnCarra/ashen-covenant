@@ -102,6 +102,45 @@ export function renderMinimapCanvas(
     ctx.fill();
   }
 
+  // Doors, Levers, and Detected Traps
+  for (const door of session.doors) {
+    if ((session.fog[door.y]?.[door.x] ?? 0) === 0) continue;
+    ctx.fillStyle = door.isOpen
+      ? "#7f7b72"
+      : door.locked
+        ? "#e88b48"
+        : "#b89058";
+    ctx.fillRect(door.x * tw, door.y * th, Math.ceil(tw), Math.ceil(th));
+  }
+  for (const lever of session.levers) {
+    if ((session.fog[lever.y]?.[lever.x] ?? 0) === 0) continue;
+    ctx.fillStyle = lever.pulled ? "#6ce6b8" : "#62d4ff";
+    ctx.beginPath();
+    ctx.arc(
+      (lever.x + 0.5) * tw,
+      (lever.y + 0.5) * th,
+      Math.max(2.2, tw * 0.45),
+      0,
+      Math.PI * 2
+    );
+    ctx.fill();
+  }
+  for (const trap of session.traps) {
+    if (!trap.detected || !trap.armed) continue;
+    if ((session.fog[trap.y]?.[trap.x] ?? 0) === 0) continue;
+    const cx = (trap.x + 0.5) * tw;
+    const cy = (trap.y + 0.5) * th;
+    const r = Math.max(2.4, tw * 0.48);
+    ctx.fillStyle = "#ff5c4a";
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - r);
+    ctx.lineTo(cx + r, cy);
+    ctx.lineTo(cx, cy + r);
+    ctx.lineTo(cx - r, cy);
+    ctx.closePath();
+    ctx.fill();
+  }
+
   // NPCs
   for (const npc of session.npcs) {
     if ((session.fog[npc.position.y]?.[npc.position.x] ?? 0) === 0) continue;

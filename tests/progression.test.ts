@@ -107,7 +107,56 @@ describe("Item catalog Zod validation & plain-English formatting", () => {
       expect(chests.length).toBeGreaterThanOrEqual(1);
       expect(chests.length).toBeLessThanOrEqual(2);
 
-      const session = createGameSession(zone, factionCatalog);
+      let session = createGameSession(zone, factionCatalog);
+      // Iteratively open any reachable levers/unlockable doors so behind-door chests are validated
+      let progress = true;
+      while (progress) {
+        progress = false;
+        const openedDoorIds = new Set(
+          session.doors.filter((d) => d.isOpen).map((d) => d.id)
+        );
+        for (const lever of session.levers) {
+          if (openedDoorIds.has(lever.targetDoorId)) continue;
+          const leverAdj = [
+            { x: lever.x, y: lever.y },
+            { x: lever.x + 1, y: lever.y },
+            { x: lever.x - 1, y: lever.y },
+            { x: lever.x, y: lever.y + 1 },
+            { x: lever.x, y: lever.y - 1 },
+          ];
+          if (leverAdj.some((p) => findExplorationPath(session, "player", p) !== null)) {
+            session = {
+              ...session,
+              doors: session.doors.map((d) =>
+                d.id === lever.targetDoorId ? { ...d, isOpen: true, locked: false } : d
+              ),
+              levers: session.levers.map((l) =>
+                l.id === lever.id ? { ...l, pulled: true } : l
+              ),
+            };
+            progress = true;
+          }
+        }
+        for (const door of session.doors) {
+          if (door.isOpen) continue;
+          if (door.locked && door.linkedLeverId && door.lockDifficulty <= 0) continue;
+          const doorAdj = [
+            { x: door.x + 1, y: door.y },
+            { x: door.x - 1, y: door.y },
+            { x: door.x, y: door.y + 1 },
+            { x: door.x, y: door.y - 1 },
+          ];
+          if (doorAdj.some((p) => findExplorationPath(session, "player", p) !== null)) {
+            session = {
+              ...session,
+              doors: session.doors.map((d) =>
+                d.id === door.id ? { ...d, isOpen: true, locked: false } : d
+              ),
+            };
+            progress = true;
+          }
+        }
+      }
       for (const chest of chests) {
         for (const entry of chest.loot ?? []) {
           expect(Object.hasOwn(itemCatalog, entry.itemId)).toBe(true);

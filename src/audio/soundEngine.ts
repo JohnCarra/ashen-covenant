@@ -13,7 +13,13 @@ export type SoundId =
   | "loot"
   | "level_up"
   | "turn_end"
-  | "travel";
+  | "travel"
+  | "door_open"
+  | "door_locked"
+  | "lever_pull"
+  | "trap_detect"
+  | "trap_disarm"
+  | "trap_trigger";
 
 const MUTE_STORAGE_KEY = "ashen_covenant_sfx_muted_v1";
 
@@ -182,6 +188,24 @@ export class SoundEngine {
         case "turn_end":
         case "travel":
           this.synthFrameDrum(ctx, out, now, id === "travel" ? 1.15 : 1.0);
+          break;
+        case "door_open":
+          this.synthDoorOpen(ctx, out, now);
+          break;
+        case "door_locked":
+          this.synthDoorLocked(ctx, out, now);
+          break;
+        case "lever_pull":
+          this.synthLeverPull(ctx, out, now);
+          break;
+        case "trap_detect":
+          this.synthTrapDetect(ctx, out, now);
+          break;
+        case "trap_disarm":
+          this.synthTrapDisarm(ctx, out, now);
+          break;
+        case "trap_trigger":
+          this.synthTrapTrigger(ctx, out, now);
           break;
       }
     } catch {
@@ -380,6 +404,47 @@ export class SoundEngine {
   ): void {
     this.tone(ctx, out, "sine", 118, 46, now, 0.22 * scale, 0.32);
     this.noiseBurst(ctx, out, "lowpass", 340, 120, 1.2, now, 0.1 * scale, 0.14);
+  }
+
+  private synthDoorOpen(ctx: AudioContext, out: AudioNode, now: number): void {
+    // Heavy iron gate / stone grind + solid latch release
+    this.noiseBurst(ctx, out, "bandpass", 420, 190, 2.0, now, 0.28, 0.22);
+    this.tone(ctx, out, "sawtooth", 110, 74, now, 0.26, 0.12);
+    this.tone(ctx, out, "triangle", 540, 320, now + 0.04, 0.07, 0.11);
+  }
+
+  private synthDoorLocked(ctx: AudioContext, out: AudioNode, now: number): void {
+    // Double dull iron latch rattle
+    this.tone(ctx, out, "square", 210, 145, now, 0.055, 0.12);
+    this.noiseBurst(ctx, out, "bandpass", 920, 520, 2.8, now, 0.05, 0.14);
+    this.tone(ctx, out, "square", 190, 130, now + 0.085, 0.06, 0.12);
+    this.noiseBurst(ctx, out, "bandpass", 840, 480, 2.8, now + 0.085, 0.05, 0.14);
+  }
+
+  private synthLeverPull(ctx: AudioContext, out: AudioNode, now: number): void {
+    // Mechanical iron ratchet click + heavy lock throw
+    this.tone(ctx, out, "triangle", 420, 680, now, 0.055, 0.15);
+    this.noiseBurst(ctx, out, "bandpass", 1100, 380, 2.2, now + 0.04, 0.11, 0.18);
+    this.tone(ctx, out, "sine", 140, 62, now + 0.08, 0.14, 0.24);
+  }
+
+  private synthTrapDetect(ctx: AudioContext, out: AudioNode, now: number): void {
+    // Crisp cautionary glint chime
+    this.tone(ctx, out, "sine", 880, 1174.66, now, 0.09, 0.13);
+    this.tone(ctx, out, "triangle", 1318.51, 1318.51, now + 0.07, 0.14, 0.11);
+  }
+
+  private synthTrapDisarm(ctx: AudioContext, out: AudioNode, now: number): void {
+    // Precision spring click + relieved soft chime
+    this.tone(ctx, out, "triangle", 940, 520, now, 0.05, 0.13);
+    this.tone(ctx, out, "sine", 587.33, 880, now + 0.06, 0.16, 0.14);
+  }
+
+  private synthTrapTrigger(ctx: AudioContext, out: AudioNode, now: number): void {
+    // Sharp snap + explosive blast crunch
+    this.tone(ctx, out, "sawtooth", 260, 54, now, 0.24, 0.28);
+    this.tone(ctx, out, "square", 720, 190, now, 0.09, 0.15);
+    this.noiseBurst(ctx, out, "bandpass", 1800, 240, 1.3, now, 0.28, 0.34);
   }
 }
 

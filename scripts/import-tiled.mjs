@@ -27,6 +27,11 @@
  *    enemies  name = display name; properties: id, hp, maxHp?, maxAp, initiative?, armor?,
  *             accuracy?, evasion?, critChance?, critMultiplier?, attackType, attackDamage,
  *             attackRange, attackApCost?, ignoresWalls?.
+ *    doors    name = display name; properties: id, locked?, lockDifficulty?, linkedLeverId?,
+ *             keyItemId?, isOpen?.
+ *    levers   name = display name; properties: id, targetDoorId, pulled?.
+ *    traps    name = display name; properties: id, armed?, detected?, disarmDifficulty?,
+ *             detectDifficulty?, damage?, effect? ("burn" | "poison" | "snare" | "blast").
  *
  * Fails fast (TiledImportError) on: non-isometric/infinite maps, missing player spawn or exit,
  * unknown tile GIDs or tilesets, tiles placed on the wrong layer, unknown layers/properties,
@@ -36,7 +41,11 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { z } from "zod";
-import { ZoneDefinitionSchema, ZoneThemeSchema } from "../src/core/zoneSchema.ts";
+import {
+  TrapEffectSchema,
+  ZoneDefinitionSchema,
+  ZoneThemeSchema,
+} from "../src/core/zoneSchema.ts";
 
 export const TERRAIN_TILESET_NAME = "ashen_terrain";
 
@@ -54,7 +63,15 @@ export const TERRAIN_TILE_MAP = Object.freeze({
 });
 
 export const SUPPORTED_TILE_LAYERS = Object.freeze(["ground", "walls", "props"]);
-export const SUPPORTED_OBJECT_LAYERS = Object.freeze(["spawns", "npcs", "chests", "enemies"]);
+export const SUPPORTED_OBJECT_LAYERS = Object.freeze([
+  "spawns",
+  "npcs",
+  "chests",
+  "enemies",
+  "doors",
+  "levers",
+  "traps",
+]);
 
 const GID_FLAG_MASK = 0x1fffffff;
 const ZONE_ID_PATTERN = /^[a-z0-9_]+$/;
@@ -244,6 +261,24 @@ function requireNumber(record, key, context) {
     throw new TiledImportError(`${context}: missing required number property "${key}"`);
   }
   return value;
+}
+
+function optionalBoolean(record, key, context) {
+  if (!Object.hasOwn(record, key)) return undefined;
+  const value = record[key];
+  if (typeof value !== "boolean") {
+    throw new TiledImportError(`${context}: property "${key}" must be a bool`);
+  }
+  return value;
+}
+
+function optionalString(record, key, context) {
+  if (!Object.hasOwn(record, key)) return undefined;
+  const value = record[key];
+  if (typeof value !== "string" || value.trim().length === 0) {
+    throw new TiledImportError(`${context}: property "${key}" must be a non-empty string`);
+  }
+  return value.trim();
 }
 
 function parseLoot(value, context) {
@@ -482,11 +517,160 @@ export function convertTiledMapToZone(tiledJson, options) {
     enemies.push(enemy);
   }
 
-  // Cross-entity integrity: unique ids, no stacked units.
+  // doors
+  const doorProps = ["id", "locked", "lockDifficulty", "linkedLeverId", "keyItemId", "isOpen"];
+  const doors = [];
+  for (const object of objectLayers.doors?.objects ?? []) {
+    const context = `Door object ${JSON.stringify(object.name)}`;
+    const record = propertiesToRecord(object.properties, context);
+    assertKnownProperties(record, doorProps, context);
+    const position = objectToTile(object, map, context);
+    assertWalkable(position, context);
+    if (!object.name.trim()) throw new TiledImportError(`${context}: door objects need a name`);
+    const door = {
+      id: requireString(record, "id", context),
+      name: object.name.trim(),
+      x: position.x,
+      y: position.y,
+    };
+    const locked = optionalBoolean(record, "locked", context);
+    if (locked !== undefined) door.locked = locked;
+    const lockDifficulty = optionalNumber(record, "lockDifficulty", context);
+    if (lockDifficulty !== undefined) door.lockDifficulty = lockDifficulty;
+    const linkedLeverId = optionalString(record, "linkedLeverId", context);
+    if (linkedLeverId !== undefined) door.linkedLeverId = linkedLeverId;
+    const keyItemId = optionalString(record, "keyItemId", context);
+    if (keyItemId !== undefined) door.keyItemId = keyItemId;
+    const isOpen = optionalBoolean(record, "isOpen", context);
+    if (isOpen !== undefined) door.isOpen = isOpen;
+    doors.push(door);
+  }
+
+  // levers
+  const leverProps = ["id", "targetDoorId", "pulled"];
+  const levers = [];
+  for (const object of objectLayers.levers?.objects ?? []) {
+    const context = `Lever object ${JSON.stringify(object.name)}`;
+    const record = propertiesToRecord(object.properties, context);
+    assertKnownProperties(record, leverProps, context);
+    const position = objectToTile(object, map, context);
+    assertWalkable(position, context);
+    if (!object.name.trim()) throw new TiledImportError(`${context}: lever objects need a name`);
+    const lever = {
+      id: requireString(record, "id", context),
+      name: object.name.trim(),
+      x: position.x,
+      y: position.y,
+      targetDoorId: requireString(record, "targetDoorId", context),
+    };
+    const pulled = optionalBoolean(record, "pulled", context);
+    if (pulled !== undefined) lever.pulled = pulled;
+    levers.push(lever);
+  }
+
+  // traps
+  const trapProps = [
+    "id",
+    "armed",
+    "detected",
+    "disarmDifficulty",
+    "detectDifficulty",
+    "damage",
+    "effect",
+  ];
+  const traps = [];
+  for (const object of objectLayers.traps?.objects ?? []) {
+    const context = `Trap object ${JSON.stringify(object.name)}`;
+    const record = propertiesToRecord(object.properties, context);
+    assertKnownProperties(record, trapProps, context);
+    const position = objectToTile(object, map, context);
+    assertWalkable(position, context);
+    if (!object.name.trim()) throw new TiledImportError(`${context}: trap objects need a name`);
+    const trap = {
+      id: requireString(record, "id", context),
+      name: object.name.trim(),
+      x: position.x,
+      y: position.y,
+    };
+    const armed = optionalBoolean(record, "armed", context);
+    if (armed !== undefined) trap.armed = armed;
+    const detected = optionalBoolean(record, "detected", context);
+    if (detected !== undefined) trap.detected = detected;
+    const disarmDifficulty = optionalNumber(record, "disarmDifficulty", context);
+    if (disarmDifficulty !== undefined) trap.disarmDifficulty = disarmDifficulty;
+    const detectDifficulty = optionalNumber(record, "detectDifficulty", context);
+    if (detectDifficulty !== undefined) trap.detectDifficulty = detectDifficulty;
+    const damage = optionalNumber(record, "damage", context);
+    if (damage !== undefined) trap.damage = damage;
+    const effect = optionalString(record, "effect", context);
+    if (effect !== undefined) {
+      const effectCheck = TrapEffectSchema.safeParse(effect);
+      if (!effectCheck.success) {
+        throw new TiledImportError(
+          `${context}: invalid trap effect "${effect}" (expected burn, poison, snare, or blast)`
+        );
+      }
+      trap.effect = effectCheck.data;
+    }
+    traps.push(trap);
+  }
+
+  // Cross-entity integrity: unique ids, no stacked units, valid lever/door references.
   const propIds = new Set();
   for (const prop of props) {
     if (propIds.has(prop.id)) throw new TiledImportError(`Duplicate prop id "${prop.id}"`);
     propIds.add(prop.id);
+  }
+  const doorIds = new Set();
+  const doorTiles = new Map();
+  for (const door of doors) {
+    if (doorIds.has(door.id)) throw new TiledImportError(`Duplicate door id "${door.id}"`);
+    doorIds.add(door.id);
+    const key = posKey(door);
+    if (doorTiles.has(key)) {
+      throw new TiledImportError(
+        `Door "${door.id}" overlaps door "${doorTiles.get(key)}" at (${door.x}, ${door.y})`
+      );
+    }
+    doorTiles.set(key, door.id);
+  }
+  const leverIds = new Set();
+  const leverTiles = new Map();
+  for (const lever of levers) {
+    if (leverIds.has(lever.id)) throw new TiledImportError(`Duplicate lever id "${lever.id}"`);
+    leverIds.add(lever.id);
+    const key = posKey(lever);
+    if (leverTiles.has(key)) {
+      throw new TiledImportError(
+        `Lever "${lever.id}" overlaps lever "${leverTiles.get(key)}" at (${lever.x}, ${lever.y})`
+      );
+    }
+    leverTiles.set(key, lever.id);
+    if (!doorIds.has(lever.targetDoorId)) {
+      throw new TiledImportError(
+        `Lever "${lever.id}" references unknown targetDoorId "${lever.targetDoorId}"`
+      );
+    }
+  }
+  for (const door of doors) {
+    if (door.linkedLeverId && !leverIds.has(door.linkedLeverId)) {
+      throw new TiledImportError(
+        `Door "${door.id}" references unknown linkedLeverId "${door.linkedLeverId}"`
+      );
+    }
+  }
+  const trapIds = new Set();
+  const trapTiles = new Map();
+  for (const trap of traps) {
+    if (trapIds.has(trap.id)) throw new TiledImportError(`Duplicate trap id "${trap.id}"`);
+    trapIds.add(trap.id);
+    const key = posKey(trap);
+    if (trapTiles.has(key)) {
+      throw new TiledImportError(
+        `Trap "${trap.id}" overlaps trap "${trapTiles.get(key)}" at (${trap.x}, ${trap.y})`
+      );
+    }
+    trapTiles.set(key, trap.id);
   }
   const unitIds = new Set(["player"]);
   const occupied = new Map([[posKey(playerStart), "player_start"]]);
@@ -521,6 +705,9 @@ export function convertTiledMapToZone(tiledJson, options) {
     exitTile,
     npcs,
     enemies,
+    doors,
+    levers,
+    traps,
   };
 
   const result = ZoneDefinitionSchema.safeParse(zone);
@@ -584,7 +771,8 @@ function runCli(argv) {
     console.log(
       `${dryRun ? "[dry-run] Validated" : "Imported"} "${zone.name}" (${zone.id}): ${zone.width}x${zone.height}, ` +
         `${zone.walls.length} walls, ${zone.surfaces.length} surfaces, ${zone.props.length - chests} props, ` +
-        `${chests} chests, ${zone.npcs.length} NPCs, ${zone.enemies.length} enemies${dryRun ? "" : ` → ${rel}`}`
+        `${chests} chests, ${zone.npcs.length} NPCs, ${zone.enemies.length} enemies, ` +
+        `${zone.doors.length} doors, ${zone.levers.length} levers, ${zone.traps.length} traps${dryRun ? "" : ` → ${rel}`}`
     );
     return 0;
   } catch (error) {

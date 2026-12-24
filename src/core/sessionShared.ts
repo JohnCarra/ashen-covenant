@@ -1,15 +1,9 @@
 import { z } from "zod";
 import { getEffectiveMaxSoulBreath, restoreSoulBreath } from "./binding";
 import type { AttributeAllocation, CharacterCreationConfig, ClassCatalog } from "./classes";
-import type {
-  AttackHitResult,
-  CombatOutcome,
-  CombatState,
-  Combatant,
-  Faction,
-} from "./combat";
+import { getCombatOutcome, type AttackHitResult, type CombatOutcome, type CombatState, type Combatant, type Faction } from "./combat";
 import type { FactionState } from "./factions";
-import { hasLineOfSight, type Position } from "./grid";
+import { hasLineOfSight, type GridMap, type Position } from "./grid";
 import {
   ATTRIBUTE_POINTS_PER_LEVEL,
   getLevelForXp,
@@ -23,6 +17,9 @@ import {
   type SurfaceType,
   type ZoneProp,
   type ZoneNpc,
+  type ZoneDoor,
+  type ZoneLever,
+  type ZoneTrap,
   type ZoneDefinition,
 } from "./zoneSchema";
 
@@ -32,11 +29,15 @@ export {
   ZoneThemeSchema,
   SurfaceTypeSchema,
   PropTypeSchema,
+  TrapEffectSchema,
   ChestLootEntrySchema,
   ZoneSurfacePatchSchema,
   ZonePropSchema,
   ZoneNpcSchema,
   ZoneEnemySchema,
+  ZoneDoorSchema,
+  ZoneLeverSchema,
+  ZoneTrapSchema,
   ZoneDefinitionSchema,
   ZoneListSchema,
 } from "./zoneSchema";
@@ -44,11 +45,15 @@ export type {
   ZoneTheme,
   SurfaceType,
   PropType,
+  TrapEffect,
   ZoneSurfacePatch,
   ChestLootEntry,
   ZoneProp,
   ZoneNpc,
   ZoneEnemy,
+  ZoneDoor,
+  ZoneLever,
+  ZoneTrap,
   ZoneDefinition,
   ZoneCatalog,
 } from "./zoneSchema";
@@ -83,6 +88,9 @@ export interface ZoneSnapshot {
   readonly fog: readonly (readonly VisibilityState[])[];
   readonly npcs: readonly ZoneNpc[];
   readonly enemies: readonly Combatant[];
+  readonly doors: readonly ZoneDoor[];
+  readonly levers: readonly ZoneLever[];
+  readonly traps: readonly ZoneTrap[];
   readonly facingByUnitId: Readonly<Record<string, FacingDirection>>;
   readonly playerReturnPos: Position;
 }
@@ -101,6 +109,9 @@ export interface GameSessionState {
   readonly factions: FactionState;
   readonly surfaces: readonly (readonly SurfaceType[])[];
   readonly props: readonly ZoneProp[];
+  readonly doors: readonly ZoneDoor[];
+  readonly levers: readonly ZoneLever[];
+  readonly traps: readonly ZoneTrap[];
   readonly fog: readonly (readonly VisibilityState[])[];
   readonly facingByUnitId: Readonly<Record<string, FacingDirection>>;
   readonly npcs: readonly ZoneNpc[];
@@ -355,11 +366,134 @@ export function syncUnitsWithStatuses(
   });
 }
 
+export function getClosedDoorPositions(
+  doors: readonly ZoneDoor[]
+): readonly Position[] {
+  return doors
+    .filter((door) => !door.isOpen)
+    .map((door) => ({ x: door.x, y: door.y }));
+}
+
+export function buildEffectiveGrid(
+  baseGrid: GridMap,
+  doors: readonly ZoneDoor[]
+): GridMap {
+  const closedDoors = doors.filter((door) => !door.isOpen);
+  if (closedDoors.length === 0) {
+    return baseGrid;
+  }
+  const tiles = baseGrid.tiles.map((row) => [...row]);
+  for (const door of closedDoors) {
+    if (
+      door.y >= 0 &&
+      door.y < baseGrid.height &&
+      door.x >= 0 &&
+      door.x < baseGrid.width
+    ) {
+      tiles[door.y][door.x] = "wall";
+    }
+  }
+  return {
+    width: baseGrid.width,
+    height: baseGrid.height,
+    tiles,
+  };
+}
+
+export function refreshPlayerSideAp(combat: CombatState): CombatState {
+  return {
+    ...combat,
+    activeSide: "player",
+    units: combat.units.map((unit) =>
+      unit.faction === "player" && unit.hp > 0
+        ? { ...unit, currentAp: unit.maxAp }
+        : unit
+    ),
+  };
+}
+
+export function applyDebuffToUnit(
+  debuffsByUnitId: Readonly<Record<string, readonly ActiveDebuff[]>>,
+  unitId: string,
+  debuff: ActiveDebuff
+): Readonly<Record<string, readonly ActiveDebuff[]>> {
+  const existing = debuffsByUnitId[unitId] ?? [];
+  const idx = existing.findIndex((item) => item.id === debuff.id);
+  const nextList =
+    idx === -1
+      ? [...existing, debuff]
+      : existing.map((item, i) =>
+          i === idx
+            ? {
+                ...debuff,
+                remainingRounds: Math.max(
+                  item.remainingRounds,
+                  debuff.remainingRounds
+                ),
+              }
+            : item
+        );
+  return {
+    ...debuffsByUnitId,
+    [unitId]: nextList,
+  };
+}
+
+export function hasHostileInSight(
+  session: GameSessionState,
+  radius = VISION_RADIUS
+): boolean {
+  const rSq = radius * radius;
+  const effectiveGrid = buildEffectiveGrid(session.combat.grid, session.doors);
+  const observers = session.combat.units.filter(
+    (unit) => unit.faction === "player" && unit.hp > 0
+  );
+
+  return session.combat.units.some((unit) => {
+    if (unit.faction !== "enemy" || unit.hp <= 0) {
+      return false;
+    }
+    const vis = session.fog[unit.position.y]?.[unit.position.x] ?? 0;
+    if (vis !== 2) {
+      return false;
+    }
+    return observers.some((observer) => {
+      const dx = unit.position.x - observer.position.x;
+      const dy = unit.position.y - observer.position.y;
+      return (
+        dx * dx + dy * dy <= rSq &&
+        hasLineOfSight(effectiveGrid, observer.position, unit.position)
+      );
+    });
+  });
+}
+
+export function checkAutoCombatTrigger(
+  session: GameSessionState
+): GameSessionState {
+  if (session.mode !== "exploration") {
+    return session;
+  }
+  if (getCombatOutcome(session.combat) !== "ongoing") {
+    return session;
+  }
+  if (!hasHostileInSight(session)) {
+    return session;
+  }
+
+  return {
+    ...session,
+    mode: "combat",
+    combat: refreshPlayerSideAp(session.combat),
+    log: appendLog(session.log, "Hostile spotted — entering Combat Mode."),
+  };
+}
+
 export function recomputeFogOfWar(
   session: GameSessionState,
   radius = VISION_RADIUS
 ): GameSessionState {
-  const { grid } = session.combat;
+  const grid = buildEffectiveGrid(session.combat.grid, session.doors);
   const nextFog: VisibilityState[][] = Array.from(
     { length: grid.height },
     (_, y) =>

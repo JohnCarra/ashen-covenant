@@ -2,6 +2,20 @@
 
 All notable changes to **Ashen Covenant** are documented in this file.
 
+## [0.21.0] — Interactive Dungeon Mechanics (Doors, Levers, Traps & Mechanics Skill)
+### Pure Core Interactables, Mechanics Skill & Persistence
+- Extended `src/core/zoneSchema.ts` with optional `doors`, `levers`, and `traps` Zod schemas (defaulting to `[]` for 100% backward compatibility) and validated unique IDs, walkable placement, and lever-to-door references in `createZoneCatalog`.
+- Added the player **Mechanics** skill rating (`src/core/classes.ts`, `src/core/interactivity.ts`, `src/core/progression.ts`), derived from class bonus (`Artificer` / `Ash-Hexer` +1, `Iron-Warden` +0), Guile attribute points & equipment, and level scaling (+1 every 2 levels).
+- Created pure headless `src/core/interactivity.ts` (re-exported from `src/core/session.ts` and `src/core/index.ts`): closed doors block movement, summon placement, Fog of War, and ranged Line of Sight; open doors restore walkability and LoS; doors unlock via keys, Mechanics checks, or linked levers; levers toggle target doors with Chronicle entries; passive 2-tile Mechanics detection reveals traps in LoS; stepping on armed traps halts movement and applies damage + status effects (`burn`, `poison`, `snare`, `blast`); adjacent detected traps can be disarmed for bonus XP (or detonate on a failed check).
+- Persisted per-zone door (`isOpen`, `locked`), lever (`pulled`), trap (`armed`, `detected`), and `skills.mechanics` states across `travelToZone` snapshots and `src/core/persistence.ts` saves with legacy pre-`0.21.0` migration defaults.
+
+### Tiled Importer, Showcase Maps, Rendering, Audio & HUD
+- Extended `scripts/import-tiled.mjs` and `maps/README.md` to import and validate Tiled `doors`, `levers`, and `traps` object layers; upgraded `maps/smugglers_alcove.tmj` (regenerated `data/zones/smugglers_alcove.json` via `npm run import:tiled`) with a lever-controlled **Iron Portcullis**, a lockpickable **Locked Contraband Door**, and 2 traps (**Cinder Mine** and **Iron Jaw Snare**), and added 2 showcase traps to `data/zones/foundry_courtyard.json`.
+- Rendered closed/locked/open doors, pulled/unpulled levers, and detected traps on the isometric canvas (`src/render/canvasRenderer.ts`) and minimap (`src/render/minimapRenderer.ts`), wired click/walk-to-interact, trap triggers, and plain-English hover tooltips in `src/main.ts`, added 6 procedural Web Audio SFX (`door_open`, `door_locked`, `lever_pull`, `trap_detect`, `trap_disarm`, `trap_trigger`) in `src/audio/soundEngine.ts`, and displayed **Mechanics** in the Character & Gear modal (`src/ui/inventoryModal.ts`).
+
+### Tests & Verification
+- Added `tests/interactivity.test.ts`, extended `tests/tiledImporter.test.ts` for `.tmj` door/lever/trap layers, and upgraded `tests/zoneIntegrity.test.ts` with interactable bounds, cross-zone uniqueness, lever/door link checks, and unlock-aware BFS reachability across all zones.
+
 ## [0.20.0] — Per-Zone Architecture Refactor, Tiled Importer & Map Integrity CI
 ### Modular Per-Zone Architecture & Tooling
 - Split monolithic `data/zones.json` into individual UTF-8 (no BOM) per-zone files (`data/zones/<zoneId>.json`) with an ordered `data/zones/index.json` manifest.

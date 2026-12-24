@@ -46,7 +46,11 @@ Object tile position = `floor(center / tileheight)` on both axes (Tiled's isomet
 | `npcs`    | Name = display name. Properties: `id`, `title`, `dialogueId`.                                        |
 | `chests`  | Name = label. Properties: `id`, `gold?`, `loot?` (`"itemId:2, itemId"`), `flagId?`, `label?`.        |
 | `enemies` | Name = display name. Properties: `id`, `hp`, `maxHp?`, `maxAp`, `initiative?`, `armor?`, `accuracy?`, `evasion?`, `critChance?`, `critMultiplier?`, `attackType`, `attackDamage`, `attackRange`, `attackApCost?`, `ignoresWalls?`. |
+| `doors`   | Name = display name. Properties: `id`, `locked?`, `lockDifficulty?`, `linkedLeverId?`, `keyItemId?`, `isOpen?`. |
+| `levers`  | Name = display name. Properties: `id`, `targetDoorId`, `pulled?`.                                    |
+| `traps`   | Name = display name. Properties: `id`, `armed?`, `detected?`, `disarmDifficulty?`, `detectDifficulty?`, `damage?`, `effect?` (`"burn"` \| `"poison"` \| `"snare"` \| `"blast"`). |
 
-Unknown layers or properties, missing spawns, out-of-bounds objects, entities on walls, and duplicate IDs
-are rejected with descriptive errors. `tests/zoneIntegrity.test.ts` additionally flood-fills every zone to
-guarantee all NPCs, chests, enemies, and the exit are reachable from the player spawn.
+Unknown layers or properties, missing spawns, out-of-bounds objects, entities on walls, invalid lever/door links,
+and duplicate IDs are rejected with descriptive errors. `tests/zoneIntegrity.test.ts` additionally runs an
+unlock-aware BFS flood-fill over every zone to guarantee all levers, doors, NPCs, chests, enemies, and the exit
+are reachable from the player spawn.

@@ -11,6 +11,7 @@
     "bonusSpellDamage": 0,
     "persuasionBonus": 0,
     "loreBonus": 0,
+    "mechanicsBonus": 1,
     "meleeDamage": "1d8+3",
     "defaultSkills": [
       "melee_strike",
@@ -32,6 +33,7 @@
     "bonusSpellDamage": 0,
     "persuasionBonus": 0,
     "loreBonus": 0,
+    "mechanicsBonus": 0,
     "meleeDamage": "1d10+5",
     "defaultSkills": [
       "melee_strike",
@@ -53,6 +55,7 @@
     "bonusSpellDamage": 3,
     "persuasionBonus": 2,
     "loreBonus": 2,
+    "mechanicsBonus": 1,
     "meleeDamage": "1d8+3",
     "defaultSkills": [
       "melee_strike",

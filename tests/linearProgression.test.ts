@@ -167,6 +167,9 @@ describe("Linear zone unlocking (0.14.0)", () => {
       fog: start.fog,
       npcs: [],
       enemies: start.combat.units.filter((u) => u.faction === "enemy"),
+      doors: [],
+      levers: [],
+      traps: [],
       facingByUnitId: {},
       playerReturnPos: zoneCatalog.foundry_courtyard.playerStart,
     };

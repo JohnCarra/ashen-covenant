@@ -43,15 +43,38 @@ import {
 } from "./grid";
 import {
   BASE_LORE_SKILL,
+  BASE_MECHANICS_SKILL,
   BASE_PERSUASION_SKILL,
   DEFAULT_EQUIPPED_SKILL_IDS,
   EMPTY_ATTRIBUTE_ALLOCATION,
   STARTING_SKILL_COUNT,
   computeCharacterStats,
+  getClassMechanicsBonus,
   sanitizeCharacterName,
   type AttributeAllocation,
   type ClassCatalog,
 } from "./classes";
+import {
+  LEVEL_MECHANICS_STEP,
+  TRAP_DETECT_RADIUS,
+  TRAP_DISARM_XP_BASE,
+  TRAP_DISARM_XP_PER_DIFFICULTY,
+  describeDoorTooltip,
+  describeLeverTooltip,
+  describeTrapTooltip,
+  detectNearbyTraps,
+  disarmTrap,
+  getDetectedTrapAt,
+  getDoorAt,
+  getLeverAt,
+  getPlayerMechanics,
+  getTrapAt,
+  getTrapDisarmXp,
+  interactWithDoor,
+  interactWithLever,
+  triggerTrapOnTile,
+  type DoorInteractionOutcome,
+} from "./interactivity";
 import {
   EMPTY_EQUIPPED_ITEMS,
   EQUIPMENT_SLOTS,
@@ -111,22 +134,32 @@ import {
   PositionSchema,
   PropTypeSchema,
   SurfaceTypeSchema,
+  TrapEffectSchema,
   VISION_RADIUS,
   ZoneDefinitionSchema,
+  ZoneDoorSchema,
   ZoneEnemySchema,
+  ZoneLeverSchema,
   ZoneListSchema,
   ZoneNpcSchema,
   ZonePropSchema,
   ZoneSurfacePatchSchema,
   ZoneThemeSchema,
+  ZoneTrapSchema,
   appendLog,
+  applyDebuffToUnit,
+  buildEffectiveGrid,
   buildSurfaceGrid,
+  checkAutoCombatTrigger,
   createEmptyFog,
   fail,
   formatExitReachedLog,
   formatGuardsDefeatedLog,
   formatPlayerDefeatedLog,
+  getClosedDoorPositions,
+  hasHostileInSight,
   recomputeFogOfWar,
+  refreshPlayerSideAp,
   restoreBreathToEffectiveMax,
   syncUnitsWithStatuses,
   type ActiveDialogueState,
@@ -149,20 +182,25 @@ import {
   type SkillHealResult,
   type SkillTarget,
   type SurfaceType,
+  type TrapEffect,
   type ValidSkillTargets,
   type VisibilityState,
   type ZoneCatalog,
   type ZoneDefinition,
+  type ZoneDoor,
   type ZoneEnemy,
+  type ZoneLever,
   type ZoneNpc,
   type ZoneProp,
   type ZoneSnapshot,
   type ZoneSurfacePatch,
   type ZoneTheme,
+  type ZoneTrap,
 } from "./sessionShared";
 
 export {
   ChestLootEntrySchema,
+  LEVEL_MECHANICS_STEP,
   PEDESTAL_CORRUPTION_GAIN,
   PEDESTAL_DEFAULT_FLAG,
   PEDESTAL_SOUL_BREATH_BONUS,
@@ -170,20 +208,34 @@ export {
   PositionSchema,
   PropTypeSchema,
   SurfaceTypeSchema,
+  TRAP_DETECT_RADIUS,
+  TRAP_DISARM_XP_BASE,
+  TRAP_DISARM_XP_PER_DIFFICULTY,
+  TrapEffectSchema,
   VISION_RADIUS,
   ZoneDefinitionSchema,
+  ZoneDoorSchema,
   ZoneEnemySchema,
+  ZoneLeverSchema,
   ZoneListSchema,
   ZoneNpcSchema,
   ZonePropSchema,
   ZoneSurfacePatchSchema,
   ZoneThemeSchema,
+  ZoneTrapSchema,
   MERCHANT_FACTION_ID,
   GameSessionSchema,
+  buildEffectiveGrid,
   buyMerchantItem,
   canAffordGold,
   canTravelToZone,
+  checkAutoCombatTrigger,
+  describeDoorTooltip,
+  describeLeverTooltip,
+  describeTrapTooltip,
   deserializeSession,
+  detectNearbyTraps,
+  disarmTrap,
   equipItem,
   evaluateQuests,
   formatExitReachedLog,
@@ -191,19 +243,30 @@ export {
   formatGuardsDefeatedLog,
   formatPlayerDefeatedLog,
   getChestFlagId,
+  getClosedDoorPositions,
+  getDetectedTrapAt,
+  getDoorAt,
+  getLeverAt,
   getMerchantBuyPrice,
   getMerchantPriceModifier,
   getMerchantStock,
+  getPlayerMechanics,
   getQuestStates,
+  getTrapAt,
+  getTrapDisarmXp,
   getUnlockedZoneIds,
   getWorldMapState,
   getZoneLockReason,
+  hasHostileInSight,
+  interactWithDoor,
+  interactWithLever,
   openLootChest,
   recomputeFogOfWar,
   sellInventoryItem,
   serializeSession,
   spendAttributePoint,
   travelToZone,
+  triggerTrapOnTile,
   unequipSlot,
   usePotion,
   type ActiveDialogueState,
@@ -216,6 +279,7 @@ export {
   type CombatVisualTarget,
   type CombatVisualVfxKey,
   type CreateGameSessionOptions,
+  type DoorInteractionOutcome,
   type FacingDirection,
   type GameMode,
   type GameSessionState,
@@ -228,16 +292,20 @@ export {
   type SkillHealResult,
   type SkillTarget,
   type SurfaceType,
+  type TrapEffect,
   type ValidSkillTargets,
   type VisibilityState,
   type ZoneCatalog,
   type ZoneDefinition,
+  type ZoneDoor,
   type ZoneEnemy,
+  type ZoneLever,
   type ZoneNpc,
   type ZoneProp,
   type ZoneSnapshot,
   type ZoneSurfacePatch,
   type ZoneTheme,
+  type ZoneTrap,
 };
 
 const FORBIDDEN_VIAL_SOUL_BREATH_BONUS = 40;
@@ -269,19 +337,8 @@ function getBlockedPositions(
     ...unitPositions,
     ...getNpcPositions(session),
     ...getSolidPropPositions(session),
+    ...getClosedDoorPositions(session.doors),
   ];
-}
-
-function refreshPlayerSideAp(combat: CombatState): CombatState {
-  return {
-    ...combat,
-    activeSide: "player",
-    units: combat.units.map((unit) =>
-      unit.faction === "player" && unit.hp > 0
-        ? { ...unit, currentAp: unit.maxAp }
-        : unit
-    ),
-  };
 }
 
 function tickCooldowns(
@@ -324,33 +381,6 @@ function tickDebuffs(
     }
   }
   return next;
-}
-
-function applyDebuffToUnit(
-  debuffsByUnitId: Readonly<Record<string, readonly ActiveDebuff[]>>,
-  unitId: string,
-  debuff: ActiveDebuff
-): Readonly<Record<string, readonly ActiveDebuff[]>> {
-  const existing = debuffsByUnitId[unitId] ?? [];
-  const idx = existing.findIndex((item) => item.id === debuff.id);
-  const nextList =
-    idx === -1
-      ? [...existing, debuff]
-      : existing.map((item, i) =>
-          i === idx
-            ? {
-                ...debuff,
-                remainingRounds: Math.max(
-                  item.remainingRounds,
-                  debuff.remainingRounds
-                ),
-              }
-            : item
-        );
-  return {
-    ...debuffsByUnitId,
-    [unitId]: nextList,
-  };
 }
 
 function tickBuffs(
@@ -410,55 +440,6 @@ export function computeFacing(from: Position, to: Position): FacingDirection {
     return dx >= 0 ? "se" : "nw";
   }
   return dy >= 0 ? "sw" : "ne";
-}
-
-export function hasHostileInSight(
-  session: GameSessionState,
-  radius = VISION_RADIUS
-): boolean {
-  const rSq = radius * radius;
-  const observers = session.combat.units.filter(
-    (unit) => unit.faction === "player" && unit.hp > 0
-  );
-
-  return session.combat.units.some((unit) => {
-    if (unit.faction !== "enemy" || unit.hp <= 0) {
-      return false;
-    }
-    const vis = session.fog[unit.position.y]?.[unit.position.x] ?? 0;
-    if (vis !== 2) {
-      return false;
-    }
-    return observers.some((observer) => {
-      const dx = unit.position.x - observer.position.x;
-      const dy = unit.position.y - observer.position.y;
-      return (
-        dx * dx + dy * dy <= rSq &&
-        hasLineOfSight(session.combat.grid, observer.position, unit.position)
-      );
-    });
-  });
-}
-
-export function checkAutoCombatTrigger(
-  session: GameSessionState
-): GameSessionState {
-  if (session.mode !== "exploration") {
-    return session;
-  }
-  if (getCombatOutcome(session.combat) !== "ongoing") {
-    return session;
-  }
-  if (!hasHostileInSight(session)) {
-    return session;
-  }
-
-  return {
-    ...session,
-    mode: "combat",
-    combat: refreshPlayerSideAp(session.combat),
-    log: appendLog(session.log, "Hostile spotted — entering Combat Mode."),
-  };
 }
 
 export function toggleCombatMode(
@@ -589,6 +570,60 @@ export function createZoneCatalog(rawZones: unknown): ZoneCatalog {
       occupied.add(key);
     }
 
+    const seenDoorIds = new Set<string>();
+    for (const door of zone.doors) {
+      if (seenDoorIds.has(door.id)) {
+        throw new Error(`Duplicate door id "${door.id}" in zone "${zone.id}"`);
+      }
+      seenDoorIds.add(door.id);
+      if (!isWalkable(grid, { x: door.x, y: door.y })) {
+        throw new Error(
+          `Door "${door.id}" in zone "${zone.id}" is on a wall or out of bounds`
+        );
+      }
+    }
+
+    const seenLeverIds = new Set<string>();
+    for (const lever of zone.levers) {
+      if (seenLeverIds.has(lever.id)) {
+        throw new Error(
+          `Duplicate lever id "${lever.id}" in zone "${zone.id}"`
+        );
+      }
+      seenLeverIds.add(lever.id);
+      if (!isWalkable(grid, { x: lever.x, y: lever.y })) {
+        throw new Error(
+          `Lever "${lever.id}" in zone "${zone.id}" is on a wall or out of bounds`
+        );
+      }
+      if (!seenDoorIds.has(lever.targetDoorId)) {
+        throw new Error(
+          `Lever "${lever.id}" in zone "${zone.id}" references unknown targetDoorId "${lever.targetDoorId}"`
+        );
+      }
+    }
+
+    for (const door of zone.doors) {
+      if (door.linkedLeverId && !seenLeverIds.has(door.linkedLeverId)) {
+        throw new Error(
+          `Door "${door.id}" in zone "${zone.id}" references unknown linkedLeverId "${door.linkedLeverId}"`
+        );
+      }
+    }
+
+    const seenTrapIds = new Set<string>();
+    for (const trap of zone.traps) {
+      if (seenTrapIds.has(trap.id)) {
+        throw new Error(`Duplicate trap id "${trap.id}" in zone "${zone.id}"`);
+      }
+      seenTrapIds.add(trap.id);
+      if (!isWalkable(grid, { x: trap.x, y: trap.y })) {
+        throw new Error(
+          `Trap "${trap.id}" in zone "${zone.id}" is on a wall or out of bounds`
+        );
+      }
+    }
+
     catalog[zone.id] = zone;
   }
 
@@ -618,6 +653,7 @@ export function createGameSession(
   let dialogueSkills: Record<string, number> = {
     persuasion: BASE_PERSUASION_SKILL,
     lore: BASE_LORE_SKILL,
+    mechanics: BASE_MECHANICS_SKILL + getClassMechanicsBonus(playerClassId),
   };
 
   if (options.creation) {
@@ -669,6 +705,7 @@ export function createGameSession(
     dialogueSkills = {
       persuasion: stats.persuasion,
       lore: stats.lore,
+      mechanics: stats.mechanics,
     };
   }
 
@@ -752,6 +789,9 @@ export function createGameSession(
       ...prop,
       position: { x: prop.position.x, y: prop.position.y },
     })),
+    doors: (zone.doors ?? []).map((door) => ({ ...door })),
+    levers: (zone.levers ?? []).map((lever) => ({ ...lever })),
+    traps: (zone.traps ?? []).map((trap) => ({ ...trap })),
     fog: createEmptyFog(zone.width, zone.height),
     facingByUnitId,
     npcs: zone.npcs.map((npc) => ({
@@ -785,7 +825,9 @@ export function createGameSession(
     ],
   };
 
-  return checkAutoCombatTrigger(recomputeFogOfWar(baseSession));
+  return detectNearbyTraps(
+    checkAutoCombatTrigger(recomputeFogOfWar(baseSession))
+  ).session;
 }
 
 export function findNearestOpenTile(
@@ -845,6 +887,7 @@ export function findExplorationPath(
       .map((other) => other.position),
     ...getNpcPositions(session),
     ...getSolidPropPositions(session),
+    ...getClosedDoorPositions(session.doors),
   ];
   return findShortestPath(session.combat.grid, unit.position, goal, blocked);
 }
@@ -853,7 +896,11 @@ export function stepUnitInExploration(
   session: GameSessionState,
   unitId: string,
   nextTile: Position
-): SessionResult {
+): SessionResult<{
+  readonly session: GameSessionState;
+  readonly detectedTraps: readonly ZoneTrap[];
+  readonly trapEvent: CombatVisualEvent | null;
+}> {
   if (session.mode !== "exploration") {
     return fail("NOT_EXPLORATION_MODE", "Cannot free-walk while in Combat Mode");
   }
@@ -874,6 +921,13 @@ export function stepUnitInExploration(
 
   if (!isWalkable(session.combat.grid, nextTile)) {
     return fail("TILE_BLOCKED", "Tile is blocked by terrain");
+  }
+
+  const closedDoorBlocking = getClosedDoorPositions(session.doors).some((pos) =>
+    positionsEqual(pos, nextTile)
+  );
+  if (closedDoorBlocking) {
+    return fail("TILE_BLOCKED", "A closed door is blocking that tile");
   }
 
   const npcBlocking = getNpcPositions(session).some((pos) =>
@@ -934,7 +988,10 @@ export function stepUnitInExploration(
         const occupiedNpc = getNpcPositions(session).some((p) =>
           positionsEqual(p, trailTarget)
         );
-        if (!occupiedNow && !occupiedProp && !occupiedNpc) {
+        const occupiedDoor = getClosedDoorPositions(session.doors).some((p) =>
+          positionsEqual(p, trailTarget)
+        );
+        if (!occupiedNow && !occupiedProp && !occupiedNpc && !occupiedDoor) {
           const oldFollowerPos = u.position;
           nextFacing[u.id] = computeFacing(oldFollowerPos, trailTarget);
           nextUnits = nextUnits.map((cur, i) =>
@@ -954,6 +1011,7 @@ export function stepUnitInExploration(
             .map((other) => other.position),
           ...getNpcPositions(session),
           ...getSolidPropPositions(session),
+          ...getClosedDoorPositions(session.doors),
         ];
         const path = findShortestPath(
           session.combat.grid,
@@ -995,7 +1053,13 @@ export function stepUnitInExploration(
         : session.log,
   };
 
+  const trapTrigger = triggerTrapOnTile(nextSession, unit.id, nextTile);
+  nextSession = trapTrigger.session;
+  const trapEvent = trapTrigger.combatEvent;
+
   nextSession = recomputeFogOfWar(nextSession);
+  const trapDetect = detectNearbyTraps(nextSession);
+  nextSession = trapDetect.session;
   nextSession = checkAutoCombatTrigger(nextSession);
   if (nextSession.mode === "exploration") {
     nextSession = {
@@ -1004,7 +1068,12 @@ export function stepUnitInExploration(
     };
   }
 
-  return { ok: true, session: nextSession };
+  return {
+    ok: true,
+    session: nextSession,
+    detectedTraps: trapDetect.detectedTraps,
+    trapEvent,
+  };
 }
 
 export function selectUnitInSession(
@@ -1052,6 +1121,7 @@ export function getValidSummonTiles(
   }
 
   const maxRange = Math.floor(range);
+  const effectiveGrid = buildEffectiveGrid(session.combat.grid, session.doors);
   const blocked = new Set(
     getBlockedPositions(session).map((pos) => `${pos.x},${pos.y}`)
   );
@@ -1068,8 +1138,8 @@ export function getValidSummonTiles(
       };
       const key = `${candidate.x},${candidate.y}`;
       if (blocked.has(key)) continue;
-      if (!isWalkable(session.combat.grid, candidate)) continue;
-      if (!hasLineOfSight(session.combat.grid, player.position, candidate)) {
+      if (!isWalkable(effectiveGrid, candidate)) continue;
+      if (!hasLineOfSight(effectiveGrid, player.position, candidate)) {
         continue;
       }
 
@@ -1342,6 +1412,7 @@ export function getAttackableTargets(
     return [];
   }
 
+  const effectiveGrid = buildEffectiveGrid(session.combat.grid, session.doors);
   return session.combat.units
     .filter((target) => {
       if (target.hp <= 0 || target.faction === unit.faction) {
@@ -1353,7 +1424,7 @@ export function getAttackableTargets(
       }
       return (
         Boolean(unit.attack.ignoresWalls) ||
-        hasLineOfSight(session.combat.grid, unit.position, target.position)
+        hasLineOfSight(effectiveGrid, unit.position, target.position)
       );
     })
     .map((target) => target.id);
@@ -1505,7 +1576,7 @@ export function getValidSkillTargets(
 
   const unit = session.combat.units.find((item) => item.id === unitId)!;
   const skill = check.skill;
-  const { grid } = session.combat;
+  const grid = buildEffectiveGrid(session.combat.grid, session.doors);
 
   if (skill.targetType === "enemy") {
     const targets = session.combat.units.filter((target) => {
@@ -1614,6 +1685,10 @@ export function useSkill(
       : session;
 
   const caster = workingSession.combat.units.find((u) => u.id === casterId)!;
+  const effectiveGrid = buildEffectiveGrid(
+    workingSession.combat.grid,
+    workingSession.doors
+  );
   const setCooldown = (
     cooldowns: Readonly<Record<string, Readonly<Record<string, number>>>>
   ): Readonly<Record<string, Readonly<Record<string, number>>>> => {
@@ -1655,11 +1730,7 @@ export function useSkill(
     }
     if (
       skill.requiresLoS &&
-      !hasLineOfSight(
-        workingSession.combat.grid,
-        caster.position,
-        targetUnit.position
-      )
+      !hasLineOfSight(effectiveGrid, caster.position, targetUnit.position)
     ) {
       return fail(
         "NO_LINE_OF_SIGHT",
@@ -1815,13 +1886,18 @@ export function useSkill(
       return fail("UNIT_NOT_FOUND", "Target enemy not found");
     }
 
-    const res = attackUnit(workingSession.combat, casterId, targetUnit.id, {
-      type: skill.damageType ?? "physical",
-      damage: skill.damage!,
-      range: skill.range,
-      apCost: skill.apCost,
-      ignoresWalls: !skill.requiresLoS,
-    });
+    const res = attackUnit(
+      { ...workingSession.combat, grid: effectiveGrid },
+      casterId,
+      targetUnit.id,
+      {
+        type: skill.damageType ?? "physical",
+        damage: skill.damage!,
+        range: skill.range,
+        apCost: skill.apCost,
+        ignoresWalls: !skill.requiresLoS,
+      }
+    );
     if (!res.ok) {
       return res;
     }
@@ -1854,6 +1930,7 @@ export function useSkill(
     );
     const nextCombat: CombatState = {
       ...res.state,
+      grid: workingSession.combat.grid,
       units: nextUnits,
       bindingState: nextBinding,
     };
@@ -1986,7 +2063,7 @@ export function useSkill(
   }
 
   const res = attackArea(
-    workingSession.combat,
+    { ...workingSession.combat, grid: effectiveGrid },
     casterId,
     center,
     skill.aoeRadius,
@@ -2069,6 +2146,7 @@ export function useSkill(
   );
   const nextCombat: CombatState = {
     ...res.state,
+    grid: workingSession.combat.grid,
     units: nextUnits,
     bindingState: nextBinding,
   };
@@ -2164,9 +2242,20 @@ export function moveUnitInSession(
   session: GameSessionState,
   unitId: string,
   destination: Position
-): SessionResult {
+): SessionResult<{
+  readonly session: GameSessionState;
+  readonly detectedTraps: readonly ZoneTrap[];
+  readonly trapEvent: CombatVisualEvent | null;
+}> {
   if (!isInBounds(session.combat.grid, destination)) {
     return fail("OUT_OF_BOUNDS", "Destination is out of bounds");
+  }
+
+  const closedDoorBlocking = getClosedDoorPositions(session.doors).some((pos) =>
+    positionsEqual(pos, destination)
+  );
+  if (closedDoorBlocking) {
+    return fail("TILE_BLOCKED", "A closed door is blocking that tile");
   }
 
   const npcBlocking = session.npcs.some((npc) =>
@@ -2193,6 +2282,7 @@ export function moveUnitInSession(
       ),
       ...getNpcPositions(session),
       ...getSolidPropPositions(session),
+      ...getClosedDoorPositions(session.doors),
     ]
   );
 
@@ -2205,7 +2295,45 @@ export function moveUnitInSession(
     return moveResult;
   }
 
-  const unit = moveResult.state.units.find((item) => item.id === unitId)!;
+  // Halt on the first armed trap encountered along the movement path
+  let trapStepIndex = -1;
+  for (let i = 0; i < moveResult.path.length; i++) {
+    const stepTile = moveResult.path[i];
+    if (
+      session.traps.some(
+        (trap) => trap.armed && trap.x === stepTile.x && trap.y === stepTile.y
+      )
+    ) {
+      trapStepIndex = i;
+      break;
+    }
+  }
+
+  let effectiveState = moveResult.state;
+  let effectiveDestination = destination;
+  let effectiveApSpent = moveResult.apSpent;
+  if (trapStepIndex !== -1 && trapStepIndex < moveResult.path.length - 1) {
+    effectiveDestination = moveResult.path[trapStepIndex];
+    const unspentSteps = moveResult.path.length - (trapStepIndex + 1);
+    effectiveApSpent = trapStepIndex + 1;
+    effectiveState = {
+      ...moveResult.state,
+      units: moveResult.state.units.map((u) =>
+        u.id === unitId
+          ? {
+              ...u,
+              position: {
+                x: effectiveDestination.x,
+                y: effectiveDestination.y,
+              },
+              currentAp: Math.min(u.maxAp, u.currentAp + unspentSteps),
+            }
+          : u
+      ),
+    };
+  }
+
+  const unit = effectiveState.units.find((item) => item.id === unitId)!;
   const reachedExit =
     unit.isPlayer === true && positionsEqual(unit.position, session.exitTile);
   const zoneCleared = session.zoneCleared || reachedExit;
@@ -2213,9 +2341,9 @@ export function moveUnitInSession(
     session.zoneClearReason ?? (reachedExit ? "exit_reached" : null);
 
   const entries: string[] = [];
-  if (moveResult.apSpent > 0) {
+  if (effectiveApSpent > 0) {
     entries.push(
-      `${unit.name} moved ${moveResult.apSpent} tile${moveResult.apSpent === 1 ? "" : "s"}.`
+      `${unit.name} moved ${effectiveApSpent} tile${effectiveApSpent === 1 ? "" : "s"}.`
     );
   }
   if (reachedExit && !session.zoneCleared) {
@@ -2223,26 +2351,41 @@ export function moveUnitInSession(
   }
 
   const nextFacing =
-    prevUnit && !positionsEqual(prevUnit.position, destination)
+    prevUnit && !positionsEqual(prevUnit.position, effectiveDestination)
       ? {
           ...session.facingByUnitId,
-          [unitId]: computeFacing(prevUnit.position, destination),
+          [unitId]: computeFacing(prevUnit.position, effectiveDestination),
         }
       : session.facingByUnitId;
 
+  let nextSession: GameSessionState = {
+    ...session,
+    combat: {
+      ...effectiveState,
+      grid: session.combat.grid,
+    },
+    facingByUnitId: nextFacing,
+    zoneCleared,
+    zoneClearReason,
+    log: appendLog(session.log, ...entries),
+  };
+
+  let trapEvent: CombatVisualEvent | null = null;
+  if (trapStepIndex !== -1) {
+    const trapRes = triggerTrapOnTile(nextSession, unitId, effectiveDestination);
+    nextSession = trapRes.session;
+    trapEvent = trapRes.combatEvent;
+  }
+
+  nextSession = recomputeFogOfWar(nextSession);
+  const trapDetect = detectNearbyTraps(nextSession);
+  nextSession = trapDetect.session;
+
   return {
     ok: true,
-    session: recomputeFogOfWar({
-      ...session,
-      combat: {
-        ...moveResult.state,
-        grid: session.combat.grid,
-      },
-      facingByUnitId: nextFacing,
-      zoneCleared,
-      zoneClearReason,
-      log: appendLog(session.log, ...entries),
-    }),
+    session: nextSession,
+    detectedTraps: trapDetect.detectedTraps,
+    trapEvent,
   };
 }
 
@@ -2263,10 +2406,23 @@ export function attackUnitInSession(
       ? { ...session, mode: "combat" as const, combat: refreshPlayerSideAp(session.combat) }
       : session;
 
-  const res = attackUnit(combatSession.combat, attackerId, targetId);
+  const effectiveGrid = buildEffectiveGrid(
+    combatSession.combat.grid,
+    combatSession.doors
+  );
+  const res = attackUnit(
+    { ...combatSession.combat, grid: effectiveGrid },
+    attackerId,
+    targetId
+  );
   if (!res.ok) {
     return res;
   }
+
+  const restoredCombatState: CombatState = {
+    ...res.state,
+    grid: combatSession.combat.grid,
+  };
 
   const entries: string[] = [];
   const aName = attacker?.name ?? attackerId;
@@ -2315,7 +2471,7 @@ export function attackUnitInSession(
   const rewarded = applyKillAndClearRewards(
     {
       ...combatSession,
-      combat: res.state,
+      combat: restoredCombatState,
       facingByUnitId: nextFacing,
       zoneCleared,
       zoneClearReason,
@@ -2672,6 +2828,7 @@ function tryAttackClosestTarget(
     return null;
   }
 
+  const effectiveGrid = buildEffectiveGrid(session.combat.grid, session.doors);
   const targets = session.combat.units
     .filter((target) => target.faction === "player" && target.hp > 0)
     .filter(
@@ -2681,7 +2838,7 @@ function tryAttackClosestTarget(
     .filter(
       (target) =>
         Boolean(enemy.attack.ignoresWalls) ||
-        hasLineOfSight(session.combat.grid, enemy.position, target.position)
+        hasLineOfSight(effectiveGrid, enemy.position, target.position)
     )
     .sort(
       (a, b) =>
