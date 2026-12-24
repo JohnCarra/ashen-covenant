@@ -1,0 +1,289 @@
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vitest";
+import rawDialogue from "../data/dialogue.json";
+import rawItems from "../data/items.json";
+import rawWorldMap from "../data/worldMap.json";
+import {
+  ZONE_INDEX_FILE_NAME,
+  ZoneDefinitionSchema,
+  ZoneIndexSchema,
+  assembleZoneList,
+  createZoneCatalog,
+  getZoneFileName,
+  toZoneFileName,
+  type ZoneDefinition,
+} from "../src/core";
+import { rawZones, zoneIds } from "../src/data/zoneData";
+
+/**
+ * 0.20.0 Map Regression Gate — loads EVERY zone registered in data/zones/ straight from disk
+ * (independent of the bundler loader) and proves each one is valid, in bounds, uniquely
+ * identified, and fully reachable from the player spawn.
+ */
+
+const TEST_DIR = path.dirname(fileURLToPath(import.meta.url));
+const ZONES_DIR = path.resolve(TEST_DIR, "../data/zones");
+
+function readJsonNoBom(filePath: string): unknown {
+  const buffer = fs.readFileSync(filePath);
+  expect(
+    buffer.length >= 3 && buffer[0] === 0xef && buffer[1] === 0xbb && buffer[2] === 0xbf,
+    `${path.basename(filePath)} must be UTF-8 without BOM`
+  ).toBe(false);
+  return JSON.parse(buffer.toString("utf8"));
+}
+
+const diskIndex = ZoneIndexSchema.parse(readJsonNoBom(path.join(ZONES_DIR, ZONE_INDEX_FILE_NAME)));
+const diskZones: ZoneDefinition[] = diskIndex.zones.map((zoneId) =>
+  ZoneDefinitionSchema.parse(readJsonNoBom(path.join(ZONES_DIR, getZoneFileName(zoneId))))
+);
+
+type Pos = { readonly x: number; readonly y: number };
+const key = (pos: Pos) => `${pos.x},${pos.y}`;
+const ORTHOGONAL: readonly Pos[] = [
+  { x: 0, y: -1 },
+  { x: 1, y: 0 },
+  { x: 0, y: 1 },
+  { x: -1, y: 0 },
+];
+
+function inBounds(zone: ZoneDefinition, pos: Pos): boolean {
+  return pos.x >= 0 && pos.y >= 0 && pos.x < zone.width && pos.y < zone.height;
+}
+
+/** 4-directional BFS flood-fill over non-wall tiles (matches grid.findShortestPath movement). */
+function floodFill(zone: ZoneDefinition): Set<string> {
+  const walls = new Set(zone.walls.map(key));
+  const reached = new Set<string>([key(zone.playerStart)]);
+  const queue: Pos[] = [zone.playerStart];
+  for (let head = 0; head < queue.length; head++) {
+    const current = queue[head];
+    for (const dir of ORTHOGONAL) {
+      const next = { x: current.x + dir.x, y: current.y + dir.y };
+      const nextKey = key(next);
+      if (!inBounds(zone, next) || walls.has(nextKey) || reached.has(nextKey)) continue;
+      reached.add(nextKey);
+      queue.push(next);
+    }
+  }
+  return reached;
+}
+
+/** Props are interacted with from an adjacent tile (main.ts walkPlayerToAdjacent). */
+function isInteractable(reached: Set<string>, pos: Pos): boolean {
+  return (
+    reached.has(key(pos)) ||
+    ORTHOGONAL.some((dir) => reached.has(key({ x: pos.x + dir.x, y: pos.y + dir.y })))
+  );
+}
+
+describe("data/zones/ manifest & loader parity", () => {
+  it("registers every zone file exactly once and nothing else", () => {
+    const files = fs
+      .readdirSync(ZONES_DIR)
+      .filter((name) => name.endsWith(".json") && name !== ZONE_INDEX_FILE_NAME)
+      .sort();
+    expect([...diskIndex.zones].map(getZoneFileName).sort()).toEqual(files);
+    expect(new Set(diskIndex.zones).size).toBe(diskIndex.zones.length);
+    expect(fs.existsSync(path.resolve(TEST_DIR, "../data/zones.json"))).toBe(false);
+  });
+
+  it("bundler loader (import.meta.glob) yields the same zones in manifest order", () => {
+    expect(zoneIds).toEqual(diskIndex.zones);
+    expect(rawZones.map((zone) => ZoneDefinitionSchema.parse(zone))).toEqual(diskZones);
+  });
+
+  it("builds a catalog containing every registered zone", () => {
+    const catalog = createZoneCatalog(rawZones);
+    expect(Object.keys(catalog)).toEqual(diskIndex.zones);
+    expect(Object.keys(catalog).length).toBeGreaterThanOrEqual(6);
+  });
+
+  it("every zone is a world-map node and every world-map node has a zone", () => {
+    const nodeIds = rawWorldMap.nodes.map((node) => node.id).sort();
+    expect([...diskIndex.zones].sort()).toEqual(nodeIds);
+  });
+});
+
+describe("cross-zone uniqueness", () => {
+  it("has no duplicate zone, entity, prop, or chest flag ids across ALL zones", () => {
+    const zoneIdSet = new Set<string>();
+    const entityIds = new Map<string, string>();
+    const propIds = new Map<string, string>();
+    const chestFlags = new Map<string, string>();
+    for (const zone of diskZones) {
+      expect(zoneIdSet.has(zone.id), `duplicate zone id ${zone.id}`).toBe(false);
+      zoneIdSet.add(zone.id);
+      for (const unit of [...zone.npcs, ...zone.enemies]) {
+        expect(entityIds.get(unit.id), `entity id "${unit.id}" reused in ${zone.id}`).toBeUndefined();
+        entityIds.set(unit.id, zone.id);
+      }
+      for (const prop of zone.props) {
+        expect(propIds.get(prop.id), `prop id "${prop.id}" reused in ${zone.id}`).toBeUndefined();
+        propIds.set(prop.id, zone.id);
+        if (prop.type === "chest" && prop.flagId) {
+          expect(chestFlags.get(prop.flagId), `chest flag "${prop.flagId}" reused`).toBeUndefined();
+          chestFlags.set(prop.flagId, zone.id);
+        }
+      }
+    }
+  });
+});
+
+describe.each(diskZones.map((zone) => [zone.id, zone] as const))("zone %s", (_id, zone) => {
+  const walls = new Set(zone.walls.map(key));
+  const reached = floodFill(zone);
+
+  it("passes Zod validation and createZoneCatalog semantic checks", () => {
+    expect(ZoneDefinitionSchema.safeParse(zone).success).toBe(true);
+    expect(() => createZoneCatalog([zone])).not.toThrow();
+  });
+
+  it("has a walkable, in-bounds player spawn and exit", () => {
+    expect(inBounds(zone, zone.playerStart)).toBe(true);
+    expect(walls.has(key(zone.playerStart))).toBe(false);
+    expect(inBounds(zone, zone.exitTile)).toBe(true);
+    expect(walls.has(key(zone.exitTile))).toBe(false);
+  });
+
+  it("keeps every wall, surface, prop, NPC, and enemy in bounds", () => {
+    const positions: Pos[] = [
+      ...zone.walls,
+      ...zone.surfaces,
+      ...zone.props.map((prop) => prop.position),
+      ...zone.npcs.map((npc) => npc.position),
+      ...zone.enemies.map((enemy) => enemy.position),
+    ];
+    for (const pos of positions) {
+      expect(inBounds(zone, pos), `(${pos.x}, ${pos.y}) out of ${zone.width}x${zone.height}`).toBe(true);
+    }
+  });
+
+  it("has no duplicate entity or prop ids and no stacked units", () => {
+    const unitIds = [...zone.npcs, ...zone.enemies].map((unit) => unit.id);
+    expect(new Set(unitIds).size).toBe(unitIds.length);
+    expect(unitIds).not.toContain("player");
+    const propIds = zone.props.map((prop) => prop.id);
+    expect(new Set(propIds).size).toBe(propIds.length);
+    const occupied = [zone.playerStart, ...zone.npcs.map((n) => n.position), ...zone.enemies.map((e) => e.position)].map(key);
+    expect(new Set(occupied).size).toBe(occupied.length);
+  });
+
+  it("BFS flood-fill from spawn reaches the exit, every NPC, and every enemy", () => {
+    expect(reached.has(key(zone.exitTile)), "exit unreachable").toBe(true);
+    for (const npc of zone.npcs) {
+      expect(reached.has(key(npc.position)), `NPC ${npc.id} is trapped`).toBe(true);
+    }
+    for (const enemy of zone.enemies) {
+      expect(reached.has(key(enemy.position)), `enemy ${enemy.id} is trapped`).toBe(true);
+    }
+  });
+
+  it("every chest and Forbidden Vial pedestal can be reached for interaction", () => {
+    for (const prop of zone.props.filter((p) => p.type === "chest" || p.type === "vial_pedestal")) {
+      expect(isInteractable(reached, prop.position), `${prop.type} ${prop.id} is unreachable`).toBe(true);
+    }
+  });
+
+  it("references only existing dialogue trees and items", () => {
+    const dialogueIds = new Set((rawDialogue as Array<{ id: string }>).map((tree) => tree.id));
+    const itemIds = new Set((rawItems as Array<{ id: string }>).map((item) => item.id));
+    for (const npc of zone.npcs) {
+      expect(dialogueIds.has(npc.dialogueId), `missing dialogue ${npc.dialogueId}`).toBe(true);
+    }
+    for (const prop of zone.props) {
+      for (const entry of prop.loot ?? []) {
+        expect(itemIds.has(entry.itemId), `missing item ${entry.itemId}`).toBe(true);
+      }
+    }
+  });
+});
+
+describe("flood-fill regression detector", () => {
+  it("flags an enemy sealed behind walls", () => {
+    const sealed = ZoneDefinitionSchema.parse({
+      id: "sealed",
+      name: "Sealed",
+      description: "",
+      width: 5,
+      height: 5,
+      walls: [
+        { x: 2, y: 0 },
+        { x: 2, y: 1 },
+        { x: 2, y: 2 },
+        { x: 2, y: 3 },
+        { x: 2, y: 4 },
+      ],
+      playerStart: { x: 0, y: 0 },
+      exitTile: { x: 0, y: 4 },
+      enemies: [
+        {
+          id: "trapped",
+          name: "Trapped Warden",
+          position: { x: 4, y: 2 },
+          hp: 5,
+          maxHp: 5,
+          maxAp: 4,
+          attack: { type: "melee", damage: "1d4", range: 1 },
+        },
+      ],
+    });
+    const reached = floodFill(sealed);
+    expect(reached.has(key(sealed.exitTile))).toBe(true);
+    expect(reached.has(key(sealed.enemies[0].position))).toBe(false);
+  });
+});
+
+describe("assembleZoneList (pure registry)", () => {
+  const zoneA = { id: "zone_a" };
+  const zoneB = { id: "zone_b" };
+
+  it("returns zones in manifest order and ignores index.json", () => {
+    const result = assembleZoneList(
+      { zones: ["zone_b", "zone_a"] },
+      { "zone_a.json": zoneA, "zone_b.json": zoneB, "index.json": { zones: [] } }
+    );
+    expect(result).toEqual([zoneB, zoneA]);
+  });
+
+  it("rejects duplicate manifest ids", () => {
+    expect(() =>
+      assembleZoneList({ zones: ["zone_a", "zone_a"] }, { "zone_a.json": zoneA })
+    ).toThrow(/Duplicate zone id "zone_a"/);
+  });
+
+  it("rejects manifest entries with no file", () => {
+    expect(() => assembleZoneList({ zones: ["zone_a", "zone_b"] }, { "zone_a.json": zoneA })).toThrow(
+      /zone_b\.json is missing/
+    );
+  });
+
+  it("rejects files whose id does not match their file name", () => {
+    expect(() => assembleZoneList({ zones: ["zone_a"] }, { "zone_a.json": zoneB })).toThrow(
+      /declares id "zone_b"/
+    );
+    expect(() => assembleZoneList({ zones: ["zone_a"] }, { "zone_a.json": null })).toThrow(/declares id/);
+  });
+
+  it("rejects orphan zone files not registered in the manifest", () => {
+    expect(() =>
+      assembleZoneList({ zones: ["zone_a"] }, { "zone_a.json": zoneA, "zone_b.json": zoneB })
+    ).toThrow(/Orphan zone file data\/zones\/zone_b\.json/);
+  });
+
+  it("rejects malformed manifests (empty, blank, or non-snake_case ids)", () => {
+    expect(() => assembleZoneList({ zones: [] }, {})).toThrow();
+    expect(() => assembleZoneList({}, {})).toThrow();
+    expect(() => assembleZoneList({ zones: ["   "] }, {})).toThrow();
+    expect(() => assembleZoneList({ zones: ["Bad-Zone"] }, {})).toThrow();
+  });
+
+  it("normalizes glob keys and paths to bare file names", () => {
+    expect(toZoneFileName("../../data/zones/foundry_cellar.json")).toBe("foundry_cellar.json");
+    expect(toZoneFileName("C:\\repo\\data\\zones\\wardens_gate.json")).toBe("wardens_gate.json");
+    expect(toZoneFileName("plain.json")).toBe("plain.json");
+    expect(getZoneFileName("smugglers_alcove")).toBe("smugglers_alcove.json");
+  });
+});

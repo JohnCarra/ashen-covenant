@@ -1,0 +1,340 @@
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { afterEach, describe, expect, it } from "vitest";
+import { ZoneDefinitionSchema, createZoneCatalog } from "../src/core";
+import {
+  TERRAIN_TILESET_NAME,
+  TiledImportError,
+  convertTiledMapToZone,
+  importTiledFile,
+  parseTiledJson,
+  registerZoneInIndex,
+} from "../scripts/import-tiled.mjs";
+
+/** 0.20.0 Importer Integration Gate for scripts/import-tiled.mjs. */
+
+const TEST_DIR = path.dirname(fileURLToPath(import.meta.url));
+const ROOT = path.resolve(TEST_DIR, "..");
+const ALCOVE_TMJ = path.join(ROOT, "maps/smugglers_alcove.tmj");
+const ALCOVE_ZONE = path.join(ROOT, "data/zones/smugglers_alcove.json");
+const alcoveTiled = parseTiledJson(fs.readFileSync(ALCOVE_TMJ, "utf8"));
+
+// GIDs with firstgid 1 (see maps/README.md)
+const FLOOR = 1;
+const COBBLE = 2;
+const WALL = 6;
+const BRAZIER = 7;
+
+type Obj = Record<string, unknown>;
+const TH = 32;
+const at = (x: number, y: number) => ({ x: (x + 0.5) * TH, y: (y + 0.5) * TH });
+const prop = (name: string, value: unknown, type = typeof value === "number" ? "int" : "string") => ({ name, type, value });
+
+function spawnObjects(): Obj[] {
+  return [
+    { id: 1, name: "player_start", type: "player_start", ...at(1, 1) },
+    { id: 2, name: "exit", type: "exit", ...at(3, 3) },
+  ];
+}
+
+function enemyObject(overrides: Obj = {}): Obj {
+  return {
+    id: 10,
+    name: "Test Brigand",
+    type: "enemy",
+    ...at(3, 1),
+    properties: [
+      prop("id", "test_brigand"),
+      prop("hp", 12),
+      prop("maxAp", 5),
+      prop("attackType", "melee"),
+      prop("attackDamage", "1d6"),
+      prop("attackRange", 1),
+    ],
+    ...overrides,
+  };
+}
+
+/** Minimal valid 5x5 isometric map: border walls, one brazier, one enemy, one chest. */
+function makeMap(mutate?: (map: any) => void): any {
+  const w = 5;
+  const h = 5;
+  const ground: number[] = [];
+  const walls: number[] = [];
+  const props: number[] = [];
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const border = x === 0 || y === 0 || x === w - 1 || y === h - 1;
+      ground.push(x === 2 && y === 2 ? COBBLE : FLOOR);
+      walls.push(border ? WALL : 0);
+      props.push(x === 2 && y === 3 ? BRAZIER : 0);
+    }
+  }
+  const map = {
+    orientation: "isometric",
+    infinite: false,
+    width: w,
+    height: h,
+    tilewidth: 64,
+    tileheight: TH,
+    properties: [prop("name", "Test Room"), prop("theme", "historic_daylight")],
+    tilesets: [{ firstgid: 1, name: TERRAIN_TILESET_NAME, tilecount: 9 }],
+    layers: [
+      { type: "tilelayer", name: "ground", width: w, height: h, data: ground },
+      { type: "tilelayer", name: "walls", width: w, height: h, data: walls },
+      { type: "tilelayer", name: "props", width: w, height: h, data: props },
+      { type: "objectgroup", name: "spawns", objects: spawnObjects() },
+      { type: "objectgroup", name: "enemies", objects: [enemyObject()] },
+      {
+        type: "objectgroup",
+        name: "chests",
+        objects: [
+          {
+            id: 20,
+            name: "Test Cache",
+            type: "chest",
+            ...at(1, 3),
+            properties: [prop("id", "test_cache"), prop("gold", 5), prop("loot", "crimson_draught:2, aether_vial")],
+          },
+        ],
+      },
+    ],
+  };
+  mutate?.(map);
+  return map;
+}
+
+const layer = (map: any, name: string) => map.layers.find((l: any) => l.name === name);
+const convert = (map: unknown, zoneId = "test_room") => convertTiledMapToZone(map, { zoneId });
+
+describe("convertTiledMapToZone — maps/smugglers_alcove.tmj", () => {
+  const zone = convertTiledMapToZone(alcoveTiled, { zoneId: "smugglers_alcove" });
+
+  it("produces a Zod-valid zone that the catalog accepts", () => {
+    expect(ZoneDefinitionSchema.safeParse(zone).success).toBe(true);
+    expect(() => createZoneCatalog([zone])).not.toThrow();
+  });
+
+  it("matches the source map dimensions, metadata, and entities", () => {
+    expect(zone.id).toBe("smugglers_alcove");
+    expect(zone.name).toBe("The Smuggler's Alcove");
+    expect(zone.theme).toBe("foundry_interior");
+    expect([zone.width, zone.height]).toEqual([14, 14]);
+    expect(zone.enemies.map((e) => e.id)).toEqual(["alcove_cutthroat", "alcove_crossbowman"]);
+    expect(zone.props.filter((p) => p.type === "chest").map((p) => p.id)).toEqual([
+      "alcove_west_stash",
+      "alcove_contraband_strongbox",
+    ]);
+    expect(zone.props.filter((p) => p.type !== "chest").length).toBeGreaterThanOrEqual(3);
+    expect(zone.playerStart).toEqual({ x: 7, y: 11 });
+    expect(zone.exitTile).toEqual({ x: 7, y: 13 });
+  });
+
+  it("is byte-for-byte in sync with the committed data/zones/smugglers_alcove.json", () => {
+    const committed = fs.readFileSync(ALCOVE_ZONE, "utf8").replace(/\r\n/g, "\n");
+    expect(committed).toBe(`${JSON.stringify(zone, null, 2)}\n`);
+  });
+});
+
+describe("convertTiledMapToZone — mapping rules", () => {
+  it("converts tile layers and object layers with defaults applied", () => {
+    const zone = convert(makeMap());
+    expect(zone.name).toBe("Test Room");
+    expect(zone.theme).toBe("historic_daylight");
+    expect(zone.walls).toHaveLength(16); // 5x5 border ring
+    expect(zone.surfaces).toEqual([{ x: 2, y: 2, surface: "cobblestone" }]);
+    expect(zone.props).toContainEqual({ id: "test_room_brazier_2_3", type: "brazier", position: { x: 2, y: 3 } });
+    expect(zone.props).toContainEqual({
+      id: "test_cache",
+      type: "chest",
+      position: { x: 1, y: 3 },
+      flagId: "chest_opened_test_cache",
+      label: "Test Cache",
+      gold: 5,
+      loot: [
+        { itemId: "crimson_draught", quantity: 2 },
+        { itemId: "aether_vial", quantity: 1 },
+      ],
+    });
+    expect(zone.playerStart).toEqual({ x: 1, y: 1 });
+    expect(zone.exitTile).toEqual({ x: 3, y: 3 });
+    const [enemy] = zone.enemies;
+    expect(enemy.maxHp).toBe(12);
+    expect(enemy.initiative).toBe(5);
+    expect(enemy.attack.apCost).toBe(5);
+  });
+
+  it("masks Tiled flip flags off GIDs", () => {
+    const zone = convert(
+      makeMap((map) => {
+        layer(map, "ground").data[12] = (COBBLE | 0x80000000) >>> 0;
+      })
+    );
+    expect(zone.surfaces).toEqual([{ x: 2, y: 2, surface: "cobblestone" }]);
+  });
+
+  it("lets options override map properties", () => {
+    const zone = convertTiledMapToZone(makeMap(), {
+      zoneId: "override_room",
+      name: "Override",
+      description: "Desc",
+      theme: "foundry_interior",
+    });
+    expect([zone.id, zone.name, zone.description, zone.theme]).toEqual([
+      "override_room",
+      "Override",
+      "Desc",
+      "foundry_interior",
+    ]);
+  });
+});
+
+describe("convertTiledMapToZone — malformed input rejection", () => {
+  const rejects = (mutate: (map: any) => void, pattern: RegExp, zoneId = "test_room") => {
+    const map = makeMap(mutate);
+    expect(() => convert(map, zoneId)).toThrow(TiledImportError);
+    expect(() => convert(map, zoneId)).toThrow(pattern);
+  };
+
+  it("rejects a missing player spawn", () => {
+    rejects((map) => {
+      layer(map, "spawns").objects = [spawnObjects()[1]];
+    }, /Missing player spawn/);
+  });
+
+  it("rejects a missing exit and a missing spawns layer", () => {
+    rejects((map) => {
+      layer(map, "spawns").objects = [spawnObjects()[0]];
+    }, /Missing exit/);
+    rejects((map) => {
+      map.layers = map.layers.filter((l: any) => l.name !== "spawns");
+    }, /Missing required object layer "spawns"/);
+  });
+
+  it("rejects unknown tile GIDs and unsupported tilesets", () => {
+    rejects((map) => {
+      layer(map, "ground").data[6] = 42;
+    }, /unknown tile GID 42/);
+    rejects((map) => {
+      map.tilesets.push({ firstgid: 100, name: "foreign_tiles" });
+      layer(map, "ground").data[6] = 100;
+    }, /unsupported tileset "foreign_tiles"/);
+  });
+
+  it("rejects out-of-bounds entities", () => {
+    rejects((map) => {
+      layer(map, "enemies").objects = [enemyObject({ ...at(9, 1) })];
+    }, /out of bounds/);
+    rejects((map) => {
+      layer(map, "spawns").objects[0] = { ...spawnObjects()[0], x: -40, y: 16 };
+    }, /out of bounds/);
+  });
+
+  it("rejects non-isometric, infinite, base64, and size-mismatched maps", () => {
+    rejects((map) => {
+      map.orientation = "orthogonal";
+    }, /isometric/);
+    rejects((map) => {
+      map.infinite = true;
+    }, /Infinite/);
+    rejects((map) => {
+      const ground = layer(map, "ground");
+      ground.encoding = "base64";
+      ground.data = "AAAA";
+    }, /Invalid Tiled map/);
+    rejects((map) => {
+      layer(map, "walls").data.pop();
+    }, /has 24 tiles; expected 25/);
+  });
+
+  it("rejects tiles on the wrong layer and unknown layers", () => {
+    rejects((map) => {
+      layer(map, "ground").data[6] = WALL;
+    }, /belongs on the "walls" layer/);
+    rejects((map) => {
+      map.layers.push({ type: "tilelayer", name: "decals", width: 5, height: 5, data: new Array(25).fill(0) });
+    }, /Unknown tile layer "decals"/);
+    rejects((map) => {
+      map.layers.push({ type: "objectgroup", name: "triggers", objects: [] });
+    }, /Unknown object layer "triggers"/);
+  });
+
+  it("rejects entities on walls, duplicate ids, unknown properties, and bad loot", () => {
+    rejects((map) => {
+      layer(map, "enemies").objects = [enemyObject({ ...at(0, 2) })];
+    }, /placed on a wall/);
+    rejects((map) => {
+      layer(map, "enemies").objects = [enemyObject(), enemyObject({ id: 11, ...at(2, 1) })];
+    }, /Duplicate entity id "test_brigand"/);
+    rejects((map) => {
+      const enemy = enemyObject();
+      (enemy.properties as unknown[]).push(prop("hitpoints", 3));
+      layer(map, "enemies").objects = [enemy];
+    }, /unknown property "hitpoints"/);
+    rejects((map) => {
+      layer(map, "chests").objects[0].properties = [prop("id", "c"), prop("loot", "two potions!")];
+    }, /invalid loot entry/);
+  });
+
+  it("rejects missing required enemy stats and schema violations", () => {
+    rejects((map) => {
+      layer(map, "enemies").objects = [
+        enemyObject({ properties: [prop("id", "x"), prop("maxAp", 5), prop("attackType", "melee"), prop("attackDamage", "1d4"), prop("attackRange", 1)] }),
+      ];
+    }, /missing required number property "hp"/);
+    rejects((map) => {
+      layer(map, "enemies").objects = [
+        enemyObject({
+          properties: [prop("id", "x"), prop("hp", 0), prop("maxAp", 5), prop("attackType", "melee"), prop("attackDamage", "1d4"), prop("attackRange", 1)],
+        }),
+      ];
+    }, /failed schema validation/);
+  });
+
+  it("rejects invalid zone ids and themes", () => {
+    expect(() => convert(makeMap(), "Bad Zone")).toThrow(/Invalid zoneId/);
+    rejects((map) => {
+      map.properties = [prop("theme", "neon_city")];
+    }, /Invalid theme/);
+  });
+
+  it("rejects invalid JSON text", () => {
+    expect(() => parseTiledJson("{ not json")).toThrow(/not valid JSON/);
+    expect(parseTiledJson("\uFEFF{\"a\":1}")).toEqual({ a: 1 });
+  });
+});
+
+describe("registerZoneInIndex & importTiledFile", () => {
+  const tempDirs: string[] = [];
+  afterEach(() => {
+    for (const dir of tempDirs.splice(0)) fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("appends new zones once and preserves order", () => {
+    expect(registerZoneInIndex({ zones: ["a"] }, "b")).toEqual({ zones: ["a", "b"] });
+    expect(registerZoneInIndex({ zones: ["a", "b"] }, "a")).toEqual({ zones: ["a", "b"] });
+    expect(() => registerZoneInIndex({}, "a")).toThrow(/zones/);
+  });
+
+  it("writes a UTF-8 no-BOM zone file and registers it in a temp project", () => {
+    const rootDir = fs.mkdtempSync(path.join(os.tmpdir(), "ashen-tiled-"));
+    tempDirs.push(rootDir);
+    fs.mkdirSync(path.join(rootDir, "data/zones"), { recursive: true });
+    fs.writeFileSync(path.join(rootDir, "data/zones/index.json"), JSON.stringify({ zones: ["foundry_cellar"] }));
+    const inputPath = path.join(rootDir, "room.tmj");
+    fs.writeFileSync(inputPath, JSON.stringify(makeMap()));
+
+    const dry = importTiledFile(inputPath, "temp_room", { rootDir, dryRun: true });
+    expect(dry.zone.id).toBe("temp_room");
+    expect(fs.existsSync(dry.zonePath)).toBe(false);
+
+    const { zonePath, indexPath } = importTiledFile(inputPath, "temp_room", { rootDir });
+    const bytes = fs.readFileSync(zonePath);
+    expect(bytes[0]).not.toBe(0xef);
+    expect(ZoneDefinitionSchema.parse(JSON.parse(bytes.toString("utf8"))).id).toBe("temp_room");
+    expect(JSON.parse(fs.readFileSync(indexPath, "utf8"))).toEqual({ zones: ["foundry_cellar", "temp_room"] });
+    expect(() => importTiledFile(path.join(rootDir, "room.txt"), "temp_room", { rootDir })).toThrow(/\.tmj or \.json/);
+  });
+});

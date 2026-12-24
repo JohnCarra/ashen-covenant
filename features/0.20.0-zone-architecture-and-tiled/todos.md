@@ -15,7 +15,7 @@
   - Validation: `npm run check:hygiene`, `npx tsc --noEmit`, and `npm run build`
 
 ## Phase 3: CI Regression & Integration Tests (`tests/`)
-- [ ] Add `tests/zoneIntegrity.test.ts` (Zod validation, walkable spawn, BFS reachability of every NPC/chest/exit/enemy, duplicate ID and bounds checks across all zones in `data/zones/`) and `tests/tiledImporter.test.ts` (valid `.tmj` conversion + malformed input rejection); update any hardcoded zone-count assertions in existing tests
+- [x] Add `tests/zoneIntegrity.test.ts` (Zod validation, walkable spawn, BFS reachability of every NPC/chest/exit/enemy, duplicate ID and bounds checks across all zones in `data/zones/`) and `tests/tiledImporter.test.ts` (valid `.tmj` conversion + malformed input rejection); update any hardcoded zone-count assertions in existing tests
   - Validation: `npm run check:hygiene`, `npx tsc --noEmit`, `npm test`, and `npm run build`
 
 ## Phase 4: Docs Sync & Push (`package.json`, `CHANGELOG.md`, `README.md`)
