@@ -9,7 +9,7 @@
   - Validation: `npm run check:hygiene`, `npx tsc --noEmit`, and `npm test`
 
 ## Phase 2: Tiled Importer Extension & Showcase Zone Content (`scripts/`, `maps/`, `data/zones/`)
-- [ ] Extend `scripts/import-tiled.mjs` and `maps/README.md` to parse `forges` object layers and enemy `aggroRadius` / `patrolRoute` custom properties with Zod validation; update `maps/smugglers_alcove.tmj` and re-generate `data/zones/smugglers_alcove.json` via `npm run import:tiled`; place a Forge + starter reagents in `data/zones/foundry_courtyard.json`
+- [x] Extend `scripts/import-tiled.mjs` and `maps/README.md` to parse `forges` object layers and enemy `aggroRadius` / `patrolRoute` custom properties with Zod validation; update `maps/smugglers_alcove.tmj` and re-generate `data/zones/smugglers_alcove.json` via `npm run import:tiled`; place a Forge + starter reagents in `data/zones/foundry_courtyard.json`
   - Validation: `npm run check:hygiene`, `npx tsc --noEmit`, and `npm run build`
 
 ## Phase 3: Forge Modal UI, Status Visuals, Patrol Alerts & Procedural SFX (`src/render/`, `src/ui/`, `src/main.ts`, `src/styles.css`)

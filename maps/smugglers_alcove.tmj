@@ -10,8 +10,8 @@
  "tiledversion": "1.11.2",
  "type": "map",
  "version": "1.10",
- "nextlayerid": 10,
- "nextobjectid": 12,
+ "nextlayerid": 11,
+ "nextobjectid": 13,
  "properties": [
   {
    "name": "name",
@@ -290,7 +290,7 @@
       {
        "name": "loot",
        "type": "string",
-       "value": "crimson_draught:2"
+       "value": "crimson_draught:2, cinder_core:1"
       }
      ]
     },
@@ -319,7 +319,7 @@
       {
        "name": "loot",
        "type": "string",
-       "value": "aether_vial:1, crimson_draught:1"
+       "value": "aether_vial:1, corrosive_bile_vial:1, runed_band:1"
       }
      ]
     }
@@ -411,6 +411,31 @@
        "name": "attackApCost",
        "type": "int",
        "value": 4
+      },
+      {
+       "name": "aggroRadius",
+       "type": "int",
+       "value": 4
+      },
+      {
+       "name": "patrolRoute",
+       "type": "string",
+       "value": "2,3;5,3;5,2;2,2"
+      },
+      {
+       "name": "attackStatusKind",
+       "type": "string",
+       "value": "snare"
+      },
+      {
+       "name": "attackStatusDuration",
+       "type": "int",
+       "value": 2
+      },
+      {
+       "name": "attackStatusChance",
+       "type": "int",
+       "value": 100
       }
      ]
     },
@@ -490,6 +515,41 @@
        "name": "attackApCost",
        "type": "int",
        "value": 5
+      },
+      {
+       "name": "aggroRadius",
+       "type": "int",
+       "value": 5
+      },
+      {
+       "name": "patrolRoute",
+       "type": "string",
+       "value": "9,3;12,3"
+      },
+      {
+       "name": "attackStatusKind",
+       "type": "string",
+       "value": "acid"
+      },
+      {
+       "name": "attackStatusDuration",
+       "type": "int",
+       "value": 2
+      },
+      {
+       "name": "attackStatusDamage",
+       "type": "int",
+       "value": 4
+      },
+      {
+       "name": "attackStatusArmorReduction",
+       "type": "int",
+       "value": 2
+      },
+      {
+       "name": "attackStatusChance",
+       "type": "int",
+       "value": 100
       }
      ]
     }
@@ -726,6 +786,37 @@
        "name": "effect",
        "type": "string",
        "value": "snare"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": 10,
+   "name": "forges",
+   "type": "objectgroup",
+   "draworder": "topdown",
+   "x": 0,
+   "y": 0,
+   "opacity": 1,
+   "visible": true,
+   "objects": [
+    {
+     "id": 12,
+     "name": "Smuggler's Field Anvil",
+     "type": "forge",
+     "x": 336,
+     "y": 304,
+     "width": 0,
+     "height": 0,
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "id",
+       "type": "string",
+       "value": "alcove_field_forge"
       }
      ]
     }

@@ -457,6 +457,10 @@
         {
           "itemId": "crimson_draught",
           "quantity": 2
+        },
+        {
+          "itemId": "cinder_core",
+          "quantity": 1
         }
       ]
     },
@@ -476,7 +480,11 @@
           "quantity": 1
         },
         {
-          "itemId": "crimson_draught",
+          "itemId": "corrosive_bile_vial",
+          "quantity": 1
+        },
+        {
+          "itemId": "runed_band",
           "quantity": 1
         }
       ]
@@ -508,11 +516,37 @@
       "evasion": 5,
       "critChance": 15,
       "critMultiplier": 1.5,
+      "aggroRadius": 4,
+      "patrolRoute": [
+        {
+          "x": 2,
+          "y": 3
+        },
+        {
+          "x": 5,
+          "y": 3
+        },
+        {
+          "x": 5,
+          "y": 2
+        },
+        {
+          "x": 2,
+          "y": 2
+        }
+      ],
       "attack": {
         "type": "melee",
         "damage": "1d6+3",
         "range": 1,
-        "apCost": 4
+        "apCost": 4,
+        "statusEffect": {
+          "kind": "snare",
+          "durationRounds": 2,
+          "damagePerTurn": 0,
+          "armorReduction": 0,
+          "chance": 100
+        }
       }
     },
     {
@@ -531,11 +565,29 @@
       "evasion": 5,
       "critChance": 10,
       "critMultiplier": 1.5,
+      "aggroRadius": 5,
+      "patrolRoute": [
+        {
+          "x": 9,
+          "y": 3
+        },
+        {
+          "x": 12,
+          "y": 3
+        }
+      ],
       "attack": {
         "type": "ranged",
         "damage": "1d6+2",
         "range": 5,
-        "apCost": 5
+        "apCost": 5,
+        "statusEffect": {
+          "kind": "acid",
+          "durationRounds": 2,
+          "damagePerTurn": 4,
+          "armorReduction": 2,
+          "chance": 100
+        }
       }
     }
   ],
@@ -596,5 +648,12 @@
       "effect": "snare"
     }
   ],
-  "forges": []
+  "forges": [
+    {
+      "id": "alcove_field_forge",
+      "name": "Smuggler's Field Anvil",
+      "x": 10,
+      "y": 9
+    }
+  ]
 }

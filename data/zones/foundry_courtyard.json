@@ -1721,6 +1721,14 @@
         {
           "itemId": "aether_vial",
           "quantity": 1
+        },
+        {
+          "itemId": "cinder_core",
+          "quantity": 2
+        },
+        {
+          "itemId": "tempered_ash_steel",
+          "quantity": 2
         }
       ]
     },
@@ -1741,6 +1749,14 @@
         },
         {
           "itemId": "crimson_draught",
+          "quantity": 1
+        },
+        {
+          "itemId": "corrosive_bile_vial",
+          "quantity": 1
+        },
+        {
+          "itemId": "runed_band",
           "quantity": 1
         }
       ]
@@ -1783,6 +1799,17 @@
       "evasion": 0,
       "critChance": 10,
       "critMultiplier": 1.5,
+      "aggroRadius": 5,
+      "patrolRoute": [
+        {
+          "x": 7,
+          "y": 10
+        },
+        {
+          "x": 11,
+          "y": 10
+        }
+      ],
       "attack": {
         "type": "melee",
         "damage": "1d8+3",
@@ -1810,7 +1837,14 @@
         "type": "melee",
         "damage": "1d8+3",
         "range": 1,
-        "apCost": 4
+        "apCost": 4,
+        "statusEffect": {
+          "kind": "stun",
+          "durationRounds": 1,
+          "damagePerTurn": 0,
+          "armorReduction": 0,
+          "chance": 35
+        }
       }
     },
     {
@@ -1863,6 +1897,14 @@
       "detectDifficulty": 1,
       "damage": 10,
       "effect": "poison"
+    }
+  ],
+  "forges": [
+    {
+      "id": "courtyard_shaping_forge",
+      "name": "Courtyard Shaping Forge",
+      "x": 13,
+      "y": 17
     }
   ]
 }
