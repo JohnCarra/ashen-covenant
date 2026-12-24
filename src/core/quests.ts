@@ -32,6 +32,12 @@ export const QuestObjectiveSchema = z.discriminatedUnion("type", [
     zoneId: NonBlankStringSchema,
     enemyId: NonBlankStringSchema,
   }),
+  z.object({
+    type: z.literal("shape_construct"),
+  }),
+  z.object({
+    type: z.literal("loot_and_equip"),
+  }),
 ]);
 
 export const QuestDefinitionSchema = z.object({

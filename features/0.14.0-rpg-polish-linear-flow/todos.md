@@ -3,9 +3,9 @@
 *Agent: Full end-to-end autonomous execution is pre-approved. STRICT QUOTA BUDGET (~15%): DO NOT read data/zones.json or unrelated files. Keep reads and diffs minimal and surgical. Execute all phases in order, validate, check off `[x]`, commit per phase, and push. Do NOT merge to `main`.*
 
 ## Phase 1: Linear Zone Unlocking & 2 Tutorial Quests (`data/quests.json`, `src/core/`)
-- [ ] Add `first_shaping` and `arm_yourself` tutorial quests to `data/quests.json` and support their completion checks in `src/core/quests.ts` / `src/core/session.ts`
+- [x] Add `first_shaping` and `arm_yourself` tutorial quests to `data/quests.json` and support their completion checks in `src/core/quests.ts` / `src/core/session.ts`
   - Validation: `npx tsc --noEmit`
-- [ ] Add pure `getUnlockedZoneIds(session)` and enforce sequential unlocking (`foundry_cellar` → `foundry_courtyard` → `wardens_gate`, with legacy visited-zone compatibility) in `travelToZone` in `src/core/session.ts` (exported from `src/core/index.ts`)
+- [x] Add pure `getUnlockedZoneIds(session)` and enforce sequential unlocking (`foundry_cellar` → `foundry_courtyard` → `wardens_gate`, with legacy visited-zone compatibility) in `travelToZone` in `src/core/session.ts` (exported from `src/core/index.ts`)
   - Validation: `npx tsc --noEmit`; verify zero DOM/Canvas imports in `src/core/`
 
 ## Phase 2: Paper-Doll Inventory & Dialogue Portraits (`src/ui/`, `src/styles.css`, `src/main.ts`)
