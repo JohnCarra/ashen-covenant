@@ -9,7 +9,7 @@
   - Validation: `npx tsc --noEmit`; verify zero DOM/Canvas/AudioContext imports in `src/core/`
 
 ## Phase 2: Procedural Web Audio Engine (`src/audio/`)
-- [ ] Create `src/audio/soundEngine.ts` with lazy gesture-unlocked Web Audio synthesis (`ui_click`, `footstep`, `melee_hit`, `spell_fire`, `spell_arcane`, `heal`, `shape`, `loot`, `level_up`, `turn_end`), safe headless no-op, and `localStorage`-persisted Mute toggle
+- [x] Create `src/audio/soundEngine.ts` with lazy gesture-unlocked Web Audio synthesis (`ui_click`, `footstep`, `melee_hit`, `spell_fire`, `spell_arcane`, `heal`, `shape`, `loot`, `level_up`, `turn_end`), safe headless no-op, and `localStorage`-persisted Mute toggle
   - Validation: `npx tsc --noEmit`
 
 ## Phase 3: Shop Modal, Journal Quests & Audio Wiring (`src/ui/`, `src/main.ts`, `src/styles.css`)
