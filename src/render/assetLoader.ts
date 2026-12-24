@@ -48,6 +48,12 @@ export const PROP_TILE_KEYS = {
   exitArchway: "tiles/prop_exit_archway.png",
 } as const;
 
+export const BOSS_SPRITE_KEYS = {
+  varek: "sprites/gate_captain_varek.png",
+  ashGolem: "sprites/ash_golem.png",
+  archWardenMalakor: "sprites/arch_warden_malakor.png",
+} as const;
+
 const SKILL_ICON_KEYS: Readonly<Record<string, string>> = {
   melee_strike: "icons/icon_melee_strike.png",
   cinder_bolt: "icons/icon_cinder_bolt.png",

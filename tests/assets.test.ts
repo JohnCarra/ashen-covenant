@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import rawSkills from "../data/skills.json";
 import rawManifest from "../public/assets/manifest.json";
 import {
+  BOSS_SPRITE_KEYS,
   FIRE_BURST_VFX_KEY,
   FLOOR_TILE_KEYS,
   PROP_TILE_KEYS,
@@ -15,6 +16,8 @@ import {
   shouldFlipExitArchway,
 } from "../src/render/assetLoader";
 import {
+  BOSS_DRAW_HEIGHT,
+  GOLEM_DRAW_HEIGHT,
   inferFigureKind,
   resolveEntitySprite,
   type FigureKind,
@@ -138,6 +141,8 @@ describe("custom assets manifest & render mapping", () => {
 
   it("maps every playable class, construct, NPC, and enemy pose to manifest PNGs", () => {
     expect(inferFigureKind("Gate Captain Varek")).toBe("gate_captain_varek");
+    expect(inferFigureKind("Arch-Warden Malakor")).toBe("arch_warden_malakor");
+    expect(inferFigureKind("Ash Golem")).toBe("ash_golem");
     expect(inferFigureKind("Magister Veylan", { isNpc: true })).toBe("veylan");
     expect(inferFigureKind("Hero", { isPlayer: true, playerClassId: "artificer" })).toBe(
       "artificer"
@@ -156,8 +161,10 @@ describe("custom assets manifest & render mapping", () => {
       "clay_hound",
       "lantern_wisp",
       "ironback_boar",
+      "ash_golem",
       "veylan",
       "gate_captain_varek",
+      "arch_warden_malakor",
       "iron_warden",
       "vigil_arbalest",
     ];
@@ -169,6 +176,20 @@ describe("custom assets manifest & render mapping", () => {
         expect(manifest[acting.key], `missing acting sprite ${acting.key}`).toBeDefined();
       }
     }
+
+    expect(manifest[BOSS_SPRITE_KEYS.ashGolem]).toEqual({ width: 128, height: 120 });
+    expect(manifest[BOSS_SPRITE_KEYS.archWardenMalakor]).toEqual({
+      width: 128,
+      height: 120,
+    });
+    expect(resolveEntitySprite("ash_golem", "sw").drawHeight).toBe(GOLEM_DRAW_HEIGHT);
+    expect(resolveEntitySprite("ash_golem", "se").flipX).toBe(true);
+    expect(resolveEntitySprite("ash_golem", "sw").flipX).toBe(false);
+    expect(resolveEntitySprite("arch_warden_malakor", "sw").drawHeight).toBe(
+      BOSS_DRAW_HEIGHT
+    );
+    expect(resolveEntitySprite("arch_warden_malakor", "se").flipX).toBe(true);
+    expect(resolveEntitySprite("arch_warden_malakor", "sw").flipX).toBe(false);
 
     // Playable back poses mirror horizontally between ne and nw
     for (const cls of ["artificer", "player_iron_warden", "ash_hexer"] as const) {

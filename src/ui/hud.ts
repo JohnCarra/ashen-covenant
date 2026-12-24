@@ -44,6 +44,7 @@ export interface HudCallbacks {
   readonly onSelectSkill: (skillId: string) => void;
   readonly onHoverSkill: (skillId: string | null) => void;
   readonly onShape: (templateId: string) => void;
+  readonly onCancelSummonPlacement: () => void;
   readonly onUnbind: (instanceId: string) => void;
   readonly onToggleShapeMenu: () => void;
   readonly onCloseShapeMenu: () => void;
@@ -83,6 +84,7 @@ export interface HudViewState {
   readonly questCatalog: QuestCatalog;
   readonly zoneCatalog: ZoneCatalog;
   readonly armedSkillId: string | null;
+  readonly pendingSummonName: string | null;
   readonly endTurnConfirmActive: boolean;
   readonly hasSave: boolean;
   readonly shapeMenuOpen: boolean;
@@ -309,7 +311,14 @@ function getSpeakerPortraitPath(
   if (key.includes("veylan")) {
     return "./assets/sprites/magister_veylan.png";
   }
-  if (key.includes("varek") || key.includes("malakor")) {
+  if (
+    key.includes("malakor") ||
+    key.includes("arch-warden") ||
+    key.includes("arch warden")
+  ) {
+    return "./assets/sprites/arch_warden_malakor.png";
+  }
+  if (key.includes("varek")) {
     return "./assets/sprites/gate_captain_varek.png";
   }
   if (key.includes("arbalest")) {
@@ -699,6 +708,23 @@ export function renderHud(
     retry.type = "button";
     retry.onclick = callbacks.onNewGame;
     banner.appendChild(retry);
+    roots.bannerSlot.appendChild(banner);
+  } else if (view.pendingSummonName) {
+    const banner = el(
+      "div",
+      "zone-banner crpg-frame zone-banner-summon hud-interactive"
+    );
+    banner.appendChild(
+      el(
+        "span",
+        undefined,
+        `Choose spawn tile for ${view.pendingSummonName} · Right-click or Esc to cancel`
+      )
+    );
+    const cancelBtn = el("button", "crpg-btn crpg-btn-sm", "Cancel");
+    cancelBtn.type = "button";
+    cancelBtn.onclick = callbacks.onCancelSummonPlacement;
+    banner.appendChild(cancelBtn);
     roots.bannerSlot.appendChild(banner);
   } else if (session.zoneCleared) {
     const banner = el(

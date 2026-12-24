@@ -1,5 +1,5 @@
 import type { FacingDirection } from "../core/session";
-import { getAsset } from "./assetLoader";
+import { BOSS_SPRITE_KEYS, getAsset } from "./assetLoader";
 
 export type FigureKind =
   | "artificer"
@@ -11,11 +11,13 @@ export type FigureKind =
   | "ash_golem"
   | "veylan"
   | "gate_captain_varek"
+  | "arch_warden_malakor"
   | "iron_warden"
   | "vigil_arbalest";
 
 export const HUMANOID_DRAW_HEIGHT = 68;
 export const QUADRUPED_DRAW_HEIGHT = 48;
+export const GOLEM_DRAW_HEIGHT = 72;
 export const BOSS_DRAW_HEIGHT = 74;
 
 export interface EntitySpriteSpec {
@@ -61,12 +63,13 @@ export function inferFigureKind(
 
   const lower = name.toLowerCase();
   if (
-    lower.includes("varek") ||
-    lower.includes("gate captain") ||
     lower.includes("malakor") ||
     lower.includes("arch-warden") ||
     lower.includes("arch warden")
   ) {
+    return "arch_warden_malakor";
+  }
+  if (lower.includes("varek") || lower.includes("gate captain")) {
     return "gate_captain_varek";
   }
   if (options.isNpc || lower.includes("veylan")) return "veylan";
@@ -243,12 +246,12 @@ export function resolveEntitySprite(
 
     case "ash_golem":
       return {
-        key: "sprites/ash_golem.png",
+        key: BOSS_SPRITE_KEYS.ashGolem,
         flipX: facesRight,
         hasBakedShadow: false,
-        drawHeight: BOSS_DRAW_HEIGHT,
+        drawHeight: GOLEM_DRAW_HEIGHT,
         feetOffsetY: 2,
-        barHeight: 72,
+        barHeight: 70,
       };
 
     case "veylan":
@@ -263,7 +266,17 @@ export function resolveEntitySprite(
 
     case "gate_captain_varek":
       return {
-        key: "sprites/gate_captain_varek.png",
+        key: BOSS_SPRITE_KEYS.varek,
+        flipX: facesRight,
+        hasBakedShadow: false,
+        drawHeight: BOSS_DRAW_HEIGHT,
+        feetOffsetY: 2,
+        barHeight: 72,
+      };
+
+    case "arch_warden_malakor":
+      return {
+        key: BOSS_SPRITE_KEYS.archWardenMalakor,
         flipX: facesRight,
         hasBakedShadow: false,
         drawHeight: BOSS_DRAW_HEIGHT,
@@ -343,11 +356,11 @@ const PORTRAIT_CROP_SPECS: Readonly<Record<FigureKind, PortraitCropSpec>> = {
     sh: 66,
   },
   ash_golem: {
-    key: "sprites/ash_golem.png",
-    sx: 0,
-    sy: 8,
-    sw: 76,
-    sh: 72,
+    key: BOSS_SPRITE_KEYS.ashGolem,
+    sx: 18,
+    sy: 12,
+    sw: 88,
+    sh: 80,
   },
   veylan: {
     key: "sprites/magister_veylan.png",
@@ -357,11 +370,18 @@ const PORTRAIT_CROP_SPECS: Readonly<Record<FigureKind, PortraitCropSpec>> = {
     sh: 58,
   },
   gate_captain_varek: {
-    key: "sprites/gate_captain_varek.png",
+    key: BOSS_SPRITE_KEYS.varek,
     sx: 24,
     sy: 10,
     sw: 80,
     sh: 74,
+  },
+  arch_warden_malakor: {
+    key: BOSS_SPRITE_KEYS.archWardenMalakor,
+    sx: 38,
+    sy: 10,
+    sw: 76,
+    sh: 72,
   },
   iron_warden: {
     key: "sprites/guard_iron_warden.png",
@@ -389,6 +409,7 @@ const FALLBACK_COLORS: Readonly<Record<FigureKind, { body: string; accent: strin
   ash_golem: { body: "#504a46", accent: "#ff7e29", tall: true },
   veylan: { body: "#7d2c3c", accent: "#e3bc5b", tall: true },
   gate_captain_varek: { body: "#5b6270", accent: "#c93838", tall: true },
+  arch_warden_malakor: { body: "#353138", accent: "#ff7226", tall: true },
   iron_warden: { body: "#7c8494", accent: "#8c262c", tall: true },
   vigil_arbalest: { body: "#80262d", accent: "#d9b459", tall: true },
 };
@@ -520,7 +541,7 @@ export function drawIsometricFigure(
   } else if (kind === "clay_hound") {
     bobPx = Math.floor(Math.sin(time * 3.2) * 0.7 * zoom);
     shadowRx = 18 * zoom;
-  } else if (kind === "gate_captain_varek") {
+  } else if (kind === "gate_captain_varek" || kind === "arch_warden_malakor") {
     bobPx = Math.floor(Math.sin(time * 2.4) * 0.6 * zoom);
     shadowRx = 22 * zoom;
   } else {
@@ -659,6 +680,10 @@ export function renderPortraitCanvas(
     case "gate_captain_varek":
       bg.addColorStop(0, "#4d2820");
       bg.addColorStop(1, "#180d0b");
+      break;
+    case "arch_warden_malakor":
+      bg.addColorStop(0, "#4f1e18");
+      bg.addColorStop(1, "#140909");
       break;
     default:
       bg.addColorStop(0, "#3f1c24");
