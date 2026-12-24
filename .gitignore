@@ -2,6 +2,12 @@ node_modules/
 dist/
 coverage/
 .env
+.env.*
 *.log
+*.tmp
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
 raw_assets/
 scrape_repo.py

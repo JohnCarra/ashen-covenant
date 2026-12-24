@@ -3,7 +3,7 @@
 *Agent: Full end-to-end autonomous execution is pre-approved. Conserve quota: DO NOT read `data/zones.json` or unrelated `src/` files—only inspect `.github/`, root docs, `docs/`, `package.json`, and directory listings of `src/`. Execute all phases in order, validate, check off `[x]`, commit per phase, and push. Do NOT merge to `main`.*
 
 ## Phase 1: CI/CD & GitHub Workflow Audit (`.github/`, `.gitignore`)
-- [ ] Inspect `.github/workflows/`, `.github/dependabot.yml`, `package.json`, and `.gitignore`; harden workflows with least-privilege `permissions:`, `concurrency:` groups, automated `src/core/` purity + `src/ui/` `innerHTML`/dice checks in CI, and clean action pinning/Dependabot alignment
+- [x] Inspect `.github/workflows/`, `.github/dependabot.yml`, `package.json`, and `.gitignore`; harden workflows with least-privilege `permissions:`, `concurrency:` groups, automated `src/core/` purity + `src/ui/` `innerHTML`/dice checks in CI, and clean action pinning/Dependabot alignment
   - Validation: Verify valid YAML syntax for all `.github/` files and run `npx tsc --noEmit`, `npm test`, `npm run build`
 
 ## Phase 2: Workflow & Security Docs (`feature-workflow.md`, `SECURITY.md`)
