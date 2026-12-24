@@ -40,6 +40,7 @@ import { renderShopModal, type ShopTab } from "./shopModal";
 export interface HudCallbacks {
   readonly onSelectUnit: (unitId: string) => void;
   readonly onSelectSkill: (skillId: string) => void;
+  readonly onHoverSkill: (skillId: string | null) => void;
   readonly onShape: (templateId: string) => void;
   readonly onUnbind: (instanceId: string) => void;
   readonly onToggleShapeMenu: () => void;
@@ -110,6 +111,86 @@ export interface HudRoots {
   readonly bannerSlot: HTMLDivElement;
   readonly bottomDock: HTMLDivElement;
   readonly modalSlot: HTMLDivElement;
+  readonly tacticalPill: HTMLDivElement;
+}
+
+export interface TacticalPillState {
+  readonly text: string;
+  readonly tone: "offensive" | "support" | "inspect";
+  readonly clientX: number;
+  readonly clientY: number;
+  readonly viewportWidth: number;
+  readonly viewportHeight: number;
+}
+
+/** Plain-English preview pill label for an armed skill hovering a valid target. */
+export function formatSkillPreviewPill(
+  skill: SkillDefinition,
+  caster: Combatant
+): string {
+  if (skill.targetType === "ally") {
+    const parts = [skill.name];
+    if ((skill.healAmount ?? 0) > 0) {
+      parts.push(`+${skill.healAmount} HP`);
+    }
+    if (skill.buff) {
+      parts.push(`-${skill.buff.damageReduction} Dmg Taken`);
+    }
+    parts.push(`${skill.apCost} AP`);
+    return parts.join(" · ");
+  }
+  const bonus = getUnitSkillDamageBonus(caster, skill);
+  const dmgText = skill.damage ? formatDiceAsRange(skill.damage, bonus) : "0 Dmg";
+  return `${skill.name} · ${dmgText} · ${skill.apCost} AP`;
+}
+
+/** Plain-English inspect pill label for hovering a hostile unit in Combat Mode. */
+export function formatEnemyInspectPill(unit: Combatant): string {
+  const totalArmor = Math.max(0, (unit.armor ?? 0) + (unit.bonusArmor ?? 0));
+  const dmgText = formatDiceAsRange(unit.attack.damage, unit.bonusDamage ?? 0);
+  return `${unit.name} · ${unit.hp}/${unit.maxHp} HP · ${totalArmor} Armor · ${dmgText}`;
+}
+
+/** Lightweight O(1) pill updater used on mousemove to avoid full HUD re-renders. */
+export function updateTacticalPill(
+  roots: HudRoots,
+  state: TacticalPillState | null
+): void {
+  const pill = roots.tacticalPill;
+  if (!state) {
+    if (!pill.hidden) {
+      pill.hidden = true;
+    }
+    return;
+  }
+
+  const nextClass = `tactical-pill crpg-frame tactical-pill-${state.tone}`;
+  if (pill.className !== nextClass) {
+    pill.className = nextClass;
+  }
+  if (pill.textContent !== state.text) {
+    pill.textContent = state.text;
+  }
+  if (pill.hidden) {
+    pill.hidden = false;
+  }
+
+  const pad = 12;
+  const estW = Math.min(360, Math.max(150, state.text.length * 7.2 + 28));
+  const estH = 30;
+  let x = state.clientX + 16;
+  let y = state.clientY - 40;
+  if (x + estW + pad > state.viewportWidth) {
+    x = Math.max(pad, state.clientX - estW - 14);
+  }
+  if (y < pad) {
+    y = Math.min(state.viewportHeight - estH - pad, state.clientY + 20);
+  }
+  if (y + estH + pad > state.viewportHeight) {
+    y = Math.max(pad, state.viewportHeight - estH - pad);
+  }
+  pill.style.left = `${Math.round(x)}px`;
+  pill.style.top = `${Math.round(y)}px`;
 }
 
 export function createHudRoots(onRecenter: () => void): HudRoots {
@@ -140,8 +221,18 @@ export function createHudRoots(onRecenter: () => void): HudRoots {
   const bannerSlot = el("div");
   const bottomDock = el("div", "bottom-dock hud-interactive");
   const modalSlot = el("div");
+  const tacticalPill = el("div", "tactical-pill crpg-frame");
+  tacticalPill.hidden = true;
+  tacticalPill.setAttribute("role", "status");
 
-  layer.append(roster, minimapFrame, bannerSlot, bottomDock, modalSlot);
+  layer.append(
+    roster,
+    minimapFrame,
+    bannerSlot,
+    bottomDock,
+    modalSlot,
+    tacticalPill
+  );
 
   return {
     layer,
@@ -152,6 +243,7 @@ export function createHudRoots(onRecenter: () => void): HudRoots {
     bannerSlot,
     bottomDock,
     modalSlot,
+    tacticalPill,
   };
 }
 
@@ -566,6 +658,7 @@ export function renderHud(
     "div",
     `skill-bar${isConstructSelected ? " skill-bar-construct" : ""}`
   );
+  skillBar.onmouseleave = () => callbacks.onHoverSkill(null);
   for (let slot = 1; slot <= 4; slot++) {
     const wrap = el("div", "skill-slot-wrap");
     const skill = skillsBySlot.get(slot);
@@ -596,6 +689,10 @@ export function renderHud(
     btn.type = "button";
     btn.setAttribute("aria-disabled", usability.ok ? "false" : "true");
     btn.onclick = () => callbacks.onSelectSkill(skill.id);
+    btn.onmouseenter = () => callbacks.onHoverSkill(skill.id);
+    btn.onmouseleave = () => callbacks.onHoverSkill(null);
+    btn.onfocus = () => callbacks.onHoverSkill(skill.id);
+    btn.onblur = () => callbacks.onHoverSkill(null);
 
     btn.appendChild(el("span", "skill-hotkey", String(slot)));
     btn.appendChild(createSkillIconNode(skill));

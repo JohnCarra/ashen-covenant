@@ -7,9 +7,9 @@
   - Validation: `npx tsc --noEmit`; verify zero DOM/Canvas imports in `src/core/`
 
 ## Phase 2: Range Grids, Stacked Tall Walls & Occlusion Fade (`src/render/`, `src/ui/`, `src/main.ts`)
-- [ ] Update `src/render/canvasRenderer.ts` to: (a) draw floor underlay beneath wall tiles in the offscreen floor cache so no black void gaps appear, (b) stack wall sprites vertically (2 tiers) to match actor height cleanly, (c) automatically fade walls to `globalAlpha = 0.35` whenever any living visible actor stands behind them, and (d) render the full crimson (offensive) / emerald (support) isometric range grid with muted LoS-blocked tiles when a skill is armed or hovered
+- [x] Update `src/render/canvasRenderer.ts` to: (a) draw floor underlay beneath wall tiles in the offscreen floor cache so no black void gaps appear, (b) stack wall sprites vertically (2 tiers) to match actor height cleanly, (c) automatically fade walls to `globalAlpha = 0.35` whenever any living visible actor stands behind them, and (d) render the full crimson (offensive) / emerald (support) isometric range grid with muted LoS-blocked tiles when a skill is armed or hovered
   - Validation: `npx tsc --noEmit`
-- [ ] Wire hotbar `1`–`4` `mouseenter`/`mouseleave` range preview state, plain-English target damage preview pill, and compact enemy hover inspect pill in `src/ui/hud.ts`, `src/styles.css`, and `src/main.ts` (zero `innerHTML`, zero raw dice notation)
+- [x] Wire hotbar `1`–`4` `mouseenter`/`mouseleave` range preview state, plain-English target damage preview pill, and compact enemy hover inspect pill in `src/ui/hud.ts`, `src/styles.css`, and `src/main.ts` (zero `innerHTML`, zero raw dice notation)
   - Validation: `npx tsc --noEmit` and `npm run build`
 
 ## Phase 3: Unit Tests & Push
