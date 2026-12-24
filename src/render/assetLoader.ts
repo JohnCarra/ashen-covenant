@@ -1,0 +1,312 @@
+import type { SurfaceType } from "../core/session";
+import type { SkillVfx } from "../core/skills";
+
+export const ASSETS_BASE_PATH = "./assets";
+export const MANIFEST_PATH = "./assets/manifest.json";
+export const FIRE_BURST_VFX_KEY = "vfx/vfx_fire_burst.png";
+
+export interface AssetManifestEntry {
+  readonly width: number;
+  readonly height: number;
+}
+
+export type AssetManifest = Readonly<Record<string, AssetManifestEntry>>;
+
+export interface WallNeighbors {
+  readonly n: boolean; // (x, y - 1) -> screen NE (up-right)
+  readonly s: boolean; // (x, y + 1) -> screen SW (down-left)
+  readonly w: boolean; // (x - 1, y) -> screen NW (up-left)
+  readonly e: boolean; // (x + 1, y) -> screen SE (down-right)
+  readonly seFloor?: boolean; // (x + 1, y + 1) is open floor (concave corner check)
+}
+
+export interface WallDrawSpec {
+  readonly key: string;
+  readonly flipX: boolean;
+}
+
+export const FLOOR_TILE_KEYS = {
+  cobblestone: "tiles/floor_cobble.png",
+  flagstone: "tiles/floor_flagstone.png",
+  ash: "tiles/floor_ash.png",
+  water: "tiles/floor_water.png",
+  doorway: "tiles/floor_doorway.png",
+} as const;
+
+export const WALL_TILE_KEYS = {
+  straight: "tiles/wall_straight.png",
+  cornerOuter: "tiles/wall_corner_outer.png",
+  cornerInner: "tiles/wall_corner_inner.png",
+  cross: "tiles/wall_cross.png",
+} as const;
+
+export const PROP_TILE_KEYS = {
+  pillar: "tiles/prop_pillar.png",
+  brazier: "tiles/prop_brazier.png",
+  vialGlowing: "tiles/prop_vial_glowing.png",
+  vialDrained: "tiles/prop_vial_drained.png",
+  exitArchway: "tiles/prop_exit_archway.png",
+} as const;
+
+const SKILL_ICON_KEYS: Readonly<Record<string, string>> = {
+  melee_strike: "icons/icon_melee_strike.png",
+  cinder_bolt: "icons/icon_cinder_bolt.png",
+  mend_construct: "icons/icon_mend_construct.png",
+  shatter_hex: "icons/icon_shatter_hex.png",
+  war_ward: "icons/icon_war_ward.png",
+  blight_dart: "icons/icon_blight_dart.png",
+};
+
+const VFX_ASSET_KEYS: Readonly<Record<SkillVfx, string | null>> = {
+  melee: null,
+  ember_bolt: "vfx/vfx_cinder_bolt.png",
+  heal_shimmer: "vfx/vfx_mend_construct.png",
+  arcane_pulse: "vfx/vfx_shatter_hex.png",
+  ward_shield: "vfx/vfx_war_ward.png",
+  blight_dart: "vfx/vfx_blight_dart.png",
+};
+
+const WALL_STRAIGHT_NS: readonly WallDrawSpec[] = [
+  { key: WALL_TILE_KEYS.straight, flipX: false },
+];
+const WALL_STRAIGHT_WE: readonly WallDrawSpec[] = [
+  { key: WALL_TILE_KEYS.straight, flipX: true },
+];
+const WALL_CORNER_OUTER: readonly WallDrawSpec[] = [
+  { key: WALL_TILE_KEYS.cornerOuter, flipX: false },
+];
+const WALL_CORNER_INNER: readonly WallDrawSpec[] = [
+  { key: WALL_TILE_KEYS.cornerInner, flipX: false },
+];
+const WALL_CROSS: readonly WallDrawSpec[] = [
+  { key: WALL_TILE_KEYS.cross, flipX: false },
+];
+const WALL_DUAL_STRAIGHT: readonly WallDrawSpec[] = [
+  { key: WALL_TILE_KEYS.straight, flipX: false },
+  { key: WALL_TILE_KEYS.straight, flipX: true },
+];
+
+export function getAssetPath(key: string): string {
+  const normalized = key.replace(/^\/+/, "").replace(/^\.\//, "");
+  return `${ASSETS_BASE_PATH}/${normalized}`;
+}
+
+export function getFloorTileKey(
+  surface: SurfaceType,
+  isDoorway: boolean
+): string {
+  if (isDoorway) return FLOOR_TILE_KEYS.doorway;
+  return FLOOR_TILE_KEYS[surface] ?? FLOOR_TILE_KEYS.cobblestone;
+}
+
+export function getPropAssetKey(
+  propType: "pillar" | "brazier" | "vial_pedestal" | "exit_archway",
+  drained = false
+): string {
+  if (propType === "pillar") return PROP_TILE_KEYS.pillar;
+  if (propType === "brazier") return PROP_TILE_KEYS.brazier;
+  if (propType === "exit_archway") return PROP_TILE_KEYS.exitArchway;
+  return drained ? PROP_TILE_KEYS.vialDrained : PROP_TILE_KEYS.vialGlowing;
+}
+
+export function getSkillIconKey(skillId: string, vfx?: SkillVfx): string | null {
+  const direct = SKILL_ICON_KEYS[skillId];
+  if (direct) return direct;
+  if (skillId.startsWith("primary_")) {
+    return vfx === "ember_bolt"
+      ? SKILL_ICON_KEYS.cinder_bolt
+      : SKILL_ICON_KEYS.melee_strike;
+  }
+  return null;
+}
+
+export function getVfxAssetKey(vfx: SkillVfx): string | null {
+  return VFX_ASSET_KEYS[vfx] ?? null;
+}
+
+export function shouldFlipExitArchway(neighbors: {
+  readonly n: boolean;
+  readonly s: boolean;
+  readonly w: boolean;
+  readonly e: boolean;
+}): boolean {
+  // prop_exit_archway.png natively spans NW-SE (matching north/south walls).
+  // Flip horizontally when framed by N/S wall tiles along the SW-NE axis.
+  return (neighbors.n || neighbors.s) && !neighbors.w && !neighbors.e;
+}
+
+/**
+ * Selects isometric wall tile draw specs from cardinal wall neighbors.
+ * - `wall_straight.png` runs SW-NE unflipped (matches N/S neighbors along y).
+ * - `wall_straight.png` flipped horizontally runs NW-SE (matches W/E neighbors along x).
+ * - `wall_corner_outer.png` and `wall_corner_inner.png` connect SW+SE arms natively.
+ * - `wall_cross.png` bridges 3- and 4-way intersections seamlessly.
+ */
+export function selectWallDrawSpecs(
+  neighbors: WallNeighbors
+): readonly WallDrawSpec[] {
+  const { n, s, w, e, seFloor } = neighbors;
+  const count = (n ? 1 : 0) + (s ? 1 : 0) + (w ? 1 : 0) + (e ? 1 : 0);
+
+  if (count >= 3) {
+    return WALL_CROSS;
+  }
+
+  if (count === 2) {
+    if (n && s) return WALL_STRAIGHT_NS;
+    if (w && e) return WALL_STRAIGHT_WE;
+    if (s && e) {
+      return seFloor ? WALL_CORNER_INNER : WALL_CORNER_OUTER;
+    }
+    // Other 2-way corners (N+W, N+E, S+W) pair perpendicular straight segments
+    // so both arms align accurately with neighboring masonry walls.
+    return WALL_DUAL_STRAIGHT;
+  }
+
+  if (count === 1) {
+    return n || s ? WALL_STRAIGHT_NS : WALL_STRAIGHT_WE;
+  }
+
+  return WALL_CROSS;
+}
+
+const loadedImages = new Map<string, HTMLImageElement>();
+const failedKeys = new Set<string>();
+const manifestEntries = new Map<string, AssetManifestEntry>();
+const listeners = new Set<() => void>();
+
+let preloadPromise: Promise<void> | null = null;
+let assetsFinishedLoading = false;
+let assetLoadVersion = 0;
+let floorAssetVersion = 0;
+
+function notifyListeners(): void {
+  for (const listener of listeners) {
+    listener();
+  }
+}
+
+export function subscribeAssetUpdates(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+export function getAsset(key: string): HTMLImageElement | null {
+  const img = loadedImages.get(key);
+  if (!img || !img.complete || img.naturalWidth <= 0) {
+    return null;
+  }
+  return img;
+}
+
+export function getAssetDimensions(key: string): AssetManifestEntry | null {
+  return manifestEntries.get(key) ?? null;
+}
+
+export function getAssetLoadVersion(): number {
+  return assetLoadVersion;
+}
+
+export function getFloorAssetVersion(): number {
+  return floorAssetVersion;
+}
+
+export function areAssetsLoaded(): boolean {
+  return assetsFinishedLoading;
+}
+
+export function isAssetFailed(key: string): boolean {
+  return failedKeys.has(key);
+}
+
+function loadSingleImage(key: string): Promise<void> {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.decoding = "async";
+
+    const finishOk = (): void => {
+      loadedImages.set(key, img);
+      failedKeys.delete(key);
+      assetLoadVersion++;
+      if (key.startsWith("tiles/floor_")) {
+        floorAssetVersion++;
+      }
+      resolve();
+    };
+
+    const finishErr = (): void => {
+      failedKeys.add(key);
+      resolve();
+    };
+
+    img.onload = finishOk;
+    img.onerror = finishErr;
+    img.src = getAssetPath(key);
+  });
+}
+
+export function startAssetPreload(onUpdate?: () => void): Promise<void> {
+  if (onUpdate) {
+    listeners.add(onUpdate);
+  }
+  if (preloadPromise) {
+    return preloadPromise;
+  }
+
+  if (typeof fetch === "undefined" || typeof Image === "undefined") {
+    assetsFinishedLoading = true;
+    preloadPromise = Promise.resolve();
+    return preloadPromise;
+  }
+
+  preloadPromise = (async () => {
+    try {
+      const response = await fetch(MANIFEST_PATH);
+      if (!response.ok) {
+        assetsFinishedLoading = true;
+        notifyListeners();
+        return;
+      }
+
+      const manifest = (await response.json()) as Record<string, unknown>;
+      const keys: string[] = [];
+      for (const [key, entry] of Object.entries(manifest)) {
+        if (
+          entry &&
+          typeof entry === "object" &&
+          "width" in entry &&
+          "height" in entry &&
+          typeof (entry as { width: unknown }).width === "number" &&
+          typeof (entry as { height: unknown }).height === "number"
+        ) {
+          manifestEntries.set(key, {
+            width: (entry as { width: number }).width,
+            height: (entry as { height: number }).height,
+          });
+        }
+        keys.push(key);
+      }
+
+      // Kick off all loads concurrently; trigger a batch UI refresh when floor tiles
+      // and when the full manifest finish so HUD portraits/icons swap in seamlessly.
+      const floorKeys = keys.filter((k) => k.startsWith("tiles/floor_"));
+      const floorPromise = Promise.all(floorKeys.map(loadSingleImage));
+      const otherKeys = keys.filter((k) => !k.startsWith("tiles/floor_"));
+      const otherPromise = Promise.all(otherKeys.map(loadSingleImage));
+
+      await floorPromise;
+      notifyListeners();
+
+      await otherPromise;
+      assetsFinishedLoading = true;
+      notifyListeners();
+    } catch {
+      assetsFinishedLoading = true;
+      notifyListeners();
+    }
+  })();
+
+  return preloadPromise;
+}

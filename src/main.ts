@@ -49,11 +49,14 @@ import {
   type AttributeKey,
   type GameSessionState,
   type Position,
+  type ReachableTile,
   type SkillDefinition,
   type SkillEffectSummary,
 } from "./core";
+import { startAssetPreload } from "./render/assetLoader";
 import {
   renderIsometricCanvas,
+  type ActionAnimState,
   type FloatingText,
   type SpellVfxEvent,
 } from "./render/canvasRenderer";
@@ -68,6 +71,7 @@ import {
   minimapPointerToGrid,
   renderMinimapCanvas,
 } from "./render/minimapRenderer";
+import { inferFigureKind, renderPortraitCanvas } from "./render/sprites";
 import "./styles.css";
 import { createHudRoots, renderHud } from "./ui/hud";
 import {
@@ -139,7 +143,7 @@ let lastMouseX = 0;
 let lastMouseY = 0;
 let minimapDragging = false;
 
-const unitRenderPos = new Map<string, Position>();
+const unitRenderPos = new Map<string, { x: number; y: number }>();
 for (const unit of session.combat.units) {
   unitRenderPos.set(unit.id, { x: unit.position.x, y: unit.position.y });
 }
@@ -148,7 +152,47 @@ let floatingTexts: FloatingText[] = [];
 let nextFloatingId = 1;
 let spellVfx: SpellVfxEvent[] = [];
 let nextVfxId = 1;
+const actionAnimByUnitId = new Map<string, ActionAnimState>();
 let toastTimer: number | null = null;
+
+// Cached viewport size & per-state overlay/minimap caches to eliminate rAF allocations
+let viewportW = Math.max(1, window.innerWidth || 1280);
+let viewportH = Math.max(1, window.innerHeight || 720);
+let lastOverlaySession: GameSessionState | null = null;
+let lastOverlayArmedSkillId: string | null = null;
+let cachedActiveArmedSkill: SkillDefinition | null = null;
+let cachedReachableTiles: readonly ReachableTile[] = [];
+let cachedAttackableIds: readonly string[] = [];
+let cachedAttackableSet = new Set<string>();
+let cachedSkillTargetTiles: readonly Position[] = [];
+let cachedSkillTargetTileKeys = new Set<string>();
+let cachedSkillTargetUnitIds = new Set<string>();
+let lastMinimapSession: GameSessionState | null = null;
+let lastMinimapCamX = Number.NaN;
+let lastMinimapCamY = Number.NaN;
+let lastMinimapZoom = Number.NaN;
+let lastMinimapVw = -1;
+let lastMinimapVh = -1;
+
+function invalidateFrameCaches(): void {
+  lastOverlaySession = null;
+  lastMinimapSession = null;
+}
+
+function pruneExpiredInPlace<T extends { readonly startedAt: number; readonly durationMs: number }>(
+  list: T[],
+  nowMs: number
+): void {
+  let write = 0;
+  for (let i = 0; i < list.length; i++) {
+    const item = list[i];
+    if (nowMs - item.startedAt <= item.durationMs) {
+      if (write !== i) list[write] = item;
+      write++;
+    }
+  }
+  list.length = write;
+}
 
 function pushFloatingText(
   text: string,
@@ -171,14 +215,26 @@ function emitSkillEffectFeedback(
   effect: SkillEffectSummary,
   skill: SkillDefinition
 ): void {
+  const nowMs = performance.now();
   const durationByVfx: Readonly<Record<typeof effect.vfx, number>> = {
-    melee: 220,
-    ember_bolt: 360,
-    heal_shimmer: 540,
-    arcane_pulse: 520,
-    ward_shield: 560,
-    blight_dart: 340,
+    melee: 260,
+    ember_bolt: 420,
+    heal_shimmer: 560,
+    arcane_pulse: 540,
+    ward_shield: 580,
+    blight_dart: 440,
   };
+  const casterUnit = session.combat.units.find(
+    (u) =>
+      u.position.x === effect.casterPosition.x &&
+      u.position.y === effect.casterPosition.y
+  );
+  if (casterUnit) {
+    actionAnimByUnitId.set(casterUnit.id, {
+      startedAt: nowMs,
+      durationMs: 420,
+    });
+  }
   spellVfx.push({
     id: nextVfxId++,
     vfx: effect.vfx,
@@ -187,7 +243,7 @@ function emitSkillEffectFeedback(
     toGx: effect.targetPosition.x,
     toGy: effect.targetPosition.y,
     aoeRadius: skill.aoeRadius,
-    startedAt: performance.now(),
+    startedAt: nowMs,
     durationMs: durationByVfx[effect.vfx],
   });
 
@@ -377,8 +433,11 @@ const canvas = document.createElement("canvas");
 canvas.id = "game-canvas";
 
 function syncCanvasDisplaySize(): void {
-  canvas.style.width = `${Math.max(1, window.innerWidth)}px`;
-  canvas.style.height = `${Math.max(1, window.innerHeight)}px`;
+  viewportW = Math.max(1, window.innerWidth || 1280);
+  viewportH = Math.max(1, window.innerHeight || 720);
+  canvas.style.width = `${viewportW}px`;
+  canvas.style.height = `${viewportH}px`;
+  invalidateFrameCaches();
   if (worldMapOpen) {
     syncWorldMapOverlay();
   }
@@ -520,6 +579,8 @@ function handleTravelToZone(targetZoneId: string): void {
   hoveredTile = null;
   spellVfx = [];
   floatingTexts = [];
+  actionAnimByUnitId.clear();
+  invalidateFrameCaches();
   shapeMenuOpen = false;
   journalOpen = false;
   cameraFocusUnitId = null;
@@ -1518,97 +1579,192 @@ function frame(nowMs: number): void {
     }
   }
 
-  // Smooth interpolation of unit visual positions
+  // Smooth interpolation of unit visual positions (in-place mutation, zero allocations)
   const lerpAlpha = 1 - Math.exp(-14 * dtSec);
-  for (const unit of session.combat.units) {
+  for (let i = 0; i < session.combat.units.length; i++) {
+    const unit = session.combat.units[i];
     const cur = unitRenderPos.get(unit.id);
     if (!cur) {
       unitRenderPos.set(unit.id, { x: unit.position.x, y: unit.position.y });
     } else {
-      unitRenderPos.set(unit.id, {
-        x: cur.x + (unit.position.x - cur.x) * lerpAlpha,
-        y: cur.y + (unit.position.y - cur.y) * lerpAlpha,
-      });
+      const dx = unit.position.x - cur.x;
+      const dy = unit.position.y - cur.y;
+      if (Math.abs(dx) < 0.002 && Math.abs(dy) < 0.002) {
+        cur.x = unit.position.x;
+        cur.y = unit.position.y;
+      } else {
+        cur.x += dx * lerpAlpha;
+        cur.y += dy * lerpAlpha;
+      }
     }
   }
 
   // Smooth camera follow on active party focus unit (defaults to player)
   if (cameraFollow) {
-    const focusUnit =
-      (cameraFocusUnitId
-        ? session.combat.units.find(
-            (u) =>
-              u.id === cameraFocusUnitId && u.faction === "player" && u.hp > 0
-          )
-        : undefined) ?? session.combat.units.find((u) => u.isPlayer === true);
+    let focusUnit = undefined;
+    if (cameraFocusUnitId) {
+      for (let i = 0; i < session.combat.units.length; i++) {
+        const u = session.combat.units[i];
+        if (u.id === cameraFocusUnitId && u.faction === "player" && u.hp > 0) {
+          focusUnit = u;
+          break;
+        }
+      }
+    }
+    if (!focusUnit) {
+      for (let i = 0; i < session.combat.units.length; i++) {
+        const u = session.combat.units[i];
+        if (u.isPlayer === true) {
+          focusUnit = u;
+          break;
+        }
+      }
+    }
     if (focusUnit) {
       const visual = unitRenderPos.get(focusUnit.id) ?? focusUnit.position;
       const target = gridToWorld(visual.x, visual.y);
-      const camAlpha = 1 - Math.exp(-6.5 * dtSec);
-      camera = {
-        ...camera,
-        x: camera.x + (target.wx - camera.x) * camAlpha,
-        y: camera.y + (target.wy - camera.y) * camAlpha,
-      };
+      const dx = target.wx - camera.x;
+      const dy = target.wy - camera.y;
+      if (Math.abs(dx) >= 0.05 || Math.abs(dy) >= 0.05) {
+        const camAlpha = 1 - Math.exp(-6.5 * dtSec);
+        camera = {
+          x: camera.x + dx * camAlpha,
+          y: camera.y + dy * camAlpha,
+          zoom: camera.zoom,
+        };
+      }
     }
   }
 
-  // Drop expired floating texts & spell VFX
-  floatingTexts = floatingTexts.filter(
-    (ft) => nowMs - ft.startedAt <= ft.durationMs
-  );
-  spellVfx = spellVfx.filter((fx) => nowMs - fx.startedAt <= fx.durationMs);
-
-  const selectedId = session.selectedUnitId;
-  const activeArmedSkill = getActiveArmedSkill();
-  if (armedSkillId !== null && activeArmedSkill === null) {
-    armedSkillId = null;
+  // Drop expired floating texts, spell VFX & action poses in place
+  pruneExpiredInPlace(floatingTexts, nowMs);
+  pruneExpiredInPlace(spellVfx, nowMs);
+  if (actionAnimByUnitId.size > 0) {
+    for (const [uid, anim] of actionAnimByUnitId) {
+      if (nowMs - anim.startedAt > anim.durationMs) {
+        actionAnimByUnitId.delete(uid);
+      }
+    }
   }
-  const validTargets =
-    selectedId && activeArmedSkill
-      ? getValidSkillTargets(session, selectedId, activeArmedSkill.id, skillCatalog)
-      : { unitIds: [] as readonly string[], tiles: [] as readonly Position[] };
-  const skillTargetTileKeys = new Set(
-    validTargets.tiles.map((t) => `${t.x},${t.y}`)
-  );
-  const skillTargetUnitIds = new Set(validTargets.unitIds);
 
-  const reachableTiles =
-    selectedId && session.mode === "combat" && !activeArmedSkill
-      ? getReachableTiles(session, selectedId)
-      : [];
-  const attackableIds =
-    selectedId && session.mode === "combat" && !activeArmedSkill
-      ? getAttackableTargets(session, selectedId)
-      : [];
+  // Recompute targeting/movement overlays only when session or armed skill changes
+  if (
+    lastOverlaySession !== session ||
+    lastOverlayArmedSkillId !== armedSkillId
+  ) {
+    const selectedId = session.selectedUnitId;
+    cachedActiveArmedSkill = getActiveArmedSkill();
+    if (armedSkillId !== null && cachedActiveArmedSkill === null) {
+      armedSkillId = null;
+    }
+
+    cachedSkillTargetTileKeys.clear();
+    cachedSkillTargetUnitIds.clear();
+    if (selectedId && cachedActiveArmedSkill) {
+      const validTargets = getValidSkillTargets(
+        session,
+        selectedId,
+        cachedActiveArmedSkill.id,
+        skillCatalog
+      );
+      cachedSkillTargetTiles = validTargets.tiles;
+      for (let i = 0; i < validTargets.tiles.length; i++) {
+        const t = validTargets.tiles[i];
+        cachedSkillTargetTileKeys.add(`${t.x},${t.y}`);
+      }
+      for (let i = 0; i < validTargets.unitIds.length; i++) {
+        cachedSkillTargetUnitIds.add(validTargets.unitIds[i]);
+      }
+      cachedReachableTiles = [];
+      cachedAttackableIds = [];
+      cachedAttackableSet.clear();
+    } else {
+      cachedSkillTargetTiles = [];
+      cachedReachableTiles =
+        selectedId && session.mode === "combat"
+          ? getReachableTiles(session, selectedId)
+          : [];
+      cachedAttackableIds =
+        selectedId && session.mode === "combat"
+          ? getAttackableTargets(session, selectedId)
+          : [];
+      cachedAttackableSet.clear();
+      for (let i = 0; i < cachedAttackableIds.length; i++) {
+        cachedAttackableSet.add(cachedAttackableIds[i]);
+      }
+    }
+
+    lastOverlaySession = session;
+    lastOverlayArmedSkillId = armedSkillId;
+  }
 
   renderIsometricCanvas(canvas, session, {
     camera,
-    reachableTiles,
-    attackableIds,
-    armedSkill: activeArmedSkill,
-    skillTargetTileKeys,
-    skillTargetUnitIds,
+    reachableTiles: cachedReachableTiles,
+    attackableIds: cachedAttackableIds,
+    attackableSet: cachedAttackableSet,
+    armedSkill: cachedActiveArmedSkill,
+    skillTargetTileKeys: cachedSkillTargetTileKeys,
+    skillTargetTiles: cachedSkillTargetTiles,
+    skillTargetUnitIds: cachedSkillTargetUnitIds,
     hoveredTile,
     walkPath,
     unitRenderPos,
+    actionAnimByUnitId,
     spellVfx,
     floatingTexts,
     timeSeconds: nowMs / 1000,
     nowMs,
+    viewportWidth: viewportW,
+    viewportHeight: viewportH,
   });
 
-  renderMinimapCanvas(
-    hudRoots.minimapCanvas,
-    session,
-    camera,
-    window.innerWidth,
-    window.innerHeight
-  );
+  if (
+    lastMinimapSession !== session ||
+    Math.abs(camera.x - lastMinimapCamX) > 0.5 ||
+    Math.abs(camera.y - lastMinimapCamY) > 0.5 ||
+    camera.zoom !== lastMinimapZoom ||
+    viewportW !== lastMinimapVw ||
+    viewportH !== lastMinimapVh
+  ) {
+    renderMinimapCanvas(
+      hudRoots.minimapCanvas,
+      session,
+      camera,
+      viewportW,
+      viewportH
+    );
+    lastMinimapSession = session;
+    lastMinimapCamX = camera.x;
+    lastMinimapCamY = camera.y;
+    lastMinimapZoom = camera.zoom;
+    lastMinimapVw = viewportW;
+    lastMinimapVh = viewportH;
+  }
 
   window.requestAnimationFrame(frame);
 }
 
 syncHud();
 syncFlow();
+void startAssetPreload(() => {
+  syncHud();
+  const activeTag = (document.activeElement?.tagName ?? "").toLowerCase();
+  if (appScreen === "create" && activeTag === "input") {
+    const canvases = flowLayer.querySelectorAll<HTMLCanvasElement>(
+      ".class-portrait-canvas"
+    );
+    canvases.forEach((pCanvas) => {
+      const classId = pCanvas.dataset.classId;
+      const cls = classId ? classCatalog[classId] : undefined;
+      if (!cls) return;
+      renderPortraitCanvas(
+        pCanvas,
+        inferFigureKind(cls.name, { isPlayer: true, playerClassId: cls.id })
+      );
+    });
+    return;
+  }
+  syncFlow();
+});
 window.requestAnimationFrame(frame);

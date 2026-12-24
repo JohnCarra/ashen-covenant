@@ -22,6 +22,7 @@ import {
   type SkillCatalog,
   type SkillDefinition,
 } from "../core/skills";
+import { getAssetPath, getSkillIconKey } from "../render/assetLoader";
 import { inferFigureKind, renderPortraitCanvas } from "../render/sprites";
 
 export interface HudCallbacks {
@@ -131,6 +132,29 @@ function getSkillGlyph(skill: SkillDefinition): string {
   if (skill.vfx === "ward_shield") return "⛨";
   if (skill.vfx === "blight_dart") return "✦";
   return "⚔";
+}
+
+function createSkillIconNode(
+  skill: SkillDefinition,
+  className = "skill-icon-img"
+): HTMLElement {
+  const iconKey = getSkillIconKey(skill.id, skill.vfx);
+  if (!iconKey) {
+    return el("span", "skill-glyph", getSkillGlyph(skill));
+  }
+  const img = document.createElement("img");
+  img.className = className;
+  img.src = getAssetPath(iconKey);
+  img.width = 48;
+  img.height = 48;
+  img.alt = "";
+  img.decoding = "async";
+  img.draggable = false;
+  img.onerror = () => {
+    const fallback = el("span", "skill-glyph", getSkillGlyph(skill));
+    img.replaceWith(fallback);
+  };
+  return img;
 }
 
 function getSkillEffectSummary(
@@ -398,6 +422,13 @@ export function renderHud(
         (session.mode !== "combat" || session.combat.activeSide === "player");
       btn.disabled = !canAfford;
 
+      const identity = el("div", "shape-row-identity");
+      const sCanvas = el("canvas", "shape-portrait-canvas");
+      sCanvas.width = 42;
+      sCanvas.height = 42;
+      renderPortraitCanvas(sCanvas, inferFigureKind(template.name));
+      identity.appendChild(sCanvas);
+
       const left = el("div", "shape-row-left");
       left.appendChild(el("div", "shape-row-name", template.name));
       left.appendChild(
@@ -407,7 +438,8 @@ export function renderHud(
           `${template.maxHp} HP · ${formatDiceAsRange(template.attack.damage)} · ${formatRangeLabel(template.attack.range)}`
         )
       );
-      btn.appendChild(left);
+      identity.appendChild(left);
+      btn.appendChild(identity);
       btn.appendChild(
         el("span", "choice-tag shape-cost-pill", `Locks ${template.bindingCost} Breath`)
       );
@@ -513,7 +545,7 @@ export function renderHud(
     btn.onclick = () => callbacks.onSelectSkill(skill.id);
 
     btn.appendChild(el("span", "skill-hotkey", String(slot)));
-    btn.appendChild(el("span", "skill-glyph", getSkillGlyph(skill)));
+    btn.appendChild(createSkillIconNode(skill));
 
     const textCol = el("div", "skill-text");
     textCol.appendChild(el("div", "skill-name", skill.name));

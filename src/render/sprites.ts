@@ -1,4 +1,5 @@
 import type { FacingDirection } from "../core/session";
+import { getAsset } from "./assetLoader";
 
 export type FigureKind =
   | "artificer"
@@ -8,8 +9,25 @@ export type FigureKind =
   | "lantern_wisp"
   | "ironback_boar"
   | "veylan"
+  | "gate_captain_varek"
   | "iron_warden"
   | "vigil_arbalest";
+
+export interface EntitySpriteSpec {
+  readonly key: string;
+  readonly flipX: boolean;
+  readonly hasBakedShadow: boolean;
+  readonly feetOffsetY: number;
+  readonly barHeight: number;
+}
+
+export interface PortraitCropSpec {
+  readonly key: string;
+  readonly sx: number;
+  readonly sy: number;
+  readonly sw: number;
+  readonly sh: number;
+}
 
 export interface InferFigureOptions {
   readonly isPlayer?: boolean;
@@ -36,6 +54,9 @@ export function inferFigureKind(
   }
 
   const lower = name.toLowerCase();
+  if (lower.includes("varek") || lower.includes("gate captain")) {
+    return "gate_captain_varek";
+  }
   if (options.isNpc || lower.includes("veylan")) return "veylan";
   if (lower.includes("hound")) return "clay_hound";
   if (lower.includes("wisp")) return "lantern_wisp";
@@ -45,6 +66,269 @@ export function inferFigureKind(
   }
   return "iron_warden";
 }
+
+export function resolveEntitySprite(
+  kind: FigureKind,
+  facing: FacingDirection,
+  isActing = false
+): EntitySpriteSpec {
+  const facesLeft = facing === "nw" || facing === "sw";
+  const facesRight = !facesLeft;
+
+  switch (kind) {
+    case "artificer":
+      if (isActing) {
+        return {
+          key: "sprites/artificer_cast.png",
+          flipX: facesLeft,
+          hasBakedShadow: true,
+          feetOffsetY: 3,
+          barHeight: 84,
+        };
+      }
+      if (facing === "sw") {
+        return {
+          key: "sprites/artificer_front_left.png",
+          flipX: false,
+          hasBakedShadow: true,
+          feetOffsetY: 3,
+          barHeight: 84,
+        };
+      }
+      if (facing === "se") {
+        return {
+          key: "sprites/artificer_front_right.png",
+          flipX: false,
+          hasBakedShadow: true,
+          feetOffsetY: 3,
+          barHeight: 84,
+        };
+      }
+      // Artificer back pose faces NE naturally; mirror horizontally for NW.
+      return {
+        key: "sprites/artificer_back_left.png",
+        flipX: facing === "nw",
+        hasBakedShadow: true,
+        feetOffsetY: 3,
+        barHeight: 84,
+      };
+
+    case "player_iron_warden":
+      if (isActing) {
+        // Attack swing artwork points left naturally; mirror when facing right.
+        return {
+          key: "sprites/iron_warden_attack.png",
+          flipX: facesRight,
+          hasBakedShadow: true,
+          feetOffsetY: 3,
+          barHeight: 84,
+        };
+      }
+      if (facing === "sw") {
+        return {
+          key: "sprites/iron_warden_front_left.png",
+          flipX: false,
+          hasBakedShadow: true,
+          feetOffsetY: 3,
+          barHeight: 84,
+        };
+      }
+      if (facing === "se") {
+        return {
+          key: "sprites/iron_warden_front_right.png",
+          flipX: false,
+          hasBakedShadow: true,
+          feetOffsetY: 3,
+          barHeight: 84,
+        };
+      }
+      return {
+        key: "sprites/iron_warden_back_left.png",
+        flipX: facing === "nw",
+        hasBakedShadow: true,
+        feetOffsetY: 3,
+        barHeight: 84,
+      };
+
+    case "ash_hexer":
+      if (isActing) {
+        return {
+          key: "sprites/ash_hexer_attack.png",
+          flipX: facesLeft,
+          hasBakedShadow: true,
+          feetOffsetY: 3,
+          barHeight: 86,
+        };
+      }
+      if (facing === "sw") {
+        return {
+          key: "sprites/ash_hexer_front_left.png",
+          flipX: false,
+          hasBakedShadow: true,
+          feetOffsetY: 3,
+          barHeight: 86,
+        };
+      }
+      if (facing === "se") {
+        return {
+          key: "sprites/ash_hexer_front_right.png",
+          flipX: false,
+          hasBakedShadow: true,
+          feetOffsetY: 3,
+          barHeight: 86,
+        };
+      }
+      return {
+        key: "sprites/ash_hexer_back_left.png",
+        flipX: facing === "nw",
+        hasBakedShadow: true,
+        feetOffsetY: 3,
+        barHeight: 86,
+      };
+
+    case "clay_hound":
+      return {
+        key: "sprites/clay_hound.png",
+        flipX: facesRight,
+        hasBakedShadow: false,
+        feetOffsetY: 3,
+        barHeight: 54,
+      };
+
+    case "lantern_wisp":
+      return {
+        key: "sprites/lantern_wisp.png",
+        flipX: false,
+        hasBakedShadow: false,
+        feetOffsetY: 3,
+        barHeight: 78,
+      };
+
+    case "ironback_boar":
+      return {
+        key: "sprites/ironback_boar.png",
+        flipX: facesRight,
+        hasBakedShadow: false,
+        feetOffsetY: 3,
+        barHeight: 56,
+      };
+
+    case "veylan":
+      return {
+        key: "sprites/magister_veylan.png",
+        flipX: facesRight,
+        hasBakedShadow: false,
+        feetOffsetY: 3,
+        barHeight: 68,
+      };
+
+    case "gate_captain_varek":
+      return {
+        key: "sprites/gate_captain_varek.png",
+        flipX: facesRight,
+        hasBakedShadow: false,
+        feetOffsetY: 3,
+        barHeight: 86,
+      };
+
+    case "vigil_arbalest":
+      return {
+        key: "sprites/guard_vigil_arbalest.png",
+        flipX: facesLeft,
+        hasBakedShadow: false,
+        feetOffsetY: 3,
+        barHeight: 76,
+      };
+
+    case "iron_warden":
+    default:
+      return {
+        key: "sprites/guard_iron_warden.png",
+        flipX: facesRight,
+        hasBakedShadow: true,
+        feetOffsetY: 3,
+        barHeight: 82,
+      };
+  }
+}
+
+export function getFigureBarHeight(kind: FigureKind): number {
+  const spec = resolveEntitySprite(kind, "se", false);
+  return getAsset(spec.key) ? spec.barHeight : 52;
+}
+
+const PORTRAIT_CROP_SPECS: Readonly<Record<FigureKind, PortraitCropSpec>> = {
+  artificer: {
+    key: "sprites/artificer_front_left.png",
+    sx: 4,
+    sy: 26,
+    sw: 54,
+    sh: 58,
+  },
+  player_iron_warden: {
+    key: "sprites/iron_warden_front_left.png",
+    sx: 2,
+    sy: 34,
+    sw: 56,
+    sh: 58,
+  },
+  ash_hexer: {
+    key: "sprites/ash_hexer_front_left.png",
+    sx: 6,
+    sy: 44,
+    sw: 50,
+    sh: 50,
+  },
+  clay_hound: {
+    key: "sprites/clay_hound.png",
+    sx: 0,
+    sy: 14,
+    sw: 72,
+    sh: 50,
+  },
+  lantern_wisp: {
+    key: "sprites/lantern_wisp.png",
+    sx: 2,
+    sy: 38,
+    sw: 56,
+    sh: 68,
+  },
+  ironback_boar: {
+    key: "sprites/ironback_boar.png",
+    sx: 0,
+    sy: 12,
+    sw: 72,
+    sh: 52,
+  },
+  veylan: {
+    key: "sprites/magister_veylan.png",
+    sx: 4,
+    sy: 44,
+    sw: 54,
+    sh: 58,
+  },
+  gate_captain_varek: {
+    key: "sprites/gate_captain_varek.png",
+    sx: 4,
+    sy: 30,
+    sw: 76,
+    sh: 68,
+  },
+  iron_warden: {
+    key: "sprites/guard_iron_warden.png",
+    sx: 2,
+    sy: 29,
+    sw: 56,
+    sh: 58,
+  },
+  vigil_arbalest: {
+    key: "sprites/guard_vigil_arbalest.png",
+    sx: 2,
+    sy: 34,
+    sw: 56,
+    sh: 58,
+  },
+};
 
 const GRID_SIZE = 16;
 
@@ -298,6 +582,38 @@ const SPRITE_SPECS: Readonly<Record<FigureKind, PixelSpriteSpec>> = {
     ],
   },
 
+  // Boss Gate Captain Varek fallback (horned dark steel helm, great hammer)
+  gate_captain_varek: {
+    palette: {
+      o: OUTLINE,
+      M: "#6b7382",
+      L: "#b9c4d6",
+      d: "#3d424f",
+      R: "#8c2428",
+      H: "#d6b06b",
+      w: "#664329",
+      B: "#2c2f36",
+    },
+    rows: [
+      ".oo...oooo...oo.",
+      "oHoo.oMMMMo.ooHo",
+      ".oHooMLMMMLooHo.",
+      "..oo.oMoooMo....",
+      "oLLo.oMMdMMo.oo.",
+      "oLLooMMMMMMMooo.",
+      "oLLwoRRRRRRoMMo.",
+      ".oooMRRRMRRoMMo.",
+      "..ooMRRRMRRoMdo.",
+      "...oMMRRRRMMoo..",
+      "...oMMdMMdMMo...",
+      "...oMMo..oMMo...",
+      "...oMdo..oMdo...",
+      "...oBo....oBo...",
+      "...ooo....ooo...",
+      "................",
+    ],
+  },
+
   // Enemy Iron Warden guard: flat great helm, crimson surcoat, heater shield, tall halberd
   iron_warden: {
     palette: {
@@ -372,6 +688,26 @@ const SPRITE_SPECS: Readonly<Record<FigureKind, PixelSpriteSpec>> = {
 };
 
 const spriteCache = new Map<FigureKind, HTMLCanvasElement>();
+let wispGlowCache: HTMLCanvasElement | null = null;
+
+function getWispGlowCanvas(): HTMLCanvasElement {
+  if (wispGlowCache) return wispGlowCache;
+  const size = 64;
+  const offscreen = document.createElement("canvas");
+  offscreen.width = size;
+  offscreen.height = size;
+  const ctx = offscreen.getContext("2d");
+  if (!ctx) return offscreen;
+  const r = size / 2;
+  const grad = ctx.createRadialGradient(r, r, 2, r, r, r);
+  grad.addColorStop(0, "rgba(140, 250, 240, 0.5)");
+  grad.addColorStop(0.5, "rgba(65, 198, 192, 0.2)");
+  grad.addColorStop(1, "rgba(65, 198, 192, 0)");
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, size, size);
+  wispGlowCache = offscreen;
+  return offscreen;
+}
 
 function bakePixelSprite(spec: PixelSpriteSpec): HTMLCanvasElement {
   const offscreen = document.createElement("canvas");
@@ -442,55 +778,127 @@ export function drawIsometricFigure(
   screenY: number,
   zoom: number,
   facing: FacingDirection,
-  time: number
+  time: number,
+  isActing = false
 ): void {
+  const spec = resolveEntitySprite(kind, facing, isActing);
+  const customImg = getAsset(spec.key);
+  const anchorX = Math.floor(screenX);
+  const anchorY = Math.floor(screenY);
+
+  let bobPx = 0;
+  let shadowAlpha = 0.44;
+  let shadowRx = 15 * zoom;
+  if (kind === "lantern_wisp") {
+    bobPx = Math.floor((Math.sin(time * 4.0) * 3 - 4) * zoom);
+    shadowAlpha = 0.28;
+    shadowRx = 11 * zoom;
+  } else if (isActing) {
+    bobPx = 0;
+  } else if (kind === "ironback_boar") {
+    bobPx = Math.floor(Math.sin(time * 2.6) * 0.7 * zoom);
+    shadowRx = 20 * zoom;
+  } else if (kind === "clay_hound") {
+    bobPx = Math.floor(Math.sin(time * 3.2) * 0.7 * zoom);
+    shadowRx = 18 * zoom;
+  } else if (kind === "gate_captain_varek") {
+    bobPx = Math.floor(Math.sin(time * 2.4) * 0.6 * zoom);
+    shadowRx = 22 * zoom;
+  } else {
+    bobPx = Math.floor(Math.sin(time * 3.1) * 0.8 * zoom);
+  }
+
+  if (customImg) {
+    const drawW = Math.max(1, Math.round(customImg.width * zoom));
+    const drawH = Math.max(1, Math.round(customImg.height * zoom));
+    const footLift = Math.round(spec.feetOffsetY * zoom);
+
+    if (!spec.hasBakedShadow) {
+      ctx.save();
+      ctx.translate(anchorX, anchorY);
+      drawDropShadow(ctx, shadowRx, shadowRx * 0.42, shadowAlpha);
+      ctx.restore();
+    }
+
+    if (kind === "lantern_wisp") {
+      const haloSize = Math.floor(60 * zoom);
+      const haloHalf = Math.floor(haloSize / 2);
+      const haloY = Math.floor(anchorY - drawH * 0.36 + bobPx);
+      ctx.drawImage(
+        getWispGlowCanvas(),
+        Math.floor(anchorX - haloHalf),
+        Math.floor(haloY - haloHalf),
+        haloSize,
+        haloSize
+      );
+    }
+
+    const drawY = Math.floor(anchorY - drawH + footLift + bobPx);
+    if (spec.flipX) {
+      ctx.save();
+      ctx.translate(anchorX, drawY);
+      ctx.scale(-1, 1);
+      ctx.drawImage(customImg, Math.floor(-drawW / 2), 0, drawW, drawH);
+      ctx.restore();
+    } else {
+      ctx.drawImage(
+        customImg,
+        Math.floor(anchorX - drawW / 2),
+        drawY,
+        drawW,
+        drawH
+      );
+    }
+
+    if (kind === "veylan") {
+      const qBob = Math.floor(Math.sin(time * 4.5) * 2.5 * zoom);
+      drawQuestMarker(
+        ctx,
+        anchorX,
+        Math.floor(anchorY - (spec.barHeight + 5) * zoom + qBob)
+      );
+    }
+    return;
+  }
+
+  // Graceful procedural 16x16 fallback while PNG assets are still loading
   const sprite = getPixelSpriteCanvas(kind);
   const scale = zoom * 3;
   const drawSize = Math.max(16, Math.round(GRID_SIZE * scale));
   const halfSize = Math.round(drawSize / 2);
-
-  let bobPx = 0;
-  let shadowAlpha = 0.44;
-  let shadowRx = 14 * zoom;
-  if (kind === "lantern_wisp") {
-    bobPx = Math.round((Math.sin(time * 4.0) * 3 - 4) * zoom);
-    shadowAlpha = 0.28;
-    shadowRx = 10 * zoom;
-  } else if (kind === "ironback_boar") {
-    bobPx = Math.round(Math.sin(time * 2.6) * 0.6 * zoom);
-    shadowRx = 17 * zoom;
-  } else {
-    bobPx = Math.round(Math.sin(time * 3.1) * 0.8 * zoom);
-  }
-
-  const anchorX = Math.round(screenX);
-  const anchorY = Math.round(screenY);
 
   ctx.save();
   ctx.translate(anchorX, anchorY);
   drawDropShadow(ctx, shadowRx, shadowRx * 0.42, shadowAlpha);
 
   if (kind === "lantern_wisp") {
-    const haloY = Math.round(-drawSize * 0.46 + bobPx);
-    const halo = ctx.createRadialGradient(0, haloY, 2, 0, haloY, 22 * zoom);
-    halo.addColorStop(0, "rgba(255, 220, 120, 0.55)");
-    halo.addColorStop(0.5, "rgba(235, 130, 38, 0.22)");
-    halo.addColorStop(1, "rgba(235, 130, 38, 0)");
-    ctx.fillStyle = halo;
-    ctx.beginPath();
-    ctx.arc(0, haloY, 22 * zoom, 0, Math.PI * 2);
-    ctx.fill();
+    const haloSize = Math.floor(46 * zoom);
+    const haloHalf = Math.floor(haloSize / 2);
+    const haloY = Math.floor(-drawSize * 0.46 + bobPx);
+    ctx.drawImage(
+      getWispGlowCanvas(),
+      Math.floor(-haloHalf),
+      Math.floor(haloY - haloHalf),
+      haloSize,
+      haloSize
+    );
   }
 
   const flipX = facing === "nw" || facing === "sw" ? -1 : 1;
-  ctx.scale(flipX, 1);
+  if (flipX === -1) ctx.scale(-1, 1);
   ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(sprite, -halfSize, -drawSize + bobPx + Math.round(2 * zoom), drawSize, drawSize);
+  ctx.drawImage(
+    sprite,
+    Math.floor(-halfSize),
+    Math.floor(-drawSize + bobPx + Math.round(2 * zoom)),
+    drawSize,
+    drawSize
+  );
   ctx.restore();
 
   if (kind === "veylan") {
-    const qBob = Math.sin(time * 4.5) * 2.5 * zoom;
-    drawQuestMarker(ctx, anchorX, anchorY - drawSize - 7 * zoom + qBob);
+    const qBob = Math.floor(Math.sin(time * 4.5) * 2.5 * zoom);
+    drawQuestMarker(ctx, anchorX, Math.floor(anchorY - drawSize - 7 * zoom + qBob));
   }
 }
 
@@ -524,8 +932,8 @@ export function renderPortraitCanvas(
       bg.addColorStop(1, "#1c120c");
       break;
     case "lantern_wisp":
-      bg.addColorStop(0, "#523518");
-      bg.addColorStop(1, "#1a120a");
+      bg.addColorStop(0, "#1e4246");
+      bg.addColorStop(1, "#0d1a1c");
       break;
     case "ironback_boar":
       bg.addColorStop(0, "#3d424d");
@@ -535,6 +943,10 @@ export function renderPortraitCanvas(
       bg.addColorStop(0, "#4f2b22");
       bg.addColorStop(1, "#1a0e0c");
       break;
+    case "gate_captain_varek":
+      bg.addColorStop(0, "#4d2820");
+      bg.addColorStop(1, "#180d0b");
+      break;
     default:
       bg.addColorStop(0, "#3f1c24");
       bg.addColorStop(1, "#170c0e");
@@ -543,12 +955,34 @@ export function renderPortraitCanvas(
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, w, h);
 
+  const crop = PORTRAIT_CROP_SPECS[kind];
+  const customImg = getAsset(crop.key);
+  ctx.imageSmoothingEnabled = false;
+
+  if (customImg) {
+    const scale = Math.min(w / crop.sw, h / crop.sh);
+    const drawW = Math.max(1, Math.floor(crop.sw * scale));
+    const drawH = Math.max(1, Math.floor(crop.sh * scale));
+    const dx = Math.floor((w - drawW) / 2);
+    const dy = Math.floor(h - drawH);
+    ctx.drawImage(
+      customImg,
+      crop.sx,
+      crop.sy,
+      crop.sw,
+      crop.sh,
+      dx,
+      dy,
+      drawW,
+      drawH
+    );
+    return;
+  }
+
   const sprite = getPixelSpriteCanvas(kind);
   const pixelScale = Math.max(1, Math.floor(Math.min(w, h) / GRID_SIZE));
   const drawSize = GRID_SIZE * pixelScale;
   const dx = Math.floor((w - drawSize) / 2);
   const dy = Math.floor((h - drawSize) / 2);
-
-  ctx.imageSmoothingEnabled = false;
   ctx.drawImage(sprite, dx, dy, drawSize, drawSize);
 }

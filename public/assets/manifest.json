@@ -1,0 +1,182 @@
+{
+  "sprites/artificer_front_left.png": {
+    "width": 60,
+    "height": 108
+  },
+  "sprites/artificer_front_right.png": {
+    "width": 60,
+    "height": 108
+  },
+  "sprites/artificer_back_left.png": {
+    "width": 60,
+    "height": 108
+  },
+  "sprites/artificer_cast.png": {
+    "width": 60,
+    "height": 108
+  },
+  "sprites/iron_warden_front_left.png": {
+    "width": 60,
+    "height": 108
+  },
+  "sprites/iron_warden_front_right.png": {
+    "width": 60,
+    "height": 108
+  },
+  "sprites/iron_warden_back_left.png": {
+    "width": 60,
+    "height": 108
+  },
+  "sprites/iron_warden_attack.png": {
+    "width": 60,
+    "height": 108
+  },
+  "sprites/ash_hexer_front_left.png": {
+    "width": 60,
+    "height": 108
+  },
+  "sprites/ash_hexer_front_right.png": {
+    "width": 60,
+    "height": 108
+  },
+  "sprites/ash_hexer_back_left.png": {
+    "width": 60,
+    "height": 108
+  },
+  "sprites/ash_hexer_attack.png": {
+    "width": 60,
+    "height": 108
+  },
+  "sprites/clay_hound.png": {
+    "width": 72,
+    "height": 64
+  },
+  "sprites/lantern_wisp.png": {
+    "width": 60,
+    "height": 108
+  },
+  "sprites/ironback_boar.png": {
+    "width": 72,
+    "height": 64
+  },
+  "sprites/magister_veylan.png": {
+    "width": 60,
+    "height": 108
+  },
+  "sprites/gate_captain_varek.png": {
+    "width": 84,
+    "height": 112
+  },
+  "sprites/guard_iron_warden.png": {
+    "width": 60,
+    "height": 108
+  },
+  "sprites/guard_vigil_arbalest.png": {
+    "width": 60,
+    "height": 108
+  },
+  "tiles/floor_cobble.png": {
+    "width": 64,
+    "height": 37
+  },
+  "tiles/floor_flagstone.png": {
+    "width": 64,
+    "height": 37
+  },
+  "tiles/floor_ash.png": {
+    "width": 64,
+    "height": 38
+  },
+  "tiles/floor_water.png": {
+    "width": 64,
+    "height": 38
+  },
+  "tiles/floor_doorway.png": {
+    "width": 64,
+    "height": 38
+  },
+  "tiles/wall_straight.png": {
+    "width": 64,
+    "height": 69
+  },
+  "tiles/wall_corner_outer.png": {
+    "width": 77,
+    "height": 62
+  },
+  "tiles/wall_corner_inner.png": {
+    "width": 77,
+    "height": 62
+  },
+  "tiles/wall_cross.png": {
+    "width": 74,
+    "height": 70
+  },
+  "tiles/prop_pillar.png": {
+    "width": 26,
+    "height": 59
+  },
+  "tiles/prop_brazier.png": {
+    "width": 27,
+    "height": 59
+  },
+  "tiles/prop_vial_glowing.png": {
+    "width": 27,
+    "height": 52
+  },
+  "tiles/prop_vial_drained.png": {
+    "width": 27,
+    "height": 35
+  },
+  "tiles/prop_exit_archway.png": {
+    "width": 45,
+    "height": 63
+  },
+  "icons/icon_melee_strike.png": {
+    "width": 48,
+    "height": 48
+  },
+  "icons/icon_cinder_bolt.png": {
+    "width": 48,
+    "height": 48
+  },
+  "icons/icon_mend_construct.png": {
+    "width": 48,
+    "height": 48
+  },
+  "icons/icon_shatter_hex.png": {
+    "width": 48,
+    "height": 48
+  },
+  "icons/icon_war_ward.png": {
+    "width": 48,
+    "height": 48
+  },
+  "icons/icon_blight_dart.png": {
+    "width": 48,
+    "height": 48
+  },
+  "vfx/vfx_cinder_bolt.png": {
+    "width": 64,
+    "height": 64
+  },
+  "vfx/vfx_fire_burst.png": {
+    "width": 64,
+    "height": 64
+  },
+  "vfx/vfx_shatter_hex.png": {
+    "width": 64,
+    "height": 64
+  },
+  "vfx/vfx_mend_construct.png": {
+    "width": 64,
+    "height": 64
+  },
+  "vfx/vfx_war_ward.png": {
+    "width": 64,
+    "height": 64
+  },
+  "vfx/vfx_blight_dart.png": {
+    "width": 64,
+    "height": 64
+  }
+}
