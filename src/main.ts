@@ -3,6 +3,7 @@ import rawConstructs from "../data/constructs.json";
 import rawDialogue from "../data/dialogue.json";
 import rawFactions from "../data/factions.json";
 import rawSkills from "../data/skills.json";
+import rawWorldMap from "../data/worldMap.json";
 import rawZones from "../data/zones.json";
 import {
   STARTING_ATTRIBUTE_POINTS,
@@ -17,6 +18,7 @@ import {
   createFactionCatalog,
   createGameSession,
   createSkillCatalog,
+  createWorldMapCatalog,
   createZoneCatalog,
   deserializeSession,
   drinkVialPedestalInSession,
@@ -28,6 +30,7 @@ import {
   getReachableTiles,
   getUnitSkills,
   getValidSkillTargets,
+  getWorldMapState,
   manhattanDistance,
   moveUnitInSession,
   openPedestalInSession,
@@ -40,6 +43,7 @@ import {
   startDialogueInSession,
   stepUnitInExploration,
   toggleCombatMode,
+  travelToZone,
   unbindConstructInSession,
   useSkill,
   type AttributeKey,
@@ -77,6 +81,10 @@ import {
   type AppScreen,
   type CreationDraftState,
 } from "./ui/titleFlow";
+import {
+  renderChapterVictoryModal,
+  renderWorldMapOverlay,
+} from "./ui/worldMap";
 
 const SAVE_STORAGE_KEY = "ashen_covenant_save_v2";
 const EXPLORATION_STEP_MS = 160;
@@ -89,7 +97,8 @@ const dialogueCatalog = createDialogueCatalog(rawDialogue, factionCatalog);
 const skillCatalog = createSkillCatalog(rawSkills);
 const classCatalog = createClassCatalog(rawClasses, skillCatalog);
 const zoneCatalog = createZoneCatalog(rawZones);
-const startingZone = zoneCatalog.foundry_cellar;
+const worldMapCatalog = createWorldMapCatalog(rawWorldMap, zoneCatalog);
+const startingZone = zoneCatalog[worldMapCatalog.startZoneId];
 
 let appScreen: AppScreen = "title";
 let creationDraft: CreationDraftState = createInitialCreationDraft(classCatalog);
@@ -102,6 +111,9 @@ let hoveredTile: Position | null = null;
 let armedSkillId: string | null = null;
 let shapeMenuOpen = false;
 let journalOpen = false;
+let worldMapOpen = false;
+let worldMapSelectedZoneId: string = startingZone.id;
+let chapterVictoryOpen = false;
 let walkPath: Position[] = [];
 let pendingInteraction:
   | { readonly type: "npc"; readonly id: string }
@@ -426,6 +438,9 @@ function syncCanvasDisplaySize(): void {
   canvas.style.width = `${viewportW}px`;
   canvas.style.height = `${viewportH}px`;
   invalidateFrameCaches();
+  if (worldMapOpen) {
+    syncWorldMapOverlay();
+  }
 }
 syncCanvasDisplaySize();
 window.addEventListener("resize", syncCanvasDisplaySize);
@@ -445,9 +460,140 @@ function recenterCamera(): void {
 }
 
 const hudRoots = createHudRoots(recenterCamera);
+const worldMapLayer = document.createElement("div");
+worldMapLayer.className = "world-map-layer";
 const flowLayer = document.createElement("div");
 flowLayer.className = "flow-layer";
-app.append(canvas, hudRoots.layer, flowLayer, toastEl);
+app.append(canvas, hudRoots.layer, worldMapLayer, flowLayer, toastEl);
+
+function syncWorldMapOverlay(): void {
+  if (appScreen !== "playing") {
+    worldMapLayer.replaceChildren();
+    return;
+  }
+
+  if (chapterVictoryOpen) {
+    const mapState = getWorldMapState(session, worldMapCatalog, zoneCatalog);
+    const player = session.combat.units.find((u) => u.isPlayer === true);
+    renderChapterVictoryModal(
+      worldMapLayer,
+      {
+        characterName: player?.name ?? session.playerClassName,
+        className: session.playerClassName,
+        day: session.day,
+        zonesCleared: mapState.nodes.filter((n) => n.cleared).length,
+        totalZones: mapState.nodes.length,
+        corruption: session.factions.corruption,
+        boundConstructCount: session.combat.bindingState.boundConstructs.length,
+      },
+      {
+        onOpenWorldMap() {
+          chapterVictoryOpen = false;
+          worldMapSelectedZoneId = session.zoneId;
+          worldMapOpen = true;
+          syncWorldMapOverlay();
+        },
+        onNewGame: returnToTitle,
+      }
+    );
+    return;
+  }
+
+  if (!worldMapOpen) {
+    worldMapLayer.replaceChildren();
+    return;
+  }
+
+  const mapState = getWorldMapState(session, worldMapCatalog, zoneCatalog);
+  renderWorldMapOverlay(worldMapLayer, mapState, worldMapSelectedZoneId, {
+    onSelectNode(zoneId) {
+      worldMapSelectedZoneId = zoneId;
+      syncWorldMapOverlay();
+    },
+    onTravel(zoneId) {
+      handleTravelToZone(zoneId);
+    },
+    onClose() {
+      worldMapOpen = false;
+      syncWorldMapOverlay();
+    },
+  });
+}
+
+function openWorldMap(): void {
+  if (appScreen !== "playing") return;
+  if (getCombatOutcome(session.combat) === "defeat") {
+    showToast("Cannot open the Overworld Map while defeated.");
+    return;
+  }
+  if (session.mode !== "exploration") {
+    showToast("Return to Peace Mode before opening the Overworld Map.");
+    return;
+  }
+  clearEndTurnConfirm(false);
+  shapeMenuOpen = false;
+  journalOpen = false;
+  chapterVictoryOpen = false;
+  armedSkillId = null;
+  walkPath = [];
+  pendingInteraction = null;
+  keysHeld.clear();
+  worldMapSelectedZoneId = session.zoneId;
+  worldMapOpen = true;
+  syncHud();
+  syncWorldMapOverlay();
+}
+
+function handleToggleWorldMap(): void {
+  if (worldMapOpen) {
+    worldMapOpen = false;
+    syncWorldMapOverlay();
+    return;
+  }
+  if (session.activeDialogue || session.activePedestal || journalOpen || chapterVictoryOpen) {
+    return;
+  }
+  openWorldMap();
+}
+
+function handleTravelToZone(targetZoneId: string): void {
+  const res = travelToZone(
+    session,
+    targetZoneId,
+    worldMapCatalog,
+    zoneCatalog
+  );
+  if (!res.ok) {
+    showToast(res.error.message);
+    return;
+  }
+
+  session = res.session;
+  worldMapOpen = false;
+  chapterVictoryOpen = false;
+  worldMapSelectedZoneId = session.zoneId;
+  clearEndTurnConfirm(false);
+  armedSkillId = null;
+  walkPath = [];
+  pendingInteraction = null;
+  hoveredTile = null;
+  spellVfx = [];
+  floatingTexts = [];
+  actionAnimByUnitId.clear();
+  invalidateFrameCaches();
+  shapeMenuOpen = false;
+  journalOpen = false;
+  cameraFocusUnitId = null;
+  keysHeld.clear();
+  unitRenderPos.clear();
+  for (const unit of session.combat.units) {
+    unitRenderPos.set(unit.id, { x: unit.position.x, y: unit.position.y });
+  }
+  recenterCamera();
+  showToast(`Day ${session.day} — ${session.zoneName}`);
+  syncHud();
+  syncWorldMapOverlay();
+}
 
 function showToast(message: string): void {
   toastEl.textContent = message;
@@ -489,11 +635,15 @@ function loadSavedRun(): boolean {
     spellVfx = [];
     shapeMenuOpen = false;
     journalOpen = false;
+    worldMapOpen = false;
+    chapterVictoryOpen = false;
+    worldMapSelectedZoneId = session.zoneId;
     unitRenderPos.clear();
     for (const unit of session.combat.units) {
       unitRenderPos.set(unit.id, { ...unit.position });
     }
     recenterCamera();
+    syncWorldMapOverlay();
     showToast("Saved game loaded.");
     return true;
   } catch {
@@ -510,9 +660,12 @@ function returnToTitle(): void {
   pendingInteraction = null;
   shapeMenuOpen = false;
   journalOpen = false;
+  worldMapOpen = false;
+  chapterVictoryOpen = false;
   keysHeld.clear();
   creationDraft = createInitialCreationDraft(classCatalog);
   syncHud();
+  syncWorldMapOverlay();
   syncFlow();
 }
 
@@ -617,6 +770,9 @@ function syncFlow(): void {
         spellVfx = [];
         shapeMenuOpen = false;
         journalOpen = false;
+        worldMapOpen = false;
+        chapterVictoryOpen = false;
+        worldMapSelectedZoneId = session.zoneId;
         unitRenderPos.clear();
         for (const unit of session.combat.units) {
           unitRenderPos.set(unit.id, { ...unit.position });
@@ -624,6 +780,7 @@ function syncFlow(): void {
         recenterCamera();
         appScreen = "intro";
         syncHud();
+        syncWorldMapOverlay();
         syncFlow();
       },
       onEnterFoundry() {
@@ -716,6 +873,7 @@ function syncHud(): void {
         if (journalOpen) shapeMenuOpen = false;
         syncHud();
       },
+      onToggleWorldMap: handleToggleWorldMap,
       onToggleMode: handleToggleMode,
       onEndTurn: handleEndTurn,
       onRecenter: recenterCamera,
@@ -872,6 +1030,8 @@ function walkPlayerToAdjacent(
 function modalIsOpen(): boolean {
   return (
     appScreen !== "playing" ||
+    worldMapOpen ||
+    chapterVictoryOpen ||
     Boolean(session.activeDialogue || session.activePedestal || journalOpen)
   );
 }
@@ -940,7 +1100,7 @@ window.addEventListener("mouseup", (event) => {
 canvas.addEventListener(
   "wheel",
   (event) => {
-    if (appScreen !== "playing") return;
+    if (appScreen !== "playing" || modalIsOpen()) return;
     event.preventDefault();
     const factor = event.deltaY < 0 ? 1.1 : 0.9;
     camera = { ...camera, zoom: clampZoom(camera.zoom * factor) };
@@ -1219,6 +1379,16 @@ window.addEventListener("keydown", (event) => {
 
   if (key === "escape") {
     clearEndTurnConfirm(false);
+    if (worldMapOpen) {
+      worldMapOpen = false;
+      syncWorldMapOverlay();
+      return;
+    }
+    if (chapterVictoryOpen) {
+      chapterVictoryOpen = false;
+      syncWorldMapOverlay();
+      return;
+    }
     if (modalIsOpen()) {
       shapeMenuOpen = false;
       journalOpen = false;
@@ -1234,6 +1404,20 @@ window.addEventListener("keydown", (event) => {
     syncHud();
     return;
   }
+
+  if (key === "m") {
+    if (worldMapOpen) {
+      event.preventDefault();
+      worldMapOpen = false;
+      syncWorldMapOverlay();
+      return;
+    }
+    if (modalIsOpen()) return;
+    event.preventDefault();
+    handleToggleWorldMap();
+    return;
+  }
+
   if (modalIsOpen()) return;
 
   if (key === " ") {
@@ -1337,21 +1521,53 @@ function frame(nowMs: number): void {
       stepAccumMs -= EXPLORATION_STEP_MS;
       const nextStep = walkPath.shift()!;
       const prevMode = session.mode;
+      const prevPlayer = session.combat.units.find((u) => u.isPlayer === true);
+      const wasOnExit = Boolean(
+        prevPlayer && positionsEqual(prevPlayer.position, session.exitTile)
+      );
       const res = stepUnitInExploration(session, "player", nextStep);
       if (!res.ok) {
         walkPath = [];
         pendingInteraction = null;
       } else {
         session = res.session;
+        const player = session.combat.units.find((u) => u.isPlayer === true);
+        const nowOnExit = Boolean(
+          player && positionsEqual(player.position, session.exitTile)
+        );
         if (prevMode === "exploration" && session.mode === "combat") {
           walkPath = [];
           pendingInteraction = null;
-          const player = session.combat.units.find((u) => u.isPlayer);
           if (player) {
             pushFloatingText("HOSTILE!", player.position, "#ff7878", 1300);
           }
           showToast("Hostile spotted — Combat Mode engaged!");
           syncHud();
+        } else if (
+          !wasOnExit &&
+          nowOnExit &&
+          session.mode === "exploration"
+        ) {
+          walkPath = [];
+          pendingInteraction = null;
+          keysHeld.clear();
+          const currentNode = worldMapCatalog.nodesById[session.zoneId];
+          const captainAlive = session.combat.units.some(
+            (u) => u.id === "gate_captain_varek" && u.hp > 0
+          );
+          if (currentNode?.isVictoryZone && !captainAlive) {
+            chapterVictoryOpen = true;
+            syncHud();
+            syncWorldMapOverlay();
+          } else {
+            if (currentNode?.isVictoryZone && captainAlive) {
+              showToast("Gate-Captain Varek still holds the Freedom Gate!");
+            }
+            worldMapSelectedZoneId = session.zoneId;
+            worldMapOpen = true;
+            syncHud();
+            syncWorldMapOverlay();
+          }
         } else if (walkPath.length === 0) {
           if (!tryOpenPendingInteraction()) {
             syncHud();
