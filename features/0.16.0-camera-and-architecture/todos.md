@@ -19,7 +19,7 @@
   - Validation: `npx tsc --noEmit`, `npm test`, and `npm run build`
 
 ## Phase 4: Unit Tests & Push
-- [ ] Add unit tests in `tests/cameraAndPersistence.test.ts` covering: cursor-anchored zoom invariance (zero drift over repeated in/out cycles), zoom clamping, `deltaMode` normalization, 360° pan bounds clamping, Zod save round-trip, corrupted payload rejection, legacy save migration defaults, unified `worldMap.json` unlock consistency, and dynamic zone victory/defeat log strings
+- [x] Add unit tests in `tests/cameraAndPersistence.test.ts` covering: cursor-anchored zoom invariance (zero drift over repeated in/out cycles), zoom clamping, `deltaMode` normalization, 360° pan bounds clamping, Zod save round-trip, corrupted payload rejection, legacy save migration defaults, unified `worldMap.json` unlock consistency, and dynamic zone victory/defeat log strings
   - Validation: `npm test`, `npx tsc --noEmit`, `npm run build` all pass cleanly
-- [ ] Verify clean `git status` on `0.16.0-camera-and-architecture`, push to `origin`, and print PR link, summary, and playtest checklist. **STOP here — do NOT merge.**
+- [x] Verify clean `git status` on `0.16.0-camera-and-architecture`, push to `origin`, and print PR link, summary, and playtest checklist. **STOP here — do NOT merge.**
   - Validation: `npm test` and `npm run build` green on final commit
