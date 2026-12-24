@@ -693,7 +693,7 @@ export function renderHud(
       "zone-banner crpg-frame zone-banner-defeat hud-interactive"
     );
     banner.appendChild(
-      el("span", undefined, `Your ${session.playerClassName} fell in the Foundry.`)
+      el("span", undefined, `Your ${session.playerClassName} fell in ${session.zoneName}.`)
     );
     const retry = el("button", "crpg-btn crpg-btn-sm", "New Game");
     retry.type = "button";
@@ -1047,8 +1047,7 @@ export function renderHud(
   mapBtn.type = "button";
   mapBtn.disabled = session.mode !== "exploration" || outcome === "defeat";
   mapBtn.title = courtyardLocked
-    ? (courtyardLockReason ??
-      "Clear the Cellar Lockdown to unlock Foundry Courtyard")
+    ? (courtyardLockReason ?? "Locked — clear the previous zone to unlock.")
     : "Open Overworld Map (M, Peace Mode only)";
   mapBtn.onclick = callbacks.onToggleWorldMap;
 

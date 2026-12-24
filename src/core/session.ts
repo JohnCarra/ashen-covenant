@@ -1,8 +1,6 @@
-import { z } from "zod";
 import {
   bindConstruct,
   createBindingState,
-  getEffectiveMaxSoulBreath,
   restoreSoulBreath,
   setMaxSoulBreath,
   spendSoulBreath,
@@ -16,8 +14,6 @@ import {
   endTurn,
   getCombatOutcome,
   moveUnit,
-  type AttackHitResult,
-  type CombatOutcome,
   type CombatState,
   type Combatant,
 } from "./combat";
@@ -33,7 +29,6 @@ import {
   createFactionState,
   setWorldFlag,
   type FactionCatalog,
-  type FactionState,
   type ReputationShift,
 } from "./factions";
 import {
@@ -51,50 +46,29 @@ import {
   BASE_PERSUASION_SKILL,
   DEFAULT_EQUIPPED_SKILL_IDS,
   EMPTY_ATTRIBUTE_ALLOCATION,
-  GUILE_CHECK_BONUS_PER_POINT,
-  POWER_DAMAGE_PER_POINT,
-  SOUL_BREATH_PER_POINT,
   STARTING_SKILL_COUNT,
-  VITALITY_HP_PER_POINT,
   computeCharacterStats,
   sanitizeCharacterName,
   type AttributeAllocation,
-  type AttributeKey,
-  type CharacterCreationConfig,
   type ClassCatalog,
 } from "./classes";
 import {
-  ATTRIBUTE_POINTS_PER_LEVEL,
   EMPTY_EQUIPPED_ITEMS,
   EQUIPMENT_SLOTS,
-  MERCHANT_GEAR_IDS,
-  MERCHANT_POTION_IDS,
   STARTER_INVENTORY,
   STARTING_GOLD,
-  ZONE_CLEAR_XP_BONUS,
-  addItemToInventory,
-  formatItemBonusSummary,
-  getEnemyGoldReward,
-  getEnemyXpReward,
-  getItemQuantity,
-  getItemSellValue,
-  getLevelForXp,
-  removeItemFromInventory,
-  rollEnemyDrop,
-  type EquipmentItem,
-  type EquipmentSlot,
-  type EquippedItems,
-  type InventoryEntry,
   type ItemCatalog,
-  type ItemDefinition,
 } from "./items";
 import {
-  formatQuestRewards,
-  type QuestCatalog,
-  type QuestDefinition,
-  type QuestObjective,
-  type QuestProgressView,
-} from "./quests";
+  applyKillAndClearRewards,
+  equipItem,
+  getChestFlagId,
+  openLootChest,
+  spendAttributePoint,
+  unequipSlot,
+  usePotion,
+} from "./progression";
+import { evaluateQuests, getQuestStates, type QuestCatalog } from "./quests";
 import {
   COMBAT_BREATH_REGEN,
   getConstructPrimarySkill,
@@ -103,286 +77,145 @@ import {
   type ActiveDebuff,
   type SkillCatalog,
   type SkillDefinition,
-  type SkillVfx,
 } from "./skills";
 import {
-  isWorldMapNodeUnlocked,
-  type WorldMapCatalog,
-  type WorldMapNodeStatus,
-  type WorldMapNodeView,
-  type WorldMapStateView,
-} from "./worldMap";
+  buyMerchantItem,
+  canAffordGold,
+  formatGoldLabel,
+  getMerchantStock,
+  sellInventoryItem,
+  type MerchantStockEntry,
+} from "./trade";
+import {
+  canTravelToZone,
+  getUnlockedZoneIds,
+  getWorldMapState,
+  getZoneLockReason,
+  travelToZone,
+} from "./travel";
+import {
+  ChestLootEntrySchema,
+  PEDESTAL_CORRUPTION_GAIN,
+  PEDESTAL_DEFAULT_FLAG,
+  PEDESTAL_SOUL_BREATH_BONUS,
+  PEDESTAL_VIGIL_REP_PENALTY,
+  PositionSchema,
+  PropTypeSchema,
+  SurfaceTypeSchema,
+  VISION_RADIUS,
+  ZoneDefinitionSchema,
+  ZoneEnemySchema,
+  ZoneListSchema,
+  ZoneNpcSchema,
+  ZonePropSchema,
+  ZoneSurfacePatchSchema,
+  ZoneThemeSchema,
+  appendLog,
+  buildSurfaceGrid,
+  createEmptyFog,
+  fail,
+  formatExitReachedLog,
+  formatGuardsDefeatedLog,
+  formatPlayerDefeatedLog,
+  recomputeFogOfWar,
+  restoreBreathToEffectiveMax,
+  syncUnitsWithStatuses,
+  type ActiveDialogueState,
+  type ActivePedestalState,
+  type CanUseSkillResult,
+  type ChestLootEntry,
+  type CreateGameSessionOptions,
+  type FacingDirection,
+  type GameMode,
+  type GameSessionState,
+  type PropType,
+  type ReachableTile,
+  type SessionResult,
+  type SkillEffectSummary,
+  type SkillHealResult,
+  type SkillTarget,
+  type SurfaceType,
+  type ValidSkillTargets,
+  type VisibilityState,
+  type ZoneCatalog,
+  type ZoneDefinition,
+  type ZoneEnemy,
+  type ZoneNpc,
+  type ZoneProp,
+  type ZoneSnapshot,
+  type ZoneSurfacePatch,
+  type ZoneTheme,
+} from "./sessionShared";
 
-const NonBlankStringSchema = z
-  .string()
-  .refine((value) => value.trim().length > 0, {
-    message: "Must not be empty or whitespace-only",
-  });
+export {
+  ChestLootEntrySchema,
+  PEDESTAL_CORRUPTION_GAIN,
+  PEDESTAL_DEFAULT_FLAG,
+  PEDESTAL_SOUL_BREATH_BONUS,
+  PEDESTAL_VIGIL_REP_PENALTY,
+  PositionSchema,
+  PropTypeSchema,
+  SurfaceTypeSchema,
+  VISION_RADIUS,
+  ZoneDefinitionSchema,
+  ZoneEnemySchema,
+  ZoneListSchema,
+  ZoneNpcSchema,
+  ZonePropSchema,
+  ZoneSurfacePatchSchema,
+  ZoneThemeSchema,
+  buyMerchantItem,
+  canAffordGold,
+  canTravelToZone,
+  equipItem,
+  evaluateQuests,
+  formatExitReachedLog,
+  formatGoldLabel,
+  formatGuardsDefeatedLog,
+  formatPlayerDefeatedLog,
+  getChestFlagId,
+  getMerchantStock,
+  getQuestStates,
+  getUnlockedZoneIds,
+  getWorldMapState,
+  getZoneLockReason,
+  openLootChest,
+  recomputeFogOfWar,
+  sellInventoryItem,
+  spendAttributePoint,
+  travelToZone,
+  unequipSlot,
+  usePotion,
+  type ActiveDialogueState,
+  type ActivePedestalState,
+  type CanUseSkillResult,
+  type ChestLootEntry,
+  type CreateGameSessionOptions,
+  type FacingDirection,
+  type GameMode,
+  type GameSessionState,
+  type MerchantStockEntry,
+  type PropType,
+  type ReachableTile,
+  type SessionResult,
+  type SkillEffectSummary,
+  type SkillHealResult,
+  type SkillTarget,
+  type SurfaceType,
+  type ValidSkillTargets,
+  type VisibilityState,
+  type ZoneCatalog,
+  type ZoneDefinition,
+  type ZoneEnemy,
+  type ZoneNpc,
+  type ZoneProp,
+  type ZoneSnapshot,
+  type ZoneSurfacePatch,
+  type ZoneTheme,
+};
 
-export const PositionSchema = z.object({
-  x: z.number().int().min(0),
-  y: z.number().int().min(0),
-});
-
-export const ZoneThemeSchema = z.enum(["foundry_interior", "historic_daylight"]);
-
-export const SurfaceTypeSchema = z.enum([
-  "cobblestone",
-  "flagstone",
-  "ash",
-  "water",
-]);
-
-export const PropTypeSchema = z.enum([
-  "brazier",
-  "pillar",
-  "vial_pedestal",
-  "doorway",
-  "chest",
-]);
-
-export const ChestLootEntrySchema = z.object({
-  itemId: NonBlankStringSchema,
-  quantity: z.number().int().min(1).default(1),
-});
-
-export const ZoneSurfacePatchSchema = z.object({
-  x: z.number().int().min(0),
-  y: z.number().int().min(0),
-  surface: SurfaceTypeSchema,
-});
-
-export const ZonePropSchema = z.object({
-  id: NonBlankStringSchema,
-  type: PropTypeSchema,
-  position: PositionSchema,
-  flagId: NonBlankStringSchema.optional(),
-  label: NonBlankStringSchema.optional(),
-  gold: z.number().int().min(0).optional(),
-  loot: z.array(ChestLootEntrySchema).optional(),
-});
-
-export const ZoneNpcSchema = z.object({
-  id: NonBlankStringSchema,
-  name: NonBlankStringSchema,
-  title: NonBlankStringSchema,
-  position: PositionSchema,
-  dialogueId: NonBlankStringSchema,
-});
-
-export const ZoneEnemySchema = z.object({
-  id: NonBlankStringSchema,
-  name: NonBlankStringSchema,
-  position: PositionSchema,
-  hp: z.number().int().min(1),
-  maxHp: z.number().int().min(1),
-  maxAp: z.number().int().min(1),
-  initiative: z.number().int().min(0).default(5),
-  armor: z.number().int().min(0).default(0),
-  accuracy: z.number().int().default(0),
-  evasion: z.number().int().default(0),
-  critChance: z.number().int().min(0).max(100).default(10),
-  critMultiplier: z.number().finite().min(1).default(1.5),
-  attack: z.object({
-    type: NonBlankStringSchema,
-    damage: NonBlankStringSchema,
-    range: z.number().int().min(0),
-    apCost: z.number().int().min(0).default(5),
-    ignoresWalls: z.boolean().optional(),
-  }),
-});
-
-export const ZoneDefinitionSchema = z.object({
-  id: NonBlankStringSchema,
-  name: NonBlankStringSchema,
-  description: z.string(),
-  theme: ZoneThemeSchema.default("foundry_interior"),
-  width: z.number().int().min(3),
-  height: z.number().int().min(3),
-  walls: z.array(PositionSchema).default([]),
-  surfaces: z.array(ZoneSurfacePatchSchema).default([]),
-  props: z.array(ZonePropSchema).default([]),
-  playerStart: PositionSchema,
-  exitTile: PositionSchema,
-  npcs: z.array(ZoneNpcSchema).default([]),
-  enemies: z.array(ZoneEnemySchema).default([]),
-});
-
-export const ZoneListSchema = z.array(ZoneDefinitionSchema);
-
-export type ZoneTheme = z.infer<typeof ZoneThemeSchema>;
-export type SurfaceType = z.infer<typeof SurfaceTypeSchema>;
-export type PropType = z.infer<typeof PropTypeSchema>;
-export type ZoneSurfacePatch = z.infer<typeof ZoneSurfacePatchSchema>;
-export type ChestLootEntry = z.infer<typeof ChestLootEntrySchema>;
-export type ZoneProp = z.infer<typeof ZonePropSchema>;
-export type ZoneNpc = z.infer<typeof ZoneNpcSchema>;
-export type ZoneEnemy = z.infer<typeof ZoneEnemySchema>;
-export type ZoneDefinition = z.infer<typeof ZoneDefinitionSchema>;
-export type ZoneCatalog = Readonly<Record<string, ZoneDefinition>>;
-
-export type FacingDirection = "nw" | "ne" | "sw" | "se";
-export type GameMode = "exploration" | "combat";
-/** 0 = unexplored (black), 1 = explored (dimmed), 2 = visible (lit) */
-export type VisibilityState = 0 | 1 | 2;
-
-export interface ActiveDialogueState {
-  readonly dialogueId: string;
-  readonly npcId: string;
-  readonly nodeId: string;
-}
-
-export interface ActivePedestalState {
-  readonly propId: string;
-  readonly flagId: string;
-  readonly label: string;
-}
-
-export interface ZoneSnapshot {
-  readonly zoneId: string;
-  readonly zoneName: string;
-  readonly zoneTheme: ZoneTheme;
-  readonly exitTile: Position;
-  readonly zoneCleared: boolean;
-  readonly zoneClearReason: "guards_defeated" | "exit_reached" | null;
-  readonly grid: CombatState["grid"];
-  readonly surfaces: readonly (readonly SurfaceType[])[];
-  readonly props: readonly ZoneProp[];
-  readonly fog: readonly (readonly VisibilityState[])[];
-  readonly npcs: readonly ZoneNpc[];
-  readonly enemies: readonly Combatant[];
-  readonly facingByUnitId: Readonly<Record<string, FacingDirection>>;
-  readonly playerReturnPos: Position;
-}
-
-export interface GameSessionState {
-  readonly zoneId: string;
-  readonly zoneName: string;
-  readonly zoneTheme: ZoneTheme;
-  readonly day: number;
-  readonly zoneStatesById: Readonly<Record<string, ZoneSnapshot>>;
-  readonly mode: GameMode;
-  readonly exitTile: Position;
-  readonly zoneCleared: boolean;
-  readonly zoneClearReason: "guards_defeated" | "exit_reached" | null;
-  readonly combat: CombatState;
-  readonly factions: FactionState;
-  readonly surfaces: readonly (readonly SurfaceType[])[];
-  readonly props: readonly ZoneProp[];
-  readonly fog: readonly (readonly VisibilityState[])[];
-  readonly facingByUnitId: Readonly<Record<string, FacingDirection>>;
-  readonly npcs: readonly ZoneNpc[];
-  readonly playerClassId: string;
-  readonly playerClassName: string;
-  readonly combatBreathRegen: number;
-  readonly attributes: AttributeAllocation;
-  readonly level: number;
-  readonly xp: number;
-  readonly gold: number;
-  readonly completedQuestIds: readonly string[];
-  readonly unspentAttributePoints: number;
-  readonly clearedBonusZones: readonly string[];
-  readonly inventory: readonly InventoryEntry[];
-  readonly equippedItemIds: EquippedItems;
-  readonly equippedSkillIds: readonly string[];
-  readonly skills: Readonly<Record<string, number>>;
-  readonly selectedUnitId: string | null;
-  readonly activeDialogue: ActiveDialogueState | null;
-  readonly activePedestal: ActivePedestalState | null;
-  readonly cooldownsByUnitId: Readonly<
-    Record<string, Readonly<Record<string, number>>>
-  >;
-  readonly debuffsByUnitId: Readonly<Record<string, readonly ActiveDebuff[]>>;
-  readonly buffsByUnitId: Readonly<Record<string, readonly ActiveBuff[]>>;
-  readonly log: readonly string[];
-}
-
-export interface CreateGameSessionOptions {
-  readonly seed?: number;
-  readonly maxSoulBreath?: number;
-  readonly creation?: CharacterCreationConfig;
-  readonly classCatalog?: ClassCatalog;
-  readonly skillCatalog?: SkillCatalog;
-}
-
-export interface CanUseSkillResult {
-  readonly ok: boolean;
-  readonly skill?: SkillDefinition;
-  readonly cooldownRemaining: number;
-  readonly errorCode?: string;
-  readonly reason?: string;
-}
-
-export interface ValidSkillTargets {
-  readonly unitIds: readonly string[];
-  readonly tiles: readonly Position[];
-}
-
-export type SkillTarget =
-  | { readonly unitId: string }
-  | { readonly position: Position };
-
-export interface SkillHealResult {
-  readonly targetId: string;
-  readonly amount: number;
-  readonly targetHpAfter: number;
-}
-
-export interface SkillEffectSummary {
-  readonly vfx: SkillVfx;
-  readonly casterPosition: Position;
-  readonly targetPosition: Position;
-  readonly hits: readonly AttackHitResult[];
-  readonly heal: SkillHealResult | null;
-  readonly debuffAppliedToIds: readonly string[];
-  readonly buffAppliedToIds: readonly string[];
-  readonly outcome: CombatOutcome;
-}
-
-export interface ReachableTile {
-  readonly x: number;
-  readonly y: number;
-  readonly apCost: number;
-}
-
-export type SessionResult<
-  T extends object = { readonly session: GameSessionState },
-> =
-  | ({ readonly ok: true } & T)
-  | {
-      readonly ok: false;
-      readonly error: { readonly code: string; readonly message: string };
-    };
-
-export const VISION_RADIUS = 7;
-export const PEDESTAL_DEFAULT_FLAG = "foundry_pedestal_drained";
-export const PEDESTAL_SOUL_BREATH_BONUS = 40;
-export const PEDESTAL_CORRUPTION_GAIN = 25;
-export const PEDESTAL_VIGIL_REP_PENALTY = -15;
-
-const MAX_LOG_ENTRIES = 40;
 const FORBIDDEN_VIAL_SOUL_BREATH_BONUS = 40;
 const VEYLAN_KEY_HP_PENALTY = 10;
-
-function fail(
-  code: string,
-  message: string
-): {
-  readonly ok: false;
-  readonly error: { readonly code: string; readonly message: string };
-} {
-  return { ok: false, error: { code, message } };
-}
-
-function appendLog(
-  log: readonly string[],
-  ...entries: readonly string[]
-): readonly string[] {
-  const combined = [...log, ...entries];
-  return combined.length > MAX_LOG_ENTRIES
-    ? combined.slice(combined.length - MAX_LOG_ENTRIES)
-    : combined;
-}
 
 function getNpcPositions(session: GameSessionState): readonly Position[] {
   return session.npcs.map((npc) => npc.position);
@@ -413,35 +246,6 @@ function getBlockedPositions(
   ];
 }
 
-function buildSurfaceGrid(zone: ZoneDefinition): SurfaceType[][] {
-  const defaultSurface: SurfaceType =
-    zone.theme === "foundry_interior" ? "cobblestone" : "flagstone";
-  const grid: SurfaceType[][] = Array.from({ length: zone.height }, () =>
-    Array.from<SurfaceType>({ length: zone.width }).fill(defaultSurface)
-  );
-  for (const patch of zone.surfaces) {
-    if (patch.x < zone.width && patch.y < zone.height) {
-      grid[patch.y][patch.x] = patch.surface;
-    }
-  }
-  return grid;
-}
-
-function createEmptyFog(width: number, height: number): VisibilityState[][] {
-  return Array.from({ length: height }, () =>
-    Array.from<VisibilityState>({ length: width }).fill(0)
-  );
-}
-
-export function computeFacing(from: Position, to: Position): FacingDirection {
-  const dx = to.x - from.x;
-  const dy = to.y - from.y;
-  if (Math.abs(dx) >= Math.abs(dy)) {
-    return dx >= 0 ? "se" : "nw";
-  }
-  return dy >= 0 ? "sw" : "ne";
-}
-
 function refreshPlayerSideAp(combat: CombatState): CombatState {
   return {
     ...combat,
@@ -452,60 +256,6 @@ function refreshPlayerSideAp(combat: CombatState): CombatState {
         : unit
     ),
   };
-}
-
-function restoreBreathToEffectiveMax(combat: CombatState): CombatState {
-  const effectiveMax = getEffectiveMaxSoulBreath(combat.bindingState);
-  const missing = Math.max(0, effectiveMax - combat.bindingState.currentSoulBreath);
-  if (missing === 0) {
-    return combat;
-  }
-  const restored = restoreSoulBreath(combat.bindingState, missing);
-  return restored.ok ? { ...combat, bindingState: restored.state } : combat;
-}
-
-function getTotalBonusDamageTaken(
-  debuffs: readonly ActiveDebuff[] | undefined
-): number {
-  if (!debuffs || debuffs.length === 0) {
-    return 0;
-  }
-  let total = 0;
-  for (const debuff of debuffs) {
-    total += Math.max(0, debuff.bonusDamageTaken);
-  }
-  return total;
-}
-
-function getTotalDamageReduction(
-  buffs: readonly ActiveBuff[] | undefined
-): number {
-  if (!buffs || buffs.length === 0) {
-    return 0;
-  }
-  let total = 0;
-  for (const buff of buffs) {
-    total += Math.max(0, buff.damageReduction);
-  }
-  return total;
-}
-
-function syncUnitsWithStatuses(
-  units: readonly Combatant[],
-  debuffsByUnitId: Readonly<Record<string, readonly ActiveDebuff[]>>,
-  buffsByUnitId: Readonly<Record<string, readonly ActiveBuff[]>>
-): readonly Combatant[] {
-  return units.map((unit) => {
-    const bonusTaken = getTotalBonusDamageTaken(debuffsByUnitId[unit.id]);
-    const bonusArmor = getTotalDamageReduction(buffsByUnitId[unit.id]);
-    if (
-      (unit.bonusDamageTaken ?? 0) === bonusTaken &&
-      (unit.bonusArmor ?? 0) === bonusArmor
-    ) {
-      return unit;
-    }
-    return { ...unit, bonusDamageTaken: bonusTaken, bonusArmor };
-  });
 }
 
 function tickCooldowns(
@@ -627,51 +377,13 @@ function applyBuffToUnit(
   };
 }
 
-export function recomputeFogOfWar(
-  session: GameSessionState,
-  radius = VISION_RADIUS
-): GameSessionState {
-  const { grid } = session.combat;
-  const nextFog: VisibilityState[][] = Array.from(
-    { length: grid.height },
-    (_, y) =>
-      Array.from({ length: grid.width }, (_, x): VisibilityState =>
-        session.fog[y]?.[x] ? 1 : 0
-      )
-  );
-
-  const observers = session.combat.units.filter(
-    (unit) => unit.faction === "player" && unit.hp > 0
-  );
-  const rSq = radius * radius;
-
-  for (const observer of observers) {
-    const minX = Math.max(0, observer.position.x - radius);
-    const maxX = Math.min(grid.width - 1, observer.position.x + radius);
-    const minY = Math.max(0, observer.position.y - radius);
-    const maxY = Math.min(grid.height - 1, observer.position.y + radius);
-
-    for (let y = minY; y <= maxY; y++) {
-      for (let x = minX; x <= maxX; x++) {
-        const dx = x - observer.position.x;
-        const dy = y - observer.position.y;
-        if (dx * dx + dy * dy > rSq) {
-          continue;
-        }
-        if (nextFog[y][x] === 2) {
-          continue;
-        }
-        if (hasLineOfSight(grid, observer.position, { x, y })) {
-          nextFog[y][x] = 2;
-        }
-      }
-    }
+export function computeFacing(from: Position, to: Position): FacingDirection {
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  if (Math.abs(dx) >= Math.abs(dy)) {
+    return dx >= 0 ? "se" : "nw";
   }
-
-  return {
-    ...session,
-    fog: nextFog,
-  };
+  return dy >= 0 ? "sw" : "ne";
 }
 
 export function hasHostileInSight(
@@ -1041,7 +753,9 @@ export function createGameSession(
     debuffsByUnitId: {},
     buffsByUnitId: {},
     log: [
-      `Entered ${zone.name}. Click to explore, speak with Magister Veylan, or press F for Combat Mode.`,
+      zone.npcs.length > 0
+        ? `Entered ${zone.name}. Click to explore, speak with ${zone.npcs[0].name}, or press F for Combat Mode.`
+        : `Entered ${zone.name}. Click to explore or press F for Combat Mode.`,
     ],
   };
 
@@ -1251,10 +965,7 @@ export function stepUnitInExploration(
     zoneClearReason,
     log:
       reachedExit && !session.zoneCleared
-        ? appendLog(
-            session.log,
-            "Reached the Foundry Exit Gate! Zone cleared — save your run or keep exploring."
-          )
+        ? appendLog(session.log, formatExitReachedLog(session.zoneName))
         : session.log,
   };
 
@@ -1760,389 +1471,6 @@ export function getValidSkillTargets(
   return { unitIds, tiles };
 }
 
-function applyLevelUp(
-  session: GameSessionState,
-  xp: number,
-  combat: CombatState
-): {
-  readonly level: number;
-  readonly unspentAttributePoints: number;
-  readonly combat: CombatState;
-  readonly logEntries: readonly string[];
-} {
-  const nextLevel = getLevelForXp(xp);
-  if (nextLevel <= session.level) {
-    return {
-      level: session.level,
-      unspentAttributePoints: session.unspentAttributePoints,
-      combat,
-      logEntries: [],
-    };
-  }
-
-  const gainedLevels = nextLevel - session.level;
-  const gainedPoints = gainedLevels * ATTRIBUTE_POINTS_PER_LEVEL;
-  const restoredCombat = restoreBreathToEffectiveMax({
-    ...combat,
-    units: combat.units.map((u) => (u.isPlayer ? { ...u, hp: u.maxHp } : u)),
-  });
-  const logEntries = [
-    `LEVEL UP! Reached Level ${nextLevel} (+${gainedPoints} Attribute Points, HP & Breath restored).`,
-  ];
-  if (session.level < 2 && nextLevel >= 2) {
-    logEntries.push("New construct unlocked: Ash Golem!");
-  }
-  return {
-    level: nextLevel,
-    unspentAttributePoints: session.unspentAttributePoints + gainedPoints,
-    combat: restoredCombat,
-    logEntries,
-  };
-}
-
-function getZoneEnemyCounts(
-  session: GameSessionState,
-  zoneId: string,
-  zoneCatalog?: ZoneCatalog
-): {
-  readonly visited: boolean;
-  readonly living: number;
-  readonly total: number;
-} {
-  if (session.zoneId === zoneId) {
-    const enemies = session.combat.units.filter((u) => u.faction === "enemy");
-    return {
-      visited: true,
-      living: enemies.filter((u) => u.hp > 0).length,
-      total: enemies.length,
-    };
-  }
-  if (Object.hasOwn(session.zoneStatesById, zoneId)) {
-    const enemies = session.zoneStatesById[zoneId].enemies;
-    return {
-      visited: true,
-      living: enemies.filter((u) => u.hp > 0).length,
-      total: enemies.length,
-    };
-  }
-  const total =
-    zoneCatalog && Object.hasOwn(zoneCatalog, zoneId)
-      ? zoneCatalog[zoneId].enemies.length
-      : 0;
-  return { visited: false, living: total, total };
-}
-
-function isZoneEnemyDefeated(
-  session: GameSessionState,
-  zoneId: string,
-  enemyId: string
-): boolean {
-  if (session.zoneId === zoneId) {
-    const target = session.combat.units.find((u) => u.id === enemyId);
-    return Boolean(target && target.hp <= 0);
-  }
-  if (Object.hasOwn(session.zoneStatesById, zoneId)) {
-    const target = session.zoneStatesById[zoneId].enemies.find(
-      (u) => u.id === enemyId
-    );
-    return Boolean(target && target.hp <= 0);
-  }
-  return false;
-}
-
-function hasShapedConstruct(session: GameSessionState): boolean {
-  return (
-    session.factions.flags.first_construct_shaped === true ||
-    session.combat.bindingState.boundConstructs.length > 0 ||
-    session.combat.units.some((u) => u.faction === "player" && !u.isPlayer) ||
-    session.log.some((line) => line.startsWith("Shaped "))
-  );
-}
-
-function hasOpenedAnyChest(session: GameSessionState): boolean {
-  if (
-    session.props.some(
-      (p) => p.type === "chest" && session.factions.flags[getChestFlagId(p)] === true
-    )
-  ) {
-    return true;
-  }
-  for (const snap of Object.values(session.zoneStatesById)) {
-    if (
-      snap.props.some(
-        (p) =>
-          p.type === "chest" && session.factions.flags[getChestFlagId(p)] === true
-      )
-    ) {
-      return true;
-    }
-  }
-  return Object.entries(session.factions.flags).some(
-    ([flag, val]) => val === true && flag.startsWith("chest_opened_")
-  );
-}
-
-function hasEquippedAnyItem(session: GameSessionState): boolean {
-  return EQUIPMENT_SLOTS.some((slot) => Boolean(session.equippedItemIds[slot]));
-}
-
-function isQuestObjectiveMet(
-  session: GameSessionState,
-  objective: QuestObjective,
-  zoneCatalog?: ZoneCatalog
-): boolean {
-  if (objective.type === "clear_zone") {
-    if (session.clearedBonusZones.includes(objective.zoneId)) {
-      return true;
-    }
-    const counts = getZoneEnemyCounts(session, objective.zoneId, zoneCatalog);
-    return counts.visited && counts.living === 0;
-  }
-  if (objective.type === "any_flag") {
-    return objective.flags.some((flag) => session.factions.flags[flag] === true);
-  }
-  if (objective.type === "shape_construct") {
-    return hasShapedConstruct(session);
-  }
-  if (objective.type === "loot_and_equip") {
-    return hasOpenedAnyChest(session) && hasEquippedAnyItem(session);
-  }
-  return isZoneEnemyDefeated(session, objective.zoneId, objective.enemyId);
-}
-
-export function getQuestStates(
-  session: GameSessionState,
-  questCatalog: QuestCatalog,
-  zoneCatalog?: ZoneCatalog,
-  itemCatalog?: ItemCatalog
-): readonly QuestProgressView[] {
-  const completedSet = new Set(session.completedQuestIds);
-  return questCatalog.list.map((quest) => {
-    const completed = completedSet.has(quest.id);
-    const rewardLabel = formatQuestRewards(quest.rewards, itemCatalog);
-    const obj = quest.objective;
-
-    if (obj.type === "clear_zone") {
-      const counts = getZoneEnemyCounts(session, obj.zoneId, zoneCatalog);
-      const target = counts.total;
-      const current = completed
-        ? target
-        : counts.visited || target > 0
-          ? Math.max(0, target - counts.living)
-          : 0;
-      const progressLabel = completed
-        ? "Completed ✓"
-        : counts.visited || target > 0
-          ? `${current} / ${target} Hostiles`
-          : "Unvisited";
-      return { quest, completed, current, target, progressLabel, rewardLabel };
-    }
-
-    if (obj.type === "any_flag") {
-      const done =
-        completed || obj.flags.some((flag) => session.factions.flags[flag] === true);
-      const current = done ? 1 : 0;
-      return {
-        quest,
-        completed,
-        current,
-        target: 1,
-        progressLabel: completed ? "Completed ✓" : `${current} / 1 Pedestal`,
-        rewardLabel,
-      };
-    }
-
-    if (obj.type === "shape_construct") {
-      const done = completed || hasShapedConstruct(session);
-      const current = done ? 1 : 0;
-      return {
-        quest,
-        completed,
-        current,
-        target: 1,
-        progressLabel: completed ? "Completed ✓" : `${current} / 1 Construct`,
-        rewardLabel,
-      };
-    }
-
-    if (obj.type === "loot_and_equip") {
-      const looted = hasOpenedAnyChest(session);
-      const equipped = hasEquippedAnyItem(session);
-      const current = completed ? 2 : (looted ? 1 : 0) + (equipped ? 1 : 0);
-      return {
-        quest,
-        completed,
-        current,
-        target: 2,
-        progressLabel: completed ? "Completed ✓" : `${current} / 2 Steps`,
-        rewardLabel,
-      };
-    }
-
-    const defeated =
-      completed || isZoneEnemyDefeated(session, obj.zoneId, obj.enemyId);
-    const current = defeated ? 1 : 0;
-    return {
-      quest,
-      completed,
-      current,
-      target: 1,
-      progressLabel: completed ? "Completed ✓" : `${current} / 1 Defeated`,
-      rewardLabel,
-    };
-  });
-}
-
-export function evaluateQuests(
-  session: GameSessionState,
-  questCatalog: QuestCatalog,
-  itemCatalog?: ItemCatalog,
-  zoneCatalog?: ZoneCatalog
-): {
-  readonly session: GameSessionState;
-  readonly completedNow: readonly QuestDefinition[];
-  readonly logEntries: readonly string[];
-} {
-  const completedSet = new Set(session.completedQuestIds);
-  const completedNow: QuestDefinition[] = [];
-  const logEntries: string[] = [];
-  let xp = session.xp;
-  let gold = session.gold;
-  let inventory = session.inventory;
-  let completedQuestIds = session.completedQuestIds;
-
-  for (const quest of questCatalog.list) {
-    if (completedSet.has(quest.id)) {
-      continue;
-    }
-    if (!isQuestObjectiveMet(session, quest.objective, zoneCatalog)) {
-      continue;
-    }
-    completedSet.add(quest.id);
-    completedQuestIds = [...completedQuestIds, quest.id];
-    completedNow.push(quest);
-    xp += quest.rewards.xp;
-    gold += quest.rewards.gold;
-
-    for (const rewardItem of quest.rewards.items) {
-      if (itemCatalog && !Object.hasOwn(itemCatalog, rewardItem.itemId)) {
-        continue;
-      }
-      inventory = addItemToInventory(
-        inventory,
-        rewardItem.itemId,
-        rewardItem.quantity
-      );
-    }
-
-    logEntries.push(
-      `Quest Complete: ${quest.title} (${formatQuestRewards(quest.rewards, itemCatalog)}).`
-    );
-  }
-
-  if (completedNow.length === 0) {
-    return { session, completedNow, logEntries };
-  }
-
-  const levelResult = applyLevelUp(session, xp, session.combat);
-  logEntries.push(...levelResult.logEntries);
-
-  return {
-    session: {
-      ...session,
-      level: levelResult.level,
-      xp,
-      gold,
-      completedQuestIds,
-      unspentAttributePoints: levelResult.unspentAttributePoints,
-      inventory,
-      combat: levelResult.combat,
-      log: appendLog(session.log, ...logEntries),
-    },
-    completedNow,
-    logEntries,
-  };
-}
-
-function applyKillAndClearRewards(
-  session: GameSessionState,
-  killedUnits: readonly Combatant[],
-  outcome: CombatOutcome,
-  itemCatalog?: ItemCatalog,
-  questCatalog?: QuestCatalog
-): {
-  readonly session: GameSessionState;
-  readonly logEntries: readonly string[];
-} {
-  let xp = session.xp;
-  let gold = session.gold;
-  let clearedBonusZones = session.clearedBonusZones;
-  let inventory = session.inventory;
-  let rngState = session.combat.rngState;
-  const logEntries: string[] = [];
-
-  for (const enemy of killedUnits) {
-    if (enemy.faction !== "enemy") continue;
-    const reward = getEnemyXpReward(enemy);
-    const goldReward = getEnemyGoldReward(enemy);
-    xp += reward;
-    gold += goldReward;
-    logEntries.push(
-      `+${reward} XP and +${goldReward} Gold for defeating ${enemy.name}.`
-    );
-
-    if (itemCatalog) {
-      const drop = rollEnemyDrop(
-        enemy,
-        rngState,
-        itemCatalog,
-        inventory,
-        session.equippedItemIds
-      );
-      rngState = drop.rngState;
-      if (drop.itemId && Object.hasOwn(itemCatalog, drop.itemId)) {
-        const droppedItem = itemCatalog[drop.itemId];
-        inventory = addItemToInventory(inventory, drop.itemId, 1);
-        logEntries.push(`${enemy.name} dropped ${droppedItem.name}!`);
-      }
-    }
-  }
-
-  if (outcome === "victory" && !clearedBonusZones.includes(session.zoneId)) {
-    xp += ZONE_CLEAR_XP_BONUS;
-    clearedBonusZones = [...clearedBonusZones, session.zoneId];
-    logEntries.push(`Zone Clear Bonus: +${ZONE_CLEAR_XP_BONUS} XP!`);
-  }
-
-  const baseCombat: CombatState =
-    rngState !== session.combat.rngState
-      ? { ...session.combat, rngState }
-      : session.combat;
-  const levelResult = applyLevelUp(session, xp, baseCombat);
-  logEntries.push(...levelResult.logEntries);
-
-  let nextSession: GameSessionState = {
-    ...session,
-    level: levelResult.level,
-    xp,
-    gold,
-    unspentAttributePoints: levelResult.unspentAttributePoints,
-    clearedBonusZones,
-    inventory,
-    combat: levelResult.combat,
-  };
-
-  if (questCatalog) {
-    const questEval = evaluateQuests(nextSession, questCatalog, itemCatalog);
-    nextSession = questEval.session;
-    logEntries.push(...questEval.logEntries);
-  }
-
-  return {
-    session: nextSession,
-    logEntries,
-  };
-}
 
 export function useSkill(
   session: GameSessionState,
@@ -2411,12 +1739,13 @@ export function useSkill(
     if (res.outcome === "victory" && !zoneCleared) {
       zoneCleared = true;
       zoneClearReason = "guards_defeated";
-      entries.push(
-        "Foundry guards defeated! Reach the eastern gate or save your progress."
-      );
+      entries.push(formatGuardsDefeatedLog(workingSession.zoneName));
     } else if (res.outcome === "defeat") {
       entries.push(
-        `Your ${workingSession.playerClassName} fell. Load a save or start a New Game.`
+        formatPlayerDefeatedLog(
+          workingSession.playerClassName,
+          workingSession.zoneName
+        )
       );
     }
 
@@ -2544,11 +1873,14 @@ export function useSkill(
   if (res.outcome === "victory" && !zoneCleared) {
     zoneCleared = true;
     zoneClearReason = "guards_defeated";
-    entries.push(
-      "Foundry guards defeated! Reach the eastern gate or save your progress."
-    );
+    entries.push(formatGuardsDefeatedLog(workingSession.zoneName));
   } else if (res.outcome === "defeat") {
-    entries.push("Your Artificer fell. Load a save or start a New Game.");
+    entries.push(
+      formatPlayerDefeatedLog(
+        workingSession.playerClassName,
+        workingSession.zoneName
+      )
+    );
   }
 
   const nextUnits = syncUnitsWithStatuses(
@@ -2668,9 +2000,7 @@ export function moveUnitInSession(
     );
   }
   if (reachedExit && !session.zoneCleared) {
-    entries.push(
-      "Reached the Foundry Exit Gate! Zone cleared — save or keep exploring."
-    );
+    entries.push(formatExitReachedLog(session.zoneName));
   }
 
   const nextFacing =
@@ -2742,11 +2072,14 @@ export function attackUnitInSession(
   if (res.outcome === "victory" && !zoneCleared) {
     zoneCleared = true;
     zoneClearReason = "guards_defeated";
-    entries.push(
-      "Foundry guards defeated! Reach the eastern gate or save your progress."
-    );
+    entries.push(formatGuardsDefeatedLog(combatSession.zoneName));
   } else if (res.outcome === "defeat") {
-    entries.push("Your Artificer fell. Load a save or start a New Game.");
+    entries.push(
+      formatPlayerDefeatedLog(
+        combatSession.playerClassName,
+        combatSession.zoneName
+      )
+    );
   }
 
   const nextFacing =
@@ -2891,563 +2224,6 @@ export function closePedestalInSession(
   };
 }
 
-export function getChestFlagId(prop: Pick<ZoneProp, "id" | "flagId">): string {
-  return prop.flagId ?? `chest_opened_${prop.id}`;
-}
-
-export function openLootChest(
-  session: GameSessionState,
-  propId: string,
-  itemCatalog: ItemCatalog,
-  questCatalog?: QuestCatalog
-): SessionResult<{
-  readonly session: GameSessionState;
-  readonly itemsLooted: readonly InventoryEntry[];
-  readonly goldLooted: number;
-}> {
-  const prop = session.props.find(
-    (item) => item.id === propId && item.type === "chest"
-  );
-  if (!prop) {
-    return fail("CHEST_NOT_FOUND", `Loot chest "${propId}" not found.`);
-  }
-
-  const flagId = getChestFlagId(prop);
-  if (session.factions.flags[flagId] === true) {
-    return fail("ALREADY_OPENED", "This chest has already been looted.");
-  }
-
-  const flagged = setWorldFlag(session.factions, flagId, true);
-  if (!flagged.ok) {
-    return flagged;
-  }
-
-  let inventory = session.inventory;
-  const itemsLooted: InventoryEntry[] = [];
-  const lootNames: string[] = [];
-  const goldLooted = Math.max(0, prop.gold ?? 0);
-
-  if (goldLooted > 0) {
-    lootNames.push(`${goldLooted} Gold`);
-  }
-
-  for (const entry of prop.loot ?? []) {
-    if (!Object.hasOwn(itemCatalog, entry.itemId)) continue;
-    inventory = addItemToInventory(inventory, entry.itemId, entry.quantity);
-    itemsLooted.push({ itemId: entry.itemId, quantity: entry.quantity });
-    const itemName = itemCatalog[entry.itemId].name;
-    lootNames.push(entry.quantity > 1 ? `${itemName} ×${entry.quantity}` : itemName);
-  }
-
-  const label = prop.label ?? "Supply Chest";
-  const logLine =
-    lootNames.length > 0
-      ? `Opened ${label}: found ${lootNames.join(", ")}.`
-      : `Opened ${label}: empty.`;
-
-  let nextSession: GameSessionState = {
-    ...session,
-    factions: flagged.state,
-    gold: session.gold + goldLooted,
-    inventory,
-    log: appendLog(session.log, logLine),
-  };
-  if (questCatalog) {
-    nextSession = evaluateQuests(nextSession, questCatalog, itemCatalog).session;
-  }
-
-  return {
-    ok: true,
-    itemsLooted,
-    goldLooted,
-    session: nextSession,
-  };
-}
-
-export interface MerchantStockEntry {
-  readonly item: ItemDefinition;
-  readonly price: number;
-  readonly unlimited: boolean;
-}
-
-function playerOwnsOrEquipped(
-  session: GameSessionState,
-  itemId: string
-): boolean {
-  if (getItemQuantity(session.inventory, itemId) > 0) {
-    return true;
-  }
-  return (
-    session.equippedItemIds.weapon === itemId ||
-    session.equippedItemIds.armor === itemId ||
-    session.equippedItemIds.relic === itemId
-  );
-}
-
-export function getMerchantStock(
-  session: GameSessionState,
-  itemCatalog: ItemCatalog
-): readonly MerchantStockEntry[] {
-  const stock: MerchantStockEntry[] = [];
-  for (const potionId of MERCHANT_POTION_IDS) {
-    if (!Object.hasOwn(itemCatalog, potionId)) continue;
-    const item = itemCatalog[potionId];
-    stock.push({ item, price: item.value, unlimited: true });
-  }
-  for (const gearId of MERCHANT_GEAR_IDS) {
-    if (!Object.hasOwn(itemCatalog, gearId)) continue;
-    if (playerOwnsOrEquipped(session, gearId)) continue;
-    const item = itemCatalog[gearId];
-    stock.push({ item, price: item.value, unlimited: false });
-  }
-  return stock;
-}
-
-export function buyMerchantItem(
-  session: GameSessionState,
-  itemId: string,
-  itemCatalog: ItemCatalog
-): SessionResult<{
-  readonly session: GameSessionState;
-  readonly cost: number;
-}> {
-  if (getCombatOutcome(session.combat) === "defeat") {
-    return fail("UNIT_DEAD", "Cannot trade while defeated.");
-  }
-  if (session.mode !== "exploration") {
-    return fail("NOT_EXPLORATION_MODE", "Trading is only available in Peace Mode.");
-  }
-  if (!Object.hasOwn(itemCatalog, itemId)) {
-    return fail("UNKNOWN_ITEM", `Unknown item "${itemId}".`);
-  }
-  const item = itemCatalog[itemId];
-  const isPotion = MERCHANT_POTION_IDS.includes(itemId);
-  const isGear = MERCHANT_GEAR_IDS.includes(itemId);
-  if (!isPotion && !isGear) {
-    return fail("NOT_FOR_SALE", `${item.name} is not stocked by the merchant.`);
-  }
-  if (isGear && playerOwnsOrEquipped(session, itemId)) {
-    return fail("ALREADY_OWNED", `You already own ${item.name}.`);
-  }
-  if (session.gold < item.value) {
-    return fail(
-      "INSUFFICIENT_GOLD",
-      `Need ${item.value} Gold (${session.gold} Gold carried).`
-    );
-  }
-
-  return {
-    ok: true,
-    cost: item.value,
-    session: {
-      ...session,
-      gold: session.gold - item.value,
-      inventory: addItemToInventory(session.inventory, itemId, 1),
-      log: appendLog(
-        session.log,
-        `Bought ${item.name} for ${item.value} Gold.`
-      ),
-    },
-  };
-}
-
-export function sellInventoryItem(
-  session: GameSessionState,
-  itemId: string,
-  itemCatalog: ItemCatalog
-): SessionResult<{
-  readonly session: GameSessionState;
-  readonly goldEarned: number;
-}> {
-  if (getCombatOutcome(session.combat) === "defeat") {
-    return fail("UNIT_DEAD", "Cannot trade while defeated.");
-  }
-  if (session.mode !== "exploration") {
-    return fail("NOT_EXPLORATION_MODE", "Trading is only available in Peace Mode.");
-  }
-  if (!Object.hasOwn(itemCatalog, itemId)) {
-    return fail("UNKNOWN_ITEM", `Unknown item "${itemId}".`);
-  }
-  const item = itemCatalog[itemId];
-  if (getItemQuantity(session.inventory, itemId) <= 0) {
-    const isEquipped =
-      session.equippedItemIds.weapon === itemId ||
-      session.equippedItemIds.armor === itemId ||
-      session.equippedItemIds.relic === itemId;
-    return isEquipped
-      ? fail("ITEM_EQUIPPED", `Unequip ${item.name} before selling it.`)
-      : fail("ITEM_NOT_OWNED", `You do not carry ${item.name}.`);
-  }
-
-  const goldEarned = getItemSellValue(item);
-  return {
-    ok: true,
-    goldEarned,
-    session: {
-      ...session,
-      gold: session.gold + goldEarned,
-      inventory: removeItemFromInventory(session.inventory, itemId, 1),
-      log: appendLog(session.log, `Sold ${item.name} for ${goldEarned} Gold.`),
-    },
-  };
-}
-
-export function spendAttributePoint(
-  session: GameSessionState,
-  attrKey: AttributeKey
-): SessionResult {
-  const player = session.combat.units.find((u) => u.isPlayer === true);
-  if (!player || player.hp <= 0) {
-    return fail("UNIT_DEAD", "Cannot spend attribute points while defeated.");
-  }
-  if (session.unspentAttributePoints <= 0) {
-    return fail("NO_ATTRIBUTE_POINTS", "No unspent Attribute Points available.");
-  }
-
-  const nextAttributes: AttributeAllocation = {
-    ...session.attributes,
-    [attrKey]: session.attributes[attrKey] + 1,
-  };
-  let nextUnits = session.combat.units;
-  let nextBinding = session.combat.bindingState;
-  let nextSkills = session.skills;
-  let message = "";
-
-  if (attrKey === "vitality") {
-    nextUnits = nextUnits.map((u) =>
-      u.isPlayer
-        ? {
-            ...u,
-            maxHp: u.maxHp + VITALITY_HP_PER_POINT,
-            hp: u.hp + VITALITY_HP_PER_POINT,
-          }
-        : u
-    );
-    message = `Vitality increased (+${VITALITY_HP_PER_POINT} Max HP).`;
-  } else if (attrKey === "soulBreath") {
-    const raised = setMaxSoulBreath(
-      nextBinding,
-      nextBinding.maxSoulBreath + SOUL_BREATH_PER_POINT
-    );
-    if (!raised.ok) return raised;
-    const restored = restoreSoulBreath(raised.state, SOUL_BREATH_PER_POINT);
-    nextBinding = restored.ok ? restored.state : raised.state;
-    message = `Soul-Breath increased (+${SOUL_BREATH_PER_POINT} Max Breath).`;
-  } else if (attrKey === "power") {
-    nextUnits = nextUnits.map((u) =>
-      u.isPlayer
-        ? {
-            ...u,
-            bonusDamage: (u.bonusDamage ?? 0) + POWER_DAMAGE_PER_POINT,
-          }
-        : u
-    );
-    message = `Power increased (+${POWER_DAMAGE_PER_POINT} Attack & Spell Damage).`;
-  } else if (attrKey === "guile") {
-    nextSkills = {
-      ...nextSkills,
-      persuasion: (nextSkills.persuasion ?? BASE_PERSUASION_SKILL) + GUILE_CHECK_BONUS_PER_POINT,
-      lore: (nextSkills.lore ?? BASE_LORE_SKILL) + GUILE_CHECK_BONUS_PER_POINT,
-    };
-    message = `Guile increased (+${GUILE_CHECK_BONUS_PER_POINT} Persuasion & Lore).`;
-  } else {
-    return fail("INVALID_ATTRIBUTE", `Unknown attribute: "${String(attrKey)}"`);
-  }
-
-  return {
-    ok: true,
-    session: {
-      ...session,
-      attributes: nextAttributes,
-      unspentAttributePoints: session.unspentAttributePoints - 1,
-      combat: {
-        ...session.combat,
-        units: nextUnits,
-        bindingState: nextBinding,
-      },
-      skills: nextSkills,
-      log: appendLog(session.log, message),
-    },
-  };
-}
-
-function applyEquipmentDelta(
-  session: GameSessionState,
-  oldItem: EquipmentItem | null,
-  newItem: EquipmentItem | null
-): SessionResult<{
-  readonly combat: CombatState;
-  readonly combatBreathRegen: number;
-  readonly skills: Readonly<Record<string, number>>;
-}> {
-  const dmgDelta = (newItem?.bonuses.damage ?? 0) - (oldItem?.bonuses.damage ?? 0);
-  const armorDelta = (newItem?.bonuses.armor ?? 0) - (oldItem?.bonuses.armor ?? 0);
-  const hpDelta = (newItem?.bonuses.maxHp ?? 0) - (oldItem?.bonuses.maxHp ?? 0);
-  const breathDelta =
-    (newItem?.bonuses.maxSoulBreath ?? 0) - (oldItem?.bonuses.maxSoulBreath ?? 0);
-  const regenDelta =
-    (newItem?.bonuses.combatBreathRegen ?? 0) - (oldItem?.bonuses.combatBreathRegen ?? 0);
-  const guileDelta = (newItem?.bonuses.guile ?? 0) - (oldItem?.bonuses.guile ?? 0);
-
-  const nextUnits = session.combat.units.map((u) => {
-    if (!u.isPlayer) return u;
-    const nextMaxHp = Math.max(1, u.maxHp + hpDelta);
-    const nextHp = Math.max(1, Math.min(u.hp, nextMaxHp));
-    return {
-      ...u,
-      maxHp: nextMaxHp,
-      hp: nextHp,
-      armor: Math.max(0, (u.armor ?? 0) + armorDelta),
-      bonusDamage: Math.max(0, (u.bonusDamage ?? 0) + dmgDelta),
-    };
-  });
-
-  const nextMaxBreath = Math.max(
-    0,
-    session.combat.bindingState.maxSoulBreath + breathDelta
-  );
-  const breathRes = setMaxSoulBreath(session.combat.bindingState, nextMaxBreath);
-  if (!breathRes.ok) {
-    return breathRes;
-  }
-
-  const nextSkills =
-    guileDelta !== 0
-      ? {
-          ...session.skills,
-          persuasion: Math.max(
-            0,
-            (session.skills.persuasion ?? BASE_PERSUASION_SKILL) + guileDelta
-          ),
-          lore: Math.max(0, (session.skills.lore ?? BASE_LORE_SKILL) + guileDelta),
-        }
-      : session.skills;
-
-  return {
-    ok: true,
-    combat: {
-      ...session.combat,
-      units: nextUnits,
-      bindingState: breathRes.state,
-    },
-    combatBreathRegen: Math.max(0, session.combatBreathRegen + regenDelta),
-    skills: nextSkills,
-  };
-}
-
-export function equipItem(
-  session: GameSessionState,
-  itemId: string,
-  itemCatalog: ItemCatalog,
-  questCatalog?: QuestCatalog
-): SessionResult {
-  if (!Object.hasOwn(itemCatalog, itemId)) {
-    return fail("UNKNOWN_ITEM", `Unknown item "${itemId}".`);
-  }
-  const item = itemCatalog[itemId];
-  if (item.kind !== "equipment") {
-    return fail("NOT_EQUIPPABLE", `${item.name} cannot be equipped.`);
-  }
-  if (getItemQuantity(session.inventory, itemId) <= 0) {
-    return fail("ITEM_NOT_OWNED", `You do not carry ${item.name}.`);
-  }
-  const player = session.combat.units.find((u) => u.isPlayer === true);
-  if (!player || player.hp <= 0) {
-    return fail("UNIT_DEAD", "Cannot change equipment while defeated.");
-  }
-
-  const prevId = session.equippedItemIds[item.slot];
-  if (prevId === itemId) {
-    return { ok: true, session };
-  }
-  const prevDef =
-    prevId && Object.hasOwn(itemCatalog, prevId) ? itemCatalog[prevId] : null;
-  const oldEquip = prevDef && prevDef.kind === "equipment" ? prevDef : null;
-
-  const deltaRes = applyEquipmentDelta(session, oldEquip, item);
-  if (!deltaRes.ok) {
-    return deltaRes;
-  }
-
-  let nextInventory = removeItemFromInventory(session.inventory, itemId, 1);
-  if (prevId) {
-    nextInventory = addItemToInventory(nextInventory, prevId, 1);
-  }
-
-  let nextSession: GameSessionState = {
-    ...session,
-    inventory: nextInventory,
-    equippedItemIds: {
-      ...session.equippedItemIds,
-      [item.slot]: itemId,
-    },
-    combat: deltaRes.combat,
-    combatBreathRegen: deltaRes.combatBreathRegen,
-    skills: deltaRes.skills,
-    log: appendLog(
-      session.log,
-      `Equipped ${item.name} (${formatItemBonusSummary(item)}).`
-    ),
-  };
-  if (questCatalog) {
-    nextSession = evaluateQuests(nextSession, questCatalog, itemCatalog).session;
-  }
-
-  return {
-    ok: true,
-    session: nextSession,
-  };
-}
-
-export function unequipSlot(
-  session: GameSessionState,
-  slot: EquipmentSlot,
-  itemCatalog: ItemCatalog
-): SessionResult {
-  const prevId = session.equippedItemIds[slot];
-  if (!prevId) {
-    return fail("SLOT_EMPTY", `No ${slot} is currently equipped.`);
-  }
-  const prevDef = Object.hasOwn(itemCatalog, prevId) ? itemCatalog[prevId] : null;
-  const oldEquip = prevDef && prevDef.kind === "equipment" ? prevDef : null;
-
-  const deltaRes = applyEquipmentDelta(session, oldEquip, null);
-  if (!deltaRes.ok) {
-    return deltaRes;
-  }
-
-  return {
-    ok: true,
-    session: {
-      ...session,
-      inventory: addItemToInventory(session.inventory, prevId, 1),
-      equippedItemIds: {
-        ...session.equippedItemIds,
-        [slot]: null,
-      },
-      combat: deltaRes.combat,
-      combatBreathRegen: deltaRes.combatBreathRegen,
-      skills: deltaRes.skills,
-      log: appendLog(
-        session.log,
-        `Unequipped ${oldEquip?.name ?? prevId}.`
-      ),
-    },
-  };
-}
-
-export function usePotion(
-  session: GameSessionState,
-  itemId: string,
-  itemCatalog: ItemCatalog
-): SessionResult<{
-  readonly session: GameSessionState;
-  readonly healedHp: number;
-  readonly restoredBreath: number;
-}> {
-  if (!Object.hasOwn(itemCatalog, itemId)) {
-    return fail("UNKNOWN_ITEM", `Unknown item "${itemId}".`);
-  }
-  const item = itemCatalog[itemId];
-  if (item.kind !== "consumable") {
-    return fail("NOT_CONSUMABLE", `${item.name} cannot be drunk.`);
-  }
-  if (getItemQuantity(session.inventory, itemId) <= 0) {
-    return fail("OUT_OF_STOCK", `No ${item.name} remaining.`);
-  }
-
-  const player = session.combat.units.find((u) => u.isPlayer === true);
-  if (!player || player.hp <= 0) {
-    return fail("UNIT_DEAD", "Cannot use potions while defeated.");
-  }
-
-  const outcome = getCombatOutcome(session.combat);
-  if (session.mode === "combat") {
-    if (outcome !== "ongoing") {
-      return fail("COMBAT_ENDED", "Cannot use potions after combat ends.");
-    }
-    if (session.combat.activeSide !== "player") {
-      return fail("NOT_PLAYERS_TURN", "Cannot use potions during the enemy turn.");
-    }
-  }
-
-  const apCost =
-    session.mode === "combat"
-      ? item.effect.combatApCost
-      : item.effect.explorationApCost;
-  if (session.mode === "combat" && player.currentAp < apCost) {
-    return fail(
-      "INSUFFICIENT_AP",
-      `Need ${apCost} AP to drink ${item.name} (${player.currentAp} AP left).`
-    );
-  }
-
-  const missingHp = Math.max(0, player.maxHp - player.hp);
-  const effectiveMax = getEffectiveMaxSoulBreath(session.combat.bindingState);
-  const missingBreath = Math.max(
-    0,
-    effectiveMax - session.combat.bindingState.currentSoulBreath
-  );
-  const canHeal = item.effect.healHp > 0 && missingHp > 0;
-  const canRestoreBreath = item.effect.restoreSoulBreath > 0 && missingBreath > 0;
-
-  if (!canHeal && !canRestoreBreath) {
-    const label =
-      item.effect.healHp > 0 && item.effect.restoreSoulBreath === 0
-        ? "Health is already full."
-        : "Available Soul-Breath is already full.";
-    return fail("ALREADY_FULL", label);
-  }
-
-  let healedHp = 0;
-  let restoredBreath = 0;
-  let nextBinding = session.combat.bindingState;
-
-  if (canRestoreBreath) {
-    const restored = restoreSoulBreath(nextBinding, item.effect.restoreSoulBreath);
-    if (restored.ok) {
-      nextBinding = restored.state;
-      restoredBreath = restored.restored;
-    }
-  }
-
-  const nextUnits = session.combat.units.map((u) => {
-    if (!u.isPlayer) return u;
-    const nextHp = canHeal
-      ? Math.min(u.maxHp, u.hp + item.effect.healHp)
-      : u.hp;
-    healedHp = nextHp - u.hp;
-    return {
-      ...u,
-      hp: nextHp,
-      currentAp: session.mode === "combat" ? u.currentAp - apCost : u.currentAp,
-    };
-  });
-
-  const parts: string[] = [];
-  if (healedHp > 0) parts.push(`+${healedHp} HP`);
-  if (restoredBreath > 0) parts.push(`+${restoredBreath} Soul-Breath`);
-  if (apCost > 0) parts.push(`${apCost} AP`);
-
-  return {
-    ok: true,
-    healedHp,
-    restoredBreath,
-    session: {
-      ...session,
-      inventory: removeItemFromInventory(session.inventory, itemId, 1),
-      combat: {
-        ...session.combat,
-        units: nextUnits,
-        bindingState: nextBinding,
-      },
-      log: appendLog(
-        session.log,
-        `Drank ${item.name} (${parts.join(", ")}).`
-      ),
-    },
-  };
-}
 
 export function startDialogueInSession(
   session: GameSessionState,
@@ -3811,488 +2587,6 @@ export function runEnemyTurn(session: GameSessionState): SessionResult {
   return { ok: true, session: recomputeFogOfWar(current) };
 }
 
-function countLivingHostiles(units: readonly Combatant[]): number {
-  let count = 0;
-  for (const unit of units) {
-    if (unit.faction === "enemy" && unit.hp > 0) {
-      count++;
-    }
-  }
-  return count;
-}
-
-function findOpenSpawnTile(
-  grid: CombatState["grid"],
-  origin: Position,
-  blockedKeys: ReadonlySet<string>
-): Position {
-  const originKey = `${origin.x},${origin.y}`;
-  if (isWalkable(grid, origin) && !blockedKeys.has(originKey)) {
-    return { x: origin.x, y: origin.y };
-  }
-
-  const visited = new Set<string>([originKey]);
-  const queue: Position[] = [origin];
-  const dirs: readonly Position[] = [
-    { x: 0, y: 1 },
-    { x: -1, y: 0 },
-    { x: 1, y: 0 },
-    { x: 0, y: -1 },
-  ];
-
-  for (let head = 0; head < queue.length; head++) {
-    const current = queue[head];
-    for (const dir of dirs) {
-      const next = { x: current.x + dir.x, y: current.y + dir.y };
-      const key = `${next.x},${next.y}`;
-      if (visited.has(key) || !isWalkable(grid, next)) {
-        continue;
-      }
-      visited.add(key);
-      if (!blockedKeys.has(key)) {
-        return next;
-      }
-      queue.push(next);
-    }
-  }
-
-  return { x: origin.x, y: origin.y };
-}
-
-function snapshotCurrentZone(session: GameSessionState): ZoneSnapshot {
-  const player = session.combat.units.find((u) => u.isPlayer === true);
-  const enemies = session.combat.units
-    .filter((u) => u.faction === "enemy")
-    .map((u) => ({
-      ...u,
-      position: { x: u.position.x, y: u.position.y },
-      attack: { ...u.attack },
-      bonusArmor: 0,
-      bonusDamageTaken: 0,
-    }));
-
-  const enemyIds = new Set(enemies.map((u) => u.id));
-  const facingByUnitId: Record<string, FacingDirection> = {};
-  for (const [unitId, facing] of Object.entries(session.facingByUnitId)) {
-    if (enemyIds.has(unitId)) {
-      facingByUnitId[unitId] = facing;
-    }
-  }
-
-  return {
-    zoneId: session.zoneId,
-    zoneName: session.zoneName,
-    zoneTheme: session.zoneTheme,
-    exitTile: { x: session.exitTile.x, y: session.exitTile.y },
-    zoneCleared: session.zoneCleared,
-    zoneClearReason: session.zoneClearReason,
-    grid: session.combat.grid,
-    surfaces: session.surfaces.map((row) => [...row]),
-    props: session.props.map((prop) => ({
-      ...prop,
-      position: { x: prop.position.x, y: prop.position.y },
-    })),
-    fog: session.fog.map((row) => [...row]),
-    npcs: session.npcs.map((npc) => ({
-      ...npc,
-      position: { x: npc.position.x, y: npc.position.y },
-    })),
-    enemies,
-    facingByUnitId,
-    playerReturnPos: player
-      ? { x: player.position.x, y: player.position.y }
-      : { x: session.exitTile.x, y: session.exitTile.y },
-  };
-}
-
-function isZoneClearedForProgression(
-  session: GameSessionState,
-  zoneId: string,
-  questId?: string
-): boolean {
-  if (questId && session.completedQuestIds.includes(questId)) {
-    return true;
-  }
-  if (session.clearedBonusZones.includes(zoneId)) {
-    return true;
-  }
-  if (session.zoneId === zoneId) {
-    return countLivingHostiles(session.combat.units) === 0;
-  }
-  if (Object.hasOwn(session.zoneStatesById, zoneId)) {
-    return countLivingHostiles(session.zoneStatesById[zoneId].enemies) === 0;
-  }
-  return false;
-}
-
-export function getUnlockedZoneIds(
-  session: GameSessionState
-): ReadonlySet<string> {
-  const unlocked = new Set<string>(["foundry_cellar", session.zoneId]);
-  for (const visitedId of Object.keys(session.zoneStatesById)) {
-    unlocked.add(visitedId);
-  }
-  if (isZoneClearedForProgression(session, "foundry_cellar", "escape_cellar")) {
-    unlocked.add("foundry_courtyard");
-  }
-  if (
-    isZoneClearedForProgression(
-      session,
-      "foundry_courtyard",
-      "purge_courtyard"
-    )
-  ) {
-    unlocked.add("wardens_gate");
-  }
-  if (isZoneClearedForProgression(session, "wardens_gate", "topple_varek")) {
-    unlocked.add("sunken_cistern");
-  }
-  if (
-    isZoneClearedForProgression(
-      session,
-      "sunken_cistern",
-      "cross_the_cistern"
-    )
-  ) {
-    unlocked.add("crucible_sanctum");
-  }
-  return unlocked;
-}
-
-export function getZoneLockReason(
-  session: GameSessionState,
-  targetZoneId: string
-): string | null {
-  if (getUnlockedZoneIds(session).has(targetZoneId)) {
-    return null;
-  }
-  if (targetZoneId === "foundry_courtyard") {
-    return "Clear the Cellar Lockdown to unlock Foundry Courtyard.";
-  }
-  if (targetZoneId === "wardens_gate") {
-    return "Purge Foundry Courtyard to unlock Warden's Gate.";
-  }
-  if (targetZoneId === "sunken_cistern") {
-    return "Clear Warden's Gate or topple Gate-Captain Varek to unlock The Sunken Cistern.";
-  }
-  if (targetZoneId === "crucible_sanctum") {
-    return "Drain The Sunken Cistern to unlock The Crucible Sanctum.";
-  }
-  return "Clear the previous zone to unlock this location.";
-}
-
-export function canTravelToZone(
-  session: GameSessionState,
-  targetZoneId: string
-): boolean {
-  return (
-    session.mode === "exploration" &&
-    getCombatOutcome(session.combat) !== "defeat" &&
-    targetZoneId !== session.zoneId &&
-    getUnlockedZoneIds(session).has(targetZoneId)
-  );
-}
-
-export function getWorldMapState(
-  session: GameSessionState,
-  worldMap: WorldMapCatalog,
-  zoneCatalog: ZoneCatalog
-): WorldMapStateView {
-  const visitedZoneIds = new Set<string>([
-    ...Object.keys(session.zoneStatesById),
-    session.zoneId,
-  ]);
-  const unlockedZoneIds = getUnlockedZoneIds(session);
-  const isDefeated = getCombatOutcome(session.combat) === "defeat";
-  const canTravel = session.mode === "exploration" && !isDefeated;
-  const travelBlockedReason = isDefeated
-    ? "Cannot travel while defeated."
-    : session.mode !== "exploration"
-      ? "Cannot travel during combat."
-      : null;
-
-  const nodes: WorldMapNodeView[] = worldMap.nodes.map((node) => {
-    const isCurrent = node.id === session.zoneId;
-    const visited = visitedZoneIds.has(node.id);
-    const unlocked = unlockedZoneIds.has(node.id);
-    const lockReason = unlocked ? null : getZoneLockReason(session, node.id);
-
-    let hostileCount = 0;
-    if (isCurrent) {
-      hostileCount = countLivingHostiles(session.combat.units);
-    } else if (Object.hasOwn(session.zoneStatesById, node.id)) {
-      hostileCount = countLivingHostiles(
-        session.zoneStatesById[node.id].enemies
-      );
-    } else if (Object.hasOwn(zoneCatalog, node.id)) {
-      hostileCount = zoneCatalog[node.id].enemies.length;
-    }
-
-    const cleared = hostileCount === 0;
-    const status: WorldMapNodeStatus = isCurrent
-      ? "current"
-      : !unlocked
-        ? "locked"
-        : cleared
-          ? "cleared"
-          : "hostile";
-
-    return {
-      id: node.id,
-      name: node.name,
-      regionLabel: node.regionLabel,
-      description: node.description,
-      x: node.x,
-      y: node.y,
-      neighbors: node.neighbors,
-      isVictoryZone: node.isVictoryZone,
-      unlocked,
-      visited,
-      cleared,
-      hostileCount,
-      isCurrent,
-      status,
-      lockReason,
-    };
-  });
-
-  return {
-    regionName: worldMap.regionName,
-    currentZoneId: session.zoneId,
-    currentZoneName: session.zoneName,
-    day: session.day,
-    canTravel,
-    travelBlockedReason,
-    nodes,
-  };
-}
-
-export function travelToZone(
-  session: GameSessionState,
-  targetZoneId: string,
-  worldMap: WorldMapCatalog,
-  zoneCatalog: ZoneCatalog
-): SessionResult {
-  if (getCombatOutcome(session.combat) === "defeat") {
-    return fail("PLAYER_DEFEATED", "Cannot travel while defeated.");
-  }
-  if (session.mode !== "exploration") {
-    return fail(
-      "NOT_EXPLORATION_MODE",
-      "Cannot travel on the Overworld Map during Combat Mode."
-    );
-  }
-  if (
-    !Object.hasOwn(worldMap.nodesById, targetZoneId) ||
-    !Object.hasOwn(zoneCatalog, targetZoneId)
-  ) {
-    return fail("UNKNOWN_ZONE", `Unknown zone "${targetZoneId}".`);
-  }
-  if (targetZoneId === session.zoneId) {
-    return fail("ALREADY_IN_ZONE", "You are already in that zone.");
-  }
-
-  const targetNode = worldMap.nodesById[targetZoneId];
-  const unlockedZoneIds = getUnlockedZoneIds(session);
-  if (!unlockedZoneIds.has(targetZoneId)) {
-    return fail(
-      "ZONE_LOCKED",
-      getZoneLockReason(session, targetZoneId) ??
-        `${targetNode.name} is still locked. Clear the previous zone first.`
-    );
-  }
-
-  const playerUnit = session.combat.units.find(
-    (u) => u.isPlayer === true && u.hp > 0
-  );
-  if (!playerUnit) {
-    return fail("PLAYER_NOT_FOUND", "Living player unit not found.");
-  }
-
-  const targetZone = zoneCatalog[targetZoneId];
-  const nextZoneStatesById: Record<string, ZoneSnapshot> = {
-    ...session.zoneStatesById,
-    [session.zoneId]: snapshotCurrentZone(session),
-  };
-
-  const existingSnapshot = Object.hasOwn(nextZoneStatesById, targetZoneId)
-    ? nextZoneStatesById[targetZoneId]
-    : undefined;
-  if (existingSnapshot) {
-    delete nextZoneStatesById[targetZoneId];
-  }
-
-  const targetGrid = existingSnapshot
-    ? existingSnapshot.grid
-    : createGridMap(targetZone.width, targetZone.height, targetZone.walls);
-  const targetSurfaces = existingSnapshot
-    ? existingSnapshot.surfaces.map((row) => [...row])
-    : buildSurfaceGrid(targetZone);
-  const targetProps = existingSnapshot
-    ? existingSnapshot.props.map((prop) => ({
-        ...prop,
-        position: { x: prop.position.x, y: prop.position.y },
-      }))
-    : targetZone.props.map((prop) => ({
-        ...prop,
-        position: { x: prop.position.x, y: prop.position.y },
-      }));
-  const targetFog = existingSnapshot
-    ? existingSnapshot.fog.map((row) => [...row])
-    : createEmptyFog(targetZone.width, targetZone.height);
-  const targetNpcs = existingSnapshot
-    ? existingSnapshot.npcs.map((npc) => ({
-        ...npc,
-        position: { x: npc.position.x, y: npc.position.y },
-      }))
-    : targetZone.npcs.map((npc) => ({
-        ...npc,
-        position: { x: npc.position.x, y: npc.position.y },
-      }));
-  const targetEnemies: Combatant[] = existingSnapshot
-    ? existingSnapshot.enemies.map((enemy) => ({
-        ...enemy,
-        position: { x: enemy.position.x, y: enemy.position.y },
-        attack: { ...enemy.attack },
-        currentAp: enemy.maxAp,
-        bonusArmor: 0,
-        bonusDamageTaken: 0,
-      }))
-    : targetZone.enemies.map((enemy) => ({
-        id: enemy.id,
-        name: enemy.name,
-        faction: "enemy",
-        position: { x: enemy.position.x, y: enemy.position.y },
-        hp: enemy.hp,
-        maxHp: enemy.maxHp,
-        currentAp: enemy.maxAp,
-        maxAp: enemy.maxAp,
-        initiative: enemy.initiative,
-        armor: enemy.armor,
-        accuracy: enemy.accuracy,
-        evasion: enemy.evasion,
-        critChance: enemy.critChance,
-        critMultiplier: enemy.critMultiplier,
-        attack: { ...enemy.attack },
-      }));
-
-  const blockedKeys = new Set<string>();
-  for (const prop of targetProps) {
-    if (
-      prop.type === "vial_pedestal" ||
-      prop.type === "brazier" ||
-      prop.type === "chest"
-    ) {
-      blockedKeys.add(`${prop.position.x},${prop.position.y}`);
-    }
-  }
-  for (const npc of targetNpcs) {
-    blockedKeys.add(`${npc.position.x},${npc.position.y}`);
-  }
-  for (const enemy of targetEnemies) {
-    if (enemy.hp > 0) {
-      blockedKeys.add(`${enemy.position.x},${enemy.position.y}`);
-    }
-  }
-
-  const nextFacing: Record<string, FacingDirection> = existingSnapshot
-    ? { ...existingSnapshot.facingByUnitId }
-    : {};
-  if (!existingSnapshot) {
-    for (const enemy of targetEnemies) {
-      nextFacing[enemy.id] = "nw";
-    }
-  }
-
-  const carriedUnits: Combatant[] = [];
-  const livingParty = session.combat.units
-    .filter((u) => u.faction === "player" && u.hp > 0)
-    .sort((a, b) => Number(Boolean(b.isPlayer)) - Number(Boolean(a.isPlayer)));
-
-  for (const unit of livingParty) {
-    const spawnPos = findOpenSpawnTile(
-      targetGrid,
-      targetZone.playerStart,
-      blockedKeys
-    );
-    blockedKeys.add(`${spawnPos.x},${spawnPos.y}`);
-    nextFacing[unit.id] = "ne";
-    carriedUnits.push({
-      ...unit,
-      position: spawnPos,
-      hp: unit.maxHp,
-      currentAp: unit.maxAp,
-      bonusArmor: 0,
-      bonusDamageTaken: 0,
-      attack: { ...unit.attack },
-    });
-  }
-
-  const livingBoundIds = new Set(
-    carriedUnits
-      .map((u) => u.boundInstanceId)
-      .filter((id): id is string => typeof id === "string")
-  );
-  const syncedBinding = {
-    ...session.combat.bindingState,
-    boundConstructs: session.combat.bindingState.boundConstructs.filter((c) =>
-      livingBoundIds.has(c.instanceId)
-    ),
-  };
-  const restedCombat = restoreBreathToEffectiveMax({
-    ...session.combat,
-    grid: targetGrid,
-    units: [...carriedUnits, ...targetEnemies],
-    bindingState: syncedBinding,
-    activeSide: "player",
-    round: 1,
-  });
-
-  const nextDay = session.day + 1;
-  const targetCleared = existingSnapshot
-    ? existingSnapshot.zoneCleared
-    : countLivingHostiles(targetEnemies) === 0;
-  const targetClearReason = existingSnapshot
-    ? existingSnapshot.zoneClearReason
-    : targetCleared
-      ? "guards_defeated"
-      : null;
-
-  const arrivedSession: GameSessionState = {
-    ...session,
-    zoneId: targetZone.id,
-    zoneName: existingSnapshot ? existingSnapshot.zoneName : targetZone.name,
-    zoneTheme: existingSnapshot
-      ? existingSnapshot.zoneTheme
-      : targetZone.theme,
-    day: nextDay,
-    zoneStatesById: nextZoneStatesById,
-    mode: "exploration",
-    exitTile: existingSnapshot
-      ? { x: existingSnapshot.exitTile.x, y: existingSnapshot.exitTile.y }
-      : { x: targetZone.exitTile.x, y: targetZone.exitTile.y },
-    zoneCleared: targetCleared,
-    zoneClearReason: targetClearReason,
-    combat: restedCombat,
-    surfaces: targetSurfaces,
-    props: targetProps,
-    fog: targetFog,
-    facingByUnitId: nextFacing,
-    npcs: targetNpcs,
-    selectedUnitId: playerUnit.id,
-    activeDialogue: null,
-    activePedestal: null,
-    cooldownsByUnitId: {},
-    debuffsByUnitId: {},
-    buffsByUnitId: {},
-    log: appendLog(
-      session.log,
-      `Day ${nextDay}: Arrived at ${targetZone.name}. Party rested — HP and available Soul-Breath restored.`
-    ),
-  };
-
-  return { ok: true, session: recomputeFogOfWar(arrivedSession) };
-}
 
 export function serializeSession(session: GameSessionState): string {
   return JSON.stringify(session);

@@ -12,6 +12,9 @@
       "neighbors": ["foundry_courtyard"],
       "unlockedAtStart": true,
       "unlockRequiresVisited": [],
+      "unlockRequiresClearedZoneId": null,
+      "unlockRequiresQuestId": null,
+      "lockReason": null,
       "isVictoryZone": false
     },
     {
@@ -24,6 +27,9 @@
       "neighbors": ["foundry_cellar", "wardens_gate"],
       "unlockedAtStart": true,
       "unlockRequiresVisited": [],
+      "unlockRequiresClearedZoneId": "foundry_cellar",
+      "unlockRequiresQuestId": "escape_cellar",
+      "lockReason": "Clear the Cellar Lockdown to unlock Foundry Courtyard.",
       "isVictoryZone": false
     },
     {
@@ -36,6 +42,9 @@
       "neighbors": ["foundry_courtyard", "sunken_cistern"],
       "unlockedAtStart": false,
       "unlockRequiresVisited": ["foundry_courtyard"],
+      "unlockRequiresClearedZoneId": "foundry_courtyard",
+      "unlockRequiresQuestId": "purge_courtyard",
+      "lockReason": "Purge Foundry Courtyard to unlock Warden's Gate.",
       "isVictoryZone": false
     },
     {
@@ -48,6 +57,9 @@
       "neighbors": ["wardens_gate", "crucible_sanctum"],
       "unlockedAtStart": false,
       "unlockRequiresVisited": ["wardens_gate"],
+      "unlockRequiresClearedZoneId": "wardens_gate",
+      "unlockRequiresQuestId": "topple_varek",
+      "lockReason": "Clear Warden's Gate or topple Gate-Captain Varek to unlock The Sunken Cistern.",
       "isVictoryZone": false
     },
     {
@@ -60,6 +72,9 @@
       "neighbors": ["sunken_cistern"],
       "unlockedAtStart": false,
       "unlockRequiresVisited": ["sunken_cistern"],
+      "unlockRequiresClearedZoneId": "sunken_cistern",
+      "unlockRequiresQuestId": "cross_the_cistern",
+      "lockReason": "Drain The Sunken Cistern to unlock The Crucible Sanctum.",
       "isVictoryZone": true
     }
   ]

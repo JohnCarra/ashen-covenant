@@ -9,9 +9,9 @@
   - Validation: `npx tsc --noEmit` and `npm run build`
 
 ## Phase 2: Core Domain Split, Unified Unlock Rules & Zone-Aware Logs (`src/core/`, `data/worldMap.json`)
-- [ ] Unify zone unlock prerequisites and lock reasons in `data/worldMap.json` & `src/core/worldMap.ts`, and split `src/core/session.ts` into pure domain modules (`src/core/progression.ts`, `src/core/quests.ts`, `src/core/trade.ts`, `src/core/travel.ts`) while keeping all existing exports re-exported from `src/core/session.ts` and `src/core/index.ts`
+- [x] Unify zone unlock prerequisites and lock reasons in `data/worldMap.json` & `src/core/worldMap.ts`, and split `src/core/session.ts` into pure domain modules (`src/core/progression.ts`, `src/core/quests.ts`, `src/core/trade.ts`, `src/core/travel.ts`) while keeping all existing exports re-exported from `src/core/session.ts` and `src/core/index.ts`
   - Validation: `npx tsc --noEmit` and `npm test`; verify zero DOM/Canvas imports in `src/core/`
-- [ ] Clean up any remaining hardcoded zone-specific victory/defeat Chronicle log strings to dynamically use the active zone name
+- [x] Clean up any remaining hardcoded zone-specific victory/defeat Chronicle log strings to dynamically use the active zone name
   - Validation: `npx tsc --noEmit` and `npm test`
 
 ## Phase 3: Full Zod Save Validation (`src/core/persistence.ts`)
