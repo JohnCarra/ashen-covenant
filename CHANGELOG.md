@@ -1,0 +1,83 @@
+# Changelog
+
+All notable changes to **Ashen Covenant** are documented in this file.
+
+## [0.17.1] — CI/CD Hardening, Workflow & Documentation Sync
+### CI/CD & Security
+- Added `scripts/check-hygiene.mjs` and `npm run check:hygiene` to enforce `src/core/` purity (zero DOM/Canvas/Storage/Audio imports), zero `innerHTML`/unsafe DOM sinks and zero raw dice notation in `src/ui/`, and UTF-8 without BOM for `data/*.json`.
+- Hardened `.github/workflows/pages.yml` so `build` runs with strictly `contents: read`, scoping `pages: write` and `id-token: write` exclusively to the `deploy` job while keeping `cancel-in-progress: false` for live `main` deploys.
+- Updated `.github/workflows/ci.yml` and `.github/workflows/codeql.yml` concurrency groups to cancel superseded PR runs (`cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}`) without interrupting `main` runs, and wired `npm run check:hygiene` into CI.
+- Added conventional commit prefixes in `.github/dependabot.yml` and expanded `.gitignore` for local temp/OS/Python cache files without affecting `public/assets/`.
+
+### Documentation & Process
+- Updated `.agents/rules/feature-workflow.md` with Windows PowerShell spec-folder bootstrapping, pre-locked autonomous execution rules, PR-gated `main` merges, branch auto-deletion cleanup, and annotated Git tag milestone archiving.
+- Updated `SECURITY.md` to document strict Zod `safeParse` save validation (`src/core/persistence.ts`), zero-`innerHTML` UI enforcement, and automated CI hygiene gates.
+- Synced `README.md`, `docs/GDD.md`, and added `CHANGELOG.md` to reflect `0.17.0`–`0.17.1` gameplay, art assets (47 PNGs / 21 sprites), modular `src/core/` layout (20 modules), 360° camera, and updated roadmap.
+
+## [0.17.0] — Custom Boss/Golem Sprites & Targeted Summon Placement
+- Added dedicated custom sprites for **Ash Golem** (`ash_golem`) and final boss **Arch-Warden Malakor** (47 PNGs / 21 sprites total).
+- Implemented `getValidSummonTiles` and targeted `shapeConstructInSession` in `src/core/`, plus interactive summon placement highlighting and click-to-place / Right-Click-or-`Esc` cancellation in `src/render/` and `src/ui/`.
+- Added unit tests in `tests/summonPlacement.test.ts` and updated sprite manifest checks.
+
+## [0.16.0] — 360° Camera Overhaul, Modular Core Split & Zod Save Hardening
+- Added pure 360° pan/zoom camera controller (`src/render/camera.ts`) and minimap zoom HUD controls.
+- Split monolithic `src/core/session.ts` into focused pure domain modules (`progression.ts`, `quests.ts`, `trade.ts`, `travel.ts`, `persistence.ts`, `sessionShared.ts`).
+- Replaced shallow save checks with full **Zod `safeParse`** validation in `src/core/persistence.ts` with backward-compatible field defaults.
+- Unified `data/worldMap.json` zone unlock rules with `getUnlockedZoneIds` and replaced hardcoded zone victory/defeat log text with dynamic zone-aware messages.
+- Added unit tests in `tests/cameraAndPersistence.test.ts`.
+
+## [0.15.1] — README Sync
+- Synced `README.md` with `0.15.0` Chapter Two milestones and sprite normalization.
+
+## [0.15.0] — Chapter Two, Sprite Scale Calibration & Victory Epilogue
+- Normalized all character/NPC/construct PNG sprites to uniform `128×104` canvases (`84px` standing humanoid height).
+- Added Chapter Two zones (*The Sunken Cistern* and *The Crucible Sanctum*), final boss **Arch-Warden Malakor**, 3 rare gear items (*Crucible Edge*, *Sanctum Aegis Plate*, *Heart of the Kiln*), 2 quests, and the **Chapter Two Complete — Victory** epilogue modal.
+- Added Chapter Two unit tests (`tests/chapterTwo.test.ts`).
+
+## [0.14.1] — Repo Audit & Asset Pipeline Tooling
+- Stripped UTF-8 BOMs from JSON/source files, added `scripts/slice_assets.py` Pillow sprite-sheet slicer, updated package metadata, PR/issue templates, and `CODEOWNERS`.
+
+## [0.14.0] — Paper-Doll Inventory, Split Dialogue Portraits & Linear Flow
+- Added visual Paper-Doll Character & Gear modal (`src/ui/inventoryModal.ts`), split speaker portraits in dialogue, tutorial quests, and linear zone unlocking (`tests/linearProgression.test.ts`).
+
+## [0.13.0] — Tactical Telegraphs & Occlusion-Fading Stacked Walls
+- Added `getSkillRangeTiles` with LoS parity, isometric range grids, hotbar hover previews, target damage pills, and 2-tier stacked walls with automatic actor occlusion fade (`tests/tacticalTelegraphs.test.ts`).
+
+## [0.12.0] — Procedural Web Audio SFX, Gold Economy & Quests
+- Added zero-asset procedural Web Audio SFX (`src/audio/soundEngine.ts`) with persistent mute toggle, Gold economy, Buy/Sell Merchant modal (`src/ui/shopModal.ts`), and active Quest Journal (`tests/questsAndTrade.test.ts`).
+
+## [0.11.0] — XP Leveling, Loot, Gear Slots & Ash Golem
+- Added XP leveling (+2 Attribute Points per level), loot chests, seeded enemy drops, `weapon`/`armor`/`relic` equipment slots, potions, construct AP rebalance, and Level-2 **Ash Golem** (`tests/progression.test.ts`).
+
+## [0.10.0] — Custom PNG Art Pipeline & Renderer Optimization
+- Introduced `public/assets/manifest.json` asset loader, custom isometric PNG art, pre-baked floor layer caching, and viewport frustum culling (`tests/assets.test.ts`).
+
+## [0.9.0] — Overworld Travel Map
+- Added parchment Overworld Travel Map (*The Ashen Marches*), 3 playable Chapter 1 zones, Day counter, and persistent per-zone memory (`tests/worldMap.test.ts`).
+
+## [0.8.0] — Pixel Sprites & QoL Controls
+- Added distinct class visuals, `Q`/`E` party cycling, and double-tap unused-AP End Turn guard (`tests/qol.test.ts`).
+
+## [0.7.0] — Title Flow, Character Creation & Plain-English UI
+- Added Title Screen, 3-class character & skill creation flow (`src/ui/titleFlow.ts`), Intro Scroll, and plain-English combat damage formatting (`tests/classes.test.ts`).
+
+## [0.6.0] — Skills, Spells & Hotbar
+- Added 6 data-driven skills (`1`–`4` hotbar), tooltips, *Shattered*/*Warded* status effects, combat Soul-Breath regen, and spell VFX (`tests/skills.test.ts`).
+
+## [0.5.0] — Full-Viewport 2:1 Isometric Canvas
+- Upgraded to full-viewport 2:1 isometric projection (`src/render/isoProjection.ts`), 30×30 *Ash-Foundry Cellar*, Fog of War, and Forbidden Vial pedestal (`tests/isoProjection.test.ts`).
+
+## [0.4.1] — CI & Security Hardening
+- Added SHA-pinned GitHub Actions (`ci.yml`, `codeql.yml`, `pages.yml`), Dependabot, `npm audit`, and `SECURITY.md`.
+
+## [0.4.0] — Playable Vertical Slice
+- Delivered playable *Ash-Foundry Cellar*, enemy AI, Magister Veylan encounter, and `localStorage` saves (`tests/session.test.ts`).
+
+## [0.3.0] — Dialogue & Five-Way Factions
+- Built branching dialogue evaluator with skill checks, Forbidden Vial corruption, and 5-faction spillover/hysteresis (`tests/dialogue.test.ts`, `tests/factions.test.ts`).
+
+## [0.2.0] — Grid Combat & Deterministic PRNG
+- Implemented 4-directional grid, BFS pathing, Bresenham LoS, AP turns, AoE math, dice engine, and Mulberry32 PRNG (`tests/combat.test.ts`, `tests/grid.test.ts`, `tests/dice.test.ts`, `tests/rng.test.ts`).
+
+## [0.1.0] — Soul-Breath Binding System
+- Implemented Geneforge-style Soul-Breath capacity locking, unbind refunds, death capacity release, and Zod-validated construct catalog (`tests/binding.test.ts`, `tests/constructs.test.ts`).

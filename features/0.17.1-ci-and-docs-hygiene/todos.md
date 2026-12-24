@@ -11,7 +11,7 @@
   - Validation: Confirm all referenced file paths and commands exist and are accurate
 
 ## Phase 3: README, GDD & Changelog Sync (`README.md`, `docs/GDD.md`, `CHANGELOG.md`)
-- [ ] Update `README.md`, `docs/GDD.md`, and `CHANGELOG.md` to accurately reflect `0.17.0`–`0.17.1` features, controls, `slice_assets.py` art pipeline, modular `src/core/` architecture, and updated roadmap (removing any stale placeholder notes)
+- [x] Update `README.md`, `docs/GDD.md`, and `CHANGELOG.md` to accurately reflect `0.17.0`–`0.17.1` features, controls, `slice_assets.py` art pipeline, modular `src/core/` architecture, and updated roadmap (removing any stale placeholder notes)
   - Validation: `npx tsc --noEmit`, `npm test`, `npm run build` all pass cleanly
 
 ## Phase 4: Final Check & Push
