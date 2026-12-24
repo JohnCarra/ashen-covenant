@@ -1,10 +1,11 @@
 import type { Combatant } from "../core/combat";
 import { isInBounds, manhattanDistance, type Position } from "../core/grid";
-import type {
-  GameSessionState,
-  ReachableTile,
-  SurfaceType,
-  ZoneNpc,
+import {
+  getChestFlagId,
+  type GameSessionState,
+  type ReachableTile,
+  type SurfaceType,
+  type ZoneNpc,
 } from "../core/session";
 import type { SkillDefinition, SkillVfx } from "../core/skills";
 import {
@@ -695,6 +696,107 @@ function drawExitArch(
   ctx.restore();
 }
 
+function drawLootChest(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  zoom: number,
+  time: number,
+  opened: boolean,
+  visible: boolean
+): void {
+  ctx.save();
+  ctx.translate(Math.floor(cx), Math.floor(cy));
+  ctx.scale(zoom, zoom);
+  if (!visible) ctx.globalAlpha = 0.5;
+
+  // Shadow
+  ctx.fillStyle = "rgba(0,0,0,0.45)";
+  ctx.beginPath();
+  ctx.ellipse(0, 3, 18, 8, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Soft gold shimmer when closed and visible
+  if (!opened && visible) {
+    const pulse = 0.22 + Math.sin(time * 4.2) * 0.12;
+    ctx.fillStyle = `rgba(244, 198, 92, ${pulse})`;
+    ctx.beginPath();
+    ctx.ellipse(0, -10, 22, 14, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Chest body (wood + iron banding)
+  const wood = opened ? "#4a3322" : "#6b472b";
+  const woodDark = opened ? "#362417" : "#4d321e";
+  const trim = opened ? "#6e655a" : "#d9b055";
+
+  ctx.fillStyle = wood;
+  ctx.beginPath();
+  ctx.moveTo(-14, -1);
+  ctx.lineTo(0, 6);
+  ctx.lineTo(0, -11);
+  ctx.lineTo(-14, -18);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = woodDark;
+  ctx.beginPath();
+  ctx.moveTo(0, 6);
+  ctx.lineTo(14, -1);
+  ctx.lineTo(14, -18);
+  ctx.lineTo(0, -11);
+  ctx.closePath();
+  ctx.fill();
+
+  if (opened) {
+    // Dark hollow interior + propped lid
+    ctx.fillStyle = "#1a1310";
+    ctx.beginPath();
+    ctx.moveTo(0, -25);
+    ctx.lineTo(14, -18);
+    ctx.lineTo(0, -11);
+    ctx.lineTo(-14, -18);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = woodDark;
+    ctx.beginPath();
+    ctx.moveTo(-14, -18);
+    ctx.lineTo(0, -25);
+    ctx.lineTo(0, -34);
+    ctx.lineTo(-14, -27);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = trim;
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+  } else {
+    // Closed arched lid
+    ctx.fillStyle = "#7d5533";
+    ctx.beginPath();
+    ctx.moveTo(0, -26);
+    ctx.lineTo(14, -19);
+    ctx.lineTo(0, -12);
+    ctx.lineTo(-14, -19);
+    ctx.closePath();
+    ctx.fill();
+
+    // Brass clasp & trim straps
+    ctx.strokeStyle = trim;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(-14, -18);
+    ctx.lineTo(0, -11);
+    ctx.lineTo(14, -18);
+    ctx.stroke();
+
+    ctx.fillStyle = "#f2cf74";
+    ctx.fillRect(4, -13, 5, 5);
+  }
+
+  ctx.restore();
+}
+
 const enum DrawableKind {
   Wall = 0,
   Brazier = 1,
@@ -703,6 +805,7 @@ const enum DrawableKind {
   Npc = 4,
   Corpse = 5,
   Unit = 6,
+  Chest = 7,
 }
 
 interface DrawableEntry {
@@ -1160,6 +1263,20 @@ export function renderIsometricCanvas(
         null,
         null
       );
+    } else if (prop.type === "chest") {
+      const opened = session.factions.flags[getChestFlagId(prop)] === true;
+      pushDrawable(
+        DrawableKind.Chest,
+        prop.position.x + prop.position.y + 0.28,
+        sx,
+        sy,
+        vis,
+        opened ? 1 : 0,
+        0,
+        null,
+        null,
+        null
+      );
     }
   }
 
@@ -1313,6 +1430,17 @@ export function renderIsometricCanvas(
         break;
       case DrawableKind.Vial:
         drawVialPedestal(
+          ctx,
+          entry.sx,
+          entry.sy,
+          zoom,
+          timeSeconds,
+          entry.flag === 1,
+          entry.vis === 2
+        );
+        break;
+      case DrawableKind.Chest:
+        drawLootChest(
           ctx,
           entry.sx,
           entry.sy,

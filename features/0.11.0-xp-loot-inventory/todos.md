@@ -9,9 +9,9 @@
   - Validation: `npx tsc --noEmit` and `npm test`
 
 ## Phase 2: Core XP, Leveling, Items, Equipment & Potions (`data/`, `src/core/`)
-- [ ] Add `data/items.json` (weapons, armor, relics, `crimson_draught`, `aether_vial`) with Zod validation in `src/core/items.ts`, and add XP/leveling/chest/drop/equipment/potion logic (`spendAttributePoint`, `equipItem`, `unequipSlot`, `usePotion`, `openLootChest`, XP award & level-up) in `src/core/session.ts` and `src/core/index.ts` (including persistent zone chests & backward-compatible save/load)
+- [x] Add `data/items.json` (weapons, armor, relics, `crimson_draught`, `aether_vial`) with Zod validation in `src/core/items.ts`, and add XP/leveling/chest/drop/equipment/potion logic (`spendAttributePoint`, `equipItem`, `unequipSlot`, `usePotion`, `openLootChest`, XP award & level-up) in `src/core/session.ts` and `src/core/index.ts` (including persistent zone chests & backward-compatible save/load)
   - Validation: `npx tsc --noEmit`; verify zero DOM/Canvas imports in `src/core/`
-- [ ] Add 1–2 loot chests to each zone in `data/zones.json` (preserving `foundry_cellar` existing coordinates/reachability) and render closed/opened chests cleanly in `src/render/canvasRenderer.ts`
+- [x] Add 1–2 loot chests to each zone in `data/zones.json` (preserving `foundry_cellar` existing coordinates/reachability) and render closed/opened chests cleanly in `src/render/canvasRenderer.ts`
   - Validation: `npx tsc --noEmit` and `npm test`
 
 ## Phase 3: Character & Gear Modal (`I`), Quick Potions & Level-Up Feedback (`src/ui/`, `src/main.ts`)

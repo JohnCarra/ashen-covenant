@@ -1,0 +1,133 @@
+[
+  {
+    "id": "iron_dagger",
+    "name": "Iron Foundry Knife",
+    "kind": "equipment",
+    "tier": "starter",
+    "slot": "weapon",
+    "description": "A stout smithing dirk honed on ash-stone.",
+    "bonuses": {
+      "damage": 2
+    }
+  },
+  {
+    "id": "ash_tempered_blade",
+    "name": "Ash-Tempered Blade",
+    "kind": "equipment",
+    "tier": "common",
+    "slot": "weapon",
+    "description": "Quenched in foundry cinders for a biting edge and conductive fuller.",
+    "bonuses": {
+      "damage": 4
+    }
+  },
+  {
+    "id": "vareks_breaker_edge",
+    "name": "Varek's Breaker Edge",
+    "kind": "equipment",
+    "tier": "rare",
+    "slot": "weapon",
+    "description": "Gate-Captain Varek's heavy masterwork blade, etched with Vigil oaths.",
+    "bonuses": {
+      "damage": 7
+    }
+  },
+  {
+    "id": "soot_gambeson",
+    "name": "Soot-Stained Gambeson",
+    "kind": "equipment",
+    "tier": "starter",
+    "slot": "armor",
+    "description": "Quilted linen reinforced with foundry leather.",
+    "bonuses": {
+      "armor": 1,
+      "maxHp": 10
+    }
+  },
+  {
+    "id": "riveted_brigandine",
+    "name": "Riveted Brigandine",
+    "kind": "equipment",
+    "tier": "common",
+    "slot": "armor",
+    "description": "Overlapping iron plates sewn between thick oxhide.",
+    "bonuses": {
+      "armor": 2,
+      "maxHp": 20
+    }
+  },
+  {
+    "id": "wardens_cuirass",
+    "name": "Warden's Iron Cuirass",
+    "kind": "equipment",
+    "tier": "rare",
+    "slot": "armor",
+    "description": "Heavy steel breastplate forged for the Crown's inner gate officers.",
+    "bonuses": {
+      "armor": 3,
+      "maxHp": 35
+    }
+  },
+  {
+    "id": "brass_binding_ring",
+    "name": "Brass Binding Ring",
+    "kind": "equipment",
+    "tier": "starter",
+    "slot": "relic",
+    "description": "Steadies the bearer's breath when shaping clay and ember.",
+    "bonuses": {
+      "maxSoulBreath": 15,
+      "combatBreathRegen": 2
+    }
+  },
+  {
+    "id": "cinder_lens",
+    "name": "Cinder Glass Lens",
+    "kind": "equipment",
+    "tier": "common",
+    "slot": "relic",
+    "description": "A smoked prism worn by foundry clerks to spot subtle wards and lies.",
+    "bonuses": {
+      "maxSoulBreath": 25,
+      "combatBreathRegen": 3,
+      "guile": 2
+    }
+  },
+  {
+    "id": "sovereign_signet",
+    "name": "Vigil Sovereign Signet",
+    "kind": "equipment",
+    "tier": "rare",
+    "slot": "relic",
+    "description": "An heirloom seal pulsing with bound ash-marrow and authority.",
+    "bonuses": {
+      "maxSoulBreath": 40,
+      "combatBreathRegen": 5,
+      "guile": 3
+    }
+  },
+  {
+    "id": "crimson_draught",
+    "name": "Crimson Draught",
+    "kind": "consumable",
+    "tier": "common",
+    "description": "A bitter iron-bark tonic that knits wounds swiftly.",
+    "effect": {
+      "healHp": 40,
+      "combatApCost": 2,
+      "explorationApCost": 0
+    }
+  },
+  {
+    "id": "aether_vial",
+    "name": "Aether Vial",
+    "kind": "consumable",
+    "tier": "common",
+    "description": "Distilled vapor that refills spendable Soul-Breath.",
+    "effect": {
+      "restoreSoulBreath": 45,
+      "combatApCost": 2,
+      "explorationApCost": 0
+    }
+  }
+]

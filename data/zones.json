@@ -2839,6 +2839,46 @@
         },
         "flagId": "foundry_pedestal_drained",
         "label": "Forbidden Vial Pedestal"
+      },
+      {
+        "id": "cellar_starter_chest",
+        "type": "chest",
+        "position": {
+          "x": 7,
+          "y": 15
+        },
+        "flagId": "chest_opened_cellar_starter",
+        "label": "Smith's Footlocker",
+        "loot": [
+          {
+            "itemId": "iron_dagger",
+            "quantity": 1
+          },
+          {
+            "itemId": "soot_gambeson",
+            "quantity": 1
+          }
+        ]
+      },
+      {
+        "id": "cellar_storeroom_chest",
+        "type": "chest",
+        "position": {
+          "x": 8,
+          "y": 4
+        },
+        "flagId": "chest_opened_cellar_storeroom",
+        "label": "Clerk's Strongbox",
+        "loot": [
+          {
+            "itemId": "brass_binding_ring",
+            "quantity": 1
+          },
+          {
+            "itemId": "crimson_draught",
+            "quantity": 1
+          }
+        ]
       }
     ],
     "playerStart": {
@@ -4637,6 +4677,46 @@
         },
         "flagId": "courtyard_pedestal_drained",
         "label": "Courtyard Vial Pedestal"
+      },
+      {
+        "id": "courtyard_supply_chest",
+        "type": "chest",
+        "position": {
+          "x": 15,
+          "y": 15
+        },
+        "flagId": "chest_opened_courtyard_supply",
+        "label": "Quartermaster's Crate",
+        "loot": [
+          {
+            "itemId": "ash_tempered_blade",
+            "quantity": 1
+          },
+          {
+            "itemId": "aether_vial",
+            "quantity": 1
+          }
+        ]
+      },
+      {
+        "id": "courtyard_north_chest",
+        "type": "chest",
+        "position": {
+          "x": 16,
+          "y": 5
+        },
+        "flagId": "chest_opened_courtyard_north",
+        "label": "Vigil Armoury Chest",
+        "loot": [
+          {
+            "itemId": "riveted_brigandine",
+            "quantity": 1
+          },
+          {
+            "itemId": "crimson_draught",
+            "quantity": 1
+          }
+        ]
       }
     ],
     "playerStart": {
@@ -6251,6 +6331,50 @@
           "x": 12,
           "y": 4
         }
+      },
+      {
+        "id": "gate_entry_chest",
+        "type": "chest",
+        "position": {
+          "x": 15,
+          "y": 16
+        },
+        "flagId": "chest_opened_gate_entry",
+        "label": "Gatehouse Reserve Chest",
+        "loot": [
+          {
+            "itemId": "cinder_lens",
+            "quantity": 1
+          },
+          {
+            "itemId": "crimson_draught",
+            "quantity": 1
+          },
+          {
+            "itemId": "aether_vial",
+            "quantity": 1
+          }
+        ]
+      },
+      {
+        "id": "gate_vault_chest",
+        "type": "chest",
+        "position": {
+          "x": 14,
+          "y": 4
+        },
+        "flagId": "chest_opened_gate_vault",
+        "label": "Captain's Reliquary",
+        "loot": [
+          {
+            "itemId": "wardens_cuirass",
+            "quantity": 1
+          },
+          {
+            "itemId": "sovereign_signet",
+            "quantity": 1
+          }
+        ]
       }
     ],
     "playerStart": {

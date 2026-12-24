@@ -51,13 +51,37 @@ import {
   BASE_PERSUASION_SKILL,
   DEFAULT_EQUIPPED_SKILL_IDS,
   EMPTY_ATTRIBUTE_ALLOCATION,
+  GUILE_CHECK_BONUS_PER_POINT,
+  POWER_DAMAGE_PER_POINT,
+  SOUL_BREATH_PER_POINT,
   STARTING_SKILL_COUNT,
+  VITALITY_HP_PER_POINT,
   computeCharacterStats,
   sanitizeCharacterName,
   type AttributeAllocation,
+  type AttributeKey,
   type CharacterCreationConfig,
   type ClassCatalog,
 } from "./classes";
+import {
+  ATTRIBUTE_POINTS_PER_LEVEL,
+  EMPTY_EQUIPPED_ITEMS,
+  EQUIPMENT_SLOTS,
+  STARTER_INVENTORY,
+  ZONE_CLEAR_XP_BONUS,
+  addItemToInventory,
+  formatItemBonusSummary,
+  getEnemyXpReward,
+  getItemQuantity,
+  getLevelForXp,
+  removeItemFromInventory,
+  rollEnemyDrop,
+  type EquipmentItem,
+  type EquipmentSlot,
+  type EquippedItems,
+  type InventoryEntry,
+  type ItemCatalog,
+} from "./items";
 import {
   COMBAT_BREATH_REGEN,
   getConstructPrimarySkill,
@@ -101,7 +125,13 @@ export const PropTypeSchema = z.enum([
   "pillar",
   "vial_pedestal",
   "doorway",
+  "chest",
 ]);
+
+export const ChestLootEntrySchema = z.object({
+  itemId: NonBlankStringSchema,
+  quantity: z.number().int().min(1).default(1),
+});
 
 export const ZoneSurfacePatchSchema = z.object({
   x: z.number().int().min(0),
@@ -115,6 +145,7 @@ export const ZonePropSchema = z.object({
   position: PositionSchema,
   flagId: NonBlankStringSchema.optional(),
   label: NonBlankStringSchema.optional(),
+  loot: z.array(ChestLootEntrySchema).optional(),
 });
 
 export const ZoneNpcSchema = z.object({
@@ -169,6 +200,7 @@ export type ZoneTheme = z.infer<typeof ZoneThemeSchema>;
 export type SurfaceType = z.infer<typeof SurfaceTypeSchema>;
 export type PropType = z.infer<typeof PropTypeSchema>;
 export type ZoneSurfacePatch = z.infer<typeof ZoneSurfacePatchSchema>;
+export type ChestLootEntry = z.infer<typeof ChestLootEntrySchema>;
 export type ZoneProp = z.infer<typeof ZonePropSchema>;
 export type ZoneNpc = z.infer<typeof ZoneNpcSchema>;
 export type ZoneEnemy = z.infer<typeof ZoneEnemySchema>;
@@ -230,6 +262,12 @@ export interface GameSessionState {
   readonly playerClassName: string;
   readonly combatBreathRegen: number;
   readonly attributes: AttributeAllocation;
+  readonly level: number;
+  readonly xp: number;
+  readonly unspentAttributePoints: number;
+  readonly clearedBonusZones: readonly string[];
+  readonly inventory: readonly InventoryEntry[];
+  readonly equippedItemIds: EquippedItems;
   readonly equippedSkillIds: readonly string[];
   readonly skills: Readonly<Record<string, number>>;
   readonly selectedUnitId: string | null;
@@ -336,7 +374,12 @@ function getNpcPositions(session: GameSessionState): readonly Position[] {
 
 function getSolidPropPositions(session: GameSessionState): readonly Position[] {
   return session.props
-    .filter((prop) => prop.type === "vial_pedestal" || prop.type === "brazier")
+    .filter(
+      (prop) =>
+        prop.type === "vial_pedestal" ||
+        prop.type === "brazier" ||
+        prop.type === "chest"
+    )
     .map((prop) => prop.position);
 }
 
@@ -965,6 +1008,12 @@ export function createGameSession(
     playerClassName,
     combatBreathRegen,
     attributes,
+    level: 1,
+    xp: 0,
+    unspentAttributePoints: 0,
+    clearedBonusZones: [],
+    inventory: STARTER_INVENTORY.map((entry) => ({ ...entry })),
+    equippedItemIds: { ...EMPTY_EQUIPPED_ITEMS },
     equippedSkillIds,
     skills: dialogueSkills,
     selectedUnitId: "player",
@@ -1254,6 +1303,18 @@ export function shapeConstructInSession(
     return fail("NO_SPAWN_TILE", "No free tile adjacent to the Artificer");
   }
 
+  const template = constructCatalog[templateId];
+  if (!template) {
+    return fail("UNKNOWN_TEMPLATE", `Unknown construct template id: "${templateId}"`);
+  }
+  const requiredLevel = template.unlockLevel ?? 1;
+  if (session.level < requiredLevel) {
+    return fail(
+      "CONSTRUCT_LOCKED",
+      `${template.name} unlocks at Level ${requiredLevel}.`
+    );
+  }
+
   const boundResult = bindConstruct(
     session.combat.bindingState,
     constructCatalog,
@@ -1263,7 +1324,6 @@ export function shapeConstructInSession(
     return boundResult;
   }
 
-  const template = constructCatalog[templateId];
   const combatant = createCombatantFromConstruct({
     id: boundResult.construct.instanceId,
     boundConstruct: boundResult.construct,
@@ -1668,12 +1728,96 @@ export function getValidSkillTargets(
   return { unitIds, tiles };
 }
 
+function applyKillAndClearRewards(
+  session: GameSessionState,
+  killedUnits: readonly Combatant[],
+  outcome: CombatOutcome,
+  itemCatalog?: ItemCatalog
+): {
+  readonly session: GameSessionState;
+  readonly logEntries: readonly string[];
+} {
+  let xp = session.xp;
+  let clearedBonusZones = session.clearedBonusZones;
+  let inventory = session.inventory;
+  let rngState = session.combat.rngState;
+  const logEntries: string[] = [];
+
+  for (const enemy of killedUnits) {
+    if (enemy.faction !== "enemy") continue;
+    const reward = getEnemyXpReward(enemy);
+    xp += reward;
+    logEntries.push(`+${reward} XP for defeating ${enemy.name}.`);
+
+    if (itemCatalog) {
+      const drop = rollEnemyDrop(
+        enemy,
+        rngState,
+        itemCatalog,
+        inventory,
+        session.equippedItemIds
+      );
+      rngState = drop.rngState;
+      if (drop.itemId && Object.hasOwn(itemCatalog, drop.itemId)) {
+        const droppedItem = itemCatalog[drop.itemId];
+        inventory = addItemToInventory(inventory, drop.itemId, 1);
+        logEntries.push(`${enemy.name} dropped ${droppedItem.name}!`);
+      }
+    }
+  }
+
+  if (outcome === "victory" && !clearedBonusZones.includes(session.zoneId)) {
+    xp += ZONE_CLEAR_XP_BONUS;
+    clearedBonusZones = [...clearedBonusZones, session.zoneId];
+    logEntries.push(`Zone Clear Bonus: +${ZONE_CLEAR_XP_BONUS} XP!`);
+  }
+
+  const nextLevel = getLevelForXp(xp);
+  let unspentAttributePoints = session.unspentAttributePoints;
+  let nextCombat: CombatState =
+    rngState !== session.combat.rngState
+      ? { ...session.combat, rngState }
+      : session.combat;
+
+  if (nextLevel > session.level) {
+    const gainedLevels = nextLevel - session.level;
+    const gainedPoints = gainedLevels * ATTRIBUTE_POINTS_PER_LEVEL;
+    unspentAttributePoints += gainedPoints;
+    nextCombat = restoreBreathToEffectiveMax({
+      ...nextCombat,
+      units: nextCombat.units.map((u) =>
+        u.isPlayer ? { ...u, hp: u.maxHp } : u
+      ),
+    });
+    logEntries.push(
+      `LEVEL UP! Reached Level ${nextLevel} (+${gainedPoints} Attribute Points, HP & Breath restored).`
+    );
+    if (session.level < 2 && nextLevel >= 2) {
+      logEntries.push("New construct unlocked: Ash Golem!");
+    }
+  }
+
+  return {
+    session: {
+      ...session,
+      level: nextLevel,
+      xp,
+      unspentAttributePoints,
+      clearedBonusZones,
+      inventory,
+      combat: nextCombat,
+    },
+    logEntries,
+  };
+}
+
 export function useSkill(
   session: GameSessionState,
   casterId: string,
   skillId: string,
   target: SkillTarget,
-  skillCatalog: SkillCatalog
+  skillCatalog: SkillCatalog,
+  itemCatalog?: ItemCatalog
 ): SessionResult<{
   readonly session: GameSessionState;
   readonly skill: SkillDefinition;
@@ -1949,6 +2093,21 @@ export function useSkill(
         }
       : workingSession.facingByUnitId;
 
+    const rewarded = applyKillAndClearRewards(
+      {
+        ...workingSession,
+        combat: nextCombat,
+        facingByUnitId: nextFacing,
+        cooldownsByUnitId: setCooldown(workingSession.cooldownsByUnitId),
+        debuffsByUnitId: nextDebuffs,
+        zoneCleared,
+        zoneClearReason,
+      },
+      res.result.killed ? [targetUnit] : [],
+      res.outcome,
+      itemCatalog
+    );
+
     return {
       ok: true,
       skill,
@@ -1963,14 +2122,8 @@ export function useSkill(
         outcome: res.outcome,
       },
       session: {
-        ...workingSession,
-        combat: nextCombat,
-        facingByUnitId: nextFacing,
-        cooldownsByUnitId: setCooldown(workingSession.cooldownsByUnitId),
-        debuffsByUnitId: nextDebuffs,
-        zoneCleared,
-        zoneClearReason,
-        log: appendLog(workingSession.log, ...entries),
+        ...rewarded.session,
+        log: appendLog(workingSession.log, ...entries, ...rewarded.logEntries),
       },
     };
   }
@@ -2080,6 +2233,26 @@ export function useSkill(
       }
     : workingSession.facingByUnitId;
 
+  const killedUnits = res.results
+    .filter((hit) => hit.killed)
+    .map((hit) => workingSession.combat.units.find((u) => u.id === hit.targetId))
+    .filter((u): u is Combatant => u !== undefined);
+
+  const rewarded = applyKillAndClearRewards(
+    {
+      ...workingSession,
+      combat: nextCombat,
+      facingByUnitId: nextFacing,
+      cooldownsByUnitId: setCooldown(workingSession.cooldownsByUnitId),
+      debuffsByUnitId: nextDebuffs,
+      zoneCleared,
+      zoneClearReason,
+    },
+    killedUnits,
+    res.outcome,
+    itemCatalog
+  );
+
   return {
     ok: true,
     skill,
@@ -2094,14 +2267,8 @@ export function useSkill(
       outcome: res.outcome,
     },
     session: {
-      ...workingSession,
-      combat: nextCombat,
-      facingByUnitId: nextFacing,
-      cooldownsByUnitId: setCooldown(workingSession.cooldownsByUnitId),
-      debuffsByUnitId: nextDebuffs,
-      zoneCleared,
-      zoneClearReason,
-      log: appendLog(workingSession.log, ...entries),
+      ...rewarded.session,
+      log: appendLog(workingSession.log, ...entries, ...rewarded.logEntries),
     },
   };
 }
@@ -2197,7 +2364,8 @@ export function moveUnitInSession(
 export function attackUnitInSession(
   session: GameSessionState,
   attackerId: string,
-  targetId: string
+  targetId: string,
+  itemCatalog?: ItemCatalog
 ): SessionResult {
   const attacker = session.combat.units.find((u) => u.id === attackerId);
   const target = session.combat.units.find((u) => u.id === targetId);
@@ -2252,15 +2420,24 @@ export function attackUnitInSession(
         }
       : combatSession.facingByUnitId;
 
-  return {
-    ok: true,
-    session: {
+  const rewarded = applyKillAndClearRewards(
+    {
       ...combatSession,
       combat: res.state,
       facingByUnitId: nextFacing,
       zoneCleared,
       zoneClearReason,
-      log: appendLog(combatSession.log, ...entries),
+    },
+    res.result.killed && target ? [target] : [],
+    res.outcome,
+    itemCatalog
+  );
+
+  return {
+    ok: true,
+    session: {
+      ...rewarded.session,
+      log: appendLog(combatSession.log, ...entries, ...rewarded.logEntries),
     },
   };
 }
@@ -2365,6 +2542,416 @@ export function closePedestalInSession(
   return {
     ...session,
     activePedestal: null,
+  };
+}
+
+export function getChestFlagId(prop: Pick<ZoneProp, "id" | "flagId">): string {
+  return prop.flagId ?? `chest_opened_${prop.id}`;
+}
+
+export function openLootChest(
+  session: GameSessionState,
+  propId: string,
+  itemCatalog: ItemCatalog
+): SessionResult<{
+  readonly session: GameSessionState;
+  readonly itemsLooted: readonly InventoryEntry[];
+}> {
+  const prop = session.props.find(
+    (item) => item.id === propId && item.type === "chest"
+  );
+  if (!prop) {
+    return fail("CHEST_NOT_FOUND", `Loot chest "${propId}" not found.`);
+  }
+
+  const flagId = getChestFlagId(prop);
+  if (session.factions.flags[flagId] === true) {
+    return fail("ALREADY_OPENED", "This chest has already been looted.");
+  }
+
+  const flagged = setWorldFlag(session.factions, flagId, true);
+  if (!flagged.ok) {
+    return flagged;
+  }
+
+  let inventory = session.inventory;
+  const itemsLooted: InventoryEntry[] = [];
+  const lootNames: string[] = [];
+
+  for (const entry of prop.loot ?? []) {
+    if (!Object.hasOwn(itemCatalog, entry.itemId)) continue;
+    inventory = addItemToInventory(inventory, entry.itemId, entry.quantity);
+    itemsLooted.push({ itemId: entry.itemId, quantity: entry.quantity });
+    const itemName = itemCatalog[entry.itemId].name;
+    lootNames.push(entry.quantity > 1 ? `${itemName} ×${entry.quantity}` : itemName);
+  }
+
+  const label = prop.label ?? "Supply Chest";
+  const logLine =
+    lootNames.length > 0
+      ? `Opened ${label}: found ${lootNames.join(", ")}.`
+      : `Opened ${label}: empty.`;
+
+  return {
+    ok: true,
+    itemsLooted,
+    session: {
+      ...session,
+      factions: flagged.state,
+      inventory,
+      log: appendLog(session.log, logLine),
+    },
+  };
+}
+
+export function spendAttributePoint(
+  session: GameSessionState,
+  attrKey: AttributeKey
+): SessionResult {
+  const player = session.combat.units.find((u) => u.isPlayer === true);
+  if (!player || player.hp <= 0) {
+    return fail("UNIT_DEAD", "Cannot spend attribute points while defeated.");
+  }
+  if (session.unspentAttributePoints <= 0) {
+    return fail("NO_ATTRIBUTE_POINTS", "No unspent Attribute Points available.");
+  }
+
+  const nextAttributes: AttributeAllocation = {
+    ...session.attributes,
+    [attrKey]: session.attributes[attrKey] + 1,
+  };
+  let nextUnits = session.combat.units;
+  let nextBinding = session.combat.bindingState;
+  let nextSkills = session.skills;
+  let message = "";
+
+  if (attrKey === "vitality") {
+    nextUnits = nextUnits.map((u) =>
+      u.isPlayer
+        ? {
+            ...u,
+            maxHp: u.maxHp + VITALITY_HP_PER_POINT,
+            hp: u.hp + VITALITY_HP_PER_POINT,
+          }
+        : u
+    );
+    message = `Vitality increased (+${VITALITY_HP_PER_POINT} Max HP).`;
+  } else if (attrKey === "soulBreath") {
+    const raised = setMaxSoulBreath(
+      nextBinding,
+      nextBinding.maxSoulBreath + SOUL_BREATH_PER_POINT
+    );
+    if (!raised.ok) return raised;
+    const restored = restoreSoulBreath(raised.state, SOUL_BREATH_PER_POINT);
+    nextBinding = restored.ok ? restored.state : raised.state;
+    message = `Soul-Breath increased (+${SOUL_BREATH_PER_POINT} Max Breath).`;
+  } else if (attrKey === "power") {
+    nextUnits = nextUnits.map((u) =>
+      u.isPlayer
+        ? {
+            ...u,
+            bonusDamage: (u.bonusDamage ?? 0) + POWER_DAMAGE_PER_POINT,
+          }
+        : u
+    );
+    message = `Power increased (+${POWER_DAMAGE_PER_POINT} Attack & Spell Damage).`;
+  } else if (attrKey === "guile") {
+    nextSkills = {
+      ...nextSkills,
+      persuasion: (nextSkills.persuasion ?? BASE_PERSUASION_SKILL) + GUILE_CHECK_BONUS_PER_POINT,
+      lore: (nextSkills.lore ?? BASE_LORE_SKILL) + GUILE_CHECK_BONUS_PER_POINT,
+    };
+    message = `Guile increased (+${GUILE_CHECK_BONUS_PER_POINT} Persuasion & Lore).`;
+  } else {
+    return fail("INVALID_ATTRIBUTE", `Unknown attribute: "${String(attrKey)}"`);
+  }
+
+  return {
+    ok: true,
+    session: {
+      ...session,
+      attributes: nextAttributes,
+      unspentAttributePoints: session.unspentAttributePoints - 1,
+      combat: {
+        ...session.combat,
+        units: nextUnits,
+        bindingState: nextBinding,
+      },
+      skills: nextSkills,
+      log: appendLog(session.log, message),
+    },
+  };
+}
+
+function applyEquipmentDelta(
+  session: GameSessionState,
+  oldItem: EquipmentItem | null,
+  newItem: EquipmentItem | null
+): SessionResult<{
+  readonly combat: CombatState;
+  readonly combatBreathRegen: number;
+  readonly skills: Readonly<Record<string, number>>;
+}> {
+  const dmgDelta = (newItem?.bonuses.damage ?? 0) - (oldItem?.bonuses.damage ?? 0);
+  const armorDelta = (newItem?.bonuses.armor ?? 0) - (oldItem?.bonuses.armor ?? 0);
+  const hpDelta = (newItem?.bonuses.maxHp ?? 0) - (oldItem?.bonuses.maxHp ?? 0);
+  const breathDelta =
+    (newItem?.bonuses.maxSoulBreath ?? 0) - (oldItem?.bonuses.maxSoulBreath ?? 0);
+  const regenDelta =
+    (newItem?.bonuses.combatBreathRegen ?? 0) - (oldItem?.bonuses.combatBreathRegen ?? 0);
+  const guileDelta = (newItem?.bonuses.guile ?? 0) - (oldItem?.bonuses.guile ?? 0);
+
+  const nextUnits = session.combat.units.map((u) => {
+    if (!u.isPlayer) return u;
+    const nextMaxHp = Math.max(1, u.maxHp + hpDelta);
+    const nextHp = Math.max(1, Math.min(u.hp, nextMaxHp));
+    return {
+      ...u,
+      maxHp: nextMaxHp,
+      hp: nextHp,
+      armor: Math.max(0, (u.armor ?? 0) + armorDelta),
+      bonusDamage: Math.max(0, (u.bonusDamage ?? 0) + dmgDelta),
+    };
+  });
+
+  const nextMaxBreath = Math.max(
+    0,
+    session.combat.bindingState.maxSoulBreath + breathDelta
+  );
+  const breathRes = setMaxSoulBreath(session.combat.bindingState, nextMaxBreath);
+  if (!breathRes.ok) {
+    return breathRes;
+  }
+
+  const nextSkills =
+    guileDelta !== 0
+      ? {
+          ...session.skills,
+          persuasion: Math.max(
+            0,
+            (session.skills.persuasion ?? BASE_PERSUASION_SKILL) + guileDelta
+          ),
+          lore: Math.max(0, (session.skills.lore ?? BASE_LORE_SKILL) + guileDelta),
+        }
+      : session.skills;
+
+  return {
+    ok: true,
+    combat: {
+      ...session.combat,
+      units: nextUnits,
+      bindingState: breathRes.state,
+    },
+    combatBreathRegen: Math.max(0, session.combatBreathRegen + regenDelta),
+    skills: nextSkills,
+  };
+}
+
+export function equipItem(
+  session: GameSessionState,
+  itemId: string,
+  itemCatalog: ItemCatalog
+): SessionResult {
+  if (!Object.hasOwn(itemCatalog, itemId)) {
+    return fail("UNKNOWN_ITEM", `Unknown item "${itemId}".`);
+  }
+  const item = itemCatalog[itemId];
+  if (item.kind !== "equipment") {
+    return fail("NOT_EQUIPPABLE", `${item.name} cannot be equipped.`);
+  }
+  if (getItemQuantity(session.inventory, itemId) <= 0) {
+    return fail("ITEM_NOT_OWNED", `You do not carry ${item.name}.`);
+  }
+  const player = session.combat.units.find((u) => u.isPlayer === true);
+  if (!player || player.hp <= 0) {
+    return fail("UNIT_DEAD", "Cannot change equipment while defeated.");
+  }
+
+  const prevId = session.equippedItemIds[item.slot];
+  if (prevId === itemId) {
+    return { ok: true, session };
+  }
+  const prevDef =
+    prevId && Object.hasOwn(itemCatalog, prevId) ? itemCatalog[prevId] : null;
+  const oldEquip = prevDef && prevDef.kind === "equipment" ? prevDef : null;
+
+  const deltaRes = applyEquipmentDelta(session, oldEquip, item);
+  if (!deltaRes.ok) {
+    return deltaRes;
+  }
+
+  let nextInventory = removeItemFromInventory(session.inventory, itemId, 1);
+  if (prevId) {
+    nextInventory = addItemToInventory(nextInventory, prevId, 1);
+  }
+
+  return {
+    ok: true,
+    session: {
+      ...session,
+      inventory: nextInventory,
+      equippedItemIds: {
+        ...session.equippedItemIds,
+        [item.slot]: itemId,
+      },
+      combat: deltaRes.combat,
+      combatBreathRegen: deltaRes.combatBreathRegen,
+      skills: deltaRes.skills,
+      log: appendLog(
+        session.log,
+        `Equipped ${item.name} (${formatItemBonusSummary(item)}).`
+      ),
+    },
+  };
+}
+
+export function unequipSlot(
+  session: GameSessionState,
+  slot: EquipmentSlot,
+  itemCatalog: ItemCatalog
+): SessionResult {
+  const prevId = session.equippedItemIds[slot];
+  if (!prevId) {
+    return fail("SLOT_EMPTY", `No ${slot} is currently equipped.`);
+  }
+  const prevDef = Object.hasOwn(itemCatalog, prevId) ? itemCatalog[prevId] : null;
+  const oldEquip = prevDef && prevDef.kind === "equipment" ? prevDef : null;
+
+  const deltaRes = applyEquipmentDelta(session, oldEquip, null);
+  if (!deltaRes.ok) {
+    return deltaRes;
+  }
+
+  return {
+    ok: true,
+    session: {
+      ...session,
+      inventory: addItemToInventory(session.inventory, prevId, 1),
+      equippedItemIds: {
+        ...session.equippedItemIds,
+        [slot]: null,
+      },
+      combat: deltaRes.combat,
+      combatBreathRegen: deltaRes.combatBreathRegen,
+      skills: deltaRes.skills,
+      log: appendLog(
+        session.log,
+        `Unequipped ${oldEquip?.name ?? prevId}.`
+      ),
+    },
+  };
+}
+
+export function usePotion(
+  session: GameSessionState,
+  itemId: string,
+  itemCatalog: ItemCatalog
+): SessionResult<{
+  readonly session: GameSessionState;
+  readonly healedHp: number;
+  readonly restoredBreath: number;
+}> {
+  if (!Object.hasOwn(itemCatalog, itemId)) {
+    return fail("UNKNOWN_ITEM", `Unknown item "${itemId}".`);
+  }
+  const item = itemCatalog[itemId];
+  if (item.kind !== "consumable") {
+    return fail("NOT_CONSUMABLE", `${item.name} cannot be drunk.`);
+  }
+  if (getItemQuantity(session.inventory, itemId) <= 0) {
+    return fail("OUT_OF_STOCK", `No ${item.name} remaining.`);
+  }
+
+  const player = session.combat.units.find((u) => u.isPlayer === true);
+  if (!player || player.hp <= 0) {
+    return fail("UNIT_DEAD", "Cannot use potions while defeated.");
+  }
+
+  const outcome = getCombatOutcome(session.combat);
+  if (session.mode === "combat") {
+    if (outcome !== "ongoing") {
+      return fail("COMBAT_ENDED", "Cannot use potions after combat ends.");
+    }
+    if (session.combat.activeSide !== "player") {
+      return fail("NOT_PLAYERS_TURN", "Cannot use potions during the enemy turn.");
+    }
+  }
+
+  const apCost =
+    session.mode === "combat"
+      ? item.effect.combatApCost
+      : item.effect.explorationApCost;
+  if (session.mode === "combat" && player.currentAp < apCost) {
+    return fail(
+      "INSUFFICIENT_AP",
+      `Need ${apCost} AP to drink ${item.name} (${player.currentAp} AP left).`
+    );
+  }
+
+  const missingHp = Math.max(0, player.maxHp - player.hp);
+  const effectiveMax = getEffectiveMaxSoulBreath(session.combat.bindingState);
+  const missingBreath = Math.max(
+    0,
+    effectiveMax - session.combat.bindingState.currentSoulBreath
+  );
+  const canHeal = item.effect.healHp > 0 && missingHp > 0;
+  const canRestoreBreath = item.effect.restoreSoulBreath > 0 && missingBreath > 0;
+
+  if (!canHeal && !canRestoreBreath) {
+    const label =
+      item.effect.healHp > 0 && item.effect.restoreSoulBreath === 0
+        ? "Health is already full."
+        : "Available Soul-Breath is already full.";
+    return fail("ALREADY_FULL", label);
+  }
+
+  let healedHp = 0;
+  let restoredBreath = 0;
+  let nextBinding = session.combat.bindingState;
+
+  if (canRestoreBreath) {
+    const restored = restoreSoulBreath(nextBinding, item.effect.restoreSoulBreath);
+    if (restored.ok) {
+      nextBinding = restored.state;
+      restoredBreath = restored.restored;
+    }
+  }
+
+  const nextUnits = session.combat.units.map((u) => {
+    if (!u.isPlayer) return u;
+    const nextHp = canHeal
+      ? Math.min(u.maxHp, u.hp + item.effect.healHp)
+      : u.hp;
+    healedHp = nextHp - u.hp;
+    return {
+      ...u,
+      hp: nextHp,
+      currentAp: session.mode === "combat" ? u.currentAp - apCost : u.currentAp,
+    };
+  });
+
+  const parts: string[] = [];
+  if (healedHp > 0) parts.push(`+${healedHp} HP`);
+  if (restoredBreath > 0) parts.push(`+${restoredBreath} Soul-Breath`);
+  if (apCost > 0) parts.push(`${apCost} AP`);
+
+  return {
+    ok: true,
+    healedHp,
+    restoredBreath,
+    session: {
+      ...session,
+      inventory: removeItemFromInventory(session.inventory, itemId, 1),
+      combat: {
+        ...session.combat,
+        units: nextUnits,
+        bindingState: nextBinding,
+      },
+      log: appendLog(
+        session.log,
+        `Drank ${item.name} (${parts.join(", ")}).`
+      ),
+    },
   };
 }
 
@@ -3000,7 +3587,11 @@ export function travelToZone(
 
   const blockedKeys = new Set<string>();
   for (const prop of targetProps) {
-    if (prop.type === "vial_pedestal" || prop.type === "brazier") {
+    if (
+      prop.type === "vial_pedestal" ||
+      prop.type === "brazier" ||
+      prop.type === "chest"
+    ) {
       blockedKeys.add(`${prop.position.x},${prop.position.y}`);
     }
   }
@@ -3198,6 +3789,60 @@ export function deserializeSession(rawJson: string): SessionResult {
         typeof candidate.attributes.guile === "number"
           ? candidate.attributes
           : { ...EMPTY_ATTRIBUTE_ALLOCATION },
+      level:
+        typeof candidate.level === "number" &&
+        Number.isInteger(candidate.level) &&
+        candidate.level >= 1
+          ? candidate.level
+          : 1,
+      xp:
+        typeof candidate.xp === "number" &&
+        Number.isInteger(candidate.xp) &&
+        candidate.xp >= 0
+          ? candidate.xp
+          : 0,
+      unspentAttributePoints:
+        typeof candidate.unspentAttributePoints === "number" &&
+        Number.isInteger(candidate.unspentAttributePoints) &&
+        candidate.unspentAttributePoints >= 0
+          ? candidate.unspentAttributePoints
+          : 0,
+      clearedBonusZones:
+        Array.isArray(candidate.clearedBonusZones) &&
+        candidate.clearedBonusZones.every((id) => typeof id === "string")
+          ? candidate.clearedBonusZones
+          : [],
+      inventory:
+        Array.isArray(candidate.inventory) &&
+        candidate.inventory.every(
+          (entry) =>
+            entry &&
+            typeof entry === "object" &&
+            typeof entry.itemId === "string" &&
+            typeof entry.quantity === "number" &&
+            Number.isInteger(entry.quantity) &&
+            entry.quantity > 0
+        )
+          ? candidate.inventory.map((entry) => ({
+              itemId: entry.itemId,
+              quantity: entry.quantity,
+            }))
+          : STARTER_INVENTORY.map((entry) => ({ ...entry })),
+      equippedItemIds:
+        candidate.equippedItemIds &&
+        typeof candidate.equippedItemIds === "object" &&
+        EQUIPMENT_SLOTS.every(
+          (slot) =>
+            candidate.equippedItemIds![slot] === null ||
+            candidate.equippedItemIds![slot] === undefined ||
+            typeof candidate.equippedItemIds![slot] === "string"
+        )
+          ? {
+              weapon: candidate.equippedItemIds.weapon ?? null,
+              armor: candidate.equippedItemIds.armor ?? null,
+              relic: candidate.equippedItemIds.relic ?? null,
+            }
+          : { ...EMPTY_EQUIPPED_ITEMS },
       equippedSkillIds:
         Array.isArray(candidate.equippedSkillIds) &&
         candidate.equippedSkillIds.length > 0 &&
