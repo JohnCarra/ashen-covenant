@@ -10,6 +10,7 @@
 - [ ] Unit tests added or updated in `tests/` covering general and edge cases
 
 ## Validation
+- [ ] `npm run check:hygiene`
 - [ ] `npm run typecheck`
 - [ ] `npm test`
 - [ ] `npm run build`
