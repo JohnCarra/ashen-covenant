@@ -17,7 +17,7 @@
   - Validation: `npm run check:hygiene`, `npx tsc --noEmit`, and `npm run build`
 
 ## Phase 4: Unit/Integration Tests, Docs Sync & Push (`tests/`, `package.json`, `CHANGELOG.md`, `README.md`, `docs/GDD.md`)
-- [ ] Add `tests/craftingStatusesPatrols.test.ts` (crafting atomicity, `acid`/`stun`/`snare` mechanics, patrol stepping, LoS aggro trigger, legacy save migration) and extend `tests/zoneIntegrity.test.ts` (forge & patrol waypoint walkability/bounds) and `tests/tiledImporter.test.ts` (forges + patrol/aggro properties)
+- [x] Add `tests/craftingStatusesPatrols.test.ts` (crafting atomicity, `acid`/`stun`/`snare` mechanics, patrol stepping, LoS aggro trigger, legacy save migration) and extend `tests/zoneIntegrity.test.ts` (forge & patrol waypoint walkability/bounds) and `tests/tiledImporter.test.ts` (forges + patrol/aggro properties)
   - Validation: `npm run check:hygiene`, `npx tsc --noEmit`, `npm test`, and `npm run build`
-- [ ] Bump `package.json` to `0.22.0`, run `npm run docs:sync`, update `CHANGELOG.md`, `README.md`, and `docs/GDD.md`, check off `todos.md`, verify clean `git status`, push `0.22.0-crafting-statuses-patrols` to `origin`, and print PR link, summary, and playtest checklist. **STOP here — do NOT merge.**
+- [x] Bump `package.json` to `0.22.0`, run `npm run docs:sync`, update `CHANGELOG.md`, `README.md`, and `docs/GDD.md`, check off `todos.md`, verify clean `git status`, push `0.22.0-crafting-statuses-patrols` to `origin`, and print PR link, summary, and playtest checklist. **STOP here — do NOT merge.**
   - Validation: All checks green on final commit

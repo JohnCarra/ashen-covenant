@@ -154,6 +154,7 @@ describe("cross-zone uniqueness", () => {
     const doorIds = new Map<string, string>();
     const leverIds = new Map<string, string>();
     const trapIds = new Map<string, string>();
+    const forgeIds = new Map<string, string>();
     for (const zone of diskZones) {
       expect(zoneIdSet.has(zone.id), `duplicate zone id ${zone.id}`).toBe(false);
       zoneIdSet.add(zone.id);
@@ -181,6 +182,10 @@ describe("cross-zone uniqueness", () => {
         expect(trapIds.get(trap.id), `trap id "${trap.id}" reused in ${zone.id}`).toBeUndefined();
         trapIds.set(trap.id, zone.id);
       }
+      for (const forge of zone.forges) {
+        expect(forgeIds.get(forge.id), `forge id "${forge.id}" reused in ${zone.id}`).toBeUndefined();
+        forgeIds.set(forge.id, zone.id);
+      }
     }
   });
 });
@@ -201,16 +206,18 @@ describe.each(diskZones.map((zone) => [zone.id, zone] as const))("zone %s", (_id
     expect(walls.has(key(zone.exitTile))).toBe(false);
   });
 
-  it("keeps every wall, surface, prop, NPC, enemy, door, lever, and trap in bounds", () => {
+  it("keeps every wall, surface, prop, NPC, enemy, patrol waypoint, door, lever, trap, and forge in bounds and walkable", () => {
     const positions: Pos[] = [
       ...zone.walls,
       ...zone.surfaces,
       ...zone.props.map((prop) => prop.position),
       ...zone.npcs.map((npc) => npc.position),
       ...zone.enemies.map((enemy) => enemy.position),
+      ...zone.enemies.flatMap((enemy) => enemy.patrolRoute ?? []),
       ...zone.doors,
       ...zone.levers,
       ...zone.traps,
+      ...zone.forges,
     ];
     for (const pos of positions) {
       expect(inBounds(zone, pos), `(${pos.x}, ${pos.y}) out of ${zone.width}x${zone.height}`).toBe(true);
@@ -224,15 +231,28 @@ describe.each(diskZones.map((zone) => [zone.id, zone] as const))("zone %s", (_id
     for (const trap of zone.traps) {
       expect(walls.has(key(trap)), `trap ${trap.id} placed on wall`).toBe(false);
     }
+    for (const forge of zone.forges) {
+      expect(walls.has(key(forge)), `forge ${forge.id} placed on wall`).toBe(false);
+    }
+    for (const enemy of zone.enemies) {
+      for (const wp of enemy.patrolRoute ?? []) {
+        expect(
+          walls.has(key(wp)),
+          `enemy ${enemy.id} patrol waypoint (${wp.x}, ${wp.y}) placed on wall`
+        ).toBe(false);
+      }
+    }
   });
 
-  it("validates unique door/lever/trap ids and lever-to-door reference integrity", () => {
+  it("validates unique door/lever/trap/forge ids and lever-to-door reference integrity", () => {
     const doorIds = new Set(zone.doors.map((d) => d.id));
     expect(doorIds.size).toBe(zone.doors.length);
     const leverIds = new Set(zone.levers.map((l) => l.id));
     expect(leverIds.size).toBe(zone.levers.length);
     const trapIds = new Set(zone.traps.map((t) => t.id));
     expect(trapIds.size).toBe(zone.traps.length);
+    const forgeIds = new Set(zone.forges.map((f) => f.id));
+    expect(forgeIds.size).toBe(zone.forges.length);
 
     for (const lever of zone.levers) {
       expect(doorIds.has(lever.targetDoorId), `lever ${lever.id} targets missing door ${lever.targetDoorId}`).toBe(true);
@@ -264,7 +284,7 @@ describe.each(diskZones.map((zone) => [zone.id, zone] as const))("zone %s", (_id
     }
   });
 
-  it("every chest, Forbidden Vial pedestal, lever, and door can be reached via unlock-aware BFS", () => {
+  it("every chest, Forbidden Vial pedestal, lever, door, and forge can be reached via unlock-aware BFS", () => {
     for (const prop of zone.props.filter((p) => p.type === "chest" || p.type === "vial_pedestal")) {
       expect(isInteractable(reached, prop.position), `${prop.type} ${prop.id} is unreachable`).toBe(true);
     }
@@ -273,6 +293,9 @@ describe.each(diskZones.map((zone) => [zone.id, zone] as const))("zone %s", (_id
     }
     for (const door of zone.doors) {
       expect(isInteractable(reached, door), `door ${door.id} is unreachable`).toBe(true);
+    }
+    for (const forge of zone.forges) {
+      expect(isInteractable(reached, forge), `forge ${forge.id} is unreachable`).toBe(true);
     }
   });
 
