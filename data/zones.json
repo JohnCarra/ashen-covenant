@@ -4731,7 +4731,18 @@
       "x": 10,
       "y": 0
     },
-    "npcs": [],
+    "npcs": [
+      {
+        "id": "envoy_brenna",
+        "name": "Warden-Envoy Brenna",
+        "title": "Crown's Vigil Justiciar",
+        "position": {
+          "x": 7,
+          "y": 17
+        },
+        "dialogueId": "envoy_vigil_brenna"
+      }
+    ],
     "enemies": [
       {
         "id": "courtyard_warden_w",
@@ -6391,7 +6402,18 @@
       "x": 10,
       "y": 0
     },
-    "npcs": [],
+    "npcs": [
+      {
+        "id": "envoy_maren",
+        "name": "Hearth-Keeper Maren",
+        "title": "Free-Hearth Emissary",
+        "position": {
+          "x": 13,
+          "y": 17
+        },
+        "dialogueId": "envoy_hearth_maren"
+      }
+    ],
     "enemies": [
       {
         "id": "gate_captain_varek",
@@ -8739,7 +8761,18 @@
       "x": 11,
       "y": 0
     },
-    "npcs": [],
+    "npcs": [
+      {
+        "id": "envoy_cassian",
+        "name": "Factor Cassian",
+        "title": "Silver Ledger Arbiter",
+        "position": {
+          "x": 7,
+          "y": 19
+        },
+        "dialogueId": "envoy_ledger_cassian"
+      }
+    ],
     "enemies": [
       {
         "id": "cistern_warden_w",

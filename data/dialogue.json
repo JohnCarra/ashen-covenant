@@ -304,5 +304,687 @@
         "choices": []
       }
     ]
+  },
+  {
+    "id": "envoy_vigil_brenna",
+    "startNodeId": "brenna_greeting",
+    "nodes": [
+      {
+        "id": "brenna_greeting",
+        "speaker": "Warden-Envoy Brenna",
+        "text": "Hold your constructs, Artificer. Civil war is tearing the Ashen Marches apart. Swear the Crown's Vigil Iron Decree to pacify the Foundry, and the realm will remember its loyal Shapers.",
+        "textVariants": [
+          {
+            "conditions": [
+              {
+                "type": "corruption",
+                "min": 40
+              }
+            ],
+            "text": "Step no closer, Artificer. I smell Forbidden Vial ash burning in your lungs — the Crown's Vigil executes heretics for less. Speak before I summon the halberds."
+          },
+          {
+            "conditions": [
+              {
+                "type": "flag",
+                "flag": "decreed_hearth_rebellion",
+                "equals": true
+              }
+            ],
+            "text": "Word travels swiftly across the courtyard, rebel. You signed the Free-Hearth Liberation Pact — the Crown's Iron Decree is forever barred to you."
+          },
+          {
+            "conditions": [
+              {
+                "type": "flag",
+                "flag": "decreed_vigil_order",
+                "equals": true
+              }
+            ],
+            "text": "Well met, sworn agent of the Crown. Your Iron Decree stands sealed — finish the purge and bring order back to the Ashen Marches."
+          },
+          {
+            "conditions": [
+              {
+                "type": "standing",
+                "factionId": "crowns_vigil",
+                "oneOf": [
+                  "friendly",
+                  "allied"
+                ]
+              }
+            ],
+            "text": "Artificer. Dispatches from the checkpoint spoke well of your discipline. The Crown's Vigil needs a trusted Shaper to enforce the Iron Decree across the Foundry."
+          },
+          {
+            "conditions": [
+              {
+                "type": "hostile",
+                "factionId": "crowns_vigil",
+                "equals": true
+              }
+            ],
+            "text": "You carry a Crown warrant on your head. Only stepping away quietly keeps my steel in its scabbard."
+          }
+        ],
+        "isTerminal": false,
+        "choices": [
+          {
+            "id": "accept_vigil_decree",
+            "text": "Swear the Crown's Vigil Iron Decree to restore order across the Foundry.",
+            "nextNodeId": "brenna_decree_sealed",
+            "conditions": [
+              {
+                "type": "flag",
+                "flag": "decreed_vigil_order",
+                "equals": false
+              },
+              {
+                "type": "flag",
+                "flag": "decreed_hearth_rebellion",
+                "equals": false
+              },
+              {
+                "type": "hostile",
+                "factionId": "crowns_vigil",
+                "equals": false
+              },
+              {
+                "type": "corruption",
+                "max": 59
+              }
+            ],
+            "effects": [
+              {
+                "type": "reputation",
+                "factionId": "crowns_vigil",
+                "delta": 25
+              },
+              {
+                "type": "setFlag",
+                "flag": "decreed_vigil_order",
+                "value": true
+              },
+              {
+                "type": "setFlag",
+                "flag": "pledged_vigil",
+                "value": true
+              }
+            ]
+          },
+          {
+            "id": "brenna_persuade_writ",
+            "text": "Negotiate a Vigil field commendation for your construct squad.",
+            "conditions": [
+              {
+                "type": "flag",
+                "flag": "brenna_requisitioned",
+                "equals": false
+              },
+              {
+                "type": "standing",
+                "factionId": "crowns_vigil",
+                "oneOf": [
+                  "neutral",
+                  "friendly",
+                  "allied"
+                ]
+              }
+            ],
+            "skillCheck": {
+              "skill": "persuasion",
+              "difficulty": 5,
+              "successNextNodeId": "brenna_writ_granted",
+              "failureNextNodeId": "brenna_writ_denied",
+              "successEffects": [
+                {
+                  "type": "setFlag",
+                  "flag": "brenna_requisitioned",
+                  "value": true
+                },
+                {
+                  "type": "reputation",
+                  "factionId": "crowns_vigil",
+                  "delta": 10,
+                  "applySpillover": false
+                }
+              ],
+              "failureEffects": [
+                {
+                  "type": "reputation",
+                  "factionId": "crowns_vigil",
+                  "delta": -5
+                }
+              ]
+            }
+          },
+          {
+            "id": "brenna_corrupt_threat",
+            "text": "Let the Forbidden Vial's ash-aura flare and warn Brenna the Crown's reign is finished.",
+            "nextNodeId": "brenna_horrified",
+            "hideWhenLocked": true,
+            "conditions": [
+              {
+                "type": "corruption",
+                "min": 40
+              },
+              {
+                "type": "flag",
+                "flag": "brenna_corrupt_defied",
+                "equals": false
+              }
+            ],
+            "effects": [
+              {
+                "type": "corruption",
+                "delta": 10
+              },
+              {
+                "type": "setFlag",
+                "flag": "brenna_corrupt_defied",
+                "value": true
+              },
+              {
+                "type": "setHostile",
+                "factionId": "crowns_vigil",
+                "hostile": true,
+                "locked": true
+              },
+              {
+                "type": "reputation",
+                "factionId": "red_tithe",
+                "delta": 15,
+                "applySpillover": false
+              }
+            ]
+          },
+          {
+            "id": "brenna_leave",
+            "text": "I walk my own path for now.",
+            "nextNodeId": "brenna_farewell"
+          }
+        ]
+      },
+      {
+        "id": "brenna_decree_sealed",
+        "speaker": "Warden-Envoy Brenna",
+        "text": "The Iron Decree is witnessed and sealed. Take this Justiciar's Oath-Halberd from our vault — Free-Hearth will call you traitor, so strike true.",
+        "isTerminal": true,
+        "choices": []
+      },
+      {
+        "id": "brenna_writ_granted",
+        "speaker": "Warden-Envoy Brenna",
+        "text": "Sharp reasoning, Artificer. I will enter your commendation into the Vigil ledger.",
+        "isTerminal": true,
+        "choices": []
+      },
+      {
+        "id": "brenna_writ_denied",
+        "speaker": "Warden-Envoy Brenna",
+        "text": "The Crown does not hand out commendations for speeches. Prove yourself on the cobbles.",
+        "isTerminal": true,
+        "choices": []
+      },
+      {
+        "id": "brenna_horrified",
+        "speaker": "Warden-Envoy Brenna",
+        "text": "Ashen heresy! Every Vigil banner from here to the Crucible will hunt you down!",
+        "isTerminal": true,
+        "choices": []
+      },
+      {
+        "id": "brenna_farewell",
+        "speaker": "Warden-Envoy Brenna",
+        "text": "Neutrality rarely survives a civil war, Artificer. Choose wisely.",
+        "isTerminal": true,
+        "choices": []
+      }
+    ]
+  },
+  {
+    "id": "envoy_hearth_maren",
+    "startNodeId": "maren_greeting",
+    "nodes": [
+      {
+        "id": "maren_greeting",
+        "speaker": "Hearth-Keeper Maren",
+        "text": "Keep low behind the stone piers, Artificer. Free-Hearth villages and unbound constructs are rallying beyond Warden's Gate. Sign our Liberation Pact and break the Crown's grip.",
+        "textVariants": [
+          {
+            "conditions": [
+              {
+                "type": "corruption",
+                "min": 40
+              }
+            ],
+            "text": "Stars preserve us... Forbidden Vial ash burns in your eyes. Free-Hearth fights to break chains, not trade Crown wardens for an Ash Tyrant."
+          },
+          {
+            "conditions": [
+              {
+                "type": "flag",
+                "flag": "decreed_vigil_order",
+                "equals": true
+              }
+            ],
+            "text": "We saw Brenna's Iron Decree wax on your cloak. You sided with the Crown's Vigil — Free-Hearth's Liberation Pact is closed to you."
+          },
+          {
+            "conditions": [
+              {
+                "type": "flag",
+                "flag": "decreed_hearth_rebellion",
+                "equals": true
+              }
+            ],
+            "text": "The villages whisper your name with hope, Artificer. Topple the gate and shatter Malakor's Crucible so our constructs walk free."
+          },
+          {
+            "conditions": [
+              {
+                "type": "standing",
+                "factionId": "free_hearth",
+                "oneOf": [
+                  "friendly",
+                  "allied"
+                ]
+              }
+            ],
+            "text": "Friend of the Hearth! Our scouts tracked your path past the courtyard. Take our Liberation Pact and strike down the Crown's tyranny."
+          }
+        ],
+        "isTerminal": false,
+        "choices": [
+          {
+            "id": "accept_hearth_pact",
+            "text": "Sign the Free-Hearth Liberation Pact to free the marches and unbound constructs.",
+            "nextNodeId": "maren_pact_sealed",
+            "conditions": [
+              {
+                "type": "flag",
+                "flag": "decreed_hearth_rebellion",
+                "equals": false
+              },
+              {
+                "type": "flag",
+                "flag": "decreed_vigil_order",
+                "equals": false
+              },
+              {
+                "type": "hostile",
+                "factionId": "free_hearth",
+                "equals": false
+              },
+              {
+                "type": "corruption",
+                "max": 59
+              }
+            ],
+            "effects": [
+              {
+                "type": "reputation",
+                "factionId": "free_hearth",
+                "delta": 25
+              },
+              {
+                "type": "setFlag",
+                "flag": "decreed_hearth_rebellion",
+                "value": true
+              },
+              {
+                "type": "setFlag",
+                "flag": "pledged_hearth",
+                "value": true
+              }
+            ]
+          },
+          {
+            "id": "maren_lore_schematics",
+            "text": "Share Foundry binding schematics so Free-Hearth can ward its homesteads.",
+            "conditions": [
+              {
+                "type": "flag",
+                "flag": "hearth_schematics_shared",
+                "equals": false
+              },
+              {
+                "type": "flag",
+                "flag": "decreed_vigil_order",
+                "equals": false
+              }
+            ],
+            "skillCheck": {
+              "skill": "lore",
+              "difficulty": 5,
+              "successNextNodeId": "maren_schematics_thanks",
+              "failureNextNodeId": "maren_schematics_flawed",
+              "successEffects": [
+                {
+                  "type": "setFlag",
+                  "flag": "hearth_schematics_shared",
+                  "value": true
+                },
+                {
+                  "type": "reputation",
+                  "factionId": "free_hearth",
+                  "delta": 15,
+                  "applySpillover": false
+                }
+              ],
+              "failureEffects": [
+                {
+                  "type": "reputation",
+                  "factionId": "free_hearth",
+                  "delta": -5
+                }
+              ]
+            }
+          },
+          {
+            "id": "maren_corrupt_dominion",
+            "text": "Tell Maren the unbound constructs will serve a new master — you.",
+            "nextNodeId": "maren_dismayed",
+            "hideWhenLocked": true,
+            "conditions": [
+              {
+                "type": "corruption",
+                "min": 40
+              },
+              {
+                "type": "flag",
+                "flag": "maren_corrupt_threatened",
+                "equals": false
+              }
+            ],
+            "effects": [
+              {
+                "type": "corruption",
+                "delta": 10
+              },
+              {
+                "type": "setFlag",
+                "flag": "maren_corrupt_threatened",
+                "value": true
+              },
+              {
+                "type": "reputation",
+                "factionId": "free_hearth",
+                "delta": -20
+              },
+              {
+                "type": "reputation",
+                "factionId": "red_tithe",
+                "delta": 15,
+                "applySpillover": false
+              }
+            ]
+          },
+          {
+            "id": "maren_leave",
+            "text": "Stay hidden until the gate falls.",
+            "nextNodeId": "maren_farewell"
+          }
+        ]
+      },
+      {
+        "id": "maren_pact_sealed",
+        "speaker": "Hearth-Keeper Maren",
+        "text": "Our oath is struck! Wear the Hearthbound Ward-Mantle with pride — the Crown's Vigil will despise you, yet the villages will stand behind your constructs.",
+        "isTerminal": true,
+        "choices": []
+      },
+      {
+        "id": "maren_schematics_thanks",
+        "speaker": "Hearth-Keeper Maren",
+        "text": "These binding diagrams will save dozens of homesteads. Free-Hearth owes you a deep debt.",
+        "isTerminal": true,
+        "choices": []
+      },
+      {
+        "id": "maren_schematics_flawed",
+        "speaker": "Hearth-Keeper Maren",
+        "text": "These runes are half-remembered and unstable — we cannot risk our villagers on guesswork.",
+        "isTerminal": true,
+        "choices": []
+      },
+      {
+        "id": "maren_dismayed",
+        "speaker": "Hearth-Keeper Maren",
+        "text": "The Vials have hollowed you out completely. May the embers judge what you unleash in the Sanctum.",
+        "isTerminal": true,
+        "choices": []
+      },
+      {
+        "id": "maren_farewell",
+        "speaker": "Hearth-Keeper Maren",
+        "text": "Watch Varek's crossbows at the gate arch.",
+        "isTerminal": true,
+        "choices": []
+      }
+    ]
+  },
+  {
+    "id": "envoy_ledger_cassian",
+    "startNodeId": "cassian_greeting",
+    "nodes": [
+      {
+        "id": "cassian_greeting",
+        "speaker": "Factor Cassian",
+        "text": "Dry boots are rare down in the Cistern, Artificer. I speak for the Silver Ledger. Whether Crown's Vigil or Free-Hearth bleeds out first, someone must keep the roads open and the Crucible from burning the realm.",
+        "textVariants": [
+          {
+            "conditions": [
+              {
+                "type": "corruption",
+                "min": 50
+              }
+            ],
+            "text": "By the Ledger's scales... the Forbidden Vials have remade you completely. Crown and Hearth alike will shatter before what you are becoming."
+          },
+          {
+            "conditions": [
+              {
+                "type": "flag",
+                "flag": "ledger_charter_signed",
+                "equals": true
+              }
+            ],
+            "text": "Our Silver Charter is inked and vaulted, partner. Enjoy preferential guild rates at the Supply Exchange while you settle matters with Malakor."
+          },
+          {
+            "conditions": [
+              {
+                "type": "standing",
+                "factionId": "silver_ledger",
+                "oneOf": [
+                  "friendly",
+                  "allied"
+                ]
+              }
+            ],
+            "text": "A valued partner of the Silver Ledger! With civil war bleeding both the Crown and Free-Hearth dry, a shrewd Artificer can broker a lasting balance."
+          },
+          {
+            "conditions": [
+              {
+                "type": "standing",
+                "factionId": "silver_ledger",
+                "oneOf": [
+                  "hostile",
+                  "unfriendly"
+                ]
+              }
+            ],
+            "text": "You have cost Ledger caravans dearly across the marches. Speak quickly — our accounts are unforgiving."
+          }
+        ],
+        "isTerminal": false,
+        "choices": [
+          {
+            "id": "sign_ledger_charter",
+            "text": "Endorse the Silver Ledger Trade Charter to stabilize the marches under guild law.",
+            "nextNodeId": "cassian_charter_done",
+            "conditions": [
+              {
+                "type": "flag",
+                "flag": "ledger_charter_signed",
+                "equals": false
+              },
+              {
+                "type": "flag",
+                "flag": "ash_tyrant_claimed",
+                "equals": false
+              },
+              {
+                "type": "hostile",
+                "factionId": "silver_ledger",
+                "equals": false
+              }
+            ],
+            "effects": [
+              {
+                "type": "reputation",
+                "factionId": "silver_ledger",
+                "delta": 25
+              },
+              {
+                "type": "setFlag",
+                "flag": "ledger_charter_signed",
+                "value": true
+              },
+              {
+                "type": "setFlag",
+                "flag": "has_silver_seal",
+                "value": true
+              }
+            ]
+          },
+          {
+            "id": "vow_unbound_balance",
+            "text": "Reject both Crown decrees and rebel banners — swear an Unbound Covenant of Balance.",
+            "nextNodeId": "cassian_unbound_ack",
+            "conditions": [
+              {
+                "type": "flag",
+                "flag": "unbound_covenant_vowed",
+                "equals": false
+              },
+              {
+                "type": "flag",
+                "flag": "decreed_vigil_order",
+                "equals": false
+              },
+              {
+                "type": "flag",
+                "flag": "decreed_hearth_rebellion",
+                "equals": false
+              },
+              {
+                "type": "flag",
+                "flag": "ash_tyrant_claimed",
+                "equals": false
+              }
+            ],
+            "effects": [
+              {
+                "type": "setFlag",
+                "flag": "unbound_covenant_vowed",
+                "value": true
+              },
+              {
+                "type": "reputation",
+                "factionId": "silver_ledger",
+                "delta": 15,
+                "applySpillover": false
+              }
+            ]
+          },
+          {
+            "id": "claim_ash_crown",
+            "text": "Embrace the Forbidden Vials — declare that Malakor's Crucible belongs to the Ash Sovereign.",
+            "nextNodeId": "cassian_tyrant_reaction",
+            "hideWhenLocked": false,
+            "conditions": [
+              {
+                "type": "corruption",
+                "min": 40
+              },
+              {
+                "type": "flag",
+                "flag": "ash_tyrant_claimed",
+                "equals": false
+              },
+              {
+                "type": "flag",
+                "flag": "ledger_charter_signed",
+                "equals": false
+              },
+              {
+                "type": "flag",
+                "flag": "unbound_covenant_vowed",
+                "equals": false
+              }
+            ],
+            "effects": [
+              {
+                "type": "corruption",
+                "delta": 15
+              },
+              {
+                "type": "setFlag",
+                "flag": "ash_tyrant_claimed",
+                "value": true
+              },
+              {
+                "type": "reputation",
+                "factionId": "red_tithe",
+                "delta": 20,
+                "applySpillover": false
+              },
+              {
+                "type": "setHostile",
+                "factionId": "crowns_vigil",
+                "hostile": true,
+                "locked": true
+              }
+            ]
+          },
+          {
+            "id": "cassian_leave",
+            "text": "Save your ink until Malakor falls.",
+            "nextNodeId": "cassian_farewell"
+          }
+        ]
+      },
+      {
+        "id": "cassian_charter_done",
+        "speaker": "Factor Cassian",
+        "text": "Signed in silver ink. Carry this Arbiter's Silver Seal — our quartermasters will honor your standing with guild discounts.",
+        "isTerminal": true,
+        "choices": []
+      },
+      {
+        "id": "cassian_unbound_ack",
+        "speaker": "Factor Cassian",
+        "text": "Neither Crown nor rebel — a rare steadiness in a burning age. The Ledger respects an Artificer who answers to balance alone.",
+        "isTerminal": true,
+        "choices": []
+      },
+      {
+        "id": "cassian_tyrant_reaction",
+        "speaker": "Factor Cassian",
+        "text": "Madness... or terrifying ambition. The Red Tithe zealots will kneel if you seize the Crucible, and every Warden will burn trying to stop you.",
+        "isTerminal": true,
+        "choices": []
+      },
+      {
+        "id": "cassian_farewell",
+        "speaker": "Factor Cassian",
+        "text": "Keep your powder dry in the aqueduct, Artificer.",
+        "isTerminal": true,
+        "choices": []
+      }
+    ]
   }
 ]

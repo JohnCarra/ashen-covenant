@@ -84,11 +84,15 @@ import {
   type SkillDefinition,
 } from "./skills";
 import {
+  MERCHANT_FACTION_ID,
   buyMerchantItem,
   canAffordGold,
   formatGoldLabel,
+  getMerchantBuyPrice,
+  getMerchantPriceModifier,
   getMerchantStock,
   sellInventoryItem,
+  type MerchantPriceModifier,
   type MerchantStockEntry,
 } from "./trade";
 import {
@@ -169,6 +173,7 @@ export {
   ZonePropSchema,
   ZoneSurfacePatchSchema,
   ZoneThemeSchema,
+  MERCHANT_FACTION_ID,
   GameSessionSchema,
   buyMerchantItem,
   canAffordGold,
@@ -181,6 +186,8 @@ export {
   formatGuardsDefeatedLog,
   formatPlayerDefeatedLog,
   getChestFlagId,
+  getMerchantBuyPrice,
+  getMerchantPriceModifier,
   getMerchantStock,
   getQuestStates,
   getUnlockedZoneIds,
@@ -202,6 +209,7 @@ export {
   type FacingDirection,
   type GameMode,
   type GameSessionState,
+  type MerchantPriceModifier,
   type MerchantStockEntry,
   type PropType,
   type ReachableTile,

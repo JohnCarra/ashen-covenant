@@ -3,9 +3,9 @@
 *Agent: Full end-to-end autonomous execution is pre-approved. NEVER read `data/zones.json` directly—use a temporary Node script to place envoy NPCs on verified walkable tiles, validate with Zod, and delete the script before committing. Execute all phases in order, validate, check off `[x]`, commit per phase, and push. Do NOT merge to `main`.*
 
 ## Phase 1: Faction Envoys, Conditional Dialogue & Competing Quests (`data/`, `src/core/`)
-- [ ] Inspect existing faction IDs (`src/core/factions.ts`), dialogue schema, quest schema, and trade logic; add 2–3 Faction Envoy NPCs to existing zones via a temporary Node script on `data/zones.json` (and delete the script afterward), plus conditional standing/corruption dialogue branches in `data/dialogues.json`
+- [x] Inspect existing faction IDs (`src/core/factions.ts`), dialogue schema, quest schema, and trade logic; add 2–3 Faction Envoy NPCs to existing zones via a temporary Node script on `data/zones.json` (and delete the script afterward), plus conditional standing/corruption dialogue branches in `data/dialogues.json`
   - Validation: `npx tsc --noEmit` and Zod zone/dialogue load verification
-- [ ] Add 3–4 faction-gated / mutually exclusive quests in `data/quests.json`, 2–3 faction reward items in `data/items.json`, failed/locked quest handling in `src/core/quests.ts`, and faction-standing merchant price modifiers in `src/core/trade.ts`
+- [x] Add 3–4 faction-gated / mutually exclusive quests in `data/quests.json`, 2–3 faction reward items in `data/items.json`, failed/locked quest handling in `src/core/quests.ts`, and faction-standing merchant price modifiers in `src/core/trade.ts`
   - Validation: `npm run check:hygiene`, `npx tsc --noEmit`, and `npm test`
 
 ## Phase 2: Corruption-Aware Branching Endings & UI Updates (`src/core/endings.ts`, `src/ui/`, `src/styles.css`, `src/main.ts`)

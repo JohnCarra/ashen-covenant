@@ -37,6 +37,7 @@ export const QuestObjectiveSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("any_flag"),
     flags: z.array(NonBlankStringSchema).min(1),
+    unitLabel: NonBlankStringSchema.optional(),
   }),
   z.object({
     type: z.literal("defeat_enemy"),
@@ -55,6 +56,9 @@ export const QuestDefinitionSchema = z.object({
   id: NonBlankStringSchema,
   title: NonBlankStringSchema,
   description: NonBlankStringSchema,
+  factionId: NonBlankStringSchema.optional(),
+  lockoutFlags: z.array(NonBlankStringSchema).default([]),
+  lockoutReason: NonBlankStringSchema.optional(),
   objective: QuestObjectiveSchema,
   rewards: QuestRewardsSchema,
 });
@@ -65,6 +69,7 @@ export type QuestRewardItem = z.infer<typeof QuestRewardItemSchema>;
 export type QuestRewards = z.infer<typeof QuestRewardsSchema>;
 export type QuestObjective = z.infer<typeof QuestObjectiveSchema>;
 export type QuestDefinition = z.infer<typeof QuestDefinitionSchema>;
+export type QuestStatus = "active" | "completed" | "failed";
 
 export interface QuestCatalog {
   readonly list: readonly QuestDefinition[];
@@ -73,11 +78,24 @@ export interface QuestCatalog {
 
 export interface QuestProgressView {
   readonly quest: QuestDefinition;
+  readonly status: QuestStatus;
   readonly completed: boolean;
+  readonly failed: boolean;
+  readonly lockoutReason: string | null;
   readonly current: number;
   readonly target: number;
   readonly progressLabel: string;
   readonly rewardLabel: string;
+}
+
+export function isQuestLockedOut(
+  session: GameSessionState,
+  quest: QuestDefinition
+): boolean {
+  if (session.completedQuestIds.includes(quest.id)) {
+    return false;
+  }
+  return quest.lockoutFlags.some((flag) => session.factions.flags[flag] === true);
 }
 
 export function createQuestCatalog(rawQuests: unknown): QuestCatalog {
@@ -240,6 +258,15 @@ export function getQuestStates(
   const completedSet = new Set(session.completedQuestIds);
   return questCatalog.list.map((quest) => {
     const completed = completedSet.has(quest.id);
+    const failed = !completed && isQuestLockedOut(session, quest);
+    const status: QuestStatus = completed
+      ? "completed"
+      : failed
+        ? "failed"
+        : "active";
+    const lockoutReason = failed
+      ? (quest.lockoutReason ?? "Locked out by a rival faction choice.")
+      : null;
     const rewardLabel = formatQuestRewards(quest.rewards, itemCatalog);
     const obj = quest.objective;
 
@@ -253,36 +280,64 @@ export function getQuestStates(
           : 0;
       const progressLabel = completed
         ? "Completed ✓"
-        : counts.visited || target > 0
-          ? `${current} / ${target} Hostiles`
-          : "Unvisited";
-      return { quest, completed, current, target, progressLabel, rewardLabel };
+        : failed
+          ? "Locked Out"
+          : counts.visited || target > 0
+            ? `${current} / ${target} Hostiles`
+            : "Unvisited";
+      return {
+        quest,
+        status,
+        completed,
+        failed,
+        lockoutReason,
+        current,
+        target,
+        progressLabel,
+        rewardLabel,
+      };
     }
 
     if (obj.type === "any_flag") {
       const done =
         completed ||
-        obj.flags.some((flag) => session.factions.flags[flag] === true);
+        (!failed &&
+          obj.flags.some((flag) => session.factions.flags[flag] === true));
       const current = done ? 1 : 0;
+      const unitLabel = obj.unitLabel ?? "Pedestal";
       return {
         quest,
+        status,
         completed,
+        failed,
+        lockoutReason,
         current,
         target: 1,
-        progressLabel: completed ? "Completed ✓" : `${current} / 1 Pedestal`,
+        progressLabel: completed
+          ? "Completed ✓"
+          : failed
+            ? "Locked Out"
+            : `${current} / 1 ${unitLabel}`,
         rewardLabel,
       };
     }
 
     if (obj.type === "shape_construct") {
-      const done = completed || hasShapedConstruct(session);
+      const done = completed || (!failed && hasShapedConstruct(session));
       const current = done ? 1 : 0;
       return {
         quest,
+        status,
         completed,
+        failed,
+        lockoutReason,
         current,
         target: 1,
-        progressLabel: completed ? "Completed ✓" : `${current} / 1 Construct`,
+        progressLabel: completed
+          ? "Completed ✓"
+          : failed
+            ? "Locked Out"
+            : `${current} / 1 Construct`,
         rewardLabel,
       };
     }
@@ -293,23 +348,37 @@ export function getQuestStates(
       const current = completed ? 2 : (looted ? 1 : 0) + (equipped ? 1 : 0);
       return {
         quest,
+        status,
         completed,
+        failed,
+        lockoutReason,
         current,
         target: 2,
-        progressLabel: completed ? "Completed ✓" : `${current} / 2 Steps`,
+        progressLabel: completed
+          ? "Completed ✓"
+          : failed
+            ? "Locked Out"
+            : `${current} / 2 Steps`,
         rewardLabel,
       };
     }
 
     const defeated =
-      completed || isZoneEnemyDefeated(session, obj.zoneId, obj.enemyId);
+      completed || (!failed && isZoneEnemyDefeated(session, obj.zoneId, obj.enemyId));
     const current = defeated ? 1 : 0;
     return {
       quest,
+      status,
       completed,
+      failed,
+      lockoutReason,
       current,
       target: 1,
-      progressLabel: completed ? "Completed ✓" : `${current} / 1 Defeated`,
+      progressLabel: completed
+        ? "Completed ✓"
+        : failed
+          ? "Locked Out"
+          : `${current} / 1 Defeated`,
       rewardLabel,
     };
   });
@@ -335,6 +404,9 @@ export function evaluateQuests(
 
   for (const quest of questCatalog.list) {
     if (completedSet.has(quest.id)) {
+      continue;
+    }
+    if (isQuestLockedOut(session, quest)) {
       continue;
     }
     if (!isQuestObjectiveMet(session, quest.objective, zoneCatalog)) {
