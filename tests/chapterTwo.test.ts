@@ -346,7 +346,7 @@ describe("Chapter Two items, quests & Arch-Warden Malakor rewards (0.15.0)", () 
   });
 });
 
-describe("Uniform 128x104 sprite scaling and Malakor boss sprite reuse", () => {
+describe("Uniform 128x104 sprite scaling and dedicated Malakor boss sprite", () => {
   it("keeps identical drawHeight and barHeight across all humanoid directions and action poses", () => {
     for (const kind of [
       "artificer",
@@ -373,9 +373,9 @@ describe("Uniform 128x104 sprite scaling and Malakor boss sprite reuse", () => {
       QUADRUPED_DRAW_HEIGHT
     );
 
-    expect(inferFigureKind("Arch-Warden Malakor")).toBe("gate_captain_varek");
-    const malakorSprite = resolveEntitySprite("gate_captain_varek", "se");
-    expect(malakorSprite.key).toBe("sprites/gate_captain_varek.png");
+    expect(inferFigureKind("Arch-Warden Malakor")).toBe("arch_warden_malakor");
+    const malakorSprite = resolveEntitySprite("arch_warden_malakor", "se");
+    expect(malakorSprite.key).toBe("sprites/arch_warden_malakor.png");
     expect(malakorSprite.drawHeight).toBe(BOSS_DRAW_HEIGHT);
     expect(malakorSprite.barHeight).toBe(72);
   });

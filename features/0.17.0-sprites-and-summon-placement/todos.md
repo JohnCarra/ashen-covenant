@@ -13,7 +13,7 @@
   - Validation: `npx tsc --noEmit` and `npm run build`
 
 ## Phase 3: Unit Tests & Push
-- [ ] Add unit tests in `tests/summonPlacement.test.ts` covering `getValidSummonTiles` (range, occupied exclusion, wall/LoS exclusion), `shapeConstructInSession` with valid explicit `targetTile`, rejection of occupied/out-of-range/wall tiles, and backward-compatible omitted `targetTile`, plus update `tests/assets.test.ts` if it checks manifest keys/counts
+- [x] Add unit tests in `tests/summonPlacement.test.ts` covering `getValidSummonTiles` (range, occupied exclusion, wall/LoS exclusion), `shapeConstructInSession` with valid explicit `targetTile`, rejection of occupied/out-of-range/wall tiles, and backward-compatible omitted `targetTile`, plus update `tests/assets.test.ts` if it checks manifest keys/counts
   - Validation: `npm test`, `npx tsc --noEmit`, `npm run build` all pass cleanly
-- [ ] Verify clean `git status` on `0.17.0-sprites-and-summon-placement`, push to `origin`, and print PR link, summary, and playtest checklist. **STOP here — do NOT merge.**
+- [x] Verify clean `git status` on `0.17.0-sprites-and-summon-placement`, push to `origin`, and print PR link, summary, and playtest checklist. **STOP here — do NOT merge.**
   - Validation: `npm test` and `npm run build` green on final commit
