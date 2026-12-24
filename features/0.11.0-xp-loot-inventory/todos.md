@@ -15,7 +15,7 @@
   - Validation: `npx tsc --noEmit` and `npm test`
 
 ## Phase 3: Character & Gear Modal (`I`), Quick Potions & Level-Up Feedback (`src/ui/`, `src/main.ts`)
-- [ ] Create the plain-English **Character & Gear (`I`)** modal (Level/XP bar, attribute point allocator, 3 equipment slots, 1-click equip list, potion use buttons) and add `Gear [I]` button (with unspent-point badge), compact quick-potion HUD buttons, `Ash Golem` lock/unlock badge in Shape menu, and `LEVEL UP!` / `+Loot` floating canvas text in `src/ui/`, `src/styles.css`, and `src/main.ts` (zero `innerHTML`, zero raw dice notation)
+- [x] Create the plain-English **Character & Gear (`I`)** modal (Level/XP bar, attribute point allocator, 3 equipment slots, 1-click equip list, potion use buttons) and add `Gear [I]` button (with unspent-point badge), compact quick-potion HUD buttons, `Ash Golem` lock/unlock badge in Shape menu, and `LEVEL UP!` / `+Loot` floating canvas text in `src/ui/`, `src/styles.css`, and `src/main.ts` (zero `innerHTML`, zero raw dice notation)
   - Validation: `npx tsc --noEmit` and `npm run build`
 
 ## Phase 4: Unit Tests & Push

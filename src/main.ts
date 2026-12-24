@@ -2,6 +2,7 @@ import rawClasses from "../data/classes.json";
 import rawConstructs from "../data/constructs.json";
 import rawDialogue from "../data/dialogue.json";
 import rawFactions from "../data/factions.json";
+import rawItems from "../data/items.json";
 import rawSkills from "../data/skills.json";
 import rawWorldMap from "../data/worldMap.json";
 import rawZones from "../data/zones.json";
@@ -17,11 +18,13 @@ import {
   createDialogueCatalog,
   createFactionCatalog,
   createGameSession,
+  createItemCatalog,
   createSkillCatalog,
   createWorldMapCatalog,
   createZoneCatalog,
   deserializeSession,
   drinkVialPedestalInSession,
+  equipItem,
   findExplorationPath,
   getAttributePointsSpent,
   getAttackableTargets,
@@ -33,6 +36,7 @@ import {
   getWorldMapState,
   manhattanDistance,
   moveUnitInSession,
+  openLootChest,
   openPedestalInSession,
   positionsEqual,
   runEnemyTurn,
@@ -40,13 +44,17 @@ import {
   selectUnitInSession,
   serializeSession,
   shapeConstructInSession,
+  spendAttributePoint,
   startDialogueInSession,
   stepUnitInExploration,
   toggleCombatMode,
   travelToZone,
   unbindConstructInSession,
+  unequipSlot,
+  usePotion,
   useSkill,
   type AttributeKey,
+  type EquipmentSlot,
   type GameSessionState,
   type Position,
   type ReachableTile,
@@ -95,6 +103,7 @@ const constructCatalog = createConstructCatalog(rawConstructs);
 const factionCatalog = createFactionCatalog(rawFactions);
 const dialogueCatalog = createDialogueCatalog(rawDialogue, factionCatalog);
 const skillCatalog = createSkillCatalog(rawSkills);
+const itemCatalog = createItemCatalog(rawItems);
 const classCatalog = createClassCatalog(rawClasses, skillCatalog);
 const zoneCatalog = createZoneCatalog(rawZones);
 const worldMapCatalog = createWorldMapCatalog(rawWorldMap, zoneCatalog);
@@ -111,6 +120,7 @@ let hoveredTile: Position | null = null;
 let armedSkillId: string | null = null;
 let shapeMenuOpen = false;
 let journalOpen = false;
+let inventoryOpen = false;
 let worldMapOpen = false;
 let worldMapSelectedZoneId: string = startingZone.id;
 let chapterVictoryOpen = false;
@@ -118,6 +128,7 @@ let walkPath: Position[] = [];
 let pendingInteraction:
   | { readonly type: "npc"; readonly id: string }
   | { readonly type: "pedestal"; readonly id: string }
+  | { readonly type: "chest"; readonly id: string }
   | null = null;
 let stepAccumMs = 0;
 
@@ -213,7 +224,8 @@ function pushFloatingText(
 
 function emitSkillEffectFeedback(
   effect: SkillEffectSummary,
-  skill: SkillDefinition
+  skill: SkillDefinition,
+  prevSession?: GameSessionState
 ): void {
   const nowMs = performance.now();
   const durationByVfx: Readonly<Record<typeof effect.vfx, number>> = {
@@ -282,6 +294,63 @@ function emitSkillEffectFeedback(
         1400
       );
     }
+  }
+
+  if (prevSession) {
+    emitProgressFeedback(prevSession, session, effect.targetPosition);
+  }
+}
+
+function emitProgressFeedback(
+  prev: GameSessionState,
+  next: GameSessionState,
+  dropPos: Position
+): void {
+  const player = next.combat.units.find((u) => u.isPlayer === true);
+  const xpDelta = next.xp - prev.xp;
+  if (xpDelta > 0) {
+    pushFloatingText(
+      `+${xpDelta} XP`,
+      { x: dropPos.x, y: dropPos.y - 0.4 },
+      "#9ce8ff",
+      1500
+    );
+  }
+
+  // Diff newly gained items (from enemy drops or zone rewards)
+  const prevCounts = new Map<string, number>();
+  for (const entry of prev.inventory) {
+    prevCounts.set(entry.itemId, entry.quantity);
+  }
+  let offset = 0;
+  for (const entry of next.inventory) {
+    const before = prevCounts.get(entry.itemId) ?? 0;
+    const gained = entry.quantity - before;
+    if (gained > 0 && Object.hasOwn(itemCatalog, entry.itemId)) {
+      const name = itemCatalog[entry.itemId].name;
+      pushFloatingText(
+        gained > 1 ? `+${name} ×${gained}` : `+${name}`,
+        { x: dropPos.x, y: dropPos.y - 0.65 - offset * 0.28 },
+        "#ffe08a",
+        1750
+      );
+      offset++;
+    }
+  }
+
+  if (next.level > prev.level && player) {
+    pushFloatingText(
+      "LEVEL UP!",
+      { x: player.position.x, y: player.position.y - 0.55 },
+      "#ffd966",
+      2200
+    );
+    const unlockNote =
+      prev.level < 2 && next.level >= 2 ? " Ash Golem unlocked!" : "";
+    const gainedPts = (next.level - prev.level) * 2;
+    showToast(
+      `Level ${next.level}! +${gainedPts} Attribute Points (press I).${unlockNote}`
+    );
   }
 }
 
@@ -533,6 +602,7 @@ function openWorldMap(): void {
   clearEndTurnConfirm(false);
   shapeMenuOpen = false;
   journalOpen = false;
+  inventoryOpen = false;
   chapterVictoryOpen = false;
   armedSkillId = null;
   walkPath = [];
@@ -550,7 +620,13 @@ function handleToggleWorldMap(): void {
     syncWorldMapOverlay();
     return;
   }
-  if (session.activeDialogue || session.activePedestal || journalOpen || chapterVictoryOpen) {
+  if (
+    session.activeDialogue ||
+    session.activePedestal ||
+    journalOpen ||
+    inventoryOpen ||
+    chapterVictoryOpen
+  ) {
     return;
   }
   openWorldMap();
@@ -583,6 +659,7 @@ function handleTravelToZone(targetZoneId: string): void {
   invalidateFrameCaches();
   shapeMenuOpen = false;
   journalOpen = false;
+  inventoryOpen = false;
   cameraFocusUnitId = null;
   keysHeld.clear();
   unitRenderPos.clear();
@@ -635,6 +712,7 @@ function loadSavedRun(): boolean {
     spellVfx = [];
     shapeMenuOpen = false;
     journalOpen = false;
+    inventoryOpen = false;
     worldMapOpen = false;
     chapterVictoryOpen = false;
     worldMapSelectedZoneId = session.zoneId;
@@ -660,6 +738,7 @@ function returnToTitle(): void {
   pendingInteraction = null;
   shapeMenuOpen = false;
   journalOpen = false;
+  inventoryOpen = false;
   worldMapOpen = false;
   chapterVictoryOpen = false;
   keysHeld.clear();
@@ -770,6 +849,7 @@ function syncFlow(): void {
         spellVfx = [];
         shapeMenuOpen = false;
         journalOpen = false;
+        inventoryOpen = false;
         worldMapOpen = false;
         chapterVictoryOpen = false;
         worldMapSelectedZoneId = session.zoneId;
@@ -801,11 +881,13 @@ function syncHud(): void {
       factionCatalog,
       dialogueCatalog,
       skillCatalog,
+      itemCatalog,
       armedSkillId,
       endTurnConfirmActive,
       hasSave: hasSavedGame(),
       shapeMenuOpen,
       journalOpen,
+      inventoryOpen,
       zoom: camera.zoom,
     },
     {
@@ -860,7 +942,10 @@ function syncHud(): void {
       },
       onToggleShapeMenu() {
         shapeMenuOpen = !shapeMenuOpen;
-        if (shapeMenuOpen) journalOpen = false;
+        if (shapeMenuOpen) {
+          journalOpen = false;
+          inventoryOpen = false;
+        }
         syncHud();
       },
       onCloseShapeMenu() {
@@ -870,7 +955,69 @@ function syncHud(): void {
       },
       onToggleJournal() {
         journalOpen = !journalOpen;
-        if (journalOpen) shapeMenuOpen = false;
+        if (journalOpen) {
+          shapeMenuOpen = false;
+          inventoryOpen = false;
+        }
+        syncHud();
+      },
+      onToggleInventory() {
+        inventoryOpen = !inventoryOpen;
+        if (inventoryOpen) {
+          shapeMenuOpen = false;
+          journalOpen = false;
+        }
+        syncHud();
+      },
+      onSpendAttribute(key) {
+        const res = spendAttributePoint(session, key);
+        if (!res.ok) {
+          showToast(res.error.message);
+          return;
+        }
+        session = res.session;
+        syncHud();
+      },
+      onEquipItem(itemId) {
+        const res = equipItem(session, itemId, itemCatalog);
+        if (!res.ok) {
+          showToast(res.error.message);
+          return;
+        }
+        session = res.session;
+        syncHud();
+      },
+      onUnequipSlot(slot) {
+        const res = unequipSlot(session, slot, itemCatalog);
+        if (!res.ok) {
+          showToast(res.error.message);
+          return;
+        }
+        session = res.session;
+        syncHud();
+      },
+      onUsePotion(itemId) {
+        const res = usePotion(session, itemId, itemCatalog);
+        if (!res.ok) {
+          showToast(res.error.message);
+          return;
+        }
+        clearEndTurnConfirm(false);
+        session = res.session;
+        const player = session.combat.units.find((u) => u.isPlayer === true);
+        if (player) {
+          if (res.healedHp > 0) {
+            pushFloatingText(`+${res.healedHp} HP`, player.position, "#7dff9e", 1300);
+          }
+          if (res.restoredBreath > 0) {
+            pushFloatingText(
+              `+${res.restoredBreath} BREATH`,
+              player.position,
+              "#7ee6e0",
+              1300
+            );
+          }
+        }
         syncHud();
       },
       onToggleWorldMap: handleToggleWorldMap,
@@ -966,7 +1113,7 @@ function tryOpenPendingInteraction(): boolean {
         return true;
       }
     }
-  } else {
+  } else if (pendingInteraction.type === "pedestal") {
     const prop = session.props.find((p) => p.id === pendingInteraction!.id);
     if (prop && manhattanDistance(player.position, prop.position) <= 2) {
       const res = openPedestalInSession(session, prop.id);
@@ -974,6 +1121,35 @@ function tryOpenPendingInteraction(): boolean {
       walkPath = [];
       if (res.ok) {
         session = res.session;
+        syncHud();
+        return true;
+      }
+      showToast(res.error.message);
+    }
+  } else {
+    const prop = session.props.find((p) => p.id === pendingInteraction!.id);
+    if (prop && manhattanDistance(player.position, prop.position) <= 2) {
+      const res = openLootChest(session, prop.id, itemCatalog);
+      pendingInteraction = null;
+      walkPath = [];
+      if (res.ok) {
+        session = res.session;
+        let offset = 0;
+        for (const entry of res.itemsLooted) {
+          const itemName = itemCatalog[entry.itemId]?.name ?? entry.itemId;
+          pushFloatingText(
+            entry.quantity > 1 ? `+${itemName} ×${entry.quantity}` : `+${itemName}`,
+            { x: prop.position.x, y: prop.position.y - offset * 0.3 },
+            "#ffe08a",
+            1750
+          );
+          offset++;
+        }
+        showToast(
+          res.itemsLooted.length > 0
+            ? `Looted ${prop.label ?? "Chest"} — press I for Gear.`
+            : `${prop.label ?? "Chest"} was empty.`
+        );
         syncHud();
         return true;
       }
@@ -988,6 +1164,7 @@ function walkPlayerToAdjacent(
   interaction:
     | { readonly type: "npc"; readonly id: string }
     | { readonly type: "pedestal"; readonly id: string }
+    | { readonly type: "chest"; readonly id: string }
 ): void {
   const player = session.combat.units.find((u) => u.isPlayer === true);
   if (!player) return;
@@ -1032,7 +1209,12 @@ function modalIsOpen(): boolean {
     appScreen !== "playing" ||
     worldMapOpen ||
     chapterVictoryOpen ||
-    Boolean(session.activeDialogue || session.activePedestal || journalOpen)
+    Boolean(
+      session.activeDialogue ||
+        session.activePedestal ||
+        journalOpen ||
+        inventoryOpen
+    )
   );
 }
 
@@ -1145,12 +1327,14 @@ canvas.addEventListener("click", (event) => {
   const armedSkill = getActiveArmedSkill();
   if (armedSkill && session.selectedUnitId) {
     if (armedSkill.targetType === "tile_aoe") {
+      const prev = session;
       const res = useSkill(
         session,
         session.selectedUnitId,
         armedSkill.id,
         { position: tile },
-        skillCatalog
+        skillCatalog,
+        itemCatalog
       );
       if (!res.ok) {
         showToast(res.error.message);
@@ -1161,7 +1345,7 @@ canvas.addEventListener("click", (event) => {
       armedSkillId = null;
       walkPath = [];
       pendingInteraction = null;
-      emitSkillEffectFeedback(res.effect, res.skill);
+      emitSkillEffectFeedback(res.effect, res.skill, prev);
       syncHud();
       return;
     }
@@ -1171,12 +1355,14 @@ canvas.addEventListener("click", (event) => {
         showToast("Click yourself or an allied construct (Esc/Right-click to cancel).");
         return;
       }
+      const prev = session;
       const res = useSkill(
         session,
         session.selectedUnitId,
         armedSkill.id,
         { unitId: clickedUnit.id },
-        skillCatalog
+        skillCatalog,
+        itemCatalog
       );
       if (!res.ok) {
         showToast(res.error.message);
@@ -1187,7 +1373,7 @@ canvas.addEventListener("click", (event) => {
       armedSkillId = null;
       walkPath = [];
       pendingInteraction = null;
-      emitSkillEffectFeedback(res.effect, res.skill);
+      emitSkillEffectFeedback(res.effect, res.skill, prev);
       syncHud();
       return;
     }
@@ -1209,12 +1395,14 @@ canvas.addEventListener("click", (event) => {
       showToast("Click a hostile unit in range (Esc/Right-click to cancel).");
       return;
     }
+    const prev = session;
     const res = useSkill(
       session,
       session.selectedUnitId,
       armedSkill.id,
       { unitId: clickedUnit.id },
-      skillCatalog
+      skillCatalog,
+      itemCatalog
     );
     if (!res.ok) {
       showToast(res.error.message);
@@ -1225,7 +1413,7 @@ canvas.addEventListener("click", (event) => {
     armedSkillId = null;
     walkPath = [];
     pendingInteraction = null;
-    emitSkillEffectFeedback(res.effect, res.skill);
+    emitSkillEffectFeedback(res.effect, res.skill, prev);
     syncHud();
     return;
   }
@@ -1245,6 +1433,18 @@ canvas.addEventListener("click", (event) => {
     walkPlayerToAdjacent(pedestal.position, {
       type: "pedestal",
       id: pedestal.id,
+    });
+    return;
+  }
+
+  // 2.5. Loot chest click → open chest (or auto-walk)
+  const chest = session.props.find(
+    (p) => p.type === "chest" && positionsEqual(p.position, tile)
+  );
+  if (chest) {
+    walkPlayerToAdjacent(chest.position, {
+      type: "chest",
+      id: chest.id,
     });
     return;
   }
@@ -1271,12 +1471,14 @@ canvas.addEventListener("click", (event) => {
       showToast("No primary attack available.");
       return;
     }
+    const prev = session;
     const res = useSkill(
       session,
       attackerId,
       primarySkill.id,
       { unitId: clickedUnit.id },
-      skillCatalog
+      skillCatalog,
+      itemCatalog
     );
     if (!res.ok) {
       showToast(res.error.message);
@@ -1286,7 +1488,7 @@ canvas.addEventListener("click", (event) => {
     session = res.session;
     walkPath = [];
     pendingInteraction = null;
-    emitSkillEffectFeedback(res.effect, res.skill);
+    emitSkillEffectFeedback(res.effect, res.skill, prev);
     syncHud();
     return;
   }
@@ -1392,6 +1594,7 @@ window.addEventListener("keydown", (event) => {
     if (modalIsOpen()) {
       shapeMenuOpen = false;
       journalOpen = false;
+      inventoryOpen = false;
       if (session.activeDialogue) session = closeDialogueInSession(session);
       if (session.activePedestal) session = closePedestalInSession(session);
       syncHud();
@@ -1401,6 +1604,22 @@ window.addEventListener("keydown", (event) => {
       armedSkillId = null;
       shapeMenuOpen = false;
     }
+    syncHud();
+    return;
+  }
+
+  if (key === "i") {
+    if (inventoryOpen) {
+      event.preventDefault();
+      inventoryOpen = false;
+      syncHud();
+      return;
+    }
+    if (modalIsOpen()) return;
+    event.preventDefault();
+    shapeMenuOpen = false;
+    journalOpen = false;
+    inventoryOpen = true;
     syncHud();
     return;
   }
