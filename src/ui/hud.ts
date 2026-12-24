@@ -20,17 +20,22 @@ import type { AttributeKey } from "../core/classes";
 import type { QuestCatalog } from "../core/quests";
 import {
   canUseSkill,
+  getAvailableRecipes,
   getFriendlyUnitsWithRemainingAp,
   getQuestStates,
   getUnitSkills,
   getUnlockedZoneIds,
   getZoneLockReason,
   type GameSessionState,
+  type RecipeCatalog,
+  type ZoneForge,
 } from "../core/session";
 import {
+  formatDebuffTooltip,
   formatDiceAsRange,
   formatRangeLabel,
   getUnitSkillDamageBonus,
+  type ActiveDebuff,
   type SkillCatalog,
   type SkillDefinition,
 } from "../core/skills";
@@ -72,6 +77,10 @@ export interface HudCallbacks {
   readonly onEquipItem: (itemId: string) => void;
   readonly onUnequipSlot: (slot: EquipmentSlot) => void;
   readonly onUsePotion: (itemId: string) => void;
+  readonly onArmTacticalItem: (itemId: string) => void;
+  readonly onCancelTacticalItem: () => void;
+  readonly onCraftRecipe: (recipeId: string) => void;
+  readonly onCloseForge: () => void;
   readonly onCloseCampaignVictory: () => void;
 }
 
@@ -82,9 +91,11 @@ export interface HudViewState {
   readonly dialogueCatalog: DialogueCatalog;
   readonly skillCatalog: SkillCatalog;
   readonly itemCatalog: ItemCatalog;
+  readonly recipeCatalog: RecipeCatalog;
   readonly questCatalog: QuestCatalog;
   readonly zoneCatalog: ZoneCatalog;
   readonly armedSkillId: string | null;
+  readonly armedBombId: string | null;
   readonly pendingSummonName: string | null;
   readonly endTurnConfirmActive: boolean;
   readonly hasSave: boolean;
@@ -93,6 +104,7 @@ export interface HudViewState {
   readonly inventoryOpen: boolean;
   readonly shopOpen: boolean;
   readonly shopTab: ShopTab;
+  readonly activeForge: ZoneForge | null;
   readonly campaignVictoryOpen: boolean;
   readonly sfxMuted: boolean;
   readonly zoom: number;
@@ -153,10 +165,21 @@ export function formatSkillPreviewPill(
 }
 
 /** Plain-English inspect pill label for hovering a hostile unit in Combat Mode. */
-export function formatEnemyInspectPill(unit: Combatant): string {
-  const totalArmor = Math.max(0, (unit.armor ?? 0) + (unit.bonusArmor ?? 0));
+export function formatEnemyInspectPill(
+  unit: Combatant,
+  debuffs?: readonly ActiveDebuff[]
+): string {
+  const rawArmor = Math.max(0, (unit.armor ?? 0) + (unit.bonusArmor ?? 0));
+  const totalArmor = Math.max(0, rawArmor - Math.max(0, unit.armorPenalty ?? 0));
   const dmgText = formatDiceAsRange(unit.attack.damage, unit.bonusDamage ?? 0);
-  return `${unit.name} · ${unit.hp}/${unit.maxHp} HP · ${totalArmor} Armor · ${dmgText}`;
+  const base = `${unit.name} · ${unit.hp}/${unit.maxHp} HP · ${totalArmor} Armor · ${dmgText}`;
+  if (!debuffs || debuffs.length === 0) {
+    return base;
+  }
+  const statusList = debuffs
+    .map((d) => `${d.name} ${d.remainingRounds}t`)
+    .join(", ");
+  return `${base} · [${statusList}]`;
 }
 
 /** Lightweight O(1) pill updater used on mousemove to avoid full HUD re-renders. */
@@ -680,16 +703,37 @@ export function renderHud(
     }
 
     const activeBuffs = session.buffsByUnitId[unit.id];
-    if (activeBuffs && activeBuffs.length > 0) {
+    const activeDebuffs = session.debuffsByUnitId[unit.id];
+    if (
+      (activeBuffs && activeBuffs.length > 0) ||
+      (activeDebuffs && activeDebuffs.length > 0)
+    ) {
       const tagRow = el("div", "portrait-buff-row");
-      for (const buff of activeBuffs) {
-        tagRow.appendChild(
-          el(
-            "span",
-            "status-pill status-pill-buff",
-            `${buff.name} ${buff.remainingRounds}r`
-          )
+      for (const buff of activeBuffs ?? []) {
+        const pill = el(
+          "span",
+          "status-pill status-pill-buff",
+          `${buff.name} ${buff.remainingRounds}t`
         );
+        pill.title = `${buff.name} (-${buff.damageReduction} incoming damage, ${buff.remainingRounds} turns)`;
+        tagRow.appendChild(pill);
+      }
+      for (const debuff of activeDebuffs ?? []) {
+        const toneClass =
+          debuff.statusKind === "acid"
+            ? "status-pill-acid"
+            : debuff.statusKind === "stun"
+              ? "status-pill-stun"
+              : debuff.statusKind === "snare"
+                ? "status-pill-snare"
+                : "status-pill-debuff";
+        const pill = el(
+          "span",
+          `status-pill ${toneClass}`,
+          `${debuff.name} ${debuff.remainingRounds}t`
+        );
+        pill.title = formatDebuffTooltip(debuff);
+        tagRow.appendChild(pill);
       }
       meta.appendChild(tagRow);
     }
@@ -728,6 +772,24 @@ export function renderHud(
     const cancelBtn = el("button", "crpg-btn crpg-btn-sm", "Cancel");
     cancelBtn.type = "button";
     cancelBtn.onclick = callbacks.onCancelSummonPlacement;
+    banner.appendChild(cancelBtn);
+    roots.bannerSlot.appendChild(banner);
+  } else if (view.armedBombId && Object.hasOwn(view.itemCatalog, view.armedBombId)) {
+    const bombDef = view.itemCatalog[view.armedBombId];
+    const banner = el(
+      "div",
+      "zone-banner crpg-frame zone-banner-summon hud-interactive"
+    );
+    banner.appendChild(
+      el(
+        "span",
+        undefined,
+        `Throw ${bombDef.name} — Click a hostile in range · Right-click or Esc to cancel`
+      )
+    );
+    const cancelBtn = el("button", "crpg-btn crpg-btn-sm", "Cancel");
+    cancelBtn.type = "button";
+    cancelBtn.onclick = callbacks.onCancelTacticalItem;
     banner.appendChild(cancelBtn);
     roots.bannerSlot.appendChild(banner);
   } else if (session.zoneCleared) {
@@ -1393,6 +1455,131 @@ export function renderHud(
     modal.appendChild(list);
     backdrop.appendChild(modal);
     roots.modalSlot.appendChild(backdrop);
+  } else if (view.activeForge) {
+    const backdrop = el("div", "modal-backdrop");
+    backdrop.onclick = (event) => {
+      if (event.target === backdrop) callbacks.onCloseForge();
+    };
+    const modal = el("div", "modal forge-modal crpg-frame");
+    modal.setAttribute("role", "dialog");
+    modal.setAttribute("aria-modal", "true");
+    modal.setAttribute("aria-label", view.activeForge.name);
+
+    const header = el("div", "gear-header");
+    const titleWrap = el("div", "gear-title-wrap");
+    titleWrap.appendChild(el("h3", "modal-title", view.activeForge.name));
+    titleWrap.appendChild(
+      el(
+        "div",
+        "shape-meta",
+        "Combine foundry reagents, base gear, and Gold at the anvil to forge upgraded equipment and tactical bombs."
+      )
+    );
+    const headerRight = el("div", "shop-header-right");
+    headerRight.appendChild(
+      el("span", "shop-gold-pill", `${session.gold} Gold`)
+    );
+    const closeBtn = el("button", "crpg-btn crpg-btn-sm", "Close [Esc]");
+    closeBtn.type = "button";
+    closeBtn.onclick = callbacks.onCloseForge;
+    headerRight.appendChild(closeBtn);
+    header.append(titleWrap, headerRight);
+    modal.appendChild(header);
+
+    if (session.mode !== "exploration") {
+      modal.appendChild(
+        el(
+          "div",
+          "shop-warning",
+          "Forging is locked during Combat Mode. Clear nearby hostiles or return to Peace Mode."
+        )
+      );
+    }
+
+    const recipeList = el("div", "forge-recipe-list");
+    const recipes = getAvailableRecipes(
+      session,
+      view.recipeCatalog,
+      view.itemCatalog
+    );
+    for (const entry of recipes) {
+      const card = el(
+        "div",
+        `forge-recipe-card${entry.canCraft ? " forge-recipe-ready" : ""}`
+      );
+      const info = el("div", "forge-recipe-info");
+      const nameRow = el("div", "gear-item-name-row");
+      const qtyLabel =
+        entry.recipe.outputQuantity > 1
+          ? ` ×${entry.recipe.outputQuantity}`
+          : "";
+      nameRow.appendChild(
+        el("span", "gear-item-name", `${entry.outputItem.name}${qtyLabel}`)
+      );
+      nameRow.appendChild(
+        el(
+          "span",
+          `gear-tier gear-tier-${entry.outputItem.tier}`,
+          entry.outputItem.tier
+        )
+      );
+      const kindLabel =
+        entry.outputItem.kind === "equipment"
+          ? entry.outputItem.slot.charAt(0).toUpperCase() +
+            entry.outputItem.slot.slice(1)
+          : entry.outputItem.kind === "consumable"
+            ? "Bomb"
+            : "Reagent";
+      nameRow.appendChild(el("span", "gear-slot-pill", kindLabel));
+      info.appendChild(nameRow);
+
+      info.appendChild(el("div", "gear-item-bonus", entry.outputSummary));
+      info.appendChild(
+        el("div", "forge-recipe-desc", entry.recipe.description)
+      );
+
+      const ingRow = el("div", "forge-ingredients");
+      for (const ing of entry.ingredients) {
+        const met = ing.missing === 0;
+        ingRow.appendChild(
+          el(
+            "span",
+            `forge-ing-pill ${met ? "forge-ing-ok" : "forge-ing-missing"}`,
+            `${ing.itemName}: ${ing.owned}/${ing.required}`
+          )
+        );
+      }
+      if (entry.goldCost > 0) {
+        const goldOk = entry.missingGold === 0;
+        ingRow.appendChild(
+          el(
+            "span",
+            `forge-ing-pill ${goldOk ? "forge-ing-ok" : "forge-ing-missing"}`,
+            `${entry.goldCost} Gold`
+          )
+        );
+      }
+      info.appendChild(ingRow);
+
+      const actionCol = el("div", "forge-recipe-action");
+      const craftBtn = el("button", "crpg-btn crpg-btn-sm", "Forge");
+      craftBtn.type = "button";
+      craftBtn.disabled = !entry.canCraft;
+      if (entry.reason) {
+        craftBtn.title = entry.reason;
+      }
+      craftBtn.onclick = () => callbacks.onCraftRecipe(entry.recipe.id);
+      actionCol.appendChild(craftBtn);
+      if (entry.reason) {
+        actionCol.appendChild(el("div", "forge-reason", entry.reason));
+      }
+
+      card.append(info, actionCol);
+      recipeList.appendChild(card);
+    }
+    modal.appendChild(recipeList);
+    backdrop.appendChild(modal);
+    roots.modalSlot.appendChild(backdrop);
   } else if (view.shopOpen) {
     roots.modalSlot.appendChild(
       renderShopModal(session, view.itemCatalog, view.shopTab, {
@@ -1411,6 +1598,7 @@ export function renderHud(
         onEquipItem: callbacks.onEquipItem,
         onUnequipSlot: callbacks.onUnequipSlot,
         onUsePotion: callbacks.onUsePotion,
+        onArmTacticalItem: callbacks.onArmTacticalItem,
       })
     );
   } else if (view.journalOpen) {

@@ -43,8 +43,9 @@
     "healAmount": 18,
     "aoeRadius": 0,
     "requiresLoS": false,
+    "cleanseStatuses": ["acid", "snare"],
     "vfx": "heal_shimmer",
-    "description": "Restore 18 HP to yourself or one allied construct (up to max HP)."
+    "description": "Restore 18 HP to yourself or one allied construct (up to max HP) and cleanse Acid or Snare."
   },
   {
     "id": "shatter_hex",
@@ -102,7 +103,16 @@
     "damage": "1d8+4",
     "aoeRadius": 0,
     "requiresLoS": true,
+    "debuff": {
+      "id": "acid",
+      "name": "Acid",
+      "bonusDamageTaken": 0,
+      "durationRounds": 2,
+      "statusKind": "acid",
+      "damagePerTurn": 4,
+      "armorReduction": 2
+    },
     "vfx": "blight_dart",
-    "description": "Launch a toxic dart at one hostile unit in line of sight."
+    "description": "Launch a caustic dart at one hostile unit in line of sight, inflicting Acid (4 damage per turn and -2 Armor for 2 turns)."
   }
 ]

@@ -18,6 +18,7 @@ import {
 } from "./classes";
 import { getCombatOutcome, type CombatOutcome, type CombatState, type Combatant } from "./combat";
 import { setWorldFlag } from "./factions";
+import { hasLineOfSight, manhattanDistance, positionsEqual } from "./grid";
 import {
   ZONE_CLEAR_XP_BONUS,
   addItemToInventory,
@@ -35,12 +36,22 @@ import {
 import { evaluateQuests, type QuestCatalog } from "./quests";
 import {
   appendLog,
+  applyDebuffToUnit,
   applyLevelUp,
+  buildEffectiveGrid,
   fail,
+  formatGuardsDefeatedLog,
+  formatPlayerDefeatedLog,
   getChestFlagId,
+  refreshPlayerSideAp,
+  syncUnitsWithStatuses,
+  type CombatVisualEvent,
+  type CombatVisualVfxKey,
+  type FacingDirection,
   type GameSessionState,
   type SessionResult,
 } from "./sessionShared";
+import { createTacticalStatusDebuff } from "./skills";
 
 export { applyLevelUp, getChestFlagId };
 
@@ -468,6 +479,16 @@ export function usePotion(
   if (item.kind !== "consumable") {
     return fail("NOT_CONSUMABLE", `${item.name} cannot be drunk.`);
   }
+  if (
+    item.effect.healHp < 1 &&
+    item.effect.restoreSoulBreath < 1 &&
+    (item.effect.tacticalDamage > 0 || item.effect.applyStatus !== undefined)
+  ) {
+    return fail(
+      "THROW_IN_COMBAT",
+      `${item.name} is a thrown tactical item — target a hostile enemy in combat to use it.`
+    );
+  }
   if (getItemQuantity(session.inventory, itemId) <= 0) {
     return fail("OUT_OF_STOCK", `No ${item.name} remaining.`);
   }
@@ -558,6 +579,240 @@ export function usePotion(
         bindingState: nextBinding,
       },
       log: appendLog(session.log, `Drank ${item.name} (${parts.join(", ")}).`),
+    },
+  };
+}
+
+function computeThrowFacing(
+  from: { readonly x: number; readonly y: number },
+  to: { readonly x: number; readonly y: number }
+): FacingDirection {
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  if (Math.abs(dx) >= Math.abs(dy)) {
+    return dx >= 0 ? "se" : "nw";
+  }
+  return dy >= 0 ? "sw" : "ne";
+}
+
+export function useTacticalItem(
+  session: GameSessionState,
+  itemId: string,
+  targetUnitId: string,
+  itemCatalog: ItemCatalog,
+  questCatalog?: QuestCatalog
+): SessionResult<{
+  readonly session: GameSessionState;
+  readonly damageDealt: number;
+  readonly appliedStatus: string | null;
+  readonly combatEvent: CombatVisualEvent;
+}> {
+  if (!Object.hasOwn(itemCatalog, itemId)) {
+    return fail("UNKNOWN_ITEM", `Unknown item "${itemId}".`);
+  }
+  const item = itemCatalog[itemId];
+  if (
+    item.kind !== "consumable" ||
+    (item.effect.tacticalDamage < 1 && !item.effect.applyStatus)
+  ) {
+    return fail("NOT_TACTICAL_ITEM", `${item.name} is not a thrown tactical item.`);
+  }
+  if (getItemQuantity(session.inventory, itemId) <= 0) {
+    return fail("OUT_OF_STOCK", `No ${item.name} remaining.`);
+  }
+
+  const workingSession: GameSessionState =
+    session.mode === "exploration"
+      ? {
+          ...session,
+          mode: "combat",
+          combat: refreshPlayerSideAp(session.combat),
+        }
+      : session;
+
+  const outcomeBefore = getCombatOutcome(workingSession.combat);
+  if (outcomeBefore !== "ongoing") {
+    return fail("COMBAT_ENDED", "Cannot throw items after combat has ended.");
+  }
+  if (workingSession.combat.activeSide !== "player") {
+    return fail("NOT_PLAYERS_TURN", "Cannot use items during the enemy turn.");
+  }
+
+  const player = workingSession.combat.units.find((u) => u.isPlayer === true);
+  if (!player || player.hp <= 0) {
+    return fail("UNIT_DEAD", "Cannot throw items while defeated.");
+  }
+
+  const target = workingSession.combat.units.find((u) => u.id === targetUnitId);
+  if (!target) {
+    return fail("UNIT_NOT_FOUND", `Target "${targetUnitId}" was not found.`);
+  }
+  if (target.hp <= 0) {
+    return fail("TARGET_DEAD", `${target.name} is already defeated.`);
+  }
+  if (target.faction === player.faction) {
+    return fail("INVALID_TARGET", `${item.name} must target a hostile enemy.`);
+  }
+
+  const apCost = item.effect.combatApCost;
+  if (player.currentAp < apCost) {
+    return fail(
+      "INSUFFICIENT_AP",
+      `Need ${apCost} AP to throw ${item.name} (${player.currentAp} AP left).`
+    );
+  }
+
+  const maxRange = Math.max(1, item.effect.range);
+  const dist = manhattanDistance(player.position, target.position);
+  if (dist > maxRange) {
+    return fail(
+      "OUT_OF_RANGE",
+      `${target.name} is at distance ${dist}, max range is ${maxRange}.`
+    );
+  }
+
+  const effectiveGrid = buildEffectiveGrid(
+    workingSession.combat.grid,
+    workingSession.doors
+  );
+  if (!hasLineOfSight(effectiveGrid, player.position, target.position)) {
+    return fail("NO_LINE_OF_SIGHT", `Line of sight to ${target.name} is blocked.`);
+  }
+
+  const rawArmor =
+    Math.max(0, target.armor ?? 0) + Math.max(0, target.bonusArmor ?? 0);
+  const effectiveArmor = Math.max(
+    0,
+    rawArmor - Math.max(0, target.armorPenalty ?? 0)
+  );
+  const bonusTaken = Math.max(0, target.bonusDamageTaken ?? 0);
+  const damageDealt =
+    item.effect.tacticalDamage > 0
+      ? Math.max(1, item.effect.tacticalDamage - effectiveArmor) + bonusTaken
+      : 0;
+  const hpAfter = Math.max(0, target.hp - damageDealt);
+  const killed = hpAfter === 0;
+
+  let nextDebuffs = workingSession.debuffsByUnitId;
+  let appliedStatus: string | null = null;
+  if (!killed && item.effect.applyStatus) {
+    const statusDebuff = createTacticalStatusDebuff(item.effect.applyStatus);
+    nextDebuffs = applyDebuffToUnit(nextDebuffs, target.id, statusDebuff);
+    appliedStatus = statusDebuff.name;
+  }
+
+  const baseUnits = workingSession.combat.units.map((u) => {
+    if (u.id === player.id) {
+      return { ...u, currentAp: Math.max(0, u.currentAp - apCost) };
+    }
+    if (u.id === target.id) {
+      return { ...u, hp: hpAfter };
+    }
+    return u;
+  });
+  const nextUnits = syncUnitsWithStatuses(
+    baseUnits,
+    nextDebuffs,
+    workingSession.buffsByUnitId
+  );
+
+  const nextCombat: CombatState = {
+    ...workingSession.combat,
+    units: nextUnits,
+  };
+  const outcome = getCombatOutcome(nextCombat);
+
+  const entries: string[] = [];
+  const statusTag = appliedStatus ? ` (${appliedStatus}!)` : "";
+  entries.push(
+    `${player.name} threw ${item.name} at ${target.name} for ${damageDealt} dmg${statusTag}.`
+  );
+  if (killed) {
+    entries.push(`${target.name} fell!`);
+  }
+
+  let zoneCleared = workingSession.zoneCleared;
+  let zoneClearReason = workingSession.zoneClearReason;
+  if (outcome === "victory" && !zoneCleared) {
+    zoneCleared = true;
+    zoneClearReason = "guards_defeated";
+    entries.push(formatGuardsDefeatedLog(workingSession.zoneName));
+  } else if (outcome === "defeat") {
+    entries.push(
+      formatPlayerDefeatedLog(
+        workingSession.playerClassName,
+        workingSession.zoneName
+      )
+    );
+  }
+
+  const nextFacing = !positionsEqual(player.position, target.position)
+    ? {
+        ...workingSession.facingByUnitId,
+        [player.id]: computeThrowFacing(player.position, target.position),
+      }
+    : workingSession.facingByUnitId;
+
+  const rewarded = applyKillAndClearRewards(
+    {
+      ...workingSession,
+      inventory: removeItemFromInventory(workingSession.inventory, itemId, 1),
+      combat: nextCombat,
+      facingByUnitId: nextFacing,
+      debuffsByUnitId: nextDebuffs,
+      zoneCleared,
+      zoneClearReason,
+    },
+    killed ? [target] : [],
+    outcome,
+    itemCatalog,
+    questCatalog
+  );
+
+  const vfx: CombatVisualVfxKey =
+    item.effect.applyStatus?.kind === "acid"
+      ? "blight_dart"
+      : item.effect.applyStatus?.kind === "stun"
+        ? "ember_bolt"
+        : "arcane_pulse";
+
+  const combatEvent: CombatVisualEvent = {
+    kind: "ranged",
+    actorId: player.id,
+    actorName: player.name,
+    actorFaction: player.faction,
+    actorIsPlayer: player.isPlayer,
+    actorPosition: { x: player.position.x, y: player.position.y },
+    targetPosition: { x: target.position.x, y: target.position.y },
+    skillKey: `item_${item.id}`,
+    vfx,
+    aoeRadius: item.effect.aoeRadius,
+    targets: [
+      {
+        targetId: target.id,
+        targetName: target.name,
+        targetPosition: { x: target.position.x, y: target.position.y },
+        targetFaction: target.faction,
+        hit: true,
+        critical: false,
+        damage: damageDealt,
+        heal: 0,
+        hpBefore: target.hp,
+        hpAfter,
+        killed,
+        appliedStatuses: appliedStatus ? [appliedStatus] : [],
+      },
+    ],
+  };
+
+  return {
+    ok: true,
+    damageDealt,
+    appliedStatus,
+    combatEvent,
+    session: {
+      ...rewarded.session,
+      log: appendLog(workingSession.log, ...entries, ...rewarded.logEntries),
     },
   };
 }

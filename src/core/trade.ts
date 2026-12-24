@@ -3,6 +3,7 @@ import { getStandingTier, type StandingTier } from "./factions";
 import {
   MERCHANT_GEAR_IDS,
   MERCHANT_POTION_IDS,
+  MERCHANT_REAGENT_IDS,
   addItemToInventory,
   getItemQuantity,
   getItemSellValue,
@@ -142,6 +143,16 @@ export function getMerchantStock(
       unlimited: true,
     });
   }
+  for (const reagentId of MERCHANT_REAGENT_IDS) {
+    if (!Object.hasOwn(itemCatalog, reagentId)) continue;
+    const item = itemCatalog[reagentId];
+    stock.push({
+      item,
+      basePrice: item.value,
+      price: getMerchantBuyPrice(item.value, modifier),
+      unlimited: true,
+    });
+  }
   for (const gearId of MERCHANT_GEAR_IDS) {
     if (!Object.hasOwn(itemCatalog, gearId)) continue;
     if (playerOwnsOrEquipped(session, gearId)) continue;
@@ -176,8 +187,9 @@ export function buyMerchantItem(
   }
   const item = itemCatalog[itemId];
   const isPotion = MERCHANT_POTION_IDS.includes(itemId);
+  const isReagent = MERCHANT_REAGENT_IDS.includes(itemId);
   const isGear = MERCHANT_GEAR_IDS.includes(itemId);
-  if (!isPotion && !isGear) {
+  if (!isPotion && !isReagent && !isGear) {
     return fail("NOT_FOR_SALE", `${item.name} is not stocked by the merchant.`);
   }
   if (isGear && playerOwnsOrEquipped(session, itemId)) {

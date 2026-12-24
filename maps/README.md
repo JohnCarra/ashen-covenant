@@ -45,12 +45,13 @@ Object tile position = `floor(center / tileheight)` on both axes (Tiled's isomet
 | `spawns`  | Exactly one `player_start` and one `exit` (object class/type, or name).                              |
 | `npcs`    | Name = display name. Properties: `id`, `title`, `dialogueId`.                                        |
 | `chests`  | Name = label. Properties: `id`, `gold?`, `loot?` (`"itemId:2, itemId"`), `flagId?`, `label?`.        |
-| `enemies` | Name = display name. Properties: `id`, `hp`, `maxHp?`, `maxAp`, `initiative?`, `armor?`, `accuracy?`, `evasion?`, `critChance?`, `critMultiplier?`, `attackType`, `attackDamage`, `attackRange`, `attackApCost?`, `ignoresWalls?`. |
+| `enemies` | Name = display name. Properties: `id`, `hp`, `maxHp?`, `maxAp`, `initiative?`, `armor?`, `accuracy?`, `evasion?`, `critChance?`, `critMultiplier?`, `aggroRadius?` (int >= 1), `patrolRoute?` (`"x,y;x,y"` walkable waypoints), `attackType`, `attackDamage`, `attackRange`, `attackApCost?`, `ignoresWalls?`, `attackStatusKind?` (`"acid"` \| `"stun"` \| `"snare"`), `attackStatusDuration?`, `attackStatusDamage?`, `attackStatusArmorReduction?`, `attackStatusChance?`. |
 | `doors`   | Name = display name. Properties: `id`, `locked?`, `lockDifficulty?`, `linkedLeverId?`, `keyItemId?`, `isOpen?`. |
 | `levers`  | Name = display name. Properties: `id`, `targetDoorId`, `pulled?`.                                    |
 | `traps`   | Name = display name. Properties: `id`, `armed?`, `detected?`, `disarmDifficulty?`, `detectDifficulty?`, `damage?`, `effect?` (`"burn"` \| `"poison"` \| `"snare"` \| `"blast"`). |
+| `forges`  | Name = display name. Properties: `id` (usable anvil/forge tile for Peace-mode crafting).             |
 
-Unknown layers or properties, missing spawns, out-of-bounds objects, entities on walls, invalid lever/door links,
+Unknown layers or properties, missing spawns, out-of-bounds objects, entities or patrol waypoints on walls, invalid lever/door links,
 and duplicate IDs are rejected with descriptive errors. `tests/zoneIntegrity.test.ts` additionally runs an
-unlock-aware BFS flood-fill over every zone to guarantee all levers, doors, NPCs, chests, enemies, and the exit
+unlock-aware BFS flood-fill over every zone to guarantee all levers, doors, forges, NPCs, chests, enemies, and the exit
 are reachable from the player spawn.

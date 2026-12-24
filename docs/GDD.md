@@ -1,6 +1,6 @@
 # Ashen Covenant — Game Design Document
 
-*Synced with release `0.21.0`.*
+*Synced with release `0.22.0`.*
 
 ---
 
@@ -36,7 +36,7 @@ Character creation lets players choose a name, pick one of three archetypes, all
 
 ### Progression, Gear, Gold, Quests & Civil War Endings
 - **Leveling & Mechanics Skill:** Defeating hostiles, disarming traps, and completing quests grant XP and levels (+2 Attribute Points per level). The player's **Mechanics** rating scales from class bonus, Guile attributes/relics, and level (+1 every 2 levels) to pick locked doors, passively spot nearby traps within 2 tiles, and disarm hazards for bonus XP (`src/core/interactivity.ts`).
-- **Gear & Paper-Doll Inventory:** 17 handcrafted items (15 equipment items across `weapon`, `armor`, and `relic` slots—including Chapter 2 rares *Crucible Edge*, *Sanctum Aegis Plate*, *Heart of the Kiln*, and 3 exclusive faction reward items *Justiciar's Oath-Halberd*, *Hearthbound Ward-Mantle*, and *Arbiter's Silver Seal*—plus **Crimson Draught** and **Aether Vial** consumables), equipped via the visual Paper-Doll Character & Gear modal (`I`).
+- **Gear, Forge Crafting & Paper-Doll Inventory:** 27 handcrafted items (18 equipment items across `weapon`, `armor`, and `relic` slots—including forgeable gear, Chapter 2 rares *Crucible Edge*, *Sanctum Aegis Plate*, *Heart of the Kiln*, and 3 exclusive faction reward items *Justiciar's Oath-Halberd*, *Hearthbound Ward-Mantle*, and *Arbiter's Silver Seal*—5 consumables including **Crimson Draught**, **Aether Vial**, and thrown tactical bombs, plus 4 crafting reagents), equipped via the visual Paper-Doll Character & Gear modal (`I`) or forged at interactive **Anvils/Forges** (`src/core/crafting.ts`, `data/recipes.json`).
 - **Gold & Standing-Aware Merchants:** Seeded enemy drops, loot chests, and a Buy/Sell Merchant modal (`src/core/trade.ts`, `src/ui/shopModal.ts`) applying **Silver Ledger** standing price modifiers (`-15%` allied, `-10%` friendly, `0%` neutral, `+10%` unfriendly, `+15%` hostile).
 - **Competing Faction Quests & Envoys:** 12 auto-tracking quests (`src/core/quests.ts`), including 4 competing civil-war decrees (*The Iron Decree*, *The Liberation Pact*, *The Silver Charter*, *The Ash Sovereign's Claim*) with mutually exclusive rival lockouts driven by 3 Faction Envoy NPCs (**Warden-Envoy Brenna**, **Hearth-Keeper Maren**, **Factor Cassian**) whose greetings and choice locks adapt dynamically to standing tiers, world flags, and Forbidden Vial corruption.
 - **Branching Campaign Endings (`src/core/endings.ts`):** `resolveCampaignEnding(session)` deterministically resolves 5 distinct post-Malakor epilogues (**Ash Tyrant — Corrupted Ascendancy**, **Loyalist Restoration**, **Construct Liberation**, **The Silver Compact**, and **The Unbound Path**), displaying themed crests and 3 consequence slides (*Fate of the Foundry*, *Fate of the Constructs*, *Fate of Your Covenant*).
@@ -58,8 +58,8 @@ Character creation lets players choose a name, pick one of three archetypes, all
 ## 5. Tactical Isometric Combat, Camera & Presentation
 
 - **Seamless Mode Switching:** Real-time 4-directional BFS exploration with shared party Fog of War transitions automatically into turn-based AP combat when hostiles enter sight (or manually via `F`).
-- **Skills & Tactical Telegraphs:** 6 skills (`Melee Strike`, `Cinder Bolt`, `Mend Construct`, `Shatter Hex` 5-tile cross AoE + *Shattered*, `War-Ward` + *Warded*, `Blight Dart`) rendered with hotbar hover range/LoS grids (`getSkillRangeTiles`), Bresenham wall LoS, plain-English target damage pills (zero raw dice notation in UI), and spell VFX.
-- **Interactive Dungeon Mechanics (`0.21.0`):** Zones support optional `doors`, `levers`, and `traps` authored in JSON or Tiled object layers (`scripts/import-tiled.mjs`). Closed doors block movement, summon placement, Fog of War, and ranged Line of Sight until unlocked via keys, Mechanics checks, or linked levers; armed traps trigger damage and status effects (`burn`, `poison`, `snare`, `blast`) when stepped on or on failed disarm checks, and persist state across saves and zone travel.
+- **Skills, Tactical Statuses & Telegraphs:** 6 skills (`Melee Strike`, `Cinder Bolt`, `Mend Construct` healing + *Acid*/*Snare* cleanse, `Shatter Hex` 5-tile cross AoE + *Shattered*, `War-Ward` + *Warded*, `Blight Dart` + *Acid*) plus throwable tactical bombs (*Corrosive Acid Flask*, *Kiln Concussion Bomb*, *Cinder-Web Bolas*) and deterministic **Acid** (start-of-turn DoT + armor reduction), **Stun** (turn-skip), and **Snare** (root allowing attacks/spells) conditions, rendered with hotbar hover range/LoS grids (`getSkillRangeTiles`), Bresenham wall LoS, plain-English target damage pills (zero raw dice notation in UI), status badges/icons, and spell VFX.
+- **Interactive Dungeon Mechanics, Forges & Living Patrols (`0.21.0`–`0.22.0`):** Zones support optional `doors`, `levers`, `traps`, `forges`, and enemy `aggroRadius` / `patrolRoute` authored in JSON or Tiled object layers (`scripts/import-tiled.mjs`). Closed doors block movement, summon placement, Fog of War, and ranged Line of Sight until unlocked via keys, Mechanics checks, or linked levers; armed traps trigger damage and status effects (`burn`, `poison`, `snare`, `blast`); Forges open Peace-mode anvil crafting; patrolling enemies step along ping-pong waypoints in Peace Mode and engage Combat with alerts when the party enters their `aggroRadius` with clear LoS. All states persist across saves and zone travel.
 - **Isometric Renderer & 360° Camera:** 2:1 Canvas 2D projection with pre-baked floor caching, frustum culling, 2-tier stacked walls with automatic actor occlusion fade, and a pure 360° pan/zoom camera (`src/render/camera.ts`) supporting `WASD`/Arrows, middle-mouse drag, minimap drag/zoom, wheel zoom, and `C` re-center.
 - **Art & Procedural Audio:** Offline Python + Pillow pipeline (`scripts/slice_assets.py`) produces 47 normalized PNGs (`21` sprites calibrated to `128×104` / `84px` standing humanoid height, `14` tiles/walls/props, `6` skill icons, `6` VFX) plus `public/assets/manifest.json`. Audio is synthesized at runtime via the Web Audio API (`src/audio/soundEngine.ts`) with zero external audio assets.
 
@@ -67,13 +67,13 @@ Character creation lets players choose a name, pick one of three archetypes, all
 
 ## 6. Architecture & Technical Guarantees
 
-- **Modular Pure Core (`src/core/`):** 24 pure TypeScript modules (`session.ts`, `sessionShared.ts`, `binding.ts`, `classes.ts`, `combat.ts`, `constructs.ts`, `dialogue.ts`, `dice.ts`, `endings.ts`, `factions.ts`, `grid.ts`, `interactivity.ts`, `items.ts`, `persistence.ts`, `progression.ts`, `quests.ts`, `rng.ts`, `skills.ts`, `trade.ts`, `travel.ts`, `worldMap.ts`, `zoneRegistry.ts`, `zoneSchema.ts`, `index.ts`) with zero DOM, Canvas, `AudioContext`, or `localStorage` imports.
-- **Zod-Validated Data, Maps & Saves:** All `data/*.json`, per-zone `data/zones/*.json`, and `maps/*.tmj` files plus every `localStorage` save payload (`src/core/persistence.ts`) are validated via **Zod** (`safeParse` for saves), with automated unlock-aware BFS map-reachability checks in `tests/zoneIntegrity.test.ts`.
+- **Modular Pure Core (`src/core/`):** 26 pure TypeScript modules (`session.ts`, `sessionShared.ts`, `binding.ts`, `classes.ts`, `combat.ts`, `constructs.ts`, `crafting.ts`, `dialogue.ts`, `dice.ts`, `endings.ts`, `factions.ts`, `grid.ts`, `interactivity.ts`, `items.ts`, `patrol.ts`, `persistence.ts`, `progression.ts`, `quests.ts`, `rng.ts`, `skills.ts`, `trade.ts`, `travel.ts`, `worldMap.ts`, `zoneRegistry.ts`, `zoneSchema.ts`, `index.ts`) with zero DOM, Canvas, `AudioContext`, or `localStorage` imports.
+- **Zod-Validated Data, Maps & Saves:** All `data/*.json`, per-zone `data/zones/*.json`, and `maps/*.tmj` files plus every `localStorage` save payload (`src/core/persistence.ts`) are validated via **Zod** (`safeParse` for saves), with automated unlock-aware BFS map-reachability and patrol-waypoint walkability checks in `tests/zoneIntegrity.test.ts`.
 - **Automated Quality Gates:** CI enforces `npm audit --audit-level=high`, `npm run check:hygiene` (core purity, zero-`innerHTML` & zero-raw-dice in `src/ui/`, no-BOM JSON, `CHANGELOG.md` version sync), `npx tsc --noEmit`, `npm test`, `npm run build`, and CodeQL SAST.
 
 ---
 
-## 7. Future Direction (`0.22.0`+)
+## 7. Future Direction (`0.23.0`+)
 
-- **Chapter 3 & Environmental Variety:** New outdoor/daylight terrain palettes, Chapter 3 regions, new construct archetypes, and deeper skill/status-effect combos.
-- **Tooling & Regression Coverage:** ESLint/Prettier CI formatting gates plus automated map-reachability and save-migration regression suites.
+- **Chapter 3 & Environmental Variety:** New outdoor/daylight terrain palettes, Chapter 3 regions authored via Tiled, and new construct archetypes.
+- **Tooling & Regression Coverage:** ESLint/Prettier CI formatting gates plus expanded save-migration regression fixtures.

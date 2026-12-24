@@ -23,7 +23,7 @@ A medieval fantasy turn-based isometric CRPG inspired by *Geneforge 5*, built wi
 
 ---
 
-## Current State (`0.21.0`)
+## Current State (`0.22.0`)
 
 `main` ships a playable **Chapters 1–2** branching campaign across **The Ashen Marches**:
 
@@ -31,13 +31,13 @@ A medieval fantasy turn-based isometric CRPG inspired by *Geneforge 5*, built wi
 <!-- AUTO-STATS:START -->
 | Metric | Count |
 | --- | --- |
-| Release Version | `0.21.0` |
+| Release Version | `0.22.0` |
 | Playable Zones | 6 (4 NPCs) |
 | Factions / Dialogues | 5 factions · 5 dialogue trees |
-| Quests & Items | 12 quests · 17 items |
-| Pure Core Modules | 24 modules (`src/core/`) · 15 Zod JSON files |
+| Quests & Items | 12 quests · 27 items |
+| Pure Core Modules | 26 modules (`src/core/`) · 16 Zod JSON files |
 | Bundled Art Assets | 47 PNGs (21 sprites) |
-| Automated Test Suites | 27 Vitest suites (`tests/`) |
+| Automated Test Suites | 28 Vitest suites (`tests/`) |
 <!-- AUTO-STATS:END -->
 
 - **6 Playable Zones (5-Zone Linear Campaign + Optional Bonus Side Vault):**
@@ -57,10 +57,11 @@ A medieval fantasy turn-based isometric CRPG inspired by *Geneforge 5*, built wi
 | **Ash-Hexer** | Agent | 85 | 130 | 6 | +10 | +3 bonus spell damage, +2 Persuasion & Lore |
 
 - **Soul-Breath Binding & Targeted Summon Placement:** Geneforge-style capacity locking (`currentSoulBreath` / `reservedSoulBreath` / `maxSoulBreath`), active construct cap (`10`), unbind refunds vs. death capacity-only release, interactive tile-targeted construct placement highlighting valid adjacent walkable tiles (`getValidSummonTiles`), and 4 constructs with custom sprites: **Hound of Clay** (25), **Lantern Wisp** (30), **Ironback Boar** (50), and Level-2 **Ash Golem** (65).
-- **6 Skills & Spells:** `Melee Strike`, `Cinder Bolt`, `Mend Construct`, `Shatter Hex` (5-tile cross AoE + *Shattered* debuff), `War-Ward` (*Warded* mitigation buff), and `Blight Dart`, with plain-English tooltips, hotbar hover range/LoS grids, target damage pills, and spell VFX.
+- **6 Skills, Spells & Tactical Statuses:** `Melee Strike`, `Cinder Bolt`, `Mend Construct` (heals & cleanses *Acid*/*Snare*), `Shatter Hex` (5-tile cross AoE + *Shattered* debuff), `War-Ward` (*Warded* mitigation buff), and `Blight Dart` (inflicts *Acid*), alongside deterministic **Acid** (start-of-turn DoT + armor reduction), **Stun** (turn-skip), and **Snare** (root allowing attacks/spells) conditions, plain-English tooltips, hotbar hover range/LoS grids, target damage pills, and spell VFX.
+- **Forge / Anvil Crafting & Living Patrols (`src/core/crafting.ts`, `src/core/patrol.ts`):** Interactive **Forges** in *Foundry Courtyard* and *The Smuggler's Alcove* open a plain-English Forge Crafting modal combining 4 reagents (*Cinder Core*, *Tempered Ash-Steel*, *Vial of Corrosive Bile*, *Runed Band*), base gear, and Gold across 5 Zod-validated recipes (`data/recipes.json`) into upgraded equipment and throwable tactical bombs (*Corrosive Acid Flask*, *Kiln Concussion Bomb*, *Cinder-Web Bolas*). Patrolling enemies step along ping-pong waypoints in Peace Mode (respecting closed doors and obstacles) and trigger Combat Mode with alerts when the party enters their `aggroRadius` with clear Line of Sight.
 - **Interactive Dungeon Mechanics & Mechanics Skill (`src/core/interactivity.ts`):** Closed doors block movement, summon placement, Fog of War, and ranged Line of Sight until unlocked via keys, Mechanics checks, or linked levers; moving within 2 tiles passively scans for armed traps in LoS; stepping on armed traps triggers damage and status effects (`burn`, `poison`, `snare`, `blast`), while clicking adjacent detected traps disarms them for bonus XP (with plain-English hover tooltips, procedural SFX, and full save/zone-snapshot persistence).
 - **Isometric Exploration, 360° Camera & Kinetic Tactical Combat:** Full-screen 2:1 Canvas 2D viewport with pre-baked floor caching, frustum culling, pure 360° pan/zoom camera controller (`src/render/camera.ts`) with micro-screen-shake and minimap zoom controls, real-time BFS exploration with shared party Fog of War, automatic seamless transition into turn-based AP combat, Bresenham wall LoS, 2-tier stacked walls with automatic actor occlusion fade, sequenced combat animations (`src/render/combatAnimations.ts`) with class `attack`/`cast` frames, archetype telegraphs/lunges/projectiles across all enemies/constructs/bosses, silhouette hit-flashes, summon materialization rings, death collapse fades, `Q`/`E` party cycling, and a double-tap unused-AP End Turn guard.
-- **Progression, Gear, Gold & Quests:** XP leveling (+2 Attribute Points per level), **17 handcrafted items** (15 equipment items across `weapon`, `armor`, and `relic` slots—including Chapter 2 rares *Crucible Edge*, *Sanctum Aegis Plate*, *Heart of the Kiln*, and 3 exclusive faction rewards *Justiciar's Oath-Halberd*, *Hearthbound Ward-Mantle*, and *Arbiter's Silver Seal*—plus **Crimson Draught** and **Aether Vial** consumables), visual **Paper-Doll Character & Gear** modal, loot chests, seeded enemy drops, Gold economy with faction-standing merchant discounts/markups (`-15%` allied to `+15%` hostile), and **12 auto-tracking quests** including 4 competing, mutually exclusive civil-war decrees.
+- **Progression, Gear, Gold & Quests:** XP leveling (+2 Attribute Points per level), **27 handcrafted items** (18 equipment items across `weapon`, `armor`, and `relic` slots—including forgeable gear, Chapter 2 rares *Crucible Edge*, *Sanctum Aegis Plate*, *Heart of the Kiln*, and 3 exclusive faction rewards *Justiciar's Oath-Halberd*, *Hearthbound Ward-Mantle*, and *Arbiter's Silver Seal*—5 consumables including **Crimson Draught**, **Aether Vial**, and throwable tactical bombs, plus 4 crafting reagents), visual **Paper-Doll Character & Gear** modal, loot chests, seeded enemy drops, Gold economy with faction-standing merchant discounts/markups (`-15%` allied to `+15%` hostile), and **12 auto-tracking quests** including 4 competing, mutually exclusive civil-war decrees.
 - **Civil War Factions, Envoys & Branching Endings:** 5 branching dialogue trees (`vigil_checkpoint`, `foundry_veylan`, plus 3 Faction Envoys: **Warden-Envoy Brenna**, **Hearth-Keeper Maren**, and **Factor Cassian**) with standing- and corruption-aware conditional greetings, split speaker portraits, plain-English faction-shift consequence tags, probabilistic skill checks, Forbidden Vial corruption (`0..100`), 5 rival factions (**Crown's Vigil**, **Silver Ledger**, **Free-Hearth**, **Red Tithe**, **Crow's Toll**) with single-hop rival spillover and hostility hysteresis, and **5 corruption-aware campaign endings** (`src/core/endings.ts`) rendered as multi-slide Victory Epilogues.
 - **Custom Art & Procedural Audio:** 47 manifest-driven PNGs (`21` custom sprites normalized to uniform `128×104` / `84px` standing humanoid height—including dedicated **Ash Golem** and **Arch-Warden Malakor** sprites—`14` tiles/walls/props, `6` skill icons, `6` VFX sprites) with silhouette fallbacks, paired with a zero-asset Web Audio SFX synthesizer and persistent mute toggle (`localStorage`).
 - **Hardened Local Saves:** Backward-compatible `localStorage` Save / Load / New Game protected by strict **Zod `safeParse`** schema validation (`src/core/persistence.ts`).
@@ -94,13 +95,14 @@ See [CHANGELOG.md](CHANGELOG.md) for detailed release notes across every version
 | `0.19.0` | Kinetic combat animations (`src/render/combatAnimations.ts`), class `attack`/`cast` poses, distinct enemy/construct/boss telegraphs & projectiles, silhouette hit-flashes, micro-screen-shake, summon materialization, death fades, beat-synced audio & sequenced enemy turns |
 | `0.20.0` | Modular per-zone data split (`data/zones/<zoneId>.json` + `index.json`), Tiled isometric JSON importer (`npm run import:tiled`), optional bonus side vault (*The Smuggler's Alcove*), and automated BFS map-reachability & importer CI regression gates |
 | `0.21.0` | Interactive dungeon mechanics (`src/core/interactivity.ts`): locked/keyed/lever doors with movement & LoS blocking, wall/floor levers, passive 2-tile trap detection, step-trigger status effects & disarm XP, Mechanics skill rating, Tiled `doors`/`levers`/`traps` layers, procedural SFX, and unlock-aware BFS CI validation |
+| `0.22.0` | Forge/Anvil crafting (`src/core/crafting.ts`, `data/recipes.json`, reagents & crafted gear/bombs), deeper tactical statuses (**Acid** DoT + armor debuff, **Stun** turn-skip, **Snare** root + cleanse counterplay), living enemy patrol routes with LoS `aggroRadius` combat triggers (`src/core/patrol.ts`), Tiled `forges`/patrol importer support, Forge modal UI, status visuals, and procedural SFX |
 
 ---
 
 ## Roadmap
 
-### Planned Next (`0.22.0`+)
-- **World & Tactical Expansion:** Add outdoor/daylight tile palettes, Chapter 3 regions, new construct archetypes, and deeper skill synergies.
+### Planned Next (`0.23.0`+)
+- **Chapter 3 & Environmental Expansion:** Add outdoor/daylight tile palettes, Chapter 3 regions authored via Tiled, and new construct archetypes.
 - **Tooling & QA:** Introduce ESLint/Prettier formatting gates in CI plus save-migration regression fixtures.
 
 ---
@@ -109,7 +111,7 @@ See [CHANGELOG.md](CHANGELOG.md) for detailed release notes across every version
 
 | Input | Action |
 | --- | --- |
-| Click tile / unit | Move, attack, talk, open chest/pedestal, toggle doors/levers, disarm detected traps, select friendly unit, or confirm targeted construct summon placement |
+| Click tile / unit | Move, attack, talk, open chest/pedestal/forge, toggle doors/levers, disarm detected traps, throw armed tactical bombs, select friendly unit, or confirm targeted construct summon placement |
 | `1`–`4` | Select/arm skill slot `1`–`4` (player or selected construct) |
 | `Esc` / Right-Click | Cancel skill targeting, cancel summon placement, or close open menu/modal |
 | `Q` / `E` or `Tab` / `Shift+Tab` | Cycle between player and active bound constructs |
@@ -130,20 +132,22 @@ See [CHANGELOG.md](CHANGELOG.md) for detailed release notes across every version
 ```text
 ashen-covenant/
 ├── src/
-│   ├── core/               # Pure headless TypeScript simulation (24 modules; ZERO DOM/Canvas/Audio/Storage)
+│   ├── core/               # Pure headless TypeScript simulation (26 modules; ZERO DOM/Canvas/Audio/Storage)
 │   │   ├── binding.ts          # Soul-Breath capacity locking, bind/unbind/kill rules
 │   │   ├── classes.ts          # Playable classes, attribute allocation, stat computation
-│   │   ├── combat.ts           # Grid combat, AP, turns, LoS, AoE, hit/crit/armor math
+│   │   ├── combat.ts           # Grid combat, AP, turns, LoS, AoE, Acid/Stun/Snare & hit/crit/armor math
 │   │   ├── constructs.ts       # Zod schema & catalog for construct templates
+│   │   ├── crafting.ts         # Zod recipe catalog, forge eligibility & atomic anvil crafting
 │   │   ├── dialogue.ts         # Branching graph evaluator, conditional greetings, consequence tags, skill checks
 │   │   ├── dice.ts             # Dice formula parser & deterministic roller
 │   │   ├── endings.ts          # Deterministic corruption- & faction-aware campaign ending resolver
 │   │   ├── factions.ts         # Reputation tiers, rival spillover, hysteresis, corruption
 │   │   ├── grid.ts             # Coordinates, Manhattan distance, BFS pathing, Bresenham LoS
 │   │   ├── interactivity.ts    # Doors, levers, traps, Mechanics skill checks, LoS/movement blocking & tooltips
-│   │   ├── items.ts            # Equipment/consumable schemas, XP/level curve, gold & drops
+│   │   ├── items.ts            # Equipment/consumable/reagent schemas, XP/level curve, gold & drops
+│   │   ├── patrol.ts           # Peace-mode ping-pong enemy patrol stepping & LoS aggroRadius combat trigger
 │   │   ├── persistence.ts      # Strict Zod safeParse save serialization & migration defaults
-│   │   ├── progression.ts      # XP, leveling, attribute allocation, equipment & potions
+│   │   ├── progression.ts      # XP, leveling, attribute allocation, equipment, potions & tactical bombs
 │   │   ├── quests.ts           # Quest schemas, rival lockout rules, tracking & reward formatting
 │   │   ├── rng.ts              # Deterministic Mulberry32 PRNG
 │   │   ├── session.ts          # Top-level GameSession orchestration & targeted summon placement
@@ -166,7 +170,7 @@ ashen-covenant/
 │   └── styles.css          # Medieval wrought-iron & parchment UI styling
 ├── data/                   # Zod-validated UTF-8 (no BOM) JSON game data
 │   ├── classes.json, constructs.json, dialogue.json, factions.json,
-│   ├── items.json, quests.json, skills.json, worldMap.json
+│   ├── items.json, quests.json, recipes.json, skills.json, worldMap.json
 │   └── zones/              # Modular per-zone JSON files (<zoneId>.json) + ordered index.json manifest
 ├── maps/                   # Tiled isometric JSON source maps (*.tmj) & tileset mapping guide (README.md)
 ├── public/assets/          # 47 bundled PNGs + manifest.json (icons, sprites, tiles, vfx)
@@ -209,7 +213,7 @@ npm run preview        # Preview the production dist/ build locally
 ```
 
 ### Authoring Maps with Tiled
-Isometric source maps live in `maps/*.tmj` and compile into `data/zones/<zoneId>.json` (registered in `data/zones/index.json`). See [maps/README.md](maps/README.md) for the `ashen_terrain` tile GID mapping and object-layer schema (`spawns`, `npcs`, `chests`, `enemies`, `doors`, `levers`, `traps`).
+Isometric source maps live in `maps/*.tmj` and compile into `data/zones/<zoneId>.json` (registered in `data/zones/index.json`). See [maps/README.md](maps/README.md) for the `ashen_terrain` tile GID mapping and object-layer schema (`spawns`, `npcs`, `chests`, `enemies`, `doors`, `levers`, `traps`, `forges`).
 
 ```bash
 npm run import:tiled -- maps/smugglers_alcove.tmj smugglers_alcove --dry-run  # Validate only

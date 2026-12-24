@@ -25,13 +25,17 @@
  *    npcs     name = display name; properties: id, title, dialogueId.
  *    chests   name = label; properties: id, gold?, loot? ("itemId:qty, itemId"), flagId?, label?.
  *    enemies  name = display name; properties: id, hp, maxHp?, maxAp, initiative?, armor?,
- *             accuracy?, evasion?, critChance?, critMultiplier?, attackType, attackDamage,
- *             attackRange, attackApCost?, ignoresWalls?.
+ *             accuracy?, evasion?, critChance?, critMultiplier?, aggroRadius?,
+ *             patrolRoute? ("x,y;x,y"), attackType, attackDamage, attackRange,
+ *             attackApCost?, ignoresWalls?, attackStatusKind? ("acid"|"stun"|"snare"),
+ *             attackStatusDuration?, attackStatusDamage?, attackStatusArmorReduction?,
+ *             attackStatusChance?.
  *    doors    name = display name; properties: id, locked?, lockDifficulty?, linkedLeverId?,
  *             keyItemId?, isOpen?.
  *    levers   name = display name; properties: id, targetDoorId, pulled?.
  *    traps    name = display name; properties: id, armed?, detected?, disarmDifficulty?,
  *             detectDifficulty?, damage?, effect? ("burn" | "poison" | "snare" | "blast").
+ *    forges   name = display name; properties: id.
  *
  * Fails fast (TiledImportError) on: non-isometric/infinite maps, missing player spawn or exit,
  * unknown tile GIDs or tilesets, tiles placed on the wrong layer, unknown layers/properties,
@@ -42,6 +46,7 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { z } from "zod";
 import {
+  TacticalStatusKindSchema,
   TrapEffectSchema,
   ZoneDefinitionSchema,
   ZoneThemeSchema,
@@ -71,6 +76,7 @@ export const SUPPORTED_OBJECT_LAYERS = Object.freeze([
   "doors",
   "levers",
   "traps",
+  "forges",
 ]);
 
 const GID_FLAG_MASK = 0x1fffffff;
@@ -300,6 +306,39 @@ function parseLoot(value, context) {
   return entries.length > 0 ? entries : undefined;
 }
 
+function parsePatrolRoute(value, map, wallKeys, context) {
+  if (value === undefined) return undefined;
+  if (typeof value !== "string" || value.trim().length === 0) {
+    throw new TiledImportError(
+      `${context}: property "patrolRoute" must be a non-empty string like "x,y;x,y"`
+    );
+  }
+  const parts = value.split(";");
+  const waypoints = [];
+  for (let i = 0; i < parts.length; i++) {
+    const raw = parts[i].trim();
+    const match = raw.match(/^(\d+)\s*,\s*(\d+)$/);
+    if (!match) {
+      throw new TiledImportError(
+        `${context}: invalid patrolRoute waypoint "${raw}" at index ${i} (expected "x,y;x,y")`
+      );
+    }
+    const wp = { x: Number(match[1]), y: Number(match[2]) };
+    if (wp.x < 0 || wp.y < 0 || wp.x >= map.width || wp.y >= map.height) {
+      throw new TiledImportError(
+        `${context}: patrolRoute waypoint (${wp.x}, ${wp.y}) is out of bounds for a ${map.width}x${map.height} map`
+      );
+    }
+    if (wallKeys.has(posKey(wp))) {
+      throw new TiledImportError(
+        `${context}: patrolRoute waypoint (${wp.x}, ${wp.y}) is placed on a wall`
+      );
+    }
+    waypoints.push(wp);
+  }
+  return waypoints.length > 0 ? waypoints : undefined;
+}
+
 function posKey(position) {
   return `${position.x},${position.y}`;
 }
@@ -477,7 +516,9 @@ export function convertTiledMapToZone(tiledJson, options) {
   // enemies
   const enemyProps = [
     "id", "hp", "maxHp", "maxAp", "initiative", "armor", "accuracy", "evasion", "critChance",
-    "critMultiplier", "attackType", "attackDamage", "attackRange", "attackApCost", "ignoresWalls",
+    "critMultiplier", "aggroRadius", "patrolRoute", "attackType", "attackDamage", "attackRange",
+    "attackApCost", "ignoresWalls", "attackStatusKind", "attackStatusDuration",
+    "attackStatusDamage", "attackStatusArmorReduction", "attackStatusChance",
   ];
   const enemies = [];
   for (const object of objectLayers.enemies?.objects ?? []) {
@@ -501,6 +542,25 @@ export function convertTiledMapToZone(tiledJson, options) {
       }
       attack.ignoresWalls = record.ignoresWalls;
     }
+    const statusKindRaw = optionalString(record, "attackStatusKind", context);
+    if (statusKindRaw !== undefined) {
+      const kindCheck = TacticalStatusKindSchema.safeParse(statusKindRaw);
+      if (!kindCheck.success) {
+        throw new TiledImportError(
+          `${context}: invalid attackStatusKind "${statusKindRaw}" (expected acid, stun, or snare)`
+        );
+      }
+      const statusEffect = { kind: kindCheck.data };
+      const durationRounds = optionalNumber(record, "attackStatusDuration", context);
+      if (durationRounds !== undefined) statusEffect.durationRounds = durationRounds;
+      const damagePerTurn = optionalNumber(record, "attackStatusDamage", context);
+      if (damagePerTurn !== undefined) statusEffect.damagePerTurn = damagePerTurn;
+      const armorReduction = optionalNumber(record, "attackStatusArmorReduction", context);
+      if (armorReduction !== undefined) statusEffect.armorReduction = armorReduction;
+      const chance = optionalNumber(record, "attackStatusChance", context);
+      if (chance !== undefined) statusEffect.chance = chance;
+      attack.statusEffect = statusEffect;
+    }
     const enemy = {
       id: requireString(record, "id", context),
       name: object.name.trim(),
@@ -512,6 +572,16 @@ export function convertTiledMapToZone(tiledJson, options) {
     for (const key of ["initiative", "armor", "accuracy", "evasion", "critChance", "critMultiplier"]) {
       const value = optionalNumber(record, key, context);
       if (value !== undefined) enemy[key] = value;
+    }
+    const aggroRadius = optionalNumber(record, "aggroRadius", context);
+    if (aggroRadius !== undefined) {
+      if (!Number.isInteger(aggroRadius) || aggroRadius < 1) {
+        throw new TiledImportError(`${context}: property "aggroRadius" must be an integer >= 1`);
+      }
+      enemy.aggroRadius = aggroRadius;
+    }
+    if (Object.hasOwn(record, "patrolRoute")) {
+      enemy.patrolRoute = parsePatrolRoute(record.patrolRoute, map, wallKeys, context);
     }
     enemy.attack = attack;
     enemies.push(enemy);
@@ -615,6 +685,24 @@ export function convertTiledMapToZone(tiledJson, options) {
     traps.push(trap);
   }
 
+  // forges
+  const forgeProps = ["id"];
+  const forges = [];
+  for (const object of objectLayers.forges?.objects ?? []) {
+    const context = `Forge object ${JSON.stringify(object.name)}`;
+    const record = propertiesToRecord(object.properties, context);
+    assertKnownProperties(record, forgeProps, context);
+    const position = objectToTile(object, map, context);
+    assertWalkable(position, context);
+    if (!object.name.trim()) throw new TiledImportError(`${context}: forge objects need a name`);
+    forges.push({
+      id: requireString(record, "id", context),
+      name: object.name.trim(),
+      x: position.x,
+      y: position.y,
+    });
+  }
+
   // Cross-entity integrity: unique ids, no stacked units, valid lever/door references.
   const propIds = new Set();
   for (const prop of props) {
@@ -672,8 +760,30 @@ export function convertTiledMapToZone(tiledJson, options) {
     }
     trapTiles.set(key, trap.id);
   }
+  const forgeIds = new Set();
+  const forgeTiles = new Map();
+  for (const forge of forges) {
+    if (forgeIds.has(forge.id)) throw new TiledImportError(`Duplicate forge id "${forge.id}"`);
+    forgeIds.add(forge.id);
+    const key = posKey(forge);
+    if (forgeTiles.has(key)) {
+      throw new TiledImportError(
+        `Forge "${forge.id}" overlaps forge "${forgeTiles.get(key)}" at (${forge.x}, ${forge.y})`
+      );
+    }
+    forgeTiles.set(key, forge.id);
+  }
   const unitIds = new Set(["player"]);
   const occupied = new Map([[posKey(playerStart), "player_start"]]);
+  for (const forge of forges) {
+    const key = posKey(forge);
+    if (occupied.has(key)) {
+      throw new TiledImportError(
+        `Forge "${forge.id}" overlaps "${occupied.get(key)}" at (${forge.x}, ${forge.y})`
+      );
+    }
+    occupied.set(key, forge.id);
+  }
   for (const unit of [...npcs, ...enemies]) {
     if (unitIds.has(unit.id)) throw new TiledImportError(`Duplicate entity id "${unit.id}"`);
     unitIds.add(unit.id);
@@ -708,6 +818,7 @@ export function convertTiledMapToZone(tiledJson, options) {
     doors,
     levers,
     traps,
+    forges,
   };
 
   const result = ZoneDefinitionSchema.safeParse(zone);
@@ -772,7 +883,7 @@ function runCli(argv) {
       `${dryRun ? "[dry-run] Validated" : "Imported"} "${zone.name}" (${zone.id}): ${zone.width}x${zone.height}, ` +
         `${zone.walls.length} walls, ${zone.surfaces.length} surfaces, ${zone.props.length - chests} props, ` +
         `${chests} chests, ${zone.npcs.length} NPCs, ${zone.enemies.length} enemies, ` +
-        `${zone.doors.length} doors, ${zone.levers.length} levers, ${zone.traps.length} traps${dryRun ? "" : ` → ${rel}`}`
+        `${zone.doors.length} doors, ${zone.levers.length} levers, ${zone.traps.length} traps, ${zone.forges.length} forges${dryRun ? "" : ` → ${rel}`}`
     );
     return 0;
   } catch (error) {

@@ -12,6 +12,7 @@ import {
   type Position,
 } from "./grid";
 import { nextInt } from "./rng";
+import type { AttackStatusEffect } from "./zoneSchema";
 
 export const DEFAULT_MOVE_AP_COST = 1;
 export const DEFAULT_ATTACK_AP_COST = 5;
@@ -33,6 +34,7 @@ export interface AttackProfile {
   readonly guaranteedHit?: boolean;
   readonly allowFriendlyFire?: boolean;
   readonly hostileOnly?: boolean;
+  readonly statusEffect?: AttackStatusEffect;
 }
 
 export interface Combatant {
@@ -49,6 +51,7 @@ export interface Combatant {
   readonly initiative?: number;
   readonly armor?: number;
   readonly bonusArmor?: number;
+  readonly armorPenalty?: number;
   readonly accuracy?: number;
   readonly evasion?: number;
   readonly critChance?: number;
@@ -56,6 +59,8 @@ export interface Combatant {
   readonly bonusDamage?: number;
   readonly bonusSpellDamage?: number;
   readonly bonusDamageTaken?: number;
+  readonly isStunned?: boolean;
+  readonly isSnared?: boolean;
   readonly attack: AttackProfile;
 }
 
@@ -99,6 +104,7 @@ export type CombatErrorCode =
   | "UNIT_DEAD"
   | "TARGET_DEAD"
   | "NOT_UNITS_TURN"
+  | "UNIT_SNARED"
   | "INSUFFICIENT_AP"
   | "OUT_OF_BOUNDS"
   | "TILE_BLOCKED"
@@ -305,6 +311,10 @@ export function moveUnit(
     );
   }
 
+  if (unit.isSnared) {
+    return fail("UNIT_SNARED", `${unit.name} is Snared and cannot move`);
+  }
+
   if (!isInBounds(state.grid, destination)) {
     return fail(
       "OUT_OF_BOUNDS",
@@ -393,7 +403,7 @@ export function endTurn(state: CombatState): CombatResult {
 
   const nextUnits = state.units.map((unit) =>
     unit.faction === nextActiveSide && unit.hp > 0
-      ? { ...unit, currentAp: unit.maxAp }
+      ? { ...unit, currentAp: unit.isStunned ? 0 : unit.maxAp }
       : unit
   );
 
@@ -480,8 +490,9 @@ function resolveHitOnTarget(
   const rawDamage = critical
     ? Math.floor(rolledTotal * critMultiplier)
     : rolledTotal;
-  const armor =
+  const rawArmor =
     Math.max(0, target.armor ?? 0) + Math.max(0, target.bonusArmor ?? 0);
+  const armor = Math.max(0, rawArmor - Math.max(0, target.armorPenalty ?? 0));
   const bonusDamage = Math.max(0, target.bonusDamageTaken ?? 0);
   const finalDamage = Math.max(1, rawDamage - armor) + bonusDamage;
   const targetHpAfter = Math.max(0, target.hp - finalDamage);

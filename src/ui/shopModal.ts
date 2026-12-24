@@ -38,8 +38,19 @@ const SLOT_LABELS: Readonly<Record<EquipmentSlot, string>> = {
 };
 
 function appendItemTags(container: HTMLElement, item: ItemDefinition): void {
+  if (item.kind === "reagent") {
+    container.appendChild(
+      el("span", `gear-tier gear-tier-${item.tier}`, item.tier)
+    );
+    container.appendChild(el("span", "gear-slot-pill", "Reagent"));
+    return;
+  }
   if (item.kind === "consumable") {
-    container.appendChild(el("span", "gear-slot-pill", "Potion"));
+    const label =
+      item.effect.tacticalDamage > 0 || item.effect.applyStatus
+        ? "Bomb"
+        : "Potion";
+    container.appendChild(el("span", "gear-slot-pill", label));
     return;
   }
   container.appendChild(

@@ -13,6 +13,8 @@ import {
 import type { ActiveBuff, ActiveDebuff, SkillCatalog, SkillDefinition, SkillVfx } from "./skills";
 
 import {
+  type TacticalStatusKind,
+  type AttackStatusEffect,
   type ZoneTheme,
   type SurfaceType,
   type ZoneProp,
@@ -20,12 +22,15 @@ import {
   type ZoneDoor,
   type ZoneLever,
   type ZoneTrap,
+  type ZoneForge,
   type ZoneDefinition,
 } from "./zoneSchema";
 
 export {
   NonBlankStringSchema,
   PositionSchema,
+  TacticalStatusKindSchema,
+  AttackStatusEffectSchema,
   ZoneThemeSchema,
   SurfaceTypeSchema,
   PropTypeSchema,
@@ -38,10 +43,13 @@ export {
   ZoneDoorSchema,
   ZoneLeverSchema,
   ZoneTrapSchema,
+  ZoneForgeSchema,
   ZoneDefinitionSchema,
   ZoneListSchema,
 } from "./zoneSchema";
 export type {
+  TacticalStatusKind,
+  AttackStatusEffect,
   ZoneTheme,
   SurfaceType,
   PropType,
@@ -54,6 +62,7 @@ export type {
   ZoneDoor,
   ZoneLever,
   ZoneTrap,
+  ZoneForge,
   ZoneDefinition,
   ZoneCatalog,
 } from "./zoneSchema";
@@ -75,6 +84,12 @@ export interface ActivePedestalState {
   readonly label: string;
 }
 
+export interface EnemyPatrolState {
+  readonly route: readonly Position[];
+  readonly waypointIndex: number;
+  readonly direction: 1 | -1;
+}
+
 export interface ZoneSnapshot {
   readonly zoneId: string;
   readonly zoneName: string;
@@ -91,6 +106,9 @@ export interface ZoneSnapshot {
   readonly doors: readonly ZoneDoor[];
   readonly levers: readonly ZoneLever[];
   readonly traps: readonly ZoneTrap[];
+  readonly forges: readonly ZoneForge[];
+  readonly patrolStatesByUnitId?: Readonly<Record<string, EnemyPatrolState>>;
+  readonly aggroRadiusByUnitId?: Readonly<Record<string, number>>;
   readonly facingByUnitId: Readonly<Record<string, FacingDirection>>;
   readonly playerReturnPos: Position;
 }
@@ -112,6 +130,9 @@ export interface GameSessionState {
   readonly doors: readonly ZoneDoor[];
   readonly levers: readonly ZoneLever[];
   readonly traps: readonly ZoneTrap[];
+  readonly forges: readonly ZoneForge[];
+  readonly patrolStatesByUnitId: Readonly<Record<string, EnemyPatrolState>>;
+  readonly aggroRadiusByUnitId: Readonly<Record<string, number>>;
   readonly fog: readonly (readonly VisibilityState[])[];
   readonly facingByUnitId: Readonly<Record<string, FacingDirection>>;
   readonly npcs: readonly ZoneNpc[];
@@ -348,21 +369,58 @@ function getTotalDamageReduction(
   return total;
 }
 
+function getTotalArmorPenalty(
+  debuffs: readonly ActiveDebuff[] | undefined
+): number {
+  if (!debuffs || debuffs.length === 0) {
+    return 0;
+  }
+  let total = 0;
+  for (const debuff of debuffs) {
+    total += Math.max(0, debuff.armorReduction ?? 0);
+  }
+  return total;
+}
+
+function hasStatusKind(
+  debuffs: readonly ActiveDebuff[] | undefined,
+  kind: TacticalStatusKind
+): boolean {
+  if (!debuffs || debuffs.length === 0) {
+    return false;
+  }
+  return debuffs.some((debuff) => debuff.statusKind === kind);
+}
+
 export function syncUnitsWithStatuses(
   units: readonly Combatant[],
   debuffsByUnitId: Readonly<Record<string, readonly ActiveDebuff[]>>,
   buffsByUnitId: Readonly<Record<string, readonly ActiveBuff[]>>
 ): readonly Combatant[] {
   return units.map((unit) => {
-    const bonusTaken = getTotalBonusDamageTaken(debuffsByUnitId[unit.id]);
+    const unitDebuffs = debuffsByUnitId[unit.id];
+    const bonusTaken = getTotalBonusDamageTaken(unitDebuffs);
     const bonusArmor = getTotalDamageReduction(buffsByUnitId[unit.id]);
+    const armorPenalty = getTotalArmorPenalty(unitDebuffs);
+    const isStunned = hasStatusKind(unitDebuffs, "stun");
+    const isSnared = hasStatusKind(unitDebuffs, "snare");
     if (
       (unit.bonusDamageTaken ?? 0) === bonusTaken &&
-      (unit.bonusArmor ?? 0) === bonusArmor
+      (unit.bonusArmor ?? 0) === bonusArmor &&
+      (unit.armorPenalty ?? 0) === armorPenalty &&
+      Boolean(unit.isStunned) === isStunned &&
+      Boolean(unit.isSnared) === isSnared
     ) {
       return unit;
     }
-    return { ...unit, bonusDamageTaken: bonusTaken, bonusArmor };
+    return {
+      ...unit,
+      bonusDamageTaken: bonusTaken,
+      bonusArmor,
+      armorPenalty,
+      isStunned,
+      isSnared,
+    };
   });
 }
 
@@ -443,7 +501,6 @@ export function hasHostileInSight(
   session: GameSessionState,
   radius = VISION_RADIUS
 ): boolean {
-  const rSq = radius * radius;
   const effectiveGrid = buildEffectiveGrid(session.combat.grid, session.doors);
   const observers = session.combat.units.filter(
     (unit) => unit.faction === "player" && unit.hp > 0
@@ -453,9 +510,15 @@ export function hasHostileInSight(
     if (unit.faction !== "enemy" || unit.hp <= 0) {
       return false;
     }
-    const vis = session.fog[unit.position.y]?.[unit.position.x] ?? 0;
-    if (vis !== 2) {
-      return false;
+    const explicitRadius = session.aggroRadiusByUnitId?.[unit.id];
+    const effectiveRadius =
+      explicitRadius !== undefined ? explicitRadius : radius;
+    const rSq = effectiveRadius * effectiveRadius;
+    if (explicitRadius === undefined) {
+      const vis = session.fog[unit.position.y]?.[unit.position.x] ?? 0;
+      if (vis !== 2) {
+        return false;
+      }
     }
     return observers.some((observer) => {
       const dx = unit.position.x - observer.position.x;

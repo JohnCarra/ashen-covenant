@@ -1,6 +1,7 @@
 import {
   bindConstruct,
   createBindingState,
+  killConstruct,
   restoreSoulBreath,
   setMaxSoulBreath,
   spendSoulBreath,
@@ -18,6 +19,22 @@ import {
   type Combatant,
 } from "./combat";
 import type { ConstructCatalog } from "./constructs";
+import {
+  CraftingRecipeSchema,
+  RecipeIngredientSchema,
+  RecipeListSchema,
+  craftRecipe,
+  createRecipeCatalog,
+  describeForgeTooltip,
+  getAvailableRecipes,
+  getForgeAt,
+  isPlayerNearForge,
+  type CraftingRecipe,
+  type RecipeAvailability,
+  type RecipeCatalog,
+  type RecipeIngredient,
+  type RecipeIngredientStatus,
+} from "./crafting";
 import {
   selectDialogueChoice,
   type DialogueCatalog,
@@ -83,6 +100,13 @@ import {
   type ItemCatalog,
 } from "./items";
 import {
+  advanceEnemyPatrols,
+  checkPatrolAggroTrigger,
+  createInitialAggroRadii,
+  createInitialPatrolStates,
+  getAlertedHostileIds,
+} from "./patrol";
+import {
   GameSessionSchema,
   deserializeSession,
   serializeSession,
@@ -95,10 +119,14 @@ import {
   spendAttributePoint,
   unequipSlot,
   usePotion,
+  useTacticalItem,
 } from "./progression";
 import { evaluateQuests, getQuestStates, type QuestCatalog } from "./quests";
+import { nextInt } from "./rng";
 import {
   COMBAT_BREATH_REGEN,
+  createTacticalStatusDebuff,
+  formatDebuffTooltip,
   getConstructPrimarySkill,
   getSortedPlayerSkills,
   type ActiveBuff,
@@ -126,6 +154,7 @@ import {
   travelToZone,
 } from "./travel";
 import {
+  AttackStatusEffectSchema,
   ChestLootEntrySchema,
   PEDESTAL_CORRUPTION_GAIN,
   PEDESTAL_DEFAULT_FLAG,
@@ -134,11 +163,13 @@ import {
   PositionSchema,
   PropTypeSchema,
   SurfaceTypeSchema,
+  TacticalStatusKindSchema,
   TrapEffectSchema,
   VISION_RADIUS,
   ZoneDefinitionSchema,
   ZoneDoorSchema,
   ZoneEnemySchema,
+  ZoneForgeSchema,
   ZoneLeverSchema,
   ZoneListSchema,
   ZoneNpcSchema,
@@ -164,6 +195,7 @@ import {
   syncUnitsWithStatuses,
   type ActiveDialogueState,
   type ActivePedestalState,
+  type AttackStatusEffect,
   type CanUseSkillResult,
   type ChestLootEntry,
   type CombatVisualActionKind,
@@ -172,6 +204,7 @@ import {
   type CombatVisualTarget,
   type CombatVisualVfxKey,
   type CreateGameSessionOptions,
+  type EnemyPatrolState,
   type FacingDirection,
   type GameMode,
   type GameSessionState,
@@ -182,6 +215,7 @@ import {
   type SkillHealResult,
   type SkillTarget,
   type SurfaceType,
+  type TacticalStatusKind,
   type TrapEffect,
   type ValidSkillTargets,
   type VisibilityState,
@@ -189,6 +223,7 @@ import {
   type ZoneDefinition,
   type ZoneDoor,
   type ZoneEnemy,
+  type ZoneForge,
   type ZoneLever,
   type ZoneNpc,
   type ZoneProp,
@@ -199,6 +234,7 @@ import {
 } from "./sessionShared";
 
 export {
+  AttackStatusEffectSchema,
   ChestLootEntrySchema,
   LEVEL_MECHANICS_STEP,
   PEDESTAL_CORRUPTION_GAIN,
@@ -208,6 +244,7 @@ export {
   PositionSchema,
   PropTypeSchema,
   SurfaceTypeSchema,
+  TacticalStatusKindSchema,
   TRAP_DETECT_RADIUS,
   TRAP_DISARM_XP_BASE,
   TRAP_DISARM_XP_PER_DIFFICULTY,
@@ -216,6 +253,7 @@ export {
   ZoneDefinitionSchema,
   ZoneDoorSchema,
   ZoneEnemySchema,
+  ZoneForgeSchema,
   ZoneLeverSchema,
   ZoneListSchema,
   ZoneNpcSchema,
@@ -224,13 +262,24 @@ export {
   ZoneThemeSchema,
   ZoneTrapSchema,
   MERCHANT_FACTION_ID,
+  CraftingRecipeSchema,
+  RecipeIngredientSchema,
+  RecipeListSchema,
   GameSessionSchema,
+  advanceEnemyPatrols,
   buildEffectiveGrid,
   buyMerchantItem,
   canAffordGold,
   canTravelToZone,
   checkAutoCombatTrigger,
+  checkPatrolAggroTrigger,
+  craftRecipe,
+  createInitialAggroRadii,
+  createInitialPatrolStates,
+  createRecipeCatalog,
+  createTacticalStatusDebuff,
   describeDoorTooltip,
+  describeForgeTooltip,
   describeLeverTooltip,
   describeTrapTooltip,
   deserializeSession,
@@ -238,14 +287,18 @@ export {
   disarmTrap,
   equipItem,
   evaluateQuests,
+  formatDebuffTooltip,
   formatExitReachedLog,
   formatGoldLabel,
   formatGuardsDefeatedLog,
   formatPlayerDefeatedLog,
+  getAlertedHostileIds,
+  getAvailableRecipes,
   getChestFlagId,
   getClosedDoorPositions,
   getDetectedTrapAt,
   getDoorAt,
+  getForgeAt,
   getLeverAt,
   getMerchantBuyPrice,
   getMerchantPriceModifier,
@@ -260,6 +313,7 @@ export {
   hasHostileInSight,
   interactWithDoor,
   interactWithLever,
+  isPlayerNearForge,
   openLootChest,
   recomputeFogOfWar,
   sellInventoryItem,
@@ -269,8 +323,10 @@ export {
   triggerTrapOnTile,
   unequipSlot,
   usePotion,
+  useTacticalItem,
   type ActiveDialogueState,
   type ActivePedestalState,
+  type AttackStatusEffect,
   type CanUseSkillResult,
   type ChestLootEntry,
   type CombatVisualActionKind,
@@ -279,7 +335,9 @@ export {
   type CombatVisualTarget,
   type CombatVisualVfxKey,
   type CreateGameSessionOptions,
+  type CraftingRecipe,
   type DoorInteractionOutcome,
+  type EnemyPatrolState,
   type FacingDirection,
   type GameMode,
   type GameSessionState,
@@ -287,11 +345,16 @@ export {
   type MerchantStockEntry,
   type PropType,
   type ReachableTile,
+  type RecipeAvailability,
+  type RecipeCatalog,
+  type RecipeIngredient,
+  type RecipeIngredientStatus,
   type SessionResult,
   type SkillEffectSummary,
   type SkillHealResult,
   type SkillTarget,
   type SurfaceType,
+  type TacticalStatusKind,
   type TrapEffect,
   type ValidSkillTargets,
   type VisibilityState,
@@ -299,6 +362,7 @@ export {
   type ZoneDefinition,
   type ZoneDoor,
   type ZoneEnemy,
+  type ZoneForge,
   type ZoneLever,
   type ZoneNpc,
   type ZoneProp,
@@ -316,14 +380,17 @@ function getNpcPositions(session: GameSessionState): readonly Position[] {
 }
 
 function getSolidPropPositions(session: GameSessionState): readonly Position[] {
-  return session.props
-    .filter(
-      (prop) =>
-        prop.type === "vial_pedestal" ||
-        prop.type === "brazier" ||
-        prop.type === "chest"
-    )
-    .map((prop) => prop.position);
+  return [
+    ...session.props
+      .filter(
+        (prop) =>
+          prop.type === "vial_pedestal" ||
+          prop.type === "brazier" ||
+          prop.type === "chest"
+      )
+      .map((prop) => prop.position),
+    ...session.forges.map((forge) => ({ x: forge.x, y: forge.y })),
+  ];
 }
 
 function getBlockedPositions(
@@ -362,7 +429,8 @@ function tickCooldowns(
 
 function tickDebuffs(
   debuffsByUnitId: Readonly<Record<string, readonly ActiveDebuff[]>>,
-  units: readonly Combatant[]
+  units: readonly Combatant[],
+  skipKeys?: ReadonlySet<string>
 ): Readonly<Record<string, readonly ActiveDebuff[]>> {
   const aliveIds = new Set(units.filter((u) => u.hp > 0).map((u) => u.id));
   const next: Record<string, readonly ActiveDebuff[]> = {};
@@ -371,13 +439,38 @@ function tickDebuffs(
       continue;
     }
     const remaining = list
-      .map((debuff) => ({
-        ...debuff,
-        remainingRounds: debuff.remainingRounds - 1,
-      }))
+      .map((debuff) => {
+        if (skipKeys?.has(`${unitId}:${debuff.id}`)) {
+          return debuff;
+        }
+        return {
+          ...debuff,
+          remainingRounds: debuff.remainingRounds - 1,
+        };
+      })
       .filter((debuff) => debuff.remainingRounds > 0);
     if (remaining.length > 0) {
       next[unitId] = remaining;
+    }
+  }
+  return next;
+}
+
+function clearSideStunDebuffs(
+  debuffsByUnitId: Readonly<Record<string, readonly ActiveDebuff[]>>,
+  units: readonly Combatant[],
+  side: "player" | "enemy"
+): Readonly<Record<string, readonly ActiveDebuff[]>> {
+  const sideIds = new Set(
+    units.filter((u) => u.faction === side).map((u) => u.id)
+  );
+  const next: Record<string, readonly ActiveDebuff[]> = {};
+  for (const [unitId, list] of Object.entries(debuffsByUnitId)) {
+    const filtered = sideIds.has(unitId)
+      ? list.filter((d) => d.statusKind !== "stun")
+      : list;
+    if (filtered.length > 0) {
+      next[unitId] = filtered;
     }
   }
   return next;
@@ -624,6 +717,29 @@ export function createZoneCatalog(rawZones: unknown): ZoneCatalog {
       }
     }
 
+    const seenForgeIds = new Set<string>();
+    for (const forge of zone.forges) {
+      if (seenForgeIds.has(forge.id)) {
+        throw new Error(`Duplicate forge id "${forge.id}" in zone "${zone.id}"`);
+      }
+      seenForgeIds.add(forge.id);
+      if (!isWalkable(grid, { x: forge.x, y: forge.y })) {
+        throw new Error(
+          `Forge "${forge.id}" in zone "${zone.id}" is on a wall or out of bounds`
+        );
+      }
+    }
+
+    for (const enemy of zone.enemies) {
+      for (const wp of enemy.patrolRoute ?? []) {
+        if (!isWalkable(grid, wp)) {
+          throw new Error(
+            `Enemy "${enemy.id}" patrol waypoint (${wp.x}, ${wp.y}) in zone "${zone.id}" is on a wall or out of bounds`
+          );
+        }
+      }
+    }
+
     catalog[zone.id] = zone;
   }
 
@@ -792,6 +908,9 @@ export function createGameSession(
     doors: (zone.doors ?? []).map((door) => ({ ...door })),
     levers: (zone.levers ?? []).map((lever) => ({ ...lever })),
     traps: (zone.traps ?? []).map((trap) => ({ ...trap })),
+    forges: (zone.forges ?? []).map((forge) => ({ ...forge })),
+    patrolStatesByUnitId: createInitialPatrolStates(zone.enemies),
+    aggroRadiusByUnitId: createInitialAggroRadii(zone.enemies),
     fog: createEmptyFog(zone.width, zone.height),
     facingByUnitId,
     npcs: zone.npcs.map((npc) => ({
@@ -900,6 +1019,7 @@ export function stepUnitInExploration(
   readonly session: GameSessionState;
   readonly detectedTraps: readonly ZoneTrap[];
   readonly trapEvent: CombatVisualEvent | null;
+  readonly alertedEnemyIds: readonly string[];
 }> {
   if (session.mode !== "exploration") {
     return fail("NOT_EXPLORATION_MODE", "Cannot free-walk while in Combat Mode");
@@ -1060,7 +1180,24 @@ export function stepUnitInExploration(
   nextSession = recomputeFogOfWar(nextSession);
   const trapDetect = detectNearbyTraps(nextSession);
   nextSession = trapDetect.session;
-  nextSession = checkAutoCombatTrigger(nextSession);
+
+  let alertedEnemyIds: readonly string[] = [];
+  const immediateAggro = checkPatrolAggroTrigger(nextSession);
+  nextSession = immediateAggro.session;
+  alertedEnemyIds = immediateAggro.alertedEnemyIds;
+
+  if (unit.isPlayer && nextSession.mode === "exploration") {
+    const patrolled = advanceEnemyPatrols(nextSession);
+    if (patrolled.movedEnemyIds.length > 0) {
+      nextSession = recomputeFogOfWar(patrolled.session);
+      const patrolAggro = checkPatrolAggroTrigger(nextSession);
+      nextSession = patrolAggro.session;
+      if (patrolAggro.alertedEnemyIds.length > 0) {
+        alertedEnemyIds = patrolAggro.alertedEnemyIds;
+      }
+    }
+  }
+
   if (nextSession.mode === "exploration") {
     nextSession = {
       ...nextSession,
@@ -1073,6 +1210,7 @@ export function stepUnitInExploration(
     session: nextSession,
     detectedTraps: trapDetect.detectedTraps,
     trapEvent,
+    alertedEnemyIds,
   };
 }
 
@@ -1349,7 +1487,7 @@ export function getReachableTiles(
   if (!unit || unit.hp <= 0 || unit.faction !== session.combat.activeSide) {
     return [];
   }
-  if (unit.currentAp <= 0) {
+  if (unit.currentAp <= 0 || unit.isSnared) {
     return [];
   }
 
@@ -1767,6 +1905,34 @@ export function useSkill(
       buffAppliedToIds.push(targetUnit.id);
     }
 
+    let nextDebuffs = workingSession.debuffsByUnitId;
+    const cleansedNames: string[] = [];
+    if (skill.cleanseStatuses && skill.cleanseStatuses.length > 0) {
+      const existingDebuffs = nextDebuffs[targetUnit.id] ?? [];
+      const kept: ActiveDebuff[] = [];
+      for (const debuff of existingDebuffs) {
+        if (
+          debuff.statusKind &&
+          skill.cleanseStatuses.includes(debuff.statusKind)
+        ) {
+          cleansedNames.push(debuff.name);
+        } else {
+          kept.push(debuff);
+        }
+      }
+      if (cleansedNames.length > 0) {
+        const updatedDebuffs: Record<string, readonly ActiveDebuff[]> = {
+          ...nextDebuffs,
+        };
+        if (kept.length > 0) {
+          updatedDebuffs[targetUnit.id] = kept;
+        } else {
+          delete updatedDebuffs[targetUnit.id];
+        }
+        nextDebuffs = updatedDebuffs;
+      }
+    }
+
     const baseNextUnits = workingSession.combat.units.map((unit) => {
       let updated = unit;
       if (unit.id === caster.id && apCost > 0) {
@@ -1779,7 +1945,7 @@ export function useSkill(
     });
     const nextUnits = syncUnitsWithStatuses(
       baseNextUnits,
-      workingSession.debuffsByUnitId,
+      nextDebuffs,
       nextBuffs
     );
 
@@ -1810,6 +1976,11 @@ export function useSkill(
     if (skill.buff) {
       logEntries.push(
         `${caster.name} cast ${skill.name} on ${targetUnit.name} (${skill.buff.name}: -${skill.buff.damageReduction} incoming dmg for ${skill.buff.durationRounds} rounds).`
+      );
+    }
+    if (cleansedNames.length > 0) {
+      logEntries.push(
+        `Cleansed ${cleansedNames.join(", ")} from ${targetUnit.name}.`
       );
     }
 
@@ -1868,6 +2039,7 @@ export function useSkill(
         combat: nextCombat,
         facingByUnitId: nextFacing,
         cooldownsByUnitId: setCooldown(workingSession.cooldownsByUnitId),
+        debuffsByUnitId: nextDebuffs,
         buffsByUnitId: nextBuffs,
         log: appendLog(workingSession.log, ...logEntries),
       },
@@ -1919,6 +2091,9 @@ export function useSkill(
         name: skill.debuff.name,
         bonusDamageTaken: skill.debuff.bonusDamageTaken,
         remainingRounds: skill.debuff.durationRounds,
+        statusKind: skill.debuff.statusKind,
+        damagePerTurn: skill.debuff.damagePerTurn,
+        armorReduction: skill.debuff.armorReduction,
       });
       debuffAppliedToIds.push(targetUnit.id);
     }
@@ -2114,6 +2289,9 @@ export function useSkill(
           name: skill.debuff.name,
           bonusDamageTaken: skill.debuff.bonusDamageTaken,
           remainingRounds: skill.debuff.durationRounds,
+          statusKind: skill.debuff.statusKind,
+          damagePerTurn: skill.debuff.damagePerTurn,
+          armorReduction: skill.debuff.armorReduction,
         });
         debuffAppliedToIds.push(hit.targetId);
         entries.push(`${targetName} is ${skill.debuff.name}!`);
@@ -2419,9 +2597,36 @@ export function attackUnitInSession(
     return res;
   }
 
+  let nextDebuffs = combatSession.debuffsByUnitId;
+  let nextRngState = res.state.rngState;
+  const appliedStatuses: string[] = [];
+
+  if (res.result.hit && !res.result.killed && target && attacker?.attack.statusEffect) {
+    const spec = attacker.attack.statusEffect;
+    let shouldApply = true;
+    if (spec.chance < 100) {
+      const roll = nextInt(nextRngState, 0, 99);
+      nextRngState = roll.state;
+      shouldApply = roll.value < spec.chance;
+    }
+    if (shouldApply) {
+      const statusDebuff = createTacticalStatusDebuff(spec);
+      nextDebuffs = applyDebuffToUnit(nextDebuffs, target.id, statusDebuff);
+      appliedStatuses.push(statusDebuff.name);
+    }
+  }
+
+  const syncedUnits = syncUnitsWithStatuses(
+    res.state.units,
+    nextDebuffs,
+    combatSession.buffsByUnitId
+  );
+
   const restoredCombatState: CombatState = {
     ...res.state,
     grid: combatSession.combat.grid,
+    units: syncedUnits,
+    rngState: nextRngState,
   };
 
   const entries: string[] = [];
@@ -2435,6 +2640,9 @@ export function attackUnitInSession(
     entries.push(
       `${aName} hit ${tName} for ${res.result.finalDamage} dmg${critTag}.`
     );
+    for (const statusName of appliedStatuses) {
+      entries.push(`${tName} is ${statusName}!`);
+    }
     if (res.result.killed) {
       entries.push(`${tName} fell!`);
       if (res.result.releasedBoundInstanceId) {
@@ -2472,6 +2680,7 @@ export function attackUnitInSession(
     {
       ...combatSession,
       combat: restoredCombatState,
+      debuffsByUnitId: nextDebuffs,
       facingByUnitId: nextFacing,
       zoneCleared,
       zoneClearReason,
@@ -2524,7 +2733,7 @@ export function attackUnitInSession(
           hpBefore: target.hp,
           hpAfter: res.result.targetHpAfter,
           killed: res.result.killed,
-          appliedStatuses: [],
+          appliedStatuses,
         },
       ],
     };
@@ -2856,8 +3065,176 @@ function tryAttackClosestTarget(
     : null;
 }
 
+function applyStartOfTurnStatusesForSide(
+  session: GameSessionState,
+  side: "player" | "enemy",
+  itemCatalog?: ItemCatalog,
+  questCatalog?: QuestCatalog
+): {
+  readonly session: GameSessionState;
+  readonly events: readonly CombatVisualEvent[];
+} {
+  let nextUnits = [...session.combat.units];
+  let nextBinding = session.combat.bindingState;
+  const events: CombatVisualEvent[] = [];
+  const logEntries: string[] = [];
+  const killedEnemies: Combatant[] = [];
+
+  for (let i = 0; i < nextUnits.length; i++) {
+    const unit = nextUnits[i];
+    if (unit.faction !== side || unit.hp <= 0) {
+      continue;
+    }
+    const debuffs = session.debuffsByUnitId[unit.id] ?? [];
+    if (debuffs.length === 0) {
+      continue;
+    }
+
+    let acidDamage = 0;
+    let stunned = false;
+    for (const debuff of debuffs) {
+      if (debuff.statusKind === "acid") {
+        acidDamage += Math.max(0, debuff.damagePerTurn ?? 0);
+      } else if (debuff.statusKind === "stun") {
+        stunned = true;
+      }
+    }
+
+    if (acidDamage > 0) {
+      const hpBefore = unit.hp;
+      const hpAfter = Math.max(0, hpBefore - acidDamage);
+      const killed = hpAfter === 0;
+      nextUnits[i] = { ...unit, hp: hpAfter };
+      logEntries.push(`${unit.name} took ${acidDamage} Acid damage!`);
+
+      if (killed) {
+        if (unit.boundInstanceId !== undefined) {
+          const killRes = killConstruct(nextBinding, unit.boundInstanceId);
+          if (killRes.ok) {
+            nextBinding = killRes.state;
+          }
+        }
+        if (unit.faction === "enemy") {
+          killedEnemies.push(unit);
+        }
+        if (unit.isPlayer) {
+          logEntries.push(
+            formatPlayerDefeatedLog(session.playerClassName, session.zoneName)
+          );
+        } else {
+          logEntries.push(`${unit.name} fell!`);
+        }
+      }
+
+      events.push({
+        kind: "status",
+        actorId: unit.id,
+        actorName: "Acid",
+        actorFaction: side === "player" ? "enemy" : "player",
+        actorPosition: { x: unit.position.x, y: unit.position.y },
+        targetPosition: { x: unit.position.x, y: unit.position.y },
+        skillKey: "status_acid",
+        vfx: "blight_dart",
+        aoeRadius: 0,
+        targets: [
+          {
+            targetId: unit.id,
+            targetName: unit.name,
+            targetPosition: { x: unit.position.x, y: unit.position.y },
+            targetFaction: unit.faction,
+            hit: true,
+            critical: false,
+            damage: acidDamage,
+            heal: 0,
+            hpBefore,
+            hpAfter,
+            killed,
+            appliedStatuses: ["Acid"],
+          },
+        ],
+      });
+    }
+
+    if (stunned && nextUnits[i].hp > 0) {
+      nextUnits[i] = { ...nextUnits[i], currentAp: 0 };
+      logEntries.push(`${unit.name} is Stunned and skips its turn!`);
+      events.push({
+        kind: "status",
+        actorId: unit.id,
+        actorName: "Stun",
+        actorFaction: side === "player" ? "enemy" : "player",
+        actorPosition: { x: unit.position.x, y: unit.position.y },
+        targetPosition: { x: unit.position.x, y: unit.position.y },
+        skillKey: "status_stun",
+        vfx: "arcane_pulse",
+        aoeRadius: 0,
+        targets: [
+          {
+            targetId: unit.id,
+            targetName: unit.name,
+            targetPosition: { x: unit.position.x, y: unit.position.y },
+            targetFaction: unit.faction,
+            hit: true,
+            critical: false,
+            damage: 0,
+            heal: 0,
+            hpBefore: nextUnits[i].hp,
+            hpAfter: nextUnits[i].hp,
+            killed: false,
+            appliedStatuses: ["Stunned"],
+          },
+        ],
+      });
+    }
+  }
+
+  if (logEntries.length === 0 && events.length === 0) {
+    return { session, events };
+  }
+
+  const nextCombat: CombatState = {
+    ...session.combat,
+    units: nextUnits,
+    bindingState: nextBinding,
+  };
+  const outcome = getCombatOutcome(nextCombat);
+  let zoneCleared = session.zoneCleared;
+  let zoneClearReason = session.zoneClearReason;
+  if (outcome === "victory" && !zoneCleared) {
+    zoneCleared = true;
+    zoneClearReason = "guards_defeated";
+    logEntries.push(formatGuardsDefeatedLog(session.zoneName));
+  }
+
+  let nextSession: GameSessionState = {
+    ...session,
+    combat: nextCombat,
+    zoneCleared,
+    zoneClearReason,
+    log: appendLog(session.log, ...logEntries),
+  };
+
+  if (killedEnemies.length > 0 || outcome === "victory") {
+    const rewarded = applyKillAndClearRewards(
+      nextSession,
+      killedEnemies,
+      outcome,
+      itemCatalog,
+      questCatalog
+    );
+    nextSession = {
+      ...rewarded.session,
+      log: appendLog(nextSession.log, ...rewarded.logEntries),
+    };
+  }
+
+  return { session: nextSession, events };
+}
+
 export function runEnemyTurn(
-  session: GameSessionState
+  session: GameSessionState,
+  itemCatalog?: ItemCatalog,
+  questCatalog?: QuestCatalog
 ): SessionResult<{
   readonly session: GameSessionState;
   readonly events: readonly CombatVisualEvent[];
@@ -2872,7 +3249,22 @@ export function runEnemyTurn(
     return fail("NOT_PLAYERS_TURN", "Already on enemy turn");
   }
 
-  const startedEnemy = endTurn(session.combat);
+  // Player's turn just ended: clear any player-side Stun whose skipped turn is now over
+  const debuffsAfterPlayerTurn = clearSideStunDebuffs(
+    session.debuffsByUnitId,
+    session.combat.units,
+    "player"
+  );
+  const syncedBeforeEnemy = syncUnitsWithStatuses(
+    session.combat.units,
+    debuffsAfterPlayerTurn,
+    session.buffsByUnitId
+  );
+
+  const startedEnemy = endTurn({
+    ...session.combat,
+    units: syncedBeforeEnemy,
+  });
   if (!startedEnemy.ok) {
     return startedEnemy;
   }
@@ -2880,9 +3272,32 @@ export function runEnemyTurn(
   let current: GameSessionState = {
     ...session,
     combat: startedEnemy.state,
+    debuffsByUnitId: debuffsAfterPlayerTurn,
     activeDialogue: null,
   };
   const events: CombatVisualEvent[] = [];
+
+  // Process enemy start-of-turn statuses (Acid DoT + Stun turn-skip)
+  const enemyTurnStatuses = applyStartOfTurnStatusesForSide(
+    current,
+    "enemy",
+    itemCatalog,
+    questCatalog
+  );
+  current = enemyTurnStatuses.session;
+  events.push(...enemyTurnStatuses.events);
+
+  // Track newly applied player-side debuffs during this enemy turn so they don't tick before player acts
+  const freshlyAppliedPlayerDebuffKeys = new Set<string>();
+  const playerDebuffSnapshotBeforeEnemy = new Map<string, Map<string, number>>();
+  for (const unit of current.combat.units) {
+    if (unit.faction !== "player") continue;
+    const map = new Map<string, number>();
+    for (const d of current.debuffsByUnitId[unit.id] ?? []) {
+      map.set(d.id, d.remainingRounds);
+    }
+    playerDebuffSnapshotBeforeEnemy.set(unit.id, map);
+  }
 
   const enemyIds = current.combat.units
     .filter((u) => u.faction === "enemy" && u.hp > 0)
@@ -2904,6 +3319,11 @@ export function runEnemyTurn(
 
     const enemy = current.combat.units.find((u) => u.id === enemyId);
     if (!enemy || enemy.hp <= 0 || enemy.currentAp <= 0) {
+      continue;
+    }
+
+    // Snared enemies cannot move tiles, though they can still attack targets already in range
+    if (enemy.isSnared) {
       continue;
     }
 
@@ -2975,8 +3395,38 @@ export function runEnemyTurn(
     }
   }
 
+  for (const unit of current.combat.units) {
+    if (unit.faction !== "player") continue;
+    const prevMap = playerDebuffSnapshotBeforeEnemy.get(unit.id);
+    for (const d of current.debuffsByUnitId[unit.id] ?? []) {
+      const prevRem = prevMap?.get(d.id);
+      if (prevRem === undefined || d.remainingRounds > prevRem) {
+        freshlyAppliedPlayerDebuffKeys.add(`${unit.id}:${d.id}`);
+      }
+    }
+  }
+
   if (getCombatOutcome(current.combat) === "ongoing") {
-    const backToPlayer = endTurn(current.combat);
+    const nextCooldowns = tickCooldowns(current.cooldownsByUnitId);
+    const nextDebuffs = tickDebuffs(
+      current.debuffsByUnitId,
+      current.combat.units,
+      freshlyAppliedPlayerDebuffKeys
+    );
+    const nextBuffs = tickBuffs(
+      current.buffsByUnitId,
+      current.combat.units
+    );
+    const syncedBeforePlayer = syncUnitsWithStatuses(
+      current.combat.units,
+      nextDebuffs,
+      nextBuffs
+    );
+
+    const backToPlayer = endTurn({
+      ...current.combat,
+      units: syncedBeforePlayer,
+    });
     if (backToPlayer.ok) {
       const regenRes = restoreSoulBreath(
         backToPlayer.state.bindingState,
@@ -2985,20 +3435,6 @@ export function runEnemyTurn(
       const nextBinding = regenRes.ok
         ? regenRes.state
         : backToPlayer.state.bindingState;
-      const nextCooldowns = tickCooldowns(current.cooldownsByUnitId);
-      const nextDebuffs = tickDebuffs(
-        current.debuffsByUnitId,
-        backToPlayer.state.units
-      );
-      const nextBuffs = tickBuffs(
-        current.buffsByUnitId,
-        backToPlayer.state.units
-      );
-      const nextUnits = syncUnitsWithStatuses(
-        backToPlayer.state.units,
-        nextDebuffs,
-        nextBuffs
-      );
       const breathNote =
         regenRes.ok && regenRes.restored > 0
           ? ` (+${regenRes.restored} Soul-Breath)`
@@ -3007,7 +3443,6 @@ export function runEnemyTurn(
         ...current,
         combat: {
           ...backToPlayer.state,
-          units: nextUnits,
           bindingState: nextBinding,
         },
         cooldownsByUnitId: nextCooldowns,
@@ -3018,6 +3453,16 @@ export function runEnemyTurn(
           `--- Round ${backToPlayer.state.round}: Your turn${breathNote} ---`
         ),
       };
+
+      // Process player-side start-of-turn statuses (Acid DoT + Stun turn-skip)
+      const playerTurnStatuses = applyStartOfTurnStatusesForSide(
+        current,
+        "player",
+        itemCatalog,
+        questCatalog
+      );
+      current = playerTurnStatuses.session;
+      events.push(...playerTurnStatuses.events);
     }
   }
 

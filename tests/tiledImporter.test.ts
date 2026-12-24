@@ -139,6 +139,11 @@ describe("convertTiledMapToZone — maps/smugglers_alcove.tmj", () => {
       "alcove_cinder_mine",
       "alcove_snare_wire",
     ]);
+    expect(zone.forges.map((f) => f.id)).toEqual(["alcove_field_forge"]);
+    expect(zone.enemies[0].aggroRadius).toBe(4);
+    expect(zone.enemies[0].patrolRoute?.length).toBeGreaterThanOrEqual(2);
+    expect(zone.enemies[1].aggroRadius).toBe(5);
+    expect(zone.enemies[1].patrolRoute?.length).toBeGreaterThanOrEqual(2);
   });
 
   it("is byte-for-byte in sync with the committed data/zones/smugglers_alcove.json", () => {
@@ -497,6 +502,84 @@ describe("convertTiledMapToZone — malformed input rejection", () => {
         ],
       });
     }, /Duplicate trap id "dup_trap"/);
+  });
+
+  it("parses forges object layers and enemy aggroRadius/patrolRoute/status properties and rejects malformed inputs", () => {
+    const valid = convert(
+      makeMap((map) => {
+        const enemy = layer(map, "enemies").objects[0];
+        enemy.properties.push(
+          prop("aggroRadius", 4),
+          prop("patrolRoute", "3,1;3,2;2,2"),
+          prop("attackStatusKind", "acid"),
+          prop("attackStatusDuration", 2),
+          prop("attackStatusDamage", 4),
+          prop("attackStatusArmorReduction", 2),
+          prop("attackStatusChance", 100)
+        );
+        map.layers.push({
+          type: "objectgroup",
+          name: "forges",
+          objects: [
+            {
+              id: 50,
+              name: "Test Anvil",
+              ...at(1, 2),
+              properties: [prop("id", "test_anvil")],
+            },
+          ],
+        });
+      })
+    );
+    expect(valid.forges).toEqual([
+      { id: "test_anvil", name: "Test Anvil", x: 1, y: 2 },
+    ]);
+    expect(valid.enemies[0].aggroRadius).toBe(4);
+    expect(valid.enemies[0].patrolRoute).toEqual([
+      { x: 3, y: 1 },
+      { x: 3, y: 2 },
+      { x: 2, y: 2 },
+    ]);
+    expect(valid.enemies[0].attack.statusEffect).toEqual({
+      kind: "acid",
+      durationRounds: 2,
+      damagePerTurn: 4,
+      armorReduction: 2,
+      chance: 100,
+    });
+
+    // Rejects wall patrol waypoint, malformed patrolRoute, non-positive aggroRadius, duplicate/wall forges, bad status kind
+    rejects((map) => {
+      layer(map, "enemies").objects[0].properties.push(prop("patrolRoute", "0,0;2,2"));
+    }, /placed on a wall/);
+    rejects((map) => {
+      layer(map, "enemies").objects[0].properties.push(prop("patrolRoute", "not_coords"));
+    }, /invalid patrolRoute waypoint/);
+    rejects((map) => {
+      layer(map, "enemies").objects[0].properties.push(prop("aggroRadius", 0));
+    }, /aggroRadius.*>= 1/);
+    rejects((map) => {
+      layer(map, "enemies").objects[0].properties.push(prop("attackStatusKind", "frozen"));
+    }, /invalid attackStatusKind/);
+    rejects((map) => {
+      map.layers.push({
+        type: "objectgroup",
+        name: "forges",
+        objects: [
+          { id: 51, name: "Wall Forge", ...at(0, 2), properties: [prop("id", "wall_forge")] },
+        ],
+      });
+    }, /placed on a wall/);
+    rejects((map) => {
+      map.layers.push({
+        type: "objectgroup",
+        name: "forges",
+        objects: [
+          { id: 52, name: "Forge A", ...at(1, 2), properties: [prop("id", "dup_forge")] },
+          { id: 53, name: "Forge B", ...at(2, 1), properties: [prop("id", "dup_forge")] },
+        ],
+      });
+    }, /Duplicate forge id "dup_forge"/);
   });
 });
 

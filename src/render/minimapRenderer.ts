@@ -140,6 +140,17 @@ export function renderMinimapCanvas(
     ctx.closePath();
     ctx.fill();
   }
+  for (const forge of session.forges) {
+    if ((session.fog[forge.y]?.[forge.x] ?? 0) === 0) continue;
+    const s = Math.max(4, tw * 0.92);
+    ctx.fillStyle = "#ff9642";
+    ctx.fillRect(
+      (forge.x + 0.5) * tw - s / 2,
+      (forge.y + 0.5) * th - s / 2,
+      s,
+      s
+    );
+  }
 
   // NPCs
   for (const npc of session.npcs) {
