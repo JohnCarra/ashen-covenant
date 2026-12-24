@@ -1,7 +1,7 @@
 # Security Policy
 
 ## Supported Versions
-Only the latest release on `main` (`0.4.x`) receives security updates.
+Only the latest release line on `main` (currently `0.14.x`) receives security updates.
 
 ## Reporting a Vulnerability
 Please report security vulnerabilities privately using **GitHub Security Advisories** (`Security` tab → `Report a vulnerability`) rather than opening a public issue.
