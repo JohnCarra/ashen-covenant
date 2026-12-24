@@ -13,7 +13,7 @@
   - Validation: `npx tsc --noEmit` and `npm run build`
 
 ## Phase 3: Unit Tests & Push
-- [ ] Add unit tests in `tests/tacticalTelegraphs.test.ts` covering `getSkillRangeTiles` (melee range 1, ranged range 5, wall/pillar LoS blocking, offensive vs support `isValidTarget` flags) and wall occlusion check helper (if extracted as a pure helper)
+- [x] Add unit tests in `tests/tacticalTelegraphs.test.ts` covering `getSkillRangeTiles` (melee range 1, ranged range 5, wall/pillar LoS blocking, offensive vs support `isValidTarget` flags) and wall occlusion check helper (if extracted as a pure helper)
   - Validation: `npm test`, `npx tsc --noEmit`, `npm run build` all pass cleanly
-- [ ] Verify clean `git status` on `0.13.0-tactical-telegraphs`, push to `origin`, and print PR link, summary, and playtest checklist. **STOP here — do NOT merge.**
+- [x] Verify clean `git status` on `0.13.0-tactical-telegraphs`, push to `origin`, and print PR link, summary, and playtest checklist. **STOP here — do NOT merge.**
   - Validation: `npm test` and `npm run build` green on final commit
