@@ -17,7 +17,7 @@
   - Validation: `npx tsc --noEmit` and `npm run build`
 
 ## Phase 4: Unit Tests & Push
-- [ ] Add unit tests in `tests/questsAndTrade.test.ts` covering: Zod quest & item value validation, Gold awards from enemies & chests, `buyMerchantItem` (potions + gear, insufficient Gold rejection, combat rejection), `sellInventoryItem` (50% value, cannot sell equipped/unowned items), auto-completing all 4 quests (including XP level-up trigger and no double-reward), and save/load + legacy save defaults
+- [x] Add unit tests in `tests/questsAndTrade.test.ts` covering: Zod quest & item value validation, Gold awards from enemies & chests, `buyMerchantItem` (potions + gear, insufficient Gold rejection, combat rejection), `sellInventoryItem` (50% value, cannot sell equipped/unowned items), auto-completing all 4 quests (including XP level-up trigger and no double-reward), and save/load + legacy save defaults
   - Validation: `npm test`, `npx tsc --noEmit`, `npm run build` all pass cleanly
-- [ ] Verify clean `git status` on `0.12.0-audio-and-quests`, push to `origin`, and print PR link, summary, and playtest checklist. **STOP here — do NOT merge.**
+- [x] Verify clean `git status` on `0.12.0-audio-and-quests`, push to `origin`, and print PR link, summary, and playtest checklist. **STOP here — do NOT merge.**
   - Validation: `npm test` and `npm run build` green on final commit
