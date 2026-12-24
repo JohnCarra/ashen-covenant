@@ -15,5 +15,5 @@
   - Validation: `npx tsc --noEmit`, `npm test`, `npm run build` all pass cleanly
 
 ## Phase 4: Final Check & Push
-- [ ] Verify clean `git status` on `0.17.1-ci-and-docs-hygiene`, push to `origin`, and print PR link, summary of CI/doc updates, and any recommended one-time GitHub repo settings (e.g., branch protection / required status checks). **STOP here — do NOT merge.**
+- [x] Verify clean `git status` on `0.17.1-ci-and-docs-hygiene`, push to `origin`, and print PR link, summary of CI/doc updates, and any recommended one-time GitHub repo settings (e.g., branch protection / required status checks). **STOP here — do NOT merge.**
   - Validation: `npm test` and `npm run build` green on final commit
