@@ -102,6 +102,7 @@ export const STANDARD_GUARD_XP = 45;
 export const ARBALEST_XP = 35;
 export const DEFAULT_ENEMY_XP = 40;
 export const BOSS_VAREK_XP = 120;
+export const BOSS_MALAKOR_XP = 180;
 
 export const STARTING_GOLD = 25;
 export const SELL_VALUE_RATIO = 0.5;
@@ -109,6 +110,7 @@ export const STANDARD_GUARD_GOLD = 18;
 export const ARBALEST_GOLD = 12;
 export const DEFAULT_ENEMY_GOLD = 15;
 export const BOSS_VAREK_GOLD = 65;
+export const BOSS_MALAKOR_GOLD = 100;
 
 export const MERCHANT_POTION_IDS: readonly string[] = Object.freeze([
   "crimson_draught",
@@ -125,6 +127,9 @@ export const MERCHANT_GEAR_IDS: readonly string[] = Object.freeze([
   "vareks_breaker_edge",
   "wardens_cuirass",
   "sovereign_signet",
+  "crucible_edge",
+  "sanctum_plate",
+  "heart_of_the_kiln",
 ]);
 
 export function createItemCatalog(rawItems: unknown): ItemCatalog {
@@ -165,6 +170,9 @@ export function getEnemyXpReward(enemy: {
   readonly name: string;
 }): number {
   const label = `${enemy.id} ${enemy.name}`.toLowerCase();
+  if (label.includes("malakor") || label.includes("arch-warden") || label.includes("arch warden")) {
+    return BOSS_MALAKOR_XP;
+  }
   if (label.includes("varek") || label.includes("gate captain")) {
     return BOSS_VAREK_XP;
   }
@@ -182,6 +190,9 @@ export function getEnemyGoldReward(enemy: {
   readonly name: string;
 }): number {
   const label = `${enemy.id} ${enemy.name}`.toLowerCase();
+  if (label.includes("malakor") || label.includes("arch-warden") || label.includes("arch warden")) {
+    return BOSS_MALAKOR_GOLD;
+  }
   if (label.includes("varek") || label.includes("gate captain")) {
     return BOSS_VAREK_GOLD;
   }
@@ -302,6 +313,24 @@ export function rollEnemyDrop(
   equipped: EquippedItems
 ): EnemyDropRollResult {
   const label = `${enemy.id} ${enemy.name}`.toLowerCase();
+  if (
+    label.includes("malakor") ||
+    label.includes("arch-warden") ||
+    label.includes("arch warden")
+  ) {
+    const finaleCandidates = [
+      "crucible_edge",
+      "sanctum_plate",
+      "heart_of_the_kiln",
+    ].filter((id) => Object.hasOwn(itemCatalog, id));
+    const unowned = finaleCandidates.find(
+      (id) => !ownsItem(inventory, equipped, id)
+    );
+    return {
+      itemId: unowned ?? finaleCandidates[0] ?? null,
+      rngState,
+    };
+  }
   if (label.includes("varek") || label.includes("gate captain")) {
     const rareCandidates = [
       "vareks_breaker_edge",

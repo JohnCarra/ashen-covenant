@@ -3,9 +3,9 @@
 *Agent: Full end-to-end autonomous execution is pre-approved. STRICT QUOTA BUDGET (~13%): NEVER read data/zones.json directly. Generate and append the 2 Chapter Two zones using a brief Node script, validate them with Zod, and delete the script afterward. Execute all phases in order, validate, check off `[x]`, commit per phase, and push. Do NOT merge to `main`.*
 
 ## Phase 1: Chapter Two Zones, Items, Quests & Linear Progression (`data/`, `src/core/`)
-- [ ] Inspect existing zone schema via `src/core/` types (or 1-line Node script on `zones[0]`), programmatically append `sunken_cistern` and `crucible_sanctum` (with reachable tiles, props, chests, and Arch-Warden Malakor encounter) to `data/zones.json`, and remove the temporary generator script
+- [x] Inspect existing zone schema via `src/core/` types (or 1-line Node script on `zones[0]`), programmatically append `sunken_cistern` and `crucible_sanctum` (with reachable tiles, props, chests, and Arch-Warden Malakor encounter) to `data/zones.json`, and remove the temporary generator script
   - Validation: `npx tsc --noEmit` and Zod zone-load verification
-- [ ] Add 3 high-tier items to `data/items.json`, add `cross_the_cistern` and `shatter_the_crucible` to `data/quests.json`, and extend `src/core/worldMap.ts`, `src/core/quests.ts`, and `src/core/session.ts` with the 2 new map nodes, sequential unlock chain (`wardens_gate` → `sunken_cistern` → `crucible_sanctum`), and Arch-Warden Malakor boss drop/sprite mapping
+- [x] Add 3 high-tier items to `data/items.json`, add `cross_the_cistern` and `shatter_the_crucible` to `data/quests.json`, and extend `src/core/worldMap.ts`, `src/core/quests.ts`, and `src/core/session.ts` with the 2 new map nodes, sequential unlock chain (`wardens_gate` → `sunken_cistern` → `crucible_sanctum`), and Arch-Warden Malakor boss drop/sprite mapping
   - Validation: `npx tsc --noEmit`; verify zero DOM/Canvas imports in `src/core/`
 
 ## Phase 2: Sprite Scale Calibration & Campaign Victory Epilogue Modal (`src/render/`, `src/ui/`, `src/styles.css`, `src/main.ts`)
