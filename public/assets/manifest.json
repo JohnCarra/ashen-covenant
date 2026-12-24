@@ -67,6 +67,14 @@
     "width": 128,
     "height": 120
   },
+  "sprites/ash_golem.png": {
+    "width": 128,
+    "height": 120
+  },
+  "sprites/arch_warden_malakor.png": {
+    "width": 128,
+    "height": 120
+  },
   "sprites/guard_iron_warden.png": {
     "width": 128,
     "height": 104

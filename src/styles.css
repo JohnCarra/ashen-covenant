@@ -359,6 +359,13 @@ canvas#minimap-canvas {
   color: #f7c3c3;
 }
 
+.zone-banner-summon {
+  border-color: #f0b949;
+  color: #ffeaad;
+  background: rgba(34, 24, 10, 0.92);
+  box-shadow: 0 0 18px rgba(245, 184, 65, 0.28);
+}
+
 /* --- Bottom-Center Chronicle + RPG Hotbar --- */
 .bottom-dock {
   position: fixed;

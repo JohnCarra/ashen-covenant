@@ -204,6 +204,19 @@ def main() -> None:
                 manifest,
             )
 
+    # 2b. Bosses & Heavy Constructs (Ash Golem & Arch-Warden Malakor)
+    if (RAW_DIR / "bosses_golem.png").exists():
+        print("Slicing bosses_golem...")
+        boss_img = ensure_transparent_bg(Image.open(find_input_file("bosses_golem")))
+        boss_rows = slice_grid(boss_img, [2])
+        for name, spr in zip(("ash_golem", "arch_warden_malakor"), boss_rows[0]):
+            fixed = min((BOSS_SIZE[0] - 4) / spr.width, 108 / spr.height)
+            save_asset(
+                fit_canvas(spr, *BOSS_SIZE, anchor="bottom", fixed_scale=fixed),
+                f"sprites/{name}.png",
+                manifest,
+            )
+
     # 3. Isometric Tiles, Walls & Props
     print("Slicing dungeon_tiles_props...")
     tiles_img = ensure_transparent_bg(Image.open(find_input_file("dungeon_tiles_props")))

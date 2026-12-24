@@ -7,9 +7,9 @@
   - Validation: `npx tsc --noEmit` and `npm test`; verify zero DOM/Canvas imports in `src/core/`
 
 ## Phase 2: Custom Sprites & Interactive Summon Placement UI (`src/render/`, `src/ui/`, `src/main.ts`, `src/styles.css`)
-- [ ] Wire `sprites/ash_golem.png` and `sprites/arch_warden_malakor.png` into `assetLoader.ts`, `sprites.ts`, `canvasRenderer.ts`, and `hud.ts` (replacing silhouette fallback and Varek reuse)
+- [x] Wire `sprites/ash_golem.png` and `sprites/arch_warden_malakor.png` into `assetLoader.ts`, `sprites.ts`, `canvasRenderer.ts`, and `hud.ts` (replacing silhouette fallback and Varek reuse)
   - Validation: `npx tsc --noEmit`
-- [ ] Wire **Summon Placement Mode** in `main.ts`, `canvasRenderer.ts`, `hud.ts`, and `styles.css`: clicking a construct in the Shape menu arms placement, draws amber/gold valid-tile diamonds + translucent construct ghost preview on hover, spawns at the clicked tile, and cancels cleanly on right-click / `Esc` (zero `innerHTML`)
+- [x] Wire **Summon Placement Mode** in `main.ts`, `canvasRenderer.ts`, `hud.ts`, and `styles.css`: clicking a construct in the Shape menu arms placement, draws amber/gold valid-tile diamonds + translucent construct ghost preview on hover, spawns at the clicked tile, and cancels cleanly on right-click / `Esc` (zero `innerHTML`)
   - Validation: `npx tsc --noEmit` and `npm run build`
 
 ## Phase 3: Unit Tests & Push

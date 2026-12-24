@@ -38,6 +38,7 @@ import {
   getSkillRangeTiles,
   getUnitSkills,
   getValidSkillTargets,
+  getValidSummonTiles,
   getWorldMapState,
   manhattanDistance,
   moveUnitInSession,
@@ -99,7 +100,11 @@ import {
   minimapPointerToGrid,
   renderMinimapCanvas,
 } from "./render/minimapRenderer";
-import { inferFigureKind, renderPortraitCanvas } from "./render/sprites";
+import {
+  inferFigureKind,
+  renderPortraitCanvas,
+  type FigureKind,
+} from "./render/sprites";
 import "./styles.css";
 import {
   createHudRoots,
@@ -148,6 +153,7 @@ let lastMouseClientX = 0;
 let lastMouseClientY = 0;
 let armedSkillId: string | null = null;
 let hoveredSkillId: string | null = null;
+let pendingSummonTemplateId: string | null = null;
 let shapeMenuOpen = false;
 let journalOpen = false;
 let inventoryOpen = false;
@@ -206,6 +212,7 @@ let viewportH = Math.max(1, window.innerHeight || 720);
 let lastOverlaySession: GameSessionState | null = null;
 let lastOverlayArmedSkillId: string | null = null;
 let lastOverlayHoveredSkillId: string | null = null;
+let lastOverlayPendingSummonId: string | null = null;
 let cachedActiveArmedSkill: SkillDefinition | null = null;
 let cachedPreviewSkill: SkillDefinition | null = null;
 let cachedSkillRangeTiles: readonly SkillRangeTile[] = [];
@@ -216,6 +223,9 @@ let cachedSkillTargetTiles: readonly Position[] = [];
 let cachedSkillTargetTileKeys = new Set<string>();
 let cachedSkillTargetUnitIds = new Set<string>();
 let cachedPreviewSkillUnitIds = new Set<string>();
+let cachedSummonValidTiles: readonly Position[] = [];
+let cachedSummonValidTileKeys = new Set<string>();
+let cachedSummonPreviewKind: FigureKind | null = null;
 let lastMinimapSession: GameSessionState | null = null;
 let lastMinimapCamX = Number.NaN;
 let lastMinimapCamY = Number.NaN;
@@ -496,6 +506,7 @@ function handleToggleMode(): void {
   session = res.session;
   armedSkillId = null;
   hoveredSkillId = null;
+  pendingSummonTemplateId = null;
   walkPath = [];
   pendingInteraction = null;
   if (session.mode === "exploration") {
@@ -535,6 +546,7 @@ function handleEndTurn(): void {
   session = res.session;
   armedSkillId = null;
   hoveredSkillId = null;
+  pendingSummonTemplateId = null;
   for (const unit of session.combat.units) {
     const prev = beforeHp.get(unit.id);
     if (prev !== undefined && unit.hp < prev) {
@@ -564,6 +576,7 @@ function handleSelectSkill(skillId: string): void {
   }
   armedSkillId = skillId;
   hoveredSkillId = null;
+  pendingSummonTemplateId = null;
   walkPath = [];
   pendingInteraction = null;
   shapeMenuOpen = false;
@@ -588,6 +601,7 @@ function handleCycleUnit(reverse = false): void {
     session = res.session;
     armedSkillId = null;
     hoveredSkillId = null;
+    pendingSummonTemplateId = null;
     cameraFollow = true;
     cameraFocusUnitId = targetUnit.isPlayer ? null : targetUnit.id;
     syncHud();
@@ -825,6 +839,7 @@ function openShop(tab: ShopTab = "buy"): void {
   journalOpen = false;
   inventoryOpen = false;
   armedSkillId = null;
+  pendingSummonTemplateId = null;
   walkPath = [];
   pendingInteraction = null;
   clearInteractionInputs();
@@ -853,6 +868,7 @@ function openWorldMap(): void {
   chapterVictoryOpen = false;
   campaignVictoryOpen = false;
   armedSkillId = null;
+  pendingSummonTemplateId = null;
   walkPath = [];
   pendingInteraction = null;
   clearInteractionInputs();
@@ -904,6 +920,7 @@ function handleTravelToZone(targetZoneId: string): void {
   clearEndTurnConfirm(false);
   armedSkillId = null;
   hoveredSkillId = null;
+  pendingSummonTemplateId = null;
   walkPath = [];
   pendingInteraction = null;
   hoveredTile = null;
@@ -964,6 +981,7 @@ function loadSavedRun(): boolean {
     clearEndTurnConfirm(false);
     armedSkillId = null;
     hoveredSkillId = null;
+    pendingSummonTemplateId = null;
     walkPath = [];
     pendingInteraction = null;
     spellVfx = [];
@@ -994,6 +1012,7 @@ function returnToTitle(): void {
   clearEndTurnConfirm(false);
   armedSkillId = null;
   hoveredSkillId = null;
+  pendingSummonTemplateId = null;
   walkPath = [];
   pendingInteraction = null;
   shapeMenuOpen = false;
@@ -1106,6 +1125,7 @@ function syncFlow(): void {
         });
         clearEndTurnConfirm(false);
         armedSkillId = null;
+        pendingSummonTemplateId = null;
         walkPath = [];
         pendingInteraction = null;
         spellVfx = [];
@@ -1149,6 +1169,9 @@ function syncHud(): void {
       questCatalog,
       zoneCatalog,
       armedSkillId,
+      pendingSummonName: pendingSummonTemplateId
+        ? (constructCatalog[pendingSummonTemplateId]?.name ?? null)
+        : null,
       endTurnConfirmActive,
       hasSave: hasSavedGame(),
       shapeMenuOpen,
@@ -1168,6 +1191,7 @@ function syncHud(): void {
           session = res.session;
           armedSkillId = null;
           hoveredSkillId = null;
+          pendingSummonTemplateId = null;
           const targetUnit = session.combat.units.find((u) => u.id === unitId);
           cameraFollow = true;
           cameraFocusUnitId = targetUnit && !targetUnit.isPlayer ? unitId : null;
@@ -1182,29 +1206,52 @@ function syncHud(): void {
         lastOverlaySession = null;
       },
       onShape(templateId) {
-        const prev = session;
-        const res = shapeConstructInSession(
-          session,
-          constructCatalog,
-          templateId,
-          questCatalog,
-          itemCatalog
-        );
-        if (!res.ok) {
-          showToast(res.error.message);
+        const template = constructCatalog[templateId];
+        if (!template) {
+          showToast("Unknown construct template.");
+          return;
+        }
+        if (session.mode === "combat" && session.combat.activeSide !== "player") {
+          showToast("Cannot shape constructs during the enemy turn.");
+          return;
+        }
+        if (getCombatOutcome(session.combat) === "defeat") {
+          showToast("Cannot shape constructs after defeat.");
+          return;
+        }
+        const requiredLevel = template.unlockLevel ?? 1;
+        if (session.level < requiredLevel) {
+          showToast(`${template.name} unlocks at Level ${requiredLevel}.`);
+          return;
+        }
+        const binding = session.combat.bindingState;
+        if (binding.boundConstructs.length >= binding.maxBoundConstructs) {
+          showToast("Bound construct limit reached.");
+          return;
+        }
+        if (binding.currentSoulBreath < template.bindingCost) {
+          showToast("Not enough Soul-Breath to shape that construct.");
+          return;
+        }
+        const validTiles = getValidSummonTiles(session);
+        if (validTiles.length === 0) {
+          showToast("No open tile within range to summon that construct.");
           return;
         }
         clearEndTurnConfirm(false);
-        session = res.session;
         armedSkillId = null;
-        const shaped = session.combat.units.find((u) => u.id === res.unitId);
-        if (shaped) {
-          unitRenderPos.set(shaped.id, { ...shaped.position });
-          pushFloatingText("BOUND", shaped.position, "#6ee8e0", 900);
-          emitProgressFeedback(prev, session, shaped.position);
-        }
+        hoveredSkillId = null;
+        walkPath = [];
+        pendingInteraction = null;
         shapeMenuOpen = false;
-        soundEngine.play("shape");
+        pendingSummonTemplateId = templateId;
+        soundEngine.play("ui_click");
+        syncHud();
+      },
+      onCancelSummonPlacement() {
+        if (!pendingSummonTemplateId) return;
+        pendingSummonTemplateId = null;
+        soundEngine.play("ui_click");
         syncHud();
       },
       onUnbind(instanceId) {
@@ -1216,6 +1263,7 @@ function syncHud(): void {
         clearEndTurnConfirm(false);
         session = res.session;
         armedSkillId = null;
+        pendingSummonTemplateId = null;
         if (cameraFocusUnitId === instanceId) {
           cameraFocusUnitId = null;
         }
@@ -1226,6 +1274,7 @@ function syncHud(): void {
       onToggleShapeMenu() {
         shapeMenuOpen = !shapeMenuOpen;
         if (shapeMenuOpen) {
+          pendingSummonTemplateId = null;
           journalOpen = false;
           inventoryOpen = false;
           shopOpen = false;
@@ -1242,6 +1291,7 @@ function syncHud(): void {
       onToggleJournal() {
         journalOpen = !journalOpen;
         if (journalOpen) {
+          pendingSummonTemplateId = null;
           shapeMenuOpen = false;
           inventoryOpen = false;
           shopOpen = false;
@@ -1252,6 +1302,7 @@ function syncHud(): void {
       onToggleInventory() {
         inventoryOpen = !inventoryOpen;
         if (inventoryOpen) {
+          pendingSummonTemplateId = null;
           shapeMenuOpen = false;
           journalOpen = false;
           shopOpen = false;
@@ -1776,6 +1827,13 @@ canvas.addEventListener("contextmenu", (event) => {
     event.preventDefault();
     return;
   }
+  if (pendingSummonTemplateId !== null) {
+    event.preventDefault();
+    pendingSummonTemplateId = null;
+    soundEngine.play("ui_click");
+    syncHud();
+    return;
+  }
   if (armedSkillId !== null) {
     event.preventDefault();
     armedSkillId = null;
@@ -1803,8 +1861,58 @@ canvas.addEventListener("click", (event) => {
   );
   if (!tile) return;
 
-  // Clicking unexplored black fog does nothing
+  // Clicking unexplored black fog cancels placement mode cleanly or does nothing
   if ((session.fog[tile.y]?.[tile.x] ?? 0) === 0) {
+    if (pendingSummonTemplateId !== null) {
+      pendingSummonTemplateId = null;
+      soundEngine.play("ui_click");
+      showToast("Summon placement cancelled.");
+      syncHud();
+    }
+    return;
+  }
+
+  // -1. If Summon Placement Mode is active, place at valid clicked tile or cancel cleanly
+  if (pendingSummonTemplateId !== null) {
+    const validTiles = getValidSummonTiles(session);
+    const isValid = validTiles.some((t) => positionsEqual(t, tile));
+    if (!isValid) {
+      pendingSummonTemplateId = null;
+      soundEngine.play("ui_click");
+      showToast("Summon placement cancelled.");
+      syncHud();
+      return;
+    }
+
+    const templateId = pendingSummonTemplateId;
+    const prev = session;
+    const res = shapeConstructInSession(
+      session,
+      constructCatalog,
+      templateId,
+      questCatalog,
+      itemCatalog,
+      tile
+    );
+    pendingSummonTemplateId = null;
+    if (!res.ok) {
+      showToast(res.error.message);
+      syncHud();
+      return;
+    }
+    clearEndTurnConfirm(false);
+    session = res.session;
+    armedSkillId = null;
+    walkPath = [];
+    pendingInteraction = null;
+    const shaped = session.combat.units.find((u) => u.id === res.unitId);
+    if (shaped) {
+      unitRenderPos.set(shaped.id, { ...shaped.position });
+      pushFloatingText("BOUND", shaped.position, "#6ee8e0", 900);
+      emitProgressFeedback(prev, session, shaped.position);
+    }
+    soundEngine.play("shape");
+    syncHud();
     return;
   }
 
@@ -2106,9 +2214,10 @@ window.addEventListener("keydown", (event) => {
       syncHud();
       return;
     }
-    if (armedSkillId !== null || shapeMenuOpen) {
+    if (armedSkillId !== null || shapeMenuOpen || pendingSummonTemplateId !== null) {
       armedSkillId = null;
       shapeMenuOpen = false;
+      pendingSummonTemplateId = null;
     }
     syncHud();
     return;
@@ -2426,12 +2535,33 @@ function frame(nowMs: number): void {
   if (
     lastOverlaySession !== session ||
     lastOverlayArmedSkillId !== armedSkillId ||
-    lastOverlayHoveredSkillId !== hoveredSkillId
+    lastOverlayHoveredSkillId !== hoveredSkillId ||
+    lastOverlayPendingSummonId !== pendingSummonTemplateId
   ) {
     const selectedId = session.selectedUnitId;
     cachedActiveArmedSkill = getActiveArmedSkill();
     if (armedSkillId !== null && cachedActiveArmedSkill === null) {
       armedSkillId = null;
+    }
+
+    cachedSummonValidTileKeys.clear();
+    if (!isModalActive && pendingSummonTemplateId) {
+      const pendingTemplate = constructCatalog[pendingSummonTemplateId];
+      if (!pendingTemplate) {
+        pendingSummonTemplateId = null;
+        cachedSummonValidTiles = [];
+        cachedSummonPreviewKind = null;
+      } else {
+        cachedSummonValidTiles = getValidSummonTiles(session);
+        for (let i = 0; i < cachedSummonValidTiles.length; i++) {
+          const t = cachedSummonValidTiles[i];
+          cachedSummonValidTileKeys.add(`${t.x},${t.y}`);
+        }
+        cachedSummonPreviewKind = inferFigureKind(pendingTemplate.name);
+      }
+    } else {
+      cachedSummonValidTiles = [];
+      cachedSummonPreviewKind = null;
     }
 
     cachedPreviewSkill = null;
@@ -2485,7 +2615,12 @@ function frame(nowMs: number): void {
       }
     }
 
-    if (selectedId && cachedActiveArmedSkill) {
+    if (pendingSummonTemplateId !== null && cachedSummonValidTiles.length > 0) {
+      cachedSkillTargetTiles = [];
+      cachedReachableTiles = [];
+      cachedAttackableIds = [];
+      cachedAttackableSet.clear();
+    } else if (selectedId && cachedActiveArmedSkill) {
       const validTargets = getValidSkillTargets(
         session,
         selectedId,
@@ -2522,11 +2657,13 @@ function frame(nowMs: number): void {
     lastOverlaySession = session;
     lastOverlayArmedSkillId = armedSkillId;
     lastOverlayHoveredSkillId = hoveredSkillId;
+    lastOverlayPendingSummonId = pendingSummonTemplateId;
   }
 
   // Update floating plain-English preview / enemy inspect pill (O(1), no full HUD re-render)
   if (
     isModalActive ||
+    pendingSummonTemplateId !== null ||
     !hoveredTile ||
     (session.fog[hoveredTile.y]?.[hoveredTile.x] ?? 0) === 0
   ) {
@@ -2605,6 +2742,9 @@ function frame(nowMs: number): void {
     skillTargetUnitIds: cachedPreviewSkill
       ? cachedPreviewSkillUnitIds
       : cachedSkillTargetUnitIds,
+    summonValidTiles: cachedSummonValidTiles,
+    summonValidTileKeys: cachedSummonValidTileKeys,
+    summonPreviewKind: cachedSummonPreviewKind,
     hoveredTile,
     walkPath,
     unitRenderPos,

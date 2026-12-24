@@ -37,6 +37,7 @@ import {
   drawIsometricFigure,
   getFigureBarHeight,
   inferFigureKind,
+  type FigureKind,
 } from "./sprites";
 
 export interface ActionAnimState {
@@ -77,6 +78,9 @@ export interface IsoRenderOptions {
   readonly skillTargetTileKeys: ReadonlySet<string>;
   readonly skillTargetTiles?: readonly Position[];
   readonly skillTargetUnitIds: ReadonlySet<string>;
+  readonly summonValidTiles?: readonly Position[];
+  readonly summonValidTileKeys?: ReadonlySet<string>;
+  readonly summonPreviewKind?: FigureKind | null;
   readonly hoveredTile: Position | null;
   readonly walkPath: readonly Position[];
   readonly unitRenderPos: ReadonlyMap<string, Position>;
@@ -1174,10 +1178,49 @@ export function renderIsometricCanvas(
     ctx.stroke();
   }
 
-  // Layer 2: Tile highlights (move tiles OR armed/hovered skill range grid + AoE preview)
+  // Layer 2: Tile highlights (summon placement OR move tiles OR armed/hovered skill range grid + AoE preview)
+  const summonTiles = options.summonValidTiles;
+  const summonKeys = options.summonValidTileKeys;
   const armedSkill = options.armedSkill;
   const rangeSkill = options.previewSkill ?? armedSkill;
-  if (!rangeSkill) {
+  if (summonTiles && summonTiles.length > 0) {
+    ctx.beginPath();
+    for (let i = 0; i < summonTiles.length; i++) {
+      const tile = summonTiles[i];
+      if ((session.fog[tile.y]?.[tile.x] ?? 0) === 0) continue;
+      const sx = (tile.x - tile.y) * hw - camera.x * zoom + vw / 2;
+      const sy = (tile.x + tile.y) * hh - camera.y * zoom + vh / 2;
+      if (sx < cullLeft || sx > cullRight || sy < cullTop || sy > cullBottom) {
+        continue;
+      }
+      appendDiamond(ctx, sx, sy, hw * 0.9, hh * 0.9);
+    }
+    ctx.fillStyle = "rgba(245, 184, 65, 0.24)";
+    ctx.fill();
+    ctx.strokeStyle = "rgba(255, 214, 102, 0.85)";
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+
+    if (
+      options.hoveredTile &&
+      summonKeys?.has(`${options.hoveredTile.x},${options.hoveredTile.y}`)
+    ) {
+      const { sx, sy } = gridToScreen(
+        options.hoveredTile.x,
+        options.hoveredTile.y,
+        camera,
+        vw,
+        vh
+      );
+      const pulse = 0.42 + Math.sin(timeSeconds * 7) * 0.08;
+      traceDiamond(ctx, sx, sy, hw * 0.93, hh * 0.93);
+      ctx.fillStyle = `rgba(255, 212, 92, ${pulse})`;
+      ctx.fill();
+      ctx.strokeStyle = "#fff0b3";
+      ctx.lineWidth = 2.6;
+      ctx.stroke();
+    }
+  } else if (!rangeSkill) {
     if (options.reachableTiles.length > 0) {
       ctx.beginPath();
       for (let i = 0; i < options.reachableTiles.length; i++) {
@@ -1803,6 +1846,37 @@ export function renderIsometricCanvas(
         break;
       }
     }
+  }
+
+  // Layer 3.25: Translucent ghost preview of the construct being summoned
+  if (
+    options.summonPreviewKind &&
+    options.hoveredTile &&
+    options.summonValidTileKeys?.has(
+      `${options.hoveredTile.x},${options.hoveredTile.y}`
+    )
+  ) {
+    const { sx, sy } = gridToScreen(
+      options.hoveredTile.x,
+      options.hoveredTile.y,
+      camera,
+      vw,
+      vh
+    );
+    const playerFacing = session.facingByUnitId.player ?? "se";
+    ctx.save();
+    ctx.globalAlpha = 0.65;
+    drawIsometricFigure(
+      ctx,
+      options.summonPreviewKind,
+      sx,
+      sy,
+      zoom,
+      playerFacing,
+      timeSeconds,
+      false
+    );
+    ctx.restore();
   }
 
   // Layer 3.5: Spell VFX
