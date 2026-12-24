@@ -7,7 +7,7 @@
   - Validation: Verify valid YAML syntax for all `.github/` files and run `npx tsc --noEmit`, `npm test`, `npm run build`
 
 ## Phase 2: Workflow & Security Docs (`feature-workflow.md`, `SECURITY.md`)
-- [ ] Update `feature-workflow.md` (and `CONTRIBUTING.md` if present) to document the PowerShell spec-folder workflow, PR-gated `main` merges, branch auto-deletion, local cleanup, and Git tag milestone archiving, and sync `SECURITY.md` with Zod save validation (`persistence.ts`), zero-`innerHTML` UI policy, and CI gates
+- [x] Update `feature-workflow.md` (and `CONTRIBUTING.md` if present) to document the PowerShell spec-folder workflow, PR-gated `main` merges, branch auto-deletion, local cleanup, and Git tag milestone archiving, and sync `SECURITY.md` with Zod save validation (`persistence.ts`), zero-`innerHTML` UI policy, and CI gates
   - Validation: Confirm all referenced file paths and commands exist and are accurate
 
 ## Phase 3: README, GDD & Changelog Sync (`README.md`, `docs/GDD.md`, `CHANGELOG.md`)
