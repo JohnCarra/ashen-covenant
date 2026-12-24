@@ -517,9 +517,20 @@ describe("Equipment, potions, chests & save/load backward compatibility", () => 
       error: { code: "ALREADY_OPENED" },
     });
 
+    // Clear cellar hostiles so Foundry Courtyard unlocks linearly
+    const cellarCleared = {
+      ...looted.session,
+      combat: {
+        ...looted.session.combat,
+        units: looted.session.combat.units.map((u) =>
+          u.faction === "enemy" ? { ...u, hp: 0 } : u
+        ),
+      },
+    };
+
     // Travel to courtyard and back -> chest stays looted and items stay carried
     const toCourtyard = travelToZone(
-      looted.session,
+      cellarCleared,
       "foundry_courtyard",
       worldMapCatalog,
       zoneCatalog

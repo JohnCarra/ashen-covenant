@@ -259,6 +259,9 @@ describe("Overworld travel, day counter, rest recovery & construct carry-over", 
       cooldownsByUnitId: { player: { firebolt: 2 } },
     };
 
+    // Clear cellar hostiles so Foundry Courtyard unlocks linearly
+    session = killAllEnemies(session);
+
     const snapshotBefore = JSON.stringify(session);
     const travelRes = travelToZone(
       session,
@@ -295,14 +298,21 @@ describe("Overworld travel, day counter, rest recovery & construct carry-over", 
     expect(arrived.combat.bindingState.currentSoulBreath).toBe(effectiveMax);
     expect(arrived.combat.bindingState.boundConstructs).toHaveLength(1);
 
-    // Visiting foundry_courtyard unlocks wardens_gate
-    const mapAfter = getWorldMapState(arrived, worldMap, zoneCatalog);
+    // Warden's Gate stays locked until Foundry Courtyard is cleared
+    const mapBeforeClear = getWorldMapState(arrived, worldMap, zoneCatalog);
+    const gateLockedNode = mapBeforeClear.nodes.find((n) => n.id === "wardens_gate")!;
+    expect(gateLockedNode.unlocked).toBe(false);
+    expect(gateLockedNode.status).toBe("locked");
+
+    // Clearing foundry_courtyard unlocks wardens_gate
+    const clearedCourtyard = killAllEnemies(arrived);
+    const mapAfter = getWorldMapState(clearedCourtyard, worldMap, zoneCatalog);
     const gateNode = mapAfter.nodes.find((n) => n.id === "wardens_gate")!;
     expect(gateNode.unlocked).toBe(true);
     expect(gateNode.status).toBe("hostile");
 
     // Can now travel to wardens_gate (Day 3)
-    const toGate = travelToZone(arrived, "wardens_gate", worldMap, zoneCatalog);
+    const toGate = travelToZone(clearedCourtyard, "wardens_gate", worldMap, zoneCatalog);
     expect(toGate.ok).toBe(true);
     if (!toGate.ok) return;
     expect(toGate.session.day).toBe(3);
@@ -332,6 +342,7 @@ describe("Persistent zone state, cleared seals, and backward-compatible save/loa
 
     session = {
       ...drankPed.session,
+      completedQuestIds: ["escape_cellar"],
       fog: revealedFog,
       combat: {
         ...drankPed.session.combat,

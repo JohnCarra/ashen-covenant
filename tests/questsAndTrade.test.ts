@@ -58,13 +58,21 @@ function startCellar(seed = 7): GameSessionState {
 }
 
 describe("Quest catalog & item Gold pricing Zod validation", () => {
-  it("validates data/quests.json with all 4 Chapter 1 quests", () => {
-    expect(questCatalog.list).toHaveLength(4);
+  it("validates data/quests.json with all 6 Chapter 1 quests", () => {
+    expect(questCatalog.list).toHaveLength(6);
     expect(Object.keys(questCatalog.byId)).toEqual([
+      "first_shaping",
+      "arm_yourself",
       "escape_cellar",
       "forbidden_vial",
       "purge_courtyard",
       "topple_varek",
+    ]);
+    expect(questCatalog.byId.first_shaping.rewards.xp).toBe(35);
+    expect(questCatalog.byId.first_shaping.rewards.gold).toBe(25);
+    expect(questCatalog.byId.arm_yourself.rewards.xp).toBe(30);
+    expect(questCatalog.byId.arm_yourself.rewards.items).toEqual([
+      { itemId: "crimson_draught", quantity: 1 },
     ]);
     expect(questCatalog.byId.escape_cellar.rewards.xp).toBe(60);
     expect(questCatalog.byId.escape_cellar.rewards.gold).toBe(40);
@@ -455,7 +463,10 @@ describe("Auto-completing Chapter 1 quests without double-firing", () => {
   });
 
   it("completes purge_courtyard with +80 XP, +60 Gold, and +1 Crimson Draught", () => {
-    const base = startCellar();
+    const base: GameSessionState = {
+      ...startCellar(),
+      completedQuestIds: ["escape_cellar"],
+    };
     const traveled = travelToZone(base, "foundry_courtyard", worldMapCatalog, zoneCatalog);
     expect(traveled.ok).toBe(true);
     if (!traveled.ok) return;
@@ -481,7 +492,10 @@ describe("Auto-completing Chapter 1 quests without double-firing", () => {
   });
 
   it("completes topple_varek when Gate-Captain Varek is defeated at Warden's Gate", () => {
-    const base = startCellar();
+    const base: GameSessionState = {
+      ...startCellar(),
+      completedQuestIds: ["escape_cellar", "purge_courtyard"],
+    };
     const toCourtyard = travelToZone(base, "foundry_courtyard", worldMapCatalog, zoneCatalog);
     expect(toCourtyard.ok).toBe(true);
     if (!toCourtyard.ok) return;

@@ -15,7 +15,7 @@
   - Validation: `npx tsc --noEmit` and `npm run build`
 
 ## Phase 3: Unit Tests & Push
-- [ ] Add unit tests in `tests/linearProgression.test.ts` covering: initial cellar travel lock (`foundry_courtyard` & `wardens_gate` blocked), unlocking `foundry_courtyard` after clearing cellar hostiles, unlocking `wardens_gate` after clearing courtyard, legacy visited-zone unlock compatibility, and auto-completing `first_shaping` and `arm_yourself` quests
+- [x] Add unit tests in `tests/linearProgression.test.ts` covering: initial cellar travel lock (`foundry_courtyard` & `wardens_gate` blocked), unlocking `foundry_courtyard` after clearing cellar hostiles, unlocking `wardens_gate` after clearing courtyard, legacy visited-zone unlock compatibility, and auto-completing `first_shaping` and `arm_yourself` quests
   - Validation: `npm test`, `npx tsc --noEmit`, `npm run build` all pass cleanly
-- [ ] Verify clean `git status` on `0.14.0-rpg-polish-linear-flow`, push to `origin`, and print PR link, summary, and playtest checklist. **STOP here — do NOT merge.**
+- [x] Verify clean `git status` on `0.14.0-rpg-polish-linear-flow`, push to `origin`, and print PR link, summary, and playtest checklist. **STOP here — do NOT merge.**
   - Validation: `npm test` and `npm run build` green on final commit
