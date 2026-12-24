@@ -74,6 +74,12 @@ describe("custom assets manifest & render mapping", () => {
       }
     }
     expect(manifest[FIRE_BURST_VFX_KEY]).toBeDefined();
+    expect(getSkillIconKey("primary_construct_1", "melee")).toBe(
+      "icons/icon_melee_strike.png"
+    );
+    expect(getSkillIconKey("primary_construct_2", "ember_bolt")).toBe(
+      "icons/icon_cinder_bolt.png"
+    );
     expect(getSkillIconKey("unknown_skill")).toBeNull();
   });
 

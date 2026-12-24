@@ -77,7 +77,7 @@ function getSkillGlyph(skill: SkillDefinition): string {
 }
 
 function createCreationSkillIcon(skill: SkillDefinition): HTMLElement {
-  const iconKey = getSkillIconKey(skill.id);
+  const iconKey = getSkillIconKey(skill.id, skill.vfx);
   if (!iconKey) {
     return el("span", "skill-glyph creation-glyph", getSkillGlyph(skill));
   }

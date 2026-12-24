@@ -109,8 +109,15 @@ export function getPropAssetKey(
   return drained ? PROP_TILE_KEYS.vialDrained : PROP_TILE_KEYS.vialGlowing;
 }
 
-export function getSkillIconKey(skillId: string): string | null {
-  return SKILL_ICON_KEYS[skillId] ?? null;
+export function getSkillIconKey(skillId: string, vfx?: SkillVfx): string | null {
+  const direct = SKILL_ICON_KEYS[skillId];
+  if (direct) return direct;
+  if (skillId.startsWith("primary_")) {
+    return vfx === "ember_bolt"
+      ? SKILL_ICON_KEYS.cinder_bolt
+      : SKILL_ICON_KEYS.melee_strike;
+  }
+  return null;
 }
 
 export function getVfxAssetKey(vfx: SkillVfx): string | null {

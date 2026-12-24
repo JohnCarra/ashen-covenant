@@ -137,7 +137,7 @@ function createSkillIconNode(
   skill: SkillDefinition,
   className = "skill-icon-img"
 ): HTMLElement {
-  const iconKey = getSkillIconKey(skill.id);
+  const iconKey = getSkillIconKey(skill.id, skill.vfx);
   if (!iconKey) {
     return el("span", "skill-glyph", getSkillGlyph(skill));
   }
