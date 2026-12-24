@@ -2567,8 +2567,8 @@ canvas#minimap-canvas {
 .paper-doll-sprite {
   position: relative;
   z-index: 2;
-  width: 148px;
-  height: 168px;
+  width: 176px;
+  height: 152px;
   object-fit: contain;
   object-position: center bottom;
   image-rendering: pixelated;
@@ -2825,7 +2825,7 @@ canvas#minimap-canvas {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: center 15%;
+  object-position: center 18%;
   image-rendering: pixelated;
   image-rendering: crisp-edges;
   display: block;
@@ -3117,4 +3117,83 @@ canvas#minimap-canvas {
   border-color: rgba(235, 192, 92, 0.82);
   background: linear-gradient(180deg, rgba(38, 32, 26, 0.96), rgba(20, 17, 14, 0.96));
   color: #f4e2b8;
+}
+
+/* --- 0.15.0 Campaign Victory Epilogue Modal --- */
+.campaign-victory-modal {
+  width: min(620px, 100%);
+  max-height: calc(100vh - 36px);
+  overflow-y: auto;
+  text-align: center;
+  gap: 14px;
+  border-color: #d9b45b;
+  box-shadow:
+    0 0 0 1px rgba(245, 206, 112, 0.38),
+    0 18px 48px rgba(0, 0, 0, 0.82);
+}
+
+.campaign-victory-title {
+  font-size: 22px;
+  color: #f9e3a8;
+  letter-spacing: 0.03em;
+}
+
+.campaign-victory-text {
+  color: #e8dcc4;
+  text-align: center;
+}
+
+.campaign-victory-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+@media (max-width: 540px) {
+  .campaign-victory-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.campaign-victory-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 9px 10px;
+  border-radius: 5px;
+  border: 1px solid rgba(163, 134, 86, 0.45);
+  background: rgba(16, 14, 12, 0.82);
+}
+
+.campaign-victory-stat-label {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+
+.campaign-victory-stat-value {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #f6e4bc;
+}
+
+.campaign-victory-factions {
+  text-align: left;
+  padding: 10px 12px;
+  border-radius: 5px;
+  border: 1px solid rgba(111, 91, 62, 0.42);
+  background: rgba(16, 14, 12, 0.72);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.campaign-victory-actions {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-top: 4px;
 }

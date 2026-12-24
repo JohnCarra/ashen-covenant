@@ -1747,6 +1747,7 @@ export function renderIsometricCanvas(
 
         const barW = Math.round(30 * zoom);
         const barH = Math.max(3, Math.round(4 * zoom));
+        // Calibrated in sprites.ts against uniform 128x104 (68px), 104x80 (48px), and boss (74px) draw heights
         const barOffsetY = getFigureBarHeight(kind);
         const barY = Math.floor(sy - barOffsetY * zoom);
         const barX = Math.floor(sx - barW / 2);

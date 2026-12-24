@@ -95,5 +95,39 @@
       "gold": 100,
       "items": []
     }
+  },
+  {
+    "id": "cross_the_cistern",
+    "title": "Drain the Sunken Cistern",
+    "description": "Defeat all hostiles in The Sunken Cistern.",
+    "objective": {
+      "type": "clear_zone",
+      "zoneId": "sunken_cistern"
+    },
+    "rewards": {
+      "xp": 110,
+      "gold": 90,
+      "items": [
+        {
+          "itemId": "aether_vial",
+          "quantity": 1
+        }
+      ]
+    }
+  },
+  {
+    "id": "shatter_the_crucible",
+    "title": "Shatter the Crucible",
+    "description": "Defeat Arch-Warden Malakor in The Crucible Sanctum.",
+    "objective": {
+      "type": "defeat_enemy",
+      "zoneId": "crucible_sanctum",
+      "enemyId": "arch_warden_malakor"
+    },
+    "rewards": {
+      "xp": 200,
+      "gold": 150,
+      "items": []
+    }
   }
 ]

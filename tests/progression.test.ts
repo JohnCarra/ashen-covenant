@@ -62,12 +62,12 @@ function startCellar(seed = 42): GameSessionState {
 }
 
 describe("Item catalog Zod validation & plain-English formatting", () => {
-  it("validates data/items.json with 9 equipment items and 2 consumables", () => {
+  it("validates data/items.json with 12 equipment items and 2 consumables", () => {
     const all = Object.values(itemCatalog);
     const equipment = all.filter((i) => i.kind === "equipment");
     const consumables = all.filter((i) => i.kind === "consumable");
 
-    expect(equipment).toHaveLength(9);
+    expect(equipment).toHaveLength(12);
     expect(consumables).toHaveLength(2);
     expect(formatItemBonusSummary(itemCatalog.crimson_draught)).toBe(
       "Restores 40 HP · 2 AP in combat"

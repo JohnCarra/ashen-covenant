@@ -1,79 +1,79 @@
 {
   "sprites/artificer_front_left.png": {
-    "width": 60,
-    "height": 108
+    "width": 128,
+    "height": 104
   },
   "sprites/artificer_front_right.png": {
-    "width": 60,
-    "height": 108
+    "width": 128,
+    "height": 104
   },
   "sprites/artificer_back_left.png": {
-    "width": 60,
-    "height": 108
+    "width": 128,
+    "height": 104
   },
   "sprites/artificer_cast.png": {
-    "width": 60,
-    "height": 108
+    "width": 128,
+    "height": 104
   },
   "sprites/iron_warden_front_left.png": {
-    "width": 60,
-    "height": 108
+    "width": 128,
+    "height": 104
   },
   "sprites/iron_warden_front_right.png": {
-    "width": 60,
-    "height": 108
+    "width": 128,
+    "height": 104
   },
   "sprites/iron_warden_back_left.png": {
-    "width": 60,
-    "height": 108
+    "width": 128,
+    "height": 104
   },
   "sprites/iron_warden_attack.png": {
-    "width": 60,
-    "height": 108
+    "width": 128,
+    "height": 104
   },
   "sprites/ash_hexer_front_left.png": {
-    "width": 60,
-    "height": 108
+    "width": 128,
+    "height": 104
   },
   "sprites/ash_hexer_front_right.png": {
-    "width": 60,
-    "height": 108
+    "width": 128,
+    "height": 104
   },
   "sprites/ash_hexer_back_left.png": {
-    "width": 60,
-    "height": 108
+    "width": 128,
+    "height": 104
   },
   "sprites/ash_hexer_attack.png": {
-    "width": 60,
-    "height": 108
+    "width": 128,
+    "height": 104
   },
   "sprites/clay_hound.png": {
-    "width": 72,
-    "height": 64
+    "width": 104,
+    "height": 80
   },
   "sprites/lantern_wisp.png": {
-    "width": 60,
-    "height": 108
+    "width": 128,
+    "height": 104
   },
   "sprites/ironback_boar.png": {
-    "width": 72,
-    "height": 64
+    "width": 104,
+    "height": 80
   },
   "sprites/magister_veylan.png": {
-    "width": 60,
-    "height": 108
+    "width": 128,
+    "height": 104
   },
   "sprites/gate_captain_varek.png": {
-    "width": 84,
-    "height": 112
+    "width": 128,
+    "height": 120
   },
   "sprites/guard_iron_warden.png": {
-    "width": 60,
-    "height": 108
+    "width": 128,
+    "height": 104
   },
   "sprites/guard_vigil_arbalest.png": {
-    "width": 60,
-    "height": 108
+    "width": 128,
+    "height": 104
   },
   "tiles/floor_cobble.png": {
     "width": 64,

@@ -49,11 +49,16 @@ describe("World Map catalog validation & 20x20 zones", () => {
       "foundry_cellar",
       "foundry_courtyard",
       "wardens_gate",
+      "sunken_cistern",
+      "crucible_sanctum",
     ]);
     expect(worldMap.nodesById.foundry_cellar.unlockedAtStart).toBe(true);
     expect(worldMap.nodesById.foundry_courtyard.unlockedAtStart).toBe(true);
     expect(worldMap.nodesById.wardens_gate.unlockedAtStart).toBe(false);
-    expect(worldMap.nodesById.wardens_gate.isVictoryZone).toBe(true);
+    expect(worldMap.nodesById.wardens_gate.isVictoryZone).toBe(false);
+    expect(worldMap.nodesById.sunken_cistern.unlockedAtStart).toBe(false);
+    expect(worldMap.nodesById.crucible_sanctum.unlockedAtStart).toBe(false);
+    expect(worldMap.nodesById.crucible_sanctum.isVictoryZone).toBe(true);
   });
 
   it("rejects duplicate IDs, bad neighbors, self-loops, unknown prerequisites, bad coords, and missing zones", () => {
