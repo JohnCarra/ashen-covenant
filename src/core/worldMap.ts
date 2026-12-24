@@ -61,6 +61,7 @@ export interface WorldMapNodeView {
   readonly hostileCount: number;
   readonly isCurrent: boolean;
   readonly status: WorldMapNodeStatus;
+  readonly lockReason?: string | null;
 }
 
 export interface WorldMapStateView {

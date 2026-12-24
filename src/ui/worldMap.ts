@@ -761,7 +761,8 @@ export function renderWorldMapOverlay(
     const noteText = !state.canTravel && state.travelBlockedReason
       ? state.travelBlockedReason
       : !selectedNode.unlocked
-        ? "Visit Foundry Courtyard first to chart the road to Warden's Gate."
+        ? (selectedNode.lockReason ??
+          "Clear the previous zone to unlock this location.")
         : selectedNode.isCurrent
           ? "Your party is currently encamped here."
           : `Travel takes 1 day (Day ${state.day} → Day ${state.day + 1}) and restores HP & available Soul-Breath.`;

@@ -1,5 +1,36 @@
 [
   {
+    "id": "first_shaping",
+    "title": "Awaken the Clay",
+    "description": "Shape your first construct in The Ash-Foundry Cellar.",
+    "objective": {
+      "type": "shape_construct"
+    },
+    "rewards": {
+      "xp": 35,
+      "gold": 25,
+      "items": []
+    }
+  },
+  {
+    "id": "arm_yourself",
+    "title": "Scavenge & Gear Up",
+    "description": "Loot a Foundry chest and equip any Weapon, Armor, or Relic.",
+    "objective": {
+      "type": "loot_and_equip"
+    },
+    "rewards": {
+      "xp": 30,
+      "gold": 0,
+      "items": [
+        {
+          "itemId": "crimson_draught",
+          "quantity": 1
+        }
+      ]
+    }
+  },
+  {
     "id": "escape_cellar",
     "title": "Break the Cellar Lockdown",
     "description": "Clear all hostile guards holding The Ash-Foundry Cellar.",

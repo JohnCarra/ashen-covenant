@@ -1302,7 +1302,9 @@ export function getFriendlyUnitsWithRemainingAp(
 export function shapeConstructInSession(
   session: GameSessionState,
   constructCatalog: ConstructCatalog,
-  templateId: string
+  templateId: string,
+  questCatalog?: QuestCatalog,
+  itemCatalog?: ItemCatalog
 ): SessionResult<{ readonly session: GameSessionState; readonly unitId: string }> {
   if (session.mode === "combat" && session.combat.activeSide !== "player") {
     return fail("NOT_PLAYERS_TURN", "Cannot shape constructs during the enemy turn");
@@ -1350,8 +1352,15 @@ export function shapeConstructInSession(
     faction: "player",
   });
 
+  const shapedFlag = setWorldFlag(
+    session.factions,
+    "first_construct_shaped",
+    true
+  );
+
   const nextSession = recomputeFogOfWar({
     ...session,
+    factions: shapedFlag.ok ? shapedFlag.state : session.factions,
     combat: {
       ...session.combat,
       bindingState: boundResult.state,
@@ -1368,10 +1377,15 @@ export function shapeConstructInSession(
     ),
   });
 
+  let finalSession = checkAutoCombatTrigger(nextSession);
+  if (questCatalog) {
+    finalSession = evaluateQuests(finalSession, questCatalog, itemCatalog).session;
+  }
+
   return {
     ok: true,
     unitId: combatant.id,
-    session: checkAutoCombatTrigger(nextSession),
+    session: finalSession,
   };
 }
 
@@ -1836,6 +1850,42 @@ function isZoneEnemyDefeated(
   return false;
 }
 
+function hasShapedConstruct(session: GameSessionState): boolean {
+  return (
+    session.factions.flags.first_construct_shaped === true ||
+    session.combat.bindingState.boundConstructs.length > 0 ||
+    session.combat.units.some((u) => u.faction === "player" && !u.isPlayer) ||
+    session.log.some((line) => line.startsWith("Shaped "))
+  );
+}
+
+function hasOpenedAnyChest(session: GameSessionState): boolean {
+  if (
+    session.props.some(
+      (p) => p.type === "chest" && session.factions.flags[getChestFlagId(p)] === true
+    )
+  ) {
+    return true;
+  }
+  for (const snap of Object.values(session.zoneStatesById)) {
+    if (
+      snap.props.some(
+        (p) =>
+          p.type === "chest" && session.factions.flags[getChestFlagId(p)] === true
+      )
+    ) {
+      return true;
+    }
+  }
+  return Object.entries(session.factions.flags).some(
+    ([flag, val]) => val === true && flag.startsWith("chest_opened_")
+  );
+}
+
+function hasEquippedAnyItem(session: GameSessionState): boolean {
+  return EQUIPMENT_SLOTS.some((slot) => Boolean(session.equippedItemIds[slot]));
+}
+
 function isQuestObjectiveMet(
   session: GameSessionState,
   objective: QuestObjective,
@@ -1850,6 +1900,12 @@ function isQuestObjectiveMet(
   }
   if (objective.type === "any_flag") {
     return objective.flags.some((flag) => session.factions.flags[flag] === true);
+  }
+  if (objective.type === "shape_construct") {
+    return hasShapedConstruct(session);
+  }
+  if (objective.type === "loot_and_equip") {
+    return hasOpenedAnyChest(session) && hasEquippedAnyItem(session);
   }
   return isZoneEnemyDefeated(session, objective.zoneId, objective.enemyId);
 }
@@ -1892,6 +1948,33 @@ export function getQuestStates(
         current,
         target: 1,
         progressLabel: completed ? "Completed ✓" : `${current} / 1 Pedestal`,
+        rewardLabel,
+      };
+    }
+
+    if (obj.type === "shape_construct") {
+      const done = completed || hasShapedConstruct(session);
+      const current = done ? 1 : 0;
+      return {
+        quest,
+        completed,
+        current,
+        target: 1,
+        progressLabel: completed ? "Completed ✓" : `${current} / 1 Construct`,
+        rewardLabel,
+      };
+    }
+
+    if (obj.type === "loot_and_equip") {
+      const looted = hasOpenedAnyChest(session);
+      const equipped = hasEquippedAnyItem(session);
+      const current = completed ? 2 : (looted ? 1 : 0) + (equipped ? 1 : 0);
+      return {
+        quest,
+        completed,
+        current,
+        target: 2,
+        progressLabel: completed ? "Completed ✓" : `${current} / 2 Steps`,
         rewardLabel,
       };
     }
@@ -2815,7 +2898,8 @@ export function getChestFlagId(prop: Pick<ZoneProp, "id" | "flagId">): string {
 export function openLootChest(
   session: GameSessionState,
   propId: string,
-  itemCatalog: ItemCatalog
+  itemCatalog: ItemCatalog,
+  questCatalog?: QuestCatalog
 ): SessionResult<{
   readonly session: GameSessionState;
   readonly itemsLooted: readonly InventoryEntry[];
@@ -2861,17 +2945,22 @@ export function openLootChest(
       ? `Opened ${label}: found ${lootNames.join(", ")}.`
       : `Opened ${label}: empty.`;
 
+  let nextSession: GameSessionState = {
+    ...session,
+    factions: flagged.state,
+    gold: session.gold + goldLooted,
+    inventory,
+    log: appendLog(session.log, logLine),
+  };
+  if (questCatalog) {
+    nextSession = evaluateQuests(nextSession, questCatalog, itemCatalog).session;
+  }
+
   return {
     ok: true,
     itemsLooted,
     goldLooted,
-    session: {
-      ...session,
-      factions: flagged.state,
-      gold: session.gold + goldLooted,
-      inventory,
-      log: appendLog(session.log, logLine),
-    },
+    session: nextSession,
   };
 }
 
@@ -3149,7 +3238,8 @@ function applyEquipmentDelta(
 export function equipItem(
   session: GameSessionState,
   itemId: string,
-  itemCatalog: ItemCatalog
+  itemCatalog: ItemCatalog,
+  questCatalog?: QuestCatalog
 ): SessionResult {
   if (!Object.hasOwn(itemCatalog, itemId)) {
     return fail("UNKNOWN_ITEM", `Unknown item "${itemId}".`);
@@ -3184,23 +3274,28 @@ export function equipItem(
     nextInventory = addItemToInventory(nextInventory, prevId, 1);
   }
 
+  let nextSession: GameSessionState = {
+    ...session,
+    inventory: nextInventory,
+    equippedItemIds: {
+      ...session.equippedItemIds,
+      [item.slot]: itemId,
+    },
+    combat: deltaRes.combat,
+    combatBreathRegen: deltaRes.combatBreathRegen,
+    skills: deltaRes.skills,
+    log: appendLog(
+      session.log,
+      `Equipped ${item.name} (${formatItemBonusSummary(item)}).`
+    ),
+  };
+  if (questCatalog) {
+    nextSession = evaluateQuests(nextSession, questCatalog, itemCatalog).session;
+  }
+
   return {
     ok: true,
-    session: {
-      ...session,
-      inventory: nextInventory,
-      equippedItemIds: {
-        ...session.equippedItemIds,
-        [item.slot]: itemId,
-      },
-      combat: deltaRes.combat,
-      combatBreathRegen: deltaRes.combatBreathRegen,
-      skills: deltaRes.skills,
-      log: appendLog(
-        session.log,
-        `Equipped ${item.name} (${formatItemBonusSummary(item)}).`
-      ),
-    },
+    session: nextSession,
   };
 }
 
@@ -3810,6 +3905,76 @@ function snapshotCurrentZone(session: GameSessionState): ZoneSnapshot {
   };
 }
 
+function isZoneClearedForProgression(
+  session: GameSessionState,
+  zoneId: string,
+  questId?: string
+): boolean {
+  if (questId && session.completedQuestIds.includes(questId)) {
+    return true;
+  }
+  if (session.clearedBonusZones.includes(zoneId)) {
+    return true;
+  }
+  if (session.zoneId === zoneId) {
+    return countLivingHostiles(session.combat.units) === 0;
+  }
+  if (Object.hasOwn(session.zoneStatesById, zoneId)) {
+    return countLivingHostiles(session.zoneStatesById[zoneId].enemies) === 0;
+  }
+  return false;
+}
+
+export function getUnlockedZoneIds(
+  session: GameSessionState
+): ReadonlySet<string> {
+  const unlocked = new Set<string>(["foundry_cellar", session.zoneId]);
+  for (const visitedId of Object.keys(session.zoneStatesById)) {
+    unlocked.add(visitedId);
+  }
+  if (isZoneClearedForProgression(session, "foundry_cellar", "escape_cellar")) {
+    unlocked.add("foundry_courtyard");
+  }
+  if (
+    isZoneClearedForProgression(
+      session,
+      "foundry_courtyard",
+      "purge_courtyard"
+    )
+  ) {
+    unlocked.add("wardens_gate");
+  }
+  return unlocked;
+}
+
+export function getZoneLockReason(
+  session: GameSessionState,
+  targetZoneId: string
+): string | null {
+  if (getUnlockedZoneIds(session).has(targetZoneId)) {
+    return null;
+  }
+  if (targetZoneId === "foundry_courtyard") {
+    return "Clear the Cellar Lockdown to unlock Foundry Courtyard.";
+  }
+  if (targetZoneId === "wardens_gate") {
+    return "Purge Foundry Courtyard to unlock Warden's Gate.";
+  }
+  return "Clear the previous zone to unlock this location.";
+}
+
+export function canTravelToZone(
+  session: GameSessionState,
+  targetZoneId: string
+): boolean {
+  return (
+    session.mode === "exploration" &&
+    getCombatOutcome(session.combat) !== "defeat" &&
+    targetZoneId !== session.zoneId &&
+    getUnlockedZoneIds(session).has(targetZoneId)
+  );
+}
+
 export function getWorldMapState(
   session: GameSessionState,
   worldMap: WorldMapCatalog,
@@ -3819,6 +3984,7 @@ export function getWorldMapState(
     ...Object.keys(session.zoneStatesById),
     session.zoneId,
   ]);
+  const unlockedZoneIds = getUnlockedZoneIds(session);
   const isDefeated = getCombatOutcome(session.combat) === "defeat";
   const canTravel = session.mode === "exploration" && !isDefeated;
   const travelBlockedReason = isDefeated
@@ -3830,7 +3996,8 @@ export function getWorldMapState(
   const nodes: WorldMapNodeView[] = worldMap.nodes.map((node) => {
     const isCurrent = node.id === session.zoneId;
     const visited = visitedZoneIds.has(node.id);
-    const unlocked = isWorldMapNodeUnlocked(node, visitedZoneIds);
+    const unlocked = unlockedZoneIds.has(node.id);
+    const lockReason = unlocked ? null : getZoneLockReason(session, node.id);
 
     let hostileCount = 0;
     if (isCurrent) {
@@ -3867,6 +4034,7 @@ export function getWorldMapState(
       hostileCount,
       isCurrent,
       status,
+      lockReason,
     };
   });
 
@@ -3907,14 +4075,12 @@ export function travelToZone(
   }
 
   const targetNode = worldMap.nodesById[targetZoneId];
-  const visitedZoneIds = new Set<string>([
-    ...Object.keys(session.zoneStatesById),
-    session.zoneId,
-  ]);
-  if (!isWorldMapNodeUnlocked(targetNode, visitedZoneIds)) {
+  const unlockedZoneIds = getUnlockedZoneIds(session);
+  if (!unlockedZoneIds.has(targetZoneId)) {
     return fail(
       "ZONE_LOCKED",
-      `${targetNode.name} is still locked. Explore connected zones first.`
+      getZoneLockReason(session, targetZoneId) ??
+        `${targetNode.name} is still locked. Clear the previous zone first.`
     );
   }
 

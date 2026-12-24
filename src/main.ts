@@ -1042,10 +1042,13 @@ function syncHud(): void {
         lastOverlaySession = null;
       },
       onShape(templateId) {
+        const prev = session;
         const res = shapeConstructInSession(
           session,
           constructCatalog,
-          templateId
+          templateId,
+          questCatalog,
+          itemCatalog
         );
         if (!res.ok) {
           showToast(res.error.message);
@@ -1058,6 +1061,7 @@ function syncHud(): void {
         if (shaped) {
           unitRenderPos.set(shaped.id, { ...shaped.position });
           pushFloatingText("BOUND", shaped.position, "#6ee8e0", 900);
+          emitProgressFeedback(prev, session, shaped.position);
         }
         shapeMenuOpen = false;
         soundEngine.play("shape");
@@ -1168,13 +1172,18 @@ function syncHud(): void {
         syncHud();
       },
       onEquipItem(itemId) {
-        const res = equipItem(session, itemId, itemCatalog);
+        const prev = session;
+        const res = equipItem(session, itemId, itemCatalog, questCatalog);
         if (!res.ok) {
           showToast(res.error.message);
           return;
         }
         session = res.session;
         soundEngine.play("ui_click");
+        const player = session.combat.units.find((u) => u.isPlayer === true);
+        if (player) {
+          emitProgressFeedback(prev, session, player.position);
+        }
         syncHud();
       },
       onUnequipSlot(slot) {
@@ -1338,32 +1347,14 @@ function tryOpenPendingInteraction(): boolean {
   } else {
     const prop = session.props.find((p) => p.id === pendingInteraction!.id);
     if (prop && manhattanDistance(player.position, prop.position) <= 2) {
-      const res = openLootChest(session, prop.id, itemCatalog);
+      const prev = session;
+      const res = openLootChest(session, prop.id, itemCatalog, questCatalog);
       pendingInteraction = null;
       walkPath = [];
       if (res.ok) {
         session = res.session;
         soundEngine.play("loot");
-        let offset = 0;
-        if (res.goldLooted > 0) {
-          pushFloatingText(
-            `+${res.goldLooted} Gold`,
-            { x: prop.position.x, y: prop.position.y - offset * 0.3 },
-            "#ffd966",
-            1750
-          );
-          offset++;
-        }
-        for (const entry of res.itemsLooted) {
-          const itemName = itemCatalog[entry.itemId]?.name ?? entry.itemId;
-          pushFloatingText(
-            entry.quantity > 1 ? `+${itemName} ×${entry.quantity}` : `+${itemName}`,
-            { x: prop.position.x, y: prop.position.y - offset * 0.3 },
-            "#ffe08a",
-            1750
-          );
-          offset++;
-        }
+        emitProgressFeedback(prev, session, prop.position);
         showToast(
           res.itemsLooted.length > 0 || res.goldLooted > 0
             ? `Looted ${prop.label ?? "Chest"} — press I for Gear.`
