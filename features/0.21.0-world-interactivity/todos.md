@@ -17,5 +17,5 @@
 ## Phase 4: Unit/Integration Tests, Docs Sync & Push (`tests/`, `package.json`, `CHANGELOG.md`, `README.md`, `docs/GDD.md`)
 - [x] Add `tests/interactivity.test.ts`, extend `tests/tiledImporter.test.ts` (door/lever/trap `.tmj` layers), and update `tests/zoneIntegrity.test.ts` (interactable bounds, ID uniqueness, lever-to-door reference validity, and unlock-aware BFS reachability)
   - Validation: `npm run check:hygiene`, `npx tsc --noEmit`, `npm test`, and `npm run build`
-- [ ] Bump `package.json` to `0.21.0`, run `npm run docs:sync`, update `CHANGELOG.md`, `README.md`, and `docs/GDD.md`, check off `todos.md`, verify clean `git status`, push `0.21.0-world-interactivity` to `origin`, and print PR link, summary, and playtest checklist. **STOP here — do NOT merge.**
+- [x] Bump `package.json` to `0.21.0`, run `npm run docs:sync`, update `CHANGELOG.md`, `README.md`, and `docs/GDD.md`, check off `todos.md`, verify clean `git status`, push `0.21.0-world-interactivity` to `origin`, and print PR link, summary, and playtest checklist. **STOP here — do NOT merge.**
   - Validation: All checks green on final commit
