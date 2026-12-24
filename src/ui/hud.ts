@@ -22,6 +22,8 @@ import {
   getFriendlyUnitsWithRemainingAp,
   getQuestStates,
   getUnitSkills,
+  getUnlockedZoneIds,
+  getZoneLockReason,
   type GameSessionState,
 } from "../core/session";
 import {
@@ -244,6 +246,167 @@ export function createHudRoots(onRecenter: () => void): HudRoots {
     bottomDock,
     modalSlot,
     tacticalPill,
+  };
+}
+
+function getPlayerPortraitPath(playerClassId: string): string {
+  const byClass: Readonly<Record<string, string>> = {
+    artificer: "./assets/sprites/artificer_front_left.png",
+    iron_warden: "./assets/sprites/iron_warden_front_left.png",
+    ash_hexer: "./assets/sprites/ash_hexer_front_left.png",
+  };
+  return (
+    byClass[playerClassId] ?? "./assets/sprites/artificer_front_left.png"
+  );
+}
+
+function getSpeakerPortraitPath(
+  speakerId: string,
+  speakerName: string
+): string | null {
+  const key = `${speakerId} ${speakerName}`.toLowerCase();
+  if (key.includes("veylan")) {
+    return "./assets/sprites/magister_veylan.png";
+  }
+  if (key.includes("varek")) {
+    return "./assets/sprites/gate_captain_varek.png";
+  }
+  if (key.includes("arbalest")) {
+    return "./assets/sprites/guard_vigil_arbalest.png";
+  }
+  if (
+    key.includes("vial") ||
+    key.includes("pedestal") ||
+    key.includes("reliquary")
+  ) {
+    return "./assets/tiles/prop_vial_glowing.png";
+  }
+  if (
+    key.includes("guard") ||
+    key.includes("warden") ||
+    key.includes("vigil") ||
+    key.includes("sentinel")
+  ) {
+    return "./assets/sprites/guard_iron_warden.png";
+  }
+  return null;
+}
+
+function getSpeakerSubtitle(speakerId: string, speakerName: string): string {
+  const key = `${speakerId} ${speakerName}`.toLowerCase();
+  if (key.includes("veylan")) return "Arch-Foundry Magister";
+  if (key.includes("varek")) return "Warden's Gate Commander";
+  if (
+    key.includes("vial") ||
+    key.includes("pedestal") ||
+    key.includes("reliquary")
+  ) {
+    return "Forbidden Reliquary";
+  }
+  if (key.includes("guard") || key.includes("warden") || key.includes("vigil")) {
+    return "Crown's Vigil";
+  }
+  return "Speaking";
+}
+
+function createDialoguePortraitCard(options: {
+  readonly side: "player" | "npc";
+  readonly src: string | null;
+  readonly name: string;
+  readonly subtitle: string;
+  readonly isProp?: boolean;
+}): HTMLElement {
+  const card = el(
+    "div",
+    `dialogue-portrait-card dialogue-portrait-${options.side}`
+  );
+  const frame = el(
+    "div",
+    `dialogue-portrait-frame${options.isProp ? " dialogue-portrait-prop" : ""}`
+  );
+
+  if (options.src) {
+    const img = document.createElement("img");
+    img.className = `dialogue-portrait-img${options.isProp ? " dialogue-portrait-img-prop" : ""}`;
+    img.src = options.src;
+    img.alt = options.name;
+    img.decoding = "async";
+    img.draggable = false;
+    img.onerror = () => {
+      const emblem = el(
+        "div",
+        "dialogue-portrait-fallback",
+        options.name.slice(0, 2).toUpperCase()
+      );
+      img.replaceWith(emblem);
+    };
+    frame.appendChild(img);
+  } else {
+    frame.appendChild(
+      el(
+        "div",
+        "dialogue-portrait-fallback",
+        options.name.slice(0, 2).toUpperCase()
+      )
+    );
+  }
+
+  const meta = el("div", "dialogue-portrait-meta");
+  meta.appendChild(el("div", "dialogue-portrait-name", options.name));
+  meta.appendChild(el("div", "dialogue-portrait-sub", options.subtitle));
+  card.append(frame, meta);
+  return card;
+}
+
+function createDialoguePortraitStage(options: {
+  readonly playerName: string;
+  readonly playerClassId: string;
+  readonly playerClassName: string;
+  readonly speakerId: string;
+  readonly speakerName: string;
+  readonly speakerSubtitle: string;
+  readonly speakerIsProp?: boolean;
+}): HTMLElement {
+  const stage = el("div", "dialogue-portrait-stage");
+  stage.dataset.activeSpeaker = "npc";
+
+  const playerCard = createDialoguePortraitCard({
+    side: "player",
+    src: getPlayerPortraitPath(options.playerClassId),
+    name: options.playerName,
+    subtitle: options.playerClassName,
+  });
+
+  const divider = el("div", "dialogue-portrait-divider");
+  divider.appendChild(el("span", "dialogue-portrait-glyph", "⇄"));
+
+  const npcCard = createDialoguePortraitCard({
+    side: "npc",
+    src: getSpeakerPortraitPath(options.speakerId, options.speakerName),
+    name: options.speakerName,
+    subtitle: options.speakerSubtitle,
+    isProp: options.speakerIsProp,
+  });
+
+  stage.append(playerCard, divider, npcCard);
+  return stage;
+}
+
+function wireChoiceSpeakerFocus(
+  button: HTMLButtonElement,
+  stage: HTMLElement
+): void {
+  button.onmouseenter = () => {
+    stage.dataset.activeSpeaker = "player";
+  };
+  button.onmouseleave = () => {
+    stage.dataset.activeSpeaker = "npc";
+  };
+  button.onfocus = () => {
+    stage.dataset.activeSpeaker = "player";
+  };
+  button.onblur = () => {
+    stage.dataset.activeSpeaker = "npc";
   };
 }
 
@@ -830,10 +993,20 @@ export function renderHud(
   goldBtn.title = "Gold carried — click to open Supply Exchange (Peace Mode only)";
   goldBtn.onclick = callbacks.onOpenShop;
 
-  const mapBtn = el("button", "crpg-btn", "Map [M]");
+  const unlockedZoneIds = getUnlockedZoneIds(session);
+  const courtyardLocked = !unlockedZoneIds.has("foundry_courtyard");
+  const courtyardLockReason = getZoneLockReason(session, "foundry_courtyard");
+  const mapBtn = el(
+    "button",
+    `crpg-btn${courtyardLocked ? " map-btn-locked" : ""}`,
+    courtyardLocked ? "Map [M] 🔒" : "Map [M]"
+  );
   mapBtn.type = "button";
   mapBtn.disabled = session.mode !== "exploration" || outcome === "defeat";
-  mapBtn.title = "Open Overworld Map (M, Peace Mode only)";
+  mapBtn.title = courtyardLocked
+    ? (courtyardLockReason ??
+      "Clear the Cellar Lockdown to unlock Foundry Courtyard")
+    : "Open Overworld Map (M, Peace Mode only)";
   mapBtn.onclick = callbacks.onToggleWorldMap;
 
   const muteBtn = el(
@@ -916,7 +1089,17 @@ export function renderHud(
       );
       if (evaluated.ok) {
         const backdrop = el("div", "modal-backdrop");
-        const modal = el("div", "modal crpg-frame");
+        const modal = el("div", "modal dialogue-modal crpg-frame");
+        const speakerKey = `${session.activeDialogue.npcId} ${session.activeDialogue.dialogueId}`;
+        const portraitStage = createDialoguePortraitStage({
+          playerName: playerUnit?.name ?? session.playerClassName,
+          playerClassId: session.playerClassId,
+          playerClassName: session.playerClassName,
+          speakerId: speakerKey,
+          speakerName: evaluated.node.speaker,
+          speakerSubtitle: getSpeakerSubtitle(speakerKey, evaluated.node.speaker),
+        });
+        modal.appendChild(portraitStage);
         modal.appendChild(el("h3", "modal-title", evaluated.node.speaker));
         modal.appendChild(el("p", "modal-text", evaluated.node.text));
 
@@ -947,6 +1130,7 @@ export function renderHud(
                 el("span", "choice-reason", item.failedReasons.join(" · "))
               );
             }
+            wireChoiceSpeakerFocus(btn, portraitStage);
             btn.onclick = () => callbacks.onChooseDialogue(item.choice.id);
             list.appendChild(btn);
           }
@@ -964,11 +1148,13 @@ export function renderHud(
                   : "Peace Mode only"
               )
             );
+            wireChoiceSpeakerFocus(tradeBtn, portraitStage);
             tradeBtn.onclick = callbacks.onOpenShop;
             list.appendChild(tradeBtn);
           }
           const back = el("button", "crpg-btn crpg-btn-sm", "Step Away");
           back.type = "button";
+          wireChoiceSpeakerFocus(back, portraitStage);
           back.onclick = callbacks.onCloseDialogue;
           list.appendChild(back);
         }
@@ -979,7 +1165,17 @@ export function renderHud(
     }
   } else if (session.activePedestal) {
     const backdrop = el("div", "modal-backdrop");
-    const modal = el("div", "modal crpg-frame");
+    const modal = el("div", "modal dialogue-modal crpg-frame");
+    const portraitStage = createDialoguePortraitStage({
+      playerName: playerUnit?.name ?? session.playerClassName,
+      playerClassId: session.playerClassId,
+      playerClassName: session.playerClassName,
+      speakerId: `pedestal_vial_${session.activePedestal.propId}`,
+      speakerName: session.activePedestal.label,
+      speakerSubtitle: "Forbidden Reliquary",
+      speakerIsProp: true,
+    });
+    modal.appendChild(portraitStage);
     modal.appendChild(
       el("h3", "modal-title modal-vial-title", session.activePedestal.label)
     );
@@ -1002,6 +1198,7 @@ export function renderHud(
         "+40 Max & Current Breath · +25 Corruption · -15 Crown's Vigil"
       )
     );
+    wireChoiceSpeakerFocus(drink, portraitStage);
     drink.onclick = callbacks.onDrinkPedestal;
 
     const leave = el("button", "crpg-btn choice-btn");
@@ -1010,6 +1207,7 @@ export function renderHud(
     leave.appendChild(
       el("span", "shape-meta", "The vial remains glowing if you return later.")
     );
+    wireChoiceSpeakerFocus(leave, portraitStage);
     leave.onclick = callbacks.onClosePedestal;
 
     list.append(drink, leave);

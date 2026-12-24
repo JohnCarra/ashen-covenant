@@ -41,6 +41,211 @@ const SLOT_LABELS: Readonly<Record<EquipmentSlot, string>> = {
   relic: "Relic",
 };
 
+const SLOT_GLYPHS: Readonly<Record<EquipmentSlot, string>> = {
+  weapon: "⚔",
+  armor: "⛨",
+  relic: "◈",
+};
+
+const SLOT_SHORT_BADGE: Readonly<Record<EquipmentSlot, string>> = {
+  weapon: "W",
+  armor: "A",
+  relic: "R",
+};
+
+const CLASS_SPRITE_BY_ID: Readonly<Record<string, string>> = {
+  artificer: "./assets/sprites/artificer_front_left.png",
+  iron_warden: "./assets/sprites/iron_warden_front_left.png",
+  ash_hexer: "./assets/sprites/ash_hexer_front_left.png",
+};
+
+function getClassSpritePath(playerClassId: string): string {
+  return (
+    CLASS_SPRITE_BY_ID[playerClassId] ??
+    "./assets/sprites/artificer_front_left.png"
+  );
+}
+
+type TierRank = "none" | "starter" | "common" | "rare";
+
+function getHighestEquippedTier(
+  session: GameSessionState,
+  itemCatalog: ItemCatalog
+): TierRank {
+  let best: TierRank = "none";
+  const weight: Readonly<Record<TierRank, number>> = {
+    none: 0,
+    starter: 1,
+    common: 2,
+    rare: 3,
+  };
+  for (const slot of EQUIPMENT_SLOTS) {
+    const id = session.equippedItemIds[slot];
+    const def = id && Object.hasOwn(itemCatalog, id) ? itemCatalog[id] : null;
+    if (def && def.kind === "equipment" && weight[def.tier] > weight[best]) {
+      best = def.tier;
+    }
+  }
+  return best;
+}
+
+function createPaperDollSlotNode(
+  slot: EquipmentSlot,
+  side: "left" | "right",
+  itemDef: EquipmentItem | null,
+  playerAlive: boolean,
+  onUnequipSlot: (slot: EquipmentSlot) => void
+): HTMLElement {
+  const tierClass = itemDef ? `paper-doll-tier-${itemDef.tier}` : "paper-doll-empty";
+  const card = el("div", `paper-doll-node paper-doll-node-${side} ${tierClass}`);
+  card.dataset.slot = slot;
+
+  const head = el("div", "paper-doll-node-head");
+  const slotTitle = el("div", "paper-doll-slot-title");
+  slotTitle.appendChild(el("span", "paper-doll-slot-glyph", SLOT_GLYPHS[slot]));
+  slotTitle.appendChild(el("span", "gear-slot-label", SLOT_LABELS[slot]));
+  head.appendChild(slotTitle);
+  if (itemDef) {
+    head.appendChild(
+      el("span", `gear-tier gear-tier-${itemDef.tier}`, itemDef.tier)
+    );
+  }
+  card.appendChild(head);
+
+  if (itemDef) {
+    card.appendChild(el("div", "paper-doll-item-name", itemDef.name));
+    const pills = el("div", "paper-doll-pills");
+    const summaryParts = formatItemBonusSummary(itemDef)
+      .split(" · ")
+      .map((part) => part.trim())
+      .filter((part) => part.length > 0);
+    for (const part of summaryParts) {
+      pills.appendChild(el("span", "paper-doll-stat-pill", part));
+    }
+    card.appendChild(pills);
+
+    const actions = el("div", "paper-doll-node-actions");
+    const unequipBtn = el(
+      "button",
+      "crpg-btn crpg-btn-sm paper-doll-unequip-btn",
+      "Unequip"
+    );
+    unequipBtn.type = "button";
+    unequipBtn.disabled = !playerAlive;
+    unequipBtn.onclick = () => onUnequipSlot(slot);
+    actions.appendChild(unequipBtn);
+    card.appendChild(actions);
+  } else {
+    card.appendChild(el("div", "gear-empty-slot", "Empty slot"));
+    card.appendChild(
+      el("div", "paper-doll-empty-hint", `Equip a ${SLOT_LABELS[slot].toLowerCase()} below`)
+    );
+  }
+
+  return card;
+}
+
+function getEquippedEquipment(
+  session: GameSessionState,
+  itemCatalog: ItemCatalog,
+  slot: EquipmentSlot
+): EquipmentItem | null {
+  const itemId = session.equippedItemIds[slot];
+  if (!itemId || !Object.hasOwn(itemCatalog, itemId)) {
+    return null;
+  }
+  const def = itemCatalog[itemId];
+  return def.kind === "equipment" ? def : null;
+}
+
+function createPaperDollStage(
+  session: GameSessionState,
+  itemCatalog: ItemCatalog,
+  playerName: string,
+  playerAlive: boolean,
+  onUnequipSlot: (slot: EquipmentSlot) => void
+): HTMLElement {
+  const weapon = getEquippedEquipment(session, itemCatalog, "weapon");
+  const armor = getEquippedEquipment(session, itemCatalog, "armor");
+  const relic = getEquippedEquipment(session, itemCatalog, "relic");
+  const highestTier = getHighestEquippedTier(session, itemCatalog);
+
+  const stage = el("div", `paper-doll-stage paper-doll-aura-${highestTier}`);
+  stage.setAttribute("aria-label", "Character Equipment Paper Doll");
+
+  // Left breakout: Weapon
+  const leftPane = el("div", "paper-doll-left");
+  leftPane.appendChild(
+    createPaperDollSlotNode("weapon", "left", weapon, playerAlive, onUnequipSlot)
+  );
+
+  // Center pedestal: Class sprite + live tier aura & gear badges
+  const centerPane = el("div", "paper-doll-center");
+
+  const badgeStrip = el("div", "paper-doll-aura-badges");
+  for (const slot of EQUIPMENT_SLOTS) {
+    const equipped = getEquippedEquipment(session, itemCatalog, slot);
+    const badgeClass = equipped
+      ? `paper-doll-badge paper-doll-badge-${equipped.tier}`
+      : "paper-doll-badge paper-doll-badge-empty";
+    const badge = el("span", badgeClass);
+    badge.title = equipped
+      ? `${SLOT_LABELS[slot]}: ${equipped.name} (${equipped.tier})`
+      : `${SLOT_LABELS[slot]}: Empty`;
+    badge.appendChild(el("span", "paper-doll-badge-dot"));
+    badge.appendChild(el("span", undefined, SLOT_SHORT_BADGE[slot]));
+    badgeStrip.appendChild(badge);
+  }
+  centerPane.appendChild(badgeStrip);
+
+  const pedestalStage = el("div", "paper-doll-figure-wrap");
+  const auraRing = el("div", `paper-doll-aura-ring aura-ring-${highestTier}`);
+  pedestalStage.appendChild(auraRing);
+
+  const sprite = document.createElement("img");
+  sprite.className = "paper-doll-sprite";
+  sprite.src = getClassSpritePath(session.playerClassId);
+  sprite.alt = `${playerName} (${session.playerClassName})`;
+  sprite.width = 148;
+  sprite.height = 168;
+  sprite.decoding = "async";
+  sprite.draggable = false;
+  sprite.onerror = () => {
+    const fallback = el(
+      "div",
+      "paper-doll-fallback",
+      session.playerClassName.slice(0, 2).toUpperCase()
+    );
+    sprite.replaceWith(fallback);
+  };
+  pedestalStage.appendChild(sprite);
+
+  const pedestal = el("div", "paper-doll-pedestal");
+  const pedestalTop = el("div", "paper-doll-pedestal-top");
+  pedestal.appendChild(pedestalTop);
+  pedestalStage.appendChild(pedestal);
+  centerPane.appendChild(pedestalStage);
+
+  const nameplate = el("div", "paper-doll-nameplate");
+  nameplate.appendChild(el("div", "paper-doll-hero-name", playerName));
+  nameplate.appendChild(
+    el("div", "paper-doll-hero-sub", `${session.playerClassName} · Level ${session.level}`)
+  );
+  centerPane.appendChild(nameplate);
+
+  // Right breakout: Armor (top) + Relic (bottom)
+  const rightPane = el("div", "paper-doll-right");
+  rightPane.appendChild(
+    createPaperDollSlotNode("armor", "right", armor, playerAlive, onUnequipSlot)
+  );
+  rightPane.appendChild(
+    createPaperDollSlotNode("relic", "right", relic, playerAlive, onUnequipSlot)
+  );
+
+  stage.append(leftPane, centerPane, rightPane);
+  return stage;
+}
+
 const ATTRIBUTE_ROWS: readonly {
   readonly key: AttributeKey;
   readonly label: string;
@@ -153,6 +358,15 @@ export function renderInventoryModal(
 
   const outcome = getCombatOutcome(session.combat);
   const playerAlive = Boolean(player && player.hp > 0);
+  const paperDoll = createPaperDollStage(
+    session,
+    itemCatalog,
+    player?.name ?? session.playerClassName,
+    playerAlive,
+    callbacks.onUnequipSlot
+  );
+  modal.appendChild(paperDoll);
+
   const grid = el("div", "gear-grid");
 
   // Left column: Attributes + Potions
@@ -229,41 +443,8 @@ export function renderInventoryModal(
   }
   leftCol.appendChild(potionSection);
 
-  // Right column: Equipped Slots + Carried Gear
+  // Right column: Carried Gear
   const rightCol = el("div", "gear-col");
-
-  const equippedSection = el("div", "gear-section");
-  equippedSection.appendChild(el("div", "gear-section-title", "Equipped Gear"));
-  for (const slot of EQUIPMENT_SLOTS) {
-    const itemId = session.equippedItemIds[slot];
-    const itemDef =
-      itemId && Object.hasOwn(itemCatalog, itemId) ? itemCatalog[itemId] : null;
-    const slotCard = el("div", "gear-slot-row");
-    const left = el("div", "gear-item-info");
-    left.appendChild(el("div", "gear-slot-label", SLOT_LABELS[slot]));
-
-    if (itemDef && itemDef.kind === "equipment") {
-      const nameRow = el("div", "gear-item-name-row");
-      nameRow.appendChild(el("span", "gear-item-name", itemDef.name));
-      nameRow.appendChild(
-        el("span", `gear-tier gear-tier-${itemDef.tier}`, itemDef.tier)
-      );
-      left.appendChild(nameRow);
-      left.appendChild(
-        el("div", "gear-item-bonus", formatItemBonusSummary(itemDef))
-      );
-      const unequipBtn = el("button", "crpg-btn crpg-btn-sm", "Unequip");
-      unequipBtn.type = "button";
-      unequipBtn.disabled = !playerAlive;
-      unequipBtn.onclick = () => callbacks.onUnequipSlot(slot);
-      slotCard.append(left, unequipBtn);
-    } else {
-      left.appendChild(el("div", "gear-empty-slot", "Empty slot"));
-      slotCard.appendChild(left);
-    }
-    equippedSection.appendChild(slotCard);
-  }
-  rightCol.appendChild(equippedSection);
 
   const bagSection = el("div", "gear-section");
   bagSection.appendChild(el("div", "gear-section-title", "Carried Gear"));

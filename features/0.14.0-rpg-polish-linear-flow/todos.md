@@ -9,9 +9,9 @@
   - Validation: `npx tsc --noEmit`; verify zero DOM/Canvas imports in `src/core/`
 
 ## Phase 2: Paper-Doll Inventory & Dialogue Portraits (`src/ui/`, `src/styles.css`, `src/main.ts`)
-- [ ] Upgrade `src/ui/inventoryModal.ts` and `src/styles.css` with a centered character model paper-doll stage and breakout Weapon / Armor / Relic slots with tier borders, badges, and live stat updates (zero `innerHTML`, zero raw dice notation)
+- [x] Upgrade `src/ui/inventoryModal.ts` and `src/styles.css` with a centered character model paper-doll stage and breakout Weapon / Armor / Relic slots with tier borders, badges, and live stat updates (zero `innerHTML`, zero raw dice notation)
   - Validation: `npx tsc --noEmit`
-- [ ] Upgrade the Dialogue modal in `src/ui/hud.ts` and `src/styles.css` with a back-and-forth split speaker portrait header (Player vs. NPC/Pedestal bust-cropped sprites with active-speaker highlight and choice-hover focus), and show clear lock badges/reasons on locked Overworld Map (`M`) zones in `src/ui/hud.ts` / `src/main.ts`
+- [x] Upgrade the Dialogue modal in `src/ui/hud.ts` and `src/styles.css` with a back-and-forth split speaker portrait header (Player vs. NPC/Pedestal bust-cropped sprites with active-speaker highlight and choice-hover focus), and show clear lock badges/reasons on locked Overworld Map (`M`) zones in `src/ui/hud.ts` / `src/main.ts`
   - Validation: `npx tsc --noEmit` and `npm run build`
 
 ## Phase 3: Unit Tests & Push
