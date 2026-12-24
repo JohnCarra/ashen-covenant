@@ -22,10 +22,24 @@ describe("createConstructCatalog", () => {
       "clay_hound",
       "lantern_wisp",
       "ironback_boar",
+      "ash_golem",
     ]);
     expect(catalog.clay_hound.bindingCost).toBe(25);
+    expect(catalog.clay_hound.ap).toBe(9);
+    expect(catalog.clay_hound.attack.apCost).toBe(3);
     expect(catalog.lantern_wisp.bindingCost).toBe(30);
+    expect(catalog.lantern_wisp.ap).toBe(8);
+    expect(catalog.lantern_wisp.attack.apCost).toBe(3);
     expect(catalog.ironback_boar.bindingCost).toBe(50);
+    expect(catalog.ironback_boar.ap).toBe(8);
+    expect(catalog.ironback_boar.attack.apCost).toBe(4);
+    expect(catalog.ironback_boar.armor).toBe(2);
+    expect(catalog.ash_golem.bindingCost).toBe(65);
+    expect(catalog.ash_golem.unlockLevel).toBe(2);
+    expect(catalog.ash_golem.maxHp).toBe(115);
+    expect(catalog.ash_golem.ap).toBe(8);
+    expect(catalog.ash_golem.armor).toBe(3);
+    expect(catalog.ash_golem.attack.apCost).toBe(4);
   });
 
   it("accepts flexible custom templates including zero cost and arbitrary damage strings", () => {

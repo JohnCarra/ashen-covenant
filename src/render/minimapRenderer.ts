@@ -1,4 +1,4 @@
-import type { GameSessionState } from "../core/session";
+import { getChestFlagId, type GameSessionState } from "../core/session";
 import { screenToWorld, worldToGrid, type CameraState } from "./isoProjection";
 
 export function minimapPointerToGrid(
@@ -72,10 +72,22 @@ export function renderMinimapCanvas(
     );
   }
 
-  // Forbidden Vial pedestal
+  // Forbidden Vial pedestal & Loot Chests
   for (const prop of session.props) {
-    if (prop.type !== "vial_pedestal") continue;
+    if (prop.type !== "vial_pedestal" && prop.type !== "chest") continue;
     if ((session.fog[prop.position.y]?.[prop.position.x] ?? 0) === 0) continue;
+    if (prop.type === "chest") {
+      const opened = session.factions.flags[getChestFlagId(prop)] === true;
+      ctx.fillStyle = opened ? "#6b5d4c" : "#f0c15a";
+      const s = Math.max(4, tw * 0.9);
+      ctx.fillRect(
+        (prop.position.x + 0.5) * tw - s / 2,
+        (prop.position.y + 0.5) * th - s / 2,
+        s,
+        s
+      );
+      continue;
+    }
     const drained =
       prop.flagId !== undefined && session.factions.flags[prop.flagId] === true;
     ctx.fillStyle = drained ? "#656170" : "#c785ff";

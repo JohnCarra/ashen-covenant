@@ -10,6 +10,13 @@ import {
 } from "../core/dialogue";
 import { getStandingTier, type FactionCatalog } from "../core/factions";
 import {
+  formatItemBonusSummary,
+  getItemQuantity,
+  type EquipmentSlot,
+  type ItemCatalog,
+} from "../core/items";
+import type { AttributeKey } from "../core/classes";
+import {
   canUseSkill,
   getFriendlyUnitsWithRemainingAp,
   getUnitSkills,
@@ -24,6 +31,7 @@ import {
 } from "../core/skills";
 import { getAssetPath, getSkillIconKey } from "../render/assetLoader";
 import { inferFigureKind, renderPortraitCanvas } from "../render/sprites";
+import { renderInventoryModal } from "./inventoryModal";
 
 export interface HudCallbacks {
   readonly onSelectUnit: (unitId: string) => void;
@@ -33,6 +41,7 @@ export interface HudCallbacks {
   readonly onToggleShapeMenu: () => void;
   readonly onCloseShapeMenu: () => void;
   readonly onToggleJournal: () => void;
+  readonly onToggleInventory: () => void;
   readonly onToggleWorldMap: () => void;
   readonly onToggleMode: () => void;
   readonly onEndTurn: () => void;
@@ -44,6 +53,10 @@ export interface HudCallbacks {
   readonly onCloseDialogue: () => void;
   readonly onDrinkPedestal: () => void;
   readonly onClosePedestal: () => void;
+  readonly onSpendAttribute: (key: AttributeKey) => void;
+  readonly onEquipItem: (itemId: string) => void;
+  readonly onUnequipSlot: (slot: EquipmentSlot) => void;
+  readonly onUsePotion: (itemId: string) => void;
 }
 
 export interface HudViewState {
@@ -52,11 +65,13 @@ export interface HudViewState {
   readonly factionCatalog: FactionCatalog;
   readonly dialogueCatalog: DialogueCatalog;
   readonly skillCatalog: SkillCatalog;
+  readonly itemCatalog: ItemCatalog;
   readonly armedSkillId: string | null;
   readonly endTurnConfirmActive: boolean;
   readonly hasSave: boolean;
   readonly shapeMenuOpen: boolean;
   readonly journalOpen: boolean;
+  readonly inventoryOpen: boolean;
   readonly zoom: number;
 }
 
@@ -292,6 +307,17 @@ export function renderHud(
     );
 
     if (unit.isPlayer) {
+      const levelText =
+        session.unspentAttributePoints > 0
+          ? `Lv ${session.level} (+${session.unspentAttributePoints} pts)`
+          : `Lv ${session.level}`;
+      meta.appendChild(
+        el(
+          "div",
+          `portrait-stat${session.unspentAttributePoints > 0 ? " portrait-stat-levelup" : ""}`,
+          levelText
+        )
+      );
       const breathLabel =
         reserved > 0
           ? `Breath ${binding.currentSoulBreath}/${effectiveMax} (${reserved} Locked)`
@@ -415,7 +441,10 @@ export function renderHud(
     for (const template of Object.values(constructCatalog)) {
       const btn = el("button", "crpg-btn shape-row-btn");
       btn.type = "button";
+      const requiredLevel = template.unlockLevel ?? 1;
+      const isLocked = session.level < requiredLevel;
       const canAfford =
+        !isLocked &&
         binding.currentSoulBreath >= template.bindingCost &&
         binding.boundConstructs.length < binding.maxBoundConstructs &&
         outcome !== "defeat" &&
@@ -430,18 +459,27 @@ export function renderHud(
       identity.appendChild(sCanvas);
 
       const left = el("div", "shape-row-left");
-      left.appendChild(el("div", "shape-row-name", template.name));
+      const nameRow = el("div", "shape-row-name");
+      nameRow.textContent = template.name;
+      left.appendChild(nameRow);
+      const armorText =
+        (template.armor ?? 0) > 0 ? ` · +${template.armor} Armor` : "";
+      const attackAp = template.attack.apCost ?? 5;
       left.appendChild(
         el(
           "div",
           "shape-meta",
-          `${template.maxHp} HP · ${formatDiceAsRange(template.attack.damage)} · ${formatRangeLabel(template.attack.range)}`
+          `${template.maxHp} HP${armorText} · ${template.ap} AP (${attackAp} AP atk) · ${formatDiceAsRange(template.attack.damage)} · ${formatRangeLabel(template.attack.range)}`
         )
       );
       identity.appendChild(left);
       btn.appendChild(identity);
       btn.appendChild(
-        el("span", "choice-tag shape-cost-pill", `Locks ${template.bindingCost} Breath`)
+        el(
+          "span",
+          `choice-tag shape-cost-pill${isLocked ? " shape-locked-pill" : ""}`,
+          isLocked ? `Unlocks Lv ${requiredLevel}` : `Locks ${template.bindingCost} Breath`
+        )
       );
       btn.onclick = () => callbacks.onShape(template.id);
       pop.appendChild(btn);
@@ -607,6 +645,64 @@ export function renderHud(
   shapeBtn.setAttribute("aria-expanded", view.shapeMenuOpen ? "true" : "false");
   shapeBtn.onclick = callbacks.onToggleShapeMenu;
 
+  const gearBtn = el(
+    "button",
+    `crpg-btn gear-toggle-btn${view.inventoryOpen ? " btn-active" : ""}`,
+    "Gear [I]"
+  );
+  gearBtn.type = "button";
+  gearBtn.title = "Open Character & Gear (I)";
+  gearBtn.onclick = callbacks.onToggleInventory;
+  if (session.unspentAttributePoints > 0) {
+    gearBtn.appendChild(
+      el("span", "gear-badge", String(session.unspentAttributePoints))
+    );
+  }
+
+  const playerUnit = session.combat.units.find((u) => u.isPlayer === true);
+  const canUseQuickPotion = (itemId: string): boolean => {
+    const def = view.itemCatalog[itemId];
+    if (!def || def.kind !== "consumable") return false;
+    const qty = getItemQuantity(session.inventory, itemId);
+    if (qty <= 0 || !playerUnit || playerUnit.hp <= 0) return false;
+    if (session.mode === "combat") {
+      return (
+        outcome === "ongoing" &&
+        session.combat.activeSide === "player" &&
+        playerUnit.currentAp >= def.effect.combatApCost
+      );
+    }
+    return true;
+  };
+
+  const crimsonQty = getItemQuantity(session.inventory, "crimson_draught");
+  const crimsonDef = view.itemCatalog.crimson_draught;
+  const crimsonBtn = el(
+    "button",
+    "crpg-btn crpg-btn-sm quick-potion-btn quick-potion-hp",
+    `Crimson (${crimsonQty})`
+  );
+  crimsonBtn.type = "button";
+  crimsonBtn.disabled = !canUseQuickPotion("crimson_draught");
+  crimsonBtn.title = crimsonDef
+    ? `${crimsonDef.name} — ${formatItemBonusSummary(crimsonDef)}`
+    : "Crimson Draught";
+  crimsonBtn.onclick = () => callbacks.onUsePotion("crimson_draught");
+
+  const aetherQty = getItemQuantity(session.inventory, "aether_vial");
+  const aetherDef = view.itemCatalog.aether_vial;
+  const aetherBtn = el(
+    "button",
+    "crpg-btn crpg-btn-sm quick-potion-btn quick-potion-sb",
+    `Aether (${aetherQty})`
+  );
+  aetherBtn.type = "button";
+  aetherBtn.disabled = !canUseQuickPotion("aether_vial");
+  aetherBtn.title = aetherDef
+    ? `${aetherDef.name} — ${formatItemBonusSummary(aetherDef)}`
+    : "Aether Vial";
+  aetherBtn.onclick = () => callbacks.onUsePotion("aether_vial");
+
   const journalBtn = el("button", "crpg-btn", "Journal");
   journalBtn.type = "button";
   journalBtn.onclick = callbacks.onToggleJournal;
@@ -654,6 +750,9 @@ export function renderHud(
 
   hotbar.append(
     shapeBtn,
+    gearBtn,
+    crimsonBtn,
+    aetherBtn,
     journalBtn,
     mapBtn,
     modeBtn,
@@ -765,6 +864,16 @@ export function renderHud(
     modal.appendChild(list);
     backdrop.appendChild(modal);
     roots.modalSlot.appendChild(backdrop);
+  } else if (view.inventoryOpen) {
+    roots.modalSlot.appendChild(
+      renderInventoryModal(session, view.itemCatalog, {
+        onClose: callbacks.onToggleInventory,
+        onSpendAttribute: callbacks.onSpendAttribute,
+        onEquipItem: callbacks.onEquipItem,
+        onUnequipSlot: callbacks.onUnequipSlot,
+        onUsePotion: callbacks.onUsePotion,
+      })
+    );
   } else if (view.journalOpen) {
     const backdrop = el("div", "modal-backdrop");
     const modal = el("div", "modal crpg-frame");

@@ -1,10 +1,11 @@
 import type { Combatant } from "../core/combat";
 import { isInBounds, manhattanDistance, type Position } from "../core/grid";
-import type {
-  GameSessionState,
-  ReachableTile,
-  SurfaceType,
-  ZoneNpc,
+import {
+  getChestFlagId,
+  type GameSessionState,
+  type ReachableTile,
+  type SurfaceType,
+  type ZoneNpc,
 } from "../core/session";
 import type { SkillDefinition, SkillVfx } from "../core/skills";
 import {
@@ -251,40 +252,22 @@ function drawStaticFloorTile(
     return;
   }
 
-  const hash = (gx * 37 + gy * 17) & 7;
+  // Minimal flat-diamond fallback while tile PNGs are loading
   if (surface === "water") {
-    ctx.fillStyle = "rgb(26, 52, 66)";
+    ctx.fillStyle = "#1a3442";
   } else if (surface === "ash") {
-    ctx.fillStyle = hash % 2 === 0 ? "#2c2927" : "#252220";
+    ctx.fillStyle = (gx + gy) % 2 === 0 ? "#2c2927" : "#252220";
   } else if (surface === "flagstone") {
     ctx.fillStyle = (gx + gy) % 2 === 0 ? "#3c3b3a" : "#363533";
   } else {
     ctx.fillStyle = (gx + gy) % 2 === 0 ? "#302e2d" : "#2b2928";
   }
-
   traceDiamond(ctx, cx, cy, hw, hh);
   ctx.fill();
-
   ctx.strokeStyle =
-    surface === "water"
-      ? "rgba(110, 185, 200, 0.22)"
-      : "rgba(14, 12, 10, 0.38)";
+    surface === "water" ? "rgba(110, 185, 200, 0.22)" : "rgba(14, 12, 10, 0.35)";
   ctx.lineWidth = 1;
   ctx.stroke();
-
-  if (surface === "cobblestone" && hash < 4) {
-    ctx.strokeStyle = "rgba(255, 242, 220, 0.05)";
-    ctx.beginPath();
-    ctx.moveTo(cx - hw * 0.35, cy);
-    ctx.lineTo(cx, cy - hh * 0.35);
-    ctx.lineTo(cx + hw * 0.35, cy);
-    ctx.stroke();
-  } else if (surface === "ash" && hash === 2) {
-    ctx.fillStyle = "rgba(220, 118, 45, 0.35)";
-    ctx.beginPath();
-    ctx.arc(cx + 3, cy + 1, 1.5, 0, Math.PI * 2);
-    ctx.fill();
-  }
 
   if (isDoorway) {
     ctx.fillStyle = "rgba(125, 92, 54, 0.42)";
@@ -501,12 +484,13 @@ function drawWallBlock(
     }
   }
 
+  // Minimal block fallback while wall/pillar PNGs are loading
   const h = (isPillar ? WALL_HEIGHT * 1.12 : WALL_HEIGHT) * zoom;
   const s = isPillar ? 0.66 : 1.0;
   const w = hw * s;
   const d = hh * s;
 
-  ctx.fillStyle = isPillar ? "#3c3b3d" : "#2f323b";
+  ctx.fillStyle = dimmed ? "#1a1c22" : isPillar ? "#3c3b3d" : "#2f323b";
   ctx.beginPath();
   ctx.moveTo(cx - w, cy);
   ctx.lineTo(cx, cy + d);
@@ -515,7 +499,7 @@ function drawWallBlock(
   ctx.closePath();
   ctx.fill();
 
-  ctx.fillStyle = isPillar ? "#2e2e30" : "#23262e";
+  ctx.fillStyle = dimmed ? "#14161b" : isPillar ? "#2e2e30" : "#23262e";
   ctx.beginPath();
   ctx.moveTo(cx, cy + d);
   ctx.lineTo(cx + w, cy);
@@ -524,46 +508,9 @@ function drawWallBlock(
   ctx.closePath();
   ctx.fill();
 
-  ctx.strokeStyle = "rgba(0, 0, 0, 0.3)";
-  ctx.lineWidth = 1;
-  for (let i = 1; i <= 2; i++) {
-    const off = (h * i) / 3;
-    ctx.beginPath();
-    ctx.moveTo(cx - w, cy - off);
-    ctx.lineTo(cx, cy + d - off);
-    ctx.lineTo(cx + w, cy - off);
-    ctx.stroke();
-  }
-
-  ctx.fillStyle = isPillar ? "#5c5955" : "#4b505d";
+  ctx.fillStyle = dimmed ? "#262830" : isPillar ? "#5c5955" : "#4b505d";
   traceDiamond(ctx, cx, cy - h, w, d);
   ctx.fill();
-  ctx.strokeStyle = "rgba(255, 240, 210, 0.08)";
-  ctx.lineWidth = 1;
-  ctx.stroke();
-
-  if (isPillar) {
-    ctx.strokeStyle = "#8a7554";
-    ctx.lineWidth = Math.max(1.5, 2 * zoom);
-    ctx.beginPath();
-    ctx.moveTo(cx - w, cy - h * 0.55);
-    ctx.lineTo(cx, cy + d - h * 0.55);
-    ctx.lineTo(cx + w, cy - h * 0.55);
-    ctx.stroke();
-  }
-
-  if (dimmed) {
-    ctx.fillStyle = "rgba(6, 7, 10, 0.58)";
-    ctx.beginPath();
-    ctx.moveTo(cx, cy - d - h);
-    ctx.lineTo(cx + w, cy - h);
-    ctx.lineTo(cx + w, cy);
-    ctx.lineTo(cx, cy + d);
-    ctx.lineTo(cx - w, cy);
-    ctx.lineTo(cx - w, cy - h);
-    ctx.closePath();
-    ctx.fill();
-  }
 }
 
 function drawBrazier(
@@ -606,52 +553,22 @@ function drawBrazier(
     return;
   }
 
+  // Minimal fallback while brazier PNG is loading
   ctx.save();
   ctx.translate(Math.floor(cx), Math.floor(cy));
   ctx.scale(zoom, zoom);
-
-  ctx.fillStyle = "rgba(0,0,0,0.4)";
-  ctx.beginPath();
-  ctx.ellipse(0, 1, 10, 4.5, 0, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.strokeStyle = "#353942";
-  ctx.lineWidth = 2.2;
-  ctx.beginPath();
-  ctx.moveTo(-7, 1);
-  ctx.lineTo(-3, -12);
-  ctx.moveTo(7, 1);
-  ctx.lineTo(3, -12);
-  ctx.moveTo(0, 3);
-  ctx.lineTo(0, -12);
-  ctx.stroke();
-
-  ctx.fillStyle = "#2b2f38";
-  ctx.beginPath();
-  ctx.ellipse(0, -12, 9, 4.5, 0, 0, Math.PI * 2);
-  ctx.fill();
-
   if (visible) {
-    const flick = Math.sin(time * 8 + phase) * 1.6;
-    ctx.globalAlpha = 0.9;
-    ctx.drawImage(getBrazierGlowCanvas(), -54, -70, 108, 108);
-    ctx.globalAlpha = 1;
-
+    ctx.drawImage(getBrazierGlowCanvas(), -44, -60, 88, 88);
+  }
+  ctx.fillStyle = "#2b2f38";
+  ctx.fillRect(-5, -14, 10, 14);
+  if (visible) {
+    const flick = Math.sin(time * 8 + phase) * 1.4;
     ctx.fillStyle = "#ff8c2b";
     ctx.beginPath();
-    ctx.moveTo(-6, -13);
-    ctx.quadraticCurveTo(-2, -26 + flick, 0, -28 + flick);
-    ctx.quadraticCurveTo(3, -24 - flick, 6, -13);
-    ctx.closePath();
-    ctx.fill();
-    ctx.fillStyle = "#ffe58f";
-    ctx.beginPath();
-    ctx.moveTo(-3, -13);
-    ctx.quadraticCurveTo(0, -21 + flick * 0.6, 3, -13);
-    ctx.closePath();
+    ctx.arc(0, -18 + flick, 5, 0, Math.PI * 2);
     ctx.fill();
   }
-
   ctx.restore();
 }
 
@@ -696,48 +613,17 @@ function drawVialPedestal(
     return;
   }
 
+  // Minimal fallback while pedestal PNG is loading
   ctx.save();
   ctx.translate(Math.floor(cx), Math.floor(cy));
   ctx.scale(zoom, zoom);
-
-  ctx.fillStyle = "rgba(0,0,0,0.45)";
-  ctx.beginPath();
-  ctx.ellipse(0, 2, 14, 6.5, 0, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.fillStyle = "#4d4c52";
-  ctx.fillRect(-10, -18, 20, 19);
-  ctx.fillStyle = "#696770";
-  ctx.beginPath();
-  ctx.ellipse(0, -18, 12, 5.5, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = "#2b2a30";
-  ctx.lineWidth = 1.2;
-  ctx.strokeRect(-10, -18, 20, 19);
-
   if (!drained && visible) {
-    const pulse = 0.68 + Math.sin(time * 4.2) * 0.25;
-    ctx.globalAlpha = pulse;
-    ctx.drawImage(getVialGlowCanvas(), -44, -73, 88, 88);
-    ctx.globalAlpha = 1;
+    ctx.drawImage(getVialGlowCanvas(), -38, -68, 76, 76);
   }
-
+  ctx.fillStyle = "#4d4c52";
+  ctx.fillRect(-10, -18, 20, 18);
   ctx.fillStyle = drained ? "#2e2e36" : "#8b46d9";
-  ctx.beginPath();
-  ctx.roundRect(-5, -36, 10, 16, 4);
-  ctx.fill();
-  ctx.strokeStyle = drained ? "#5d5c66" : "#a8fff8";
-  ctx.lineWidth = 1.6;
-  ctx.stroke();
-
-  if (!drained) {
-    ctx.fillStyle = "#cffffb";
-    ctx.fillRect(-2, -33, 2, 10);
-  }
-
-  ctx.fillStyle = drained ? "#5a5347" : "#d8b058";
-  ctx.fillRect(-6, -38, 12, 3);
-
+  ctx.fillRect(-5, -34, 10, 15);
   ctx.restore();
 }
 
@@ -810,6 +696,107 @@ function drawExitArch(
   ctx.restore();
 }
 
+function drawLootChest(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  zoom: number,
+  time: number,
+  opened: boolean,
+  visible: boolean
+): void {
+  ctx.save();
+  ctx.translate(Math.floor(cx), Math.floor(cy));
+  ctx.scale(zoom, zoom);
+  if (!visible) ctx.globalAlpha = 0.5;
+
+  // Shadow
+  ctx.fillStyle = "rgba(0,0,0,0.45)";
+  ctx.beginPath();
+  ctx.ellipse(0, 3, 18, 8, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Soft gold shimmer when closed and visible
+  if (!opened && visible) {
+    const pulse = 0.22 + Math.sin(time * 4.2) * 0.12;
+    ctx.fillStyle = `rgba(244, 198, 92, ${pulse})`;
+    ctx.beginPath();
+    ctx.ellipse(0, -10, 22, 14, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Chest body (wood + iron banding)
+  const wood = opened ? "#4a3322" : "#6b472b";
+  const woodDark = opened ? "#362417" : "#4d321e";
+  const trim = opened ? "#6e655a" : "#d9b055";
+
+  ctx.fillStyle = wood;
+  ctx.beginPath();
+  ctx.moveTo(-14, -1);
+  ctx.lineTo(0, 6);
+  ctx.lineTo(0, -11);
+  ctx.lineTo(-14, -18);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = woodDark;
+  ctx.beginPath();
+  ctx.moveTo(0, 6);
+  ctx.lineTo(14, -1);
+  ctx.lineTo(14, -18);
+  ctx.lineTo(0, -11);
+  ctx.closePath();
+  ctx.fill();
+
+  if (opened) {
+    // Dark hollow interior + propped lid
+    ctx.fillStyle = "#1a1310";
+    ctx.beginPath();
+    ctx.moveTo(0, -25);
+    ctx.lineTo(14, -18);
+    ctx.lineTo(0, -11);
+    ctx.lineTo(-14, -18);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = woodDark;
+    ctx.beginPath();
+    ctx.moveTo(-14, -18);
+    ctx.lineTo(0, -25);
+    ctx.lineTo(0, -34);
+    ctx.lineTo(-14, -27);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = trim;
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+  } else {
+    // Closed arched lid
+    ctx.fillStyle = "#7d5533";
+    ctx.beginPath();
+    ctx.moveTo(0, -26);
+    ctx.lineTo(14, -19);
+    ctx.lineTo(0, -12);
+    ctx.lineTo(-14, -19);
+    ctx.closePath();
+    ctx.fill();
+
+    // Brass clasp & trim straps
+    ctx.strokeStyle = trim;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(-14, -18);
+    ctx.lineTo(0, -11);
+    ctx.lineTo(14, -18);
+    ctx.stroke();
+
+    ctx.fillStyle = "#f2cf74";
+    ctx.fillRect(4, -13, 5, 5);
+  }
+
+  ctx.restore();
+}
+
 const enum DrawableKind {
   Wall = 0,
   Brazier = 1,
@@ -818,6 +805,7 @@ const enum DrawableKind {
   Npc = 4,
   Corpse = 5,
   Unit = 6,
+  Chest = 7,
 }
 
 interface DrawableEntry {
@@ -1275,6 +1263,20 @@ export function renderIsometricCanvas(
         null,
         null
       );
+    } else if (prop.type === "chest") {
+      const opened = session.factions.flags[getChestFlagId(prop)] === true;
+      pushDrawable(
+        DrawableKind.Chest,
+        prop.position.x + prop.position.y + 0.28,
+        sx,
+        sy,
+        vis,
+        opened ? 1 : 0,
+        0,
+        null,
+        null,
+        null
+      );
     }
   }
 
@@ -1428,6 +1430,17 @@ export function renderIsometricCanvas(
         break;
       case DrawableKind.Vial:
         drawVialPedestal(
+          ctx,
+          entry.sx,
+          entry.sy,
+          zoom,
+          timeSeconds,
+          entry.flag === 1,
+          entry.vis === 2
+        );
+        break;
+      case DrawableKind.Chest:
+        drawLootChest(
           ctx,
           entry.sx,
           entry.sy,

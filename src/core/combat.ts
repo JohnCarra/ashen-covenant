@@ -183,7 +183,7 @@ export function createCombatantFromConstruct(
     currentAp: template.ap,
     maxAp: template.ap,
     initiative: options.initiative ?? template.ap,
-    armor: options.armor ?? 0,
+    armor: options.armor ?? template.armor ?? 0,
     accuracy: options.accuracy ?? 0,
     evasion: options.evasion ?? 0,
     critChance: options.critChance ?? DEFAULT_CRIT_CHANCE,
@@ -192,7 +192,7 @@ export function createCombatantFromConstruct(
       type: template.attack.type,
       damage: template.attack.damage,
       range: template.attack.range,
-      apCost: options.attackApCost ?? DEFAULT_ATTACK_AP_COST,
+      apCost: options.attackApCost ?? template.attack.apCost ?? DEFAULT_ATTACK_AP_COST,
       ignoresWalls: options.ignoresWalls ?? false,
     },
   };
