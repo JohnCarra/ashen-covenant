@@ -63,6 +63,7 @@ import {
   usePotion,
   useSkill,
   type AttributeKey,
+  type CombatVisualEvent,
   type EquipmentSlot,
   type GameSessionState,
   type Position,
@@ -96,6 +97,16 @@ import {
   type FloatingText,
   type SpellVfxEvent,
 } from "./render/canvasRenderer";
+import {
+  advanceCombatAnimations,
+  clearCombatAnimations,
+  createCombatAnimationTimeline,
+  enqueueCombatEvent,
+  enqueueCombatEvents,
+  enqueueFloatingPopup,
+  flushCombatAnimations,
+  type CombatAudioCue,
+} from "./render/combatAnimations";
 import { gridToWorld, screenToTile } from "./render/isoProjection";
 import {
   minimapPointerToGrid,
@@ -201,10 +212,9 @@ for (const unit of session.combat.units) {
 }
 
 let floatingTexts: FloatingText[] = [];
-let nextFloatingId = 1;
 let spellVfx: SpellVfxEvent[] = [];
-let nextVfxId = 1;
 const actionAnimByUnitId = new Map<string, ActionAnimState>();
+const combatAnim = createCombatAnimationTimeline();
 let toastTimer: number | null = null;
 
 // Cached viewport size & per-state overlay/minimap caches to eliminate rAF allocations
@@ -254,111 +264,96 @@ function pruneExpiredInPlace<T extends { readonly startedAt: number; readonly du
   list.length = write;
 }
 
+function playCombatAudioCues(cues: readonly CombatAudioCue[]): void {
+  for (let i = 0; i < cues.length; i++) {
+    const cue = cues[i];
+    switch (cue.kind) {
+      case "swing":
+        soundEngine.play("melee_swing");
+        break;
+      case "launch":
+        if (cue.actorKind === "vigil_arbalest") {
+          soundEngine.play("ranged_shoot");
+        } else if (cue.vfx === "ember_bolt") {
+          soundEngine.play("spell_fire");
+        } else {
+          soundEngine.play("spell_arcane");
+        }
+        break;
+      case "cast":
+        if (cue.vfx === "heal_shimmer") {
+          soundEngine.play("heal");
+        } else if (cue.vfx === "ember_bolt") {
+          soundEngine.play("spell_fire");
+        } else {
+          soundEngine.play("spell_arcane");
+        }
+        break;
+      case "impact":
+        if (cue.vfx === "ember_bolt") {
+          soundEngine.play("spell_fire");
+        } else if (cue.vfx === "arcane_pulse" || cue.vfx === "blight_dart") {
+          soundEngine.play("spell_arcane");
+        } else {
+          soundEngine.play("melee_hit");
+        }
+        break;
+      case "crit":
+        soundEngine.play("crit_hit");
+        break;
+      case "miss":
+        soundEngine.play("ui_click");
+        break;
+      case "heal":
+        soundEngine.play("heal");
+        break;
+      case "buff":
+        soundEngine.play("spell_arcane");
+        break;
+      case "summon":
+        soundEngine.play("shape");
+        break;
+      case "death":
+        soundEngine.play("actor_death");
+        break;
+    }
+  }
+}
+
 function pushFloatingText(
   text: string,
   pos: Position,
   color: string,
   durationMs = 1100
 ): void {
-  floatingTexts.push({
-    id: nextFloatingId++,
-    text,
-    gx: pos.x,
-    gy: pos.y,
-    color,
-    startedAt: performance.now(),
-    durationMs,
-  });
+  enqueueFloatingPopup(
+    combatAnim,
+    {
+      kind: "system",
+      text,
+      gx: pos.x,
+      gy: pos.y,
+      color,
+      durationMs,
+    },
+    performance.now()
+  );
 }
 
 function emitSkillEffectFeedback(
   effect: SkillEffectSummary,
-  skill: SkillDefinition,
-  prevSession?: GameSessionState
+  _skill: SkillDefinition,
+  prevSession?: GameSessionState,
+  combatEvent?: CombatVisualEvent
 ): void {
   const nowMs = performance.now();
-  const durationByVfx: Readonly<Record<typeof effect.vfx, number>> = {
-    melee: 260,
-    ember_bolt: 420,
-    heal_shimmer: 560,
-    arcane_pulse: 540,
-    ward_shield: 580,
-    blight_dart: 440,
-  };
-  const casterUnit = session.combat.units.find(
-    (u) =>
-      u.position.x === effect.casterPosition.x &&
-      u.position.y === effect.casterPosition.y
-  );
-  if (casterUnit) {
-    actionAnimByUnitId.set(casterUnit.id, {
-      startedAt: nowMs,
-      durationMs: 420,
+  if (combatEvent) {
+    enqueueCombatEvent(combatAnim, combatEvent, {
+      nowMs,
+      playerClassId: session.playerClassId,
+      facingByUnitId: session.facingByUnitId,
+      lockInput: true,
     });
-  }
-  spellVfx.push({
-    id: nextVfxId++,
-    vfx: effect.vfx,
-    fromGx: effect.casterPosition.x,
-    fromGy: effect.casterPosition.y,
-    toGx: effect.targetPosition.x,
-    toGy: effect.targetPosition.y,
-    aoeRadius: skill.aoeRadius,
-    startedAt: nowMs,
-    durationMs: durationByVfx[effect.vfx],
-  });
-
-  if (effect.vfx === "ember_bolt") {
-    soundEngine.play("spell_fire");
-  } else if (effect.vfx === "heal_shimmer") {
-    soundEngine.play("heal");
-  } else if (
-    effect.vfx === "arcane_pulse" ||
-    effect.vfx === "blight_dart" ||
-    effect.vfx === "ward_shield"
-  ) {
-    soundEngine.play("spell_arcane");
-  } else if (effect.hits.some((h) => h.hit)) {
-    soundEngine.play("melee_hit");
-  } else {
-    soundEngine.play("ui_click");
-  }
-
-  if (effect.heal) {
-    const label =
-      effect.heal.amount > 0 ? `+${effect.heal.amount} HP` : "FULL";
-    pushFloatingText(label, effect.targetPosition, "#7dff9e", 1250);
-  }
-
-  if (effect.buffAppliedToIds.length > 0 && skill.buff) {
-    pushFloatingText(
-      skill.buff.name.toUpperCase(),
-      { x: effect.targetPosition.x, y: effect.targetPosition.y - 0.15 },
-      "#7fd6ff",
-      1350
-    );
-  }
-
-  for (const hit of effect.hits) {
-    const targetUnit = session.combat.units.find((u) => u.id === hit.targetId);
-    const pos = targetUnit?.position ?? effect.targetPosition;
-    if (!hit.hit) {
-      pushFloatingText("MISS", pos, "#c9c4b8");
-      continue;
-    }
-    pushFloatingText(
-      hit.critical ? `-${hit.finalDamage}!` : `-${hit.finalDamage}`,
-      pos,
-      hit.critical ? "#ff9c4d" : "#ffde7a"
-    );
-    if (effect.debuffAppliedToIds.includes(hit.targetId) && skill.debuff) {
-      pushFloatingText(
-        skill.debuff.name.toUpperCase(),
-        { x: pos.x, y: pos.y - 0.2 },
-        "#cf94ff",
-        1400
-      );
-    }
   }
 
   if (prevSession) {
@@ -499,6 +494,7 @@ function armEndTurnConfirm(): void {
 }
 
 function handleToggleMode(): void {
+  if (combatAnim.inputLocked) return;
   clearEndTurnConfirm(false);
   const res = toggleCombatMode(session);
   if (!res.ok) {
@@ -514,11 +510,15 @@ function handleToggleMode(): void {
   pendingInteraction = null;
   if (session.mode === "exploration") {
     cameraFocusUnitId = null;
+    flushCombatAnimations(combatAnim, performance.now());
   }
   syncHud();
 }
 
 function handleEndTurn(): void {
+  if (combatAnim.inputLocked) {
+    return;
+  }
   if (
     session.mode !== "combat" ||
     session.combat.activeSide !== "player" ||
@@ -539,7 +539,6 @@ function handleEndTurn(): void {
 
   clearEndTurnConfirm(false);
   soundEngine.play("turn_end");
-  const beforeHp = new Map(session.combat.units.map((u) => [u.id, u.hp]));
   const res = runEnemyTurn(session);
   if (!res.ok) {
     showToast(res.error.message);
@@ -550,16 +549,19 @@ function handleEndTurn(): void {
   armedSkillId = null;
   hoveredSkillId = null;
   pendingSummonTemplateId = null;
-  for (const unit of session.combat.units) {
-    const prev = beforeHp.get(unit.id);
-    if (prev !== undefined && unit.hp < prev) {
-      pushFloatingText(`-${prev - unit.hp}`, unit.position, "#ff7878");
-    }
+  if (res.events.length > 0) {
+    enqueueCombatEvents(combatAnim, res.events, {
+      nowMs: performance.now(),
+      playerClassId: session.playerClassId,
+      facingByUnitId: session.facingByUnitId,
+      lockInput: true,
+    });
   }
   syncHud();
 }
 
 function handleSelectSkill(skillId: string): void {
+  if (combatAnim.inputLocked) return;
   clearEndTurnConfirm(false);
   const unitId = session.selectedUnitId;
   if (!unitId) {
@@ -582,12 +584,14 @@ function handleSelectSkill(skillId: string): void {
   pendingSummonTemplateId = null;
   walkPath = [];
   pendingInteraction = null;
+  clearCombatAnimations(combatAnim);
   shapeMenuOpen = false;
   soundEngine.play("ui_click");
   syncHud();
 }
 
 function handleCycleUnit(reverse = false): void {
+  if (combatAnim.inputLocked) return;
   const party = session.combat.units
     .filter((u) => u.faction === "player" && u.hp > 0)
     .sort((a, b) => Number(Boolean(b.isPlayer)) - Number(Boolean(a.isPlayer)));
@@ -930,6 +934,7 @@ function handleTravelToZone(targetZoneId: string): void {
   spellVfx = [];
   floatingTexts = [];
   actionAnimByUnitId.clear();
+  clearCombatAnimations(combatAnim);
   invalidateFrameCaches();
   shapeMenuOpen = false;
   journalOpen = false;
@@ -988,6 +993,9 @@ function loadSavedRun(): boolean {
     walkPath = [];
     pendingInteraction = null;
     spellVfx = [];
+    floatingTexts = [];
+    actionAnimByUnitId.clear();
+    clearCombatAnimations(combatAnim);
     shapeMenuOpen = false;
     journalOpen = false;
     inventoryOpen = false;
@@ -1018,6 +1026,7 @@ function returnToTitle(): void {
   pendingSummonTemplateId = null;
   walkPath = [];
   pendingInteraction = null;
+  clearCombatAnimations(combatAnim);
   shapeMenuOpen = false;
   journalOpen = false;
   inventoryOpen = false;
@@ -1132,6 +1141,9 @@ function syncFlow(): void {
         walkPath = [];
         pendingInteraction = null;
         spellVfx = [];
+        floatingTexts = [];
+        actionAnimByUnitId.clear();
+        clearCombatAnimations(combatAnim);
         shapeMenuOpen = false;
         journalOpen = false;
         inventoryOpen = false;
@@ -1849,7 +1861,7 @@ canvas.addEventListener("click", (event) => {
     suppressNextCanvasClick = false;
     return;
   }
-  if (event.button !== 0 || modalIsOpen()) return;
+  if (event.button !== 0 || modalIsOpen() || combatAnim.inputLocked) return;
   shapeMenuOpen = false;
 
   const metrics = getCanvasViewportMetrics();
@@ -1911,10 +1923,14 @@ canvas.addEventListener("click", (event) => {
     const shaped = session.combat.units.find((u) => u.id === res.unitId);
     if (shaped) {
       unitRenderPos.set(shaped.id, { ...shaped.position });
-      pushFloatingText("BOUND", shaped.position, "#6ee8e0", 900);
+      enqueueCombatEvent(combatAnim, res.combatEvent, {
+        nowMs: performance.now(),
+        playerClassId: session.playerClassId,
+        facingByUnitId: session.facingByUnitId,
+        lockInput: false,
+      });
       emitProgressFeedback(prev, session, shaped.position);
     }
-    soundEngine.play("shape");
     syncHud();
     return;
   }
@@ -1946,7 +1962,7 @@ canvas.addEventListener("click", (event) => {
       armedSkillId = null;
       walkPath = [];
       pendingInteraction = null;
-      emitSkillEffectFeedback(res.effect, res.skill, prev);
+      emitSkillEffectFeedback(res.effect, res.skill, prev, res.combatEvent);
       syncHud();
       return;
     }
@@ -1975,7 +1991,7 @@ canvas.addEventListener("click", (event) => {
       armedSkillId = null;
       walkPath = [];
       pendingInteraction = null;
-      emitSkillEffectFeedback(res.effect, res.skill, prev);
+      emitSkillEffectFeedback(res.effect, res.skill, prev, res.combatEvent);
       syncHud();
       return;
     }
@@ -2016,7 +2032,7 @@ canvas.addEventListener("click", (event) => {
     armedSkillId = null;
     walkPath = [];
     pendingInteraction = null;
-    emitSkillEffectFeedback(res.effect, res.skill, prev);
+    emitSkillEffectFeedback(res.effect, res.skill, prev, res.combatEvent);
     syncHud();
     return;
   }
@@ -2092,7 +2108,7 @@ canvas.addEventListener("click", (event) => {
     session = res.session;
     walkPath = [];
     pendingInteraction = null;
-    emitSkillEffectFeedback(res.effect, res.skill, prev);
+    emitSkillEffectFeedback(res.effect, res.skill, prev, res.combatEvent);
     syncHud();
     return;
   }
@@ -2519,7 +2535,13 @@ function frame(nowMs: number): void {
     }
   }
 
-  // Drop expired floating texts, spell VFX & action poses in place
+  // Advance combat animation timeline, triggers, particles, popups & micro-shake
+  const audioCues = advanceCombatAnimations(combatAnim, nowMs, dtSec * 1000);
+  if (audioCues.length > 0) {
+    playCombatAudioCues(audioCues);
+  }
+
+  // Drop expired legacy floating texts, spell VFX & action poses in place
   pruneExpiredInPlace(floatingTexts, nowMs);
   pruneExpiredInPlace(spellVfx, nowMs);
   if (actionAnimByUnitId.size > 0) {
@@ -2754,6 +2776,7 @@ function frame(nowMs: number): void {
     actionAnimByUnitId,
     spellVfx,
     floatingTexts,
+    combatAnim,
     timeSeconds: nowMs / 1000,
     nowMs,
     viewportWidth: viewportW,

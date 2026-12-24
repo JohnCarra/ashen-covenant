@@ -2,6 +2,10 @@ export type SoundId =
   | "ui_click"
   | "footstep"
   | "melee_hit"
+  | "melee_swing"
+  | "ranged_shoot"
+  | "crit_hit"
+  | "actor_death"
   | "spell_fire"
   | "spell_arcane"
   | "heal"
@@ -145,6 +149,18 @@ export class SoundEngine {
         case "melee_hit":
           this.synthMeleeHit(ctx, out, now);
           break;
+        case "melee_swing":
+          this.synthMeleeSwing(ctx, out, now);
+          break;
+        case "ranged_shoot":
+          this.synthRangedShoot(ctx, out, now);
+          break;
+        case "crit_hit":
+          this.synthCritHit(ctx, out, now);
+          break;
+        case "actor_death":
+          this.synthActorDeath(ctx, out, now);
+          break;
         case "spell_fire":
           this.synthSpellFire(ctx, out, now);
           break;
@@ -280,6 +296,31 @@ export class SoundEngine {
     this.tone(ctx, out, "triangle", 170, 52, now, 0.13, 0.34);
     this.tone(ctx, out, "square", 640, 290, now, 0.065, 0.1);
     this.noiseBurst(ctx, out, "bandpass", 1500, 650, 2.2, now, 0.09, 0.22);
+  }
+
+  private synthMeleeSwing(ctx: AudioContext, out: AudioNode, now: number): void {
+    // Crisp weapon whoosh on lunge
+    this.noiseBurst(ctx, out, "bandpass", 920, 340, 1.5, now, 0.085, 0.16);
+    this.tone(ctx, out, "triangle", 260, 110, now, 0.07, 0.08);
+  }
+
+  private synthRangedShoot(ctx: AudioContext, out: AudioNode, now: number): void {
+    // Taut crossbow string twang + bolt zip
+    this.tone(ctx, out, "triangle", 520, 180, now, 0.09, 0.18);
+    this.noiseBurst(ctx, out, "highpass", 2200, 900, 1.4, now, 0.065, 0.16);
+  }
+
+  private synthCritHit(ctx: AudioContext, out: AudioNode, now: number): void {
+    // Heavy steel crunch + resonant accent chime
+    this.tone(ctx, out, "triangle", 145, 42, now, 0.18, 0.4);
+    this.tone(ctx, out, "square", 880, 440, now, 0.1, 0.14);
+    this.noiseBurst(ctx, out, "bandpass", 1900, 520, 2.0, now, 0.13, 0.28);
+  }
+
+  private synthActorDeath(ctx: AudioContext, out: AudioNode, now: number): void {
+    // Low descending collapse thud
+    this.tone(ctx, out, "sine", 140, 46, now, 0.24, 0.28);
+    this.noiseBurst(ctx, out, "lowpass", 460, 140, 1.2, now + 0.04, 0.16, 0.16);
   }
 
   private synthSpellFire(ctx: AudioContext, out: AudioNode, now: number): void {
