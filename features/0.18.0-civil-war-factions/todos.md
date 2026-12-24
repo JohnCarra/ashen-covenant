@@ -15,9 +15,9 @@
   - Validation: `npm run check:hygiene`, `npx tsc --noEmit`, and `npm run build`
 
 ## Phase 3: Auto-Docs Sync Script & Documentation Update (`scripts/`, `package.json`, `README.md`, `CHANGELOG.md`, `docs/GDD.md`)
-- [ ] Add `scripts/sync-docs.mjs` (`npm run docs:sync`) updating `<!-- AUTO-STATS:START/END -->` in `README.md`, and add a `CHANGELOG.md` version-sync check to `scripts/check-hygiene.mjs`
+- [x] Add `scripts/sync-docs.mjs` (`npm run docs:sync`) updating `<!-- AUTO-STATS:START/END -->` in `README.md`, and add a `CHANGELOG.md` version-sync check to `scripts/check-hygiene.mjs`
   - Validation: `npm run docs:sync` and `npm run check:hygiene`
-- [ ] Bump `package.json` to `0.18.0`, add the `0.18.0` entry to `CHANGELOG.md`, update `README.md` (pruning Civil War & Branching Endings from **Planned Next**), and sync `docs/GDD.md`
+- [x] Bump `package.json` to `0.18.0`, add the `0.18.0` entry to `CHANGELOG.md`, update `README.md` (pruning Civil War & Branching Endings from **Planned Next**), and sync `docs/GDD.md`
   - Validation: `npm run check:hygiene`, `npx tsc --noEmit`, and `npm run build`
 
 ## Phase 4: Unit Tests & Push

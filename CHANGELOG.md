@@ -2,6 +2,19 @@
 
 All notable changes to **Ashen Covenant** are documented in this file.
 
+## [0.18.0] — Civil War Factions, Competing Quests, Branching Endings & Auto-Docs Sync
+### Gameplay & Narrative
+- Added 3 Faction Envoy NPCs placed on verified walkable tiles across existing zones: **Warden-Envoy Brenna** (Crown's Vigil, *Foundry Courtyard*), **Hearth-Keeper Maren** (Free-Hearth, *Warden's Gate*), and **Factor Cassian** (Silver Ledger, *The Sunken Cistern*).
+- Extended `src/core/dialogue.ts` with standing-aware and corruption-aware conditional greetings (`textVariants` / `resolveDialogueNodeText`) and plain-English faction-shift consequence tags (`getChoiceConsequenceTags`), rendered in the Dialogue modal.
+- Added 4 competing faction quests (*The Iron Decree*, *The Liberation Pact*, *The Silver Charter*, *The Ash Sovereign's Claim*) with mutually exclusive rival lockout flags (`isQuestLockedOut`, failed/locked-out Journal styling) and 3 exclusive faction reward items (*Justiciar's Oath-Halberd*, *Hearthbound Ward-Mantle*, *Arbiter's Silver Seal*).
+- Added Silver Ledger faction-standing merchant price modifiers (`-15%` allied, `-10%` friendly, `0%` neutral, `+10%` unfriendly, `+15%` hostile) in `src/core/trade.ts` with plain-English callouts in the Trade modal.
+- Created pure `src/core/endings.ts` (`resolveCampaignEnding`) deterministically resolving 5 post-Malakor campaign endings (**Ash Tyrant**, **Loyalist Restoration**, **Construct Liberation**, **The Silver Compact**, and **The Unbound Path**) and upgraded the Victory Epilogue modal with themed crests and multi-paragraph consequence slides.
+
+### Tooling, Tests & Documentation
+- Added `scripts/sync-docs.mjs` (`npm run docs:sync`) to keep `<!-- AUTO-STATS:START/END -->` metrics in `README.md` synchronized with live repo counts.
+- Added a `CHANGELOG.md` version-match guard in `scripts/check-hygiene.mjs` verifying release notes stay aligned with `package.json`.
+- Added unit tests in `tests/civilWarAndEndings.test.ts` covering conditional envoy dialogue, competing quest lockouts, merchant standing modifiers, all 5 ending paths, and legacy save compatibility.
+
 ## [0.17.1] — CI/CD Hardening, Workflow & Documentation Sync
 ### CI/CD & Security
 - Added `scripts/check-hygiene.mjs` and `npm run check:hygiene` to enforce `src/core/` purity (zero DOM/Canvas/Storage/Audio imports), zero `innerHTML`/unsafe DOM sinks and zero raw dice notation in `src/ui/`, and UTF-8 without BOM for `data/*.json`.
