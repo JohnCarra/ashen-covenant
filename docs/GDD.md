@@ -1,6 +1,6 @@
 # Ashen Covenant — Game Design Document
 
-*Synced with release `0.17.1`.*
+*Synced with release `0.18.0`.*
 
 ---
 
@@ -19,10 +19,10 @@ A 5-zone linear progression arc across **The Ashen Marches**, unlocked sequentia
 | # | Zone | Chapter | Highlights |
 | --- | --- | --- | --- |
 | 1 | **The Ash-Foundry Cellar** (`30×30`) | Chapter 1 | Starting dungeon, tutorial quests (*Awaken the Clay* onward), Magister Veylan dialogue, Forbidden Vial pedestal |
-| 2 | **Foundry Courtyard** (`20×20`) | Chapter 1 | Outer ash-yard skirmishes against Iron Wardens and Vigil Arbalest, second Forbidden Vial pedestal |
-| 3 | **Warden's Gate** (`20×20`) | Chapter 1 | Fortified gatehouse finale guarded by boss **Gate-Captain Varek** |
-| 4 | **The Sunken Cistern** | Chapter 2 | Flooded stone aqueduct, veteran guards, drowned loot vaults, and vial pedestal |
-| 5 | **The Crucible Sanctum** | Chapter 2 | Inner ritual chamber culminating in final boss **Arch-Warden Malakor** (dedicated boss sprite) and the **Chapter Two Complete — Victory** epilogue modal |
+| 2 | **Foundry Courtyard** (`20×20`) | Chapter 1 | Outer ash-yard skirmishes against Iron Wardens and Vigil Arbalest, **Warden-Envoy Brenna** (Crown's Vigil), second Forbidden Vial pedestal |
+| 3 | **Warden's Gate** (`20×20`) | Chapter 1 | Fortified gatehouse finale guarded by boss **Gate-Captain Varek**, plus **Hearth-Keeper Maren** (Free-Hearth) |
+| 4 | **The Sunken Cistern** (`22×22`) | Chapter 2 | Flooded stone aqueduct, veteran guards, drowned loot vaults, **Factor Cassian** (Silver Ledger), and vial pedestal |
+| 5 | **The Crucible Sanctum** (`22×22`) | Chapter 2 | Inner ritual chamber culminating in final boss **Arch-Warden Malakor** (dedicated boss sprite) and the corruption- & faction-aware **Victory Epilogue** modal |
 
 ---
 
@@ -34,11 +34,12 @@ Character creation lets players choose a name, pick one of three archetypes, all
 - **Iron-Warden (Guardian):** 110 HP, 80 Max Soul-Breath, 7 AP/turn, +8 combat regen — +2 natural armor, frontline melee durability, protective wards.
 - **Ash-Hexer (Agent):** 85 HP, 130 Max Soul-Breath, 6 AP/turn, +10 combat regen — +3 bonus spell damage and +2 Persuasion & Lore for dialogue checks.
 
-### Progression, Gear, Gold & Quests
+### Progression, Gear, Gold, Quests & Civil War Endings
 - **Leveling:** Defeating hostiles and completing quests grants XP and levels (+2 Attribute Points per level).
-- **Gear & Paper-Doll Inventory:** 14 handcrafted items (12 equipment items across `weapon`, `armor`, and `relic` slots—including Chapter 2 rares *Crucible Edge*, *Sanctum Aegis Plate*, and *Heart of the Kiln*—plus **Crimson Draught** and **Aether Vial** consumables), equipped via the visual Paper-Doll Character & Gear modal (`I`).
-- **Gold & Merchants:** Seeded enemy drops, loot chests, and a Buy/Sell Merchant modal (`src/core/trade.ts`, `src/ui/shopModal.ts`).
-- **Quest Journal:** 8 auto-tracking quests from *Awaken the Clay* through *Shatter the Crucible* (`src/core/quests.ts`).
+- **Gear & Paper-Doll Inventory:** 17 handcrafted items (15 equipment items across `weapon`, `armor`, and `relic` slots—including Chapter 2 rares *Crucible Edge*, *Sanctum Aegis Plate*, *Heart of the Kiln*, and 3 exclusive faction reward items *Justiciar's Oath-Halberd*, *Hearthbound Ward-Mantle*, and *Arbiter's Silver Seal*—plus **Crimson Draught** and **Aether Vial** consumables), equipped via the visual Paper-Doll Character & Gear modal (`I`).
+- **Gold & Standing-Aware Merchants:** Seeded enemy drops, loot chests, and a Buy/Sell Merchant modal (`src/core/trade.ts`, `src/ui/shopModal.ts`) applying **Silver Ledger** standing price modifiers (`-15%` allied, `-10%` friendly, `0%` neutral, `+10%` unfriendly, `+15%` hostile).
+- **Competing Faction Quests & Envoys:** 12 auto-tracking quests (`src/core/quests.ts`), including 4 competing civil-war decrees (*The Iron Decree*, *The Liberation Pact*, *The Silver Charter*, *The Ash Sovereign's Claim*) with mutually exclusive rival lockouts driven by 3 Faction Envoy NPCs (**Warden-Envoy Brenna**, **Hearth-Keeper Maren**, **Factor Cassian**) whose greetings and choice locks adapt dynamically to standing tiers, world flags, and Forbidden Vial corruption.
+- **Branching Campaign Endings (`src/core/endings.ts`):** `resolveCampaignEnding(session)` deterministically resolves 5 distinct post-Malakor epilogues (**Ash Tyrant — Corrupted Ascendancy**, **Loyalist Restoration**, **Construct Liberation**, **The Silver Compact**, and **The Unbound Path**), displaying themed crests and 3 consequence slides (*Fate of the Foundry*, *Fate of the Constructs*, *Fate of Your Covenant*).
 
 ---
 
@@ -65,13 +66,13 @@ Character creation lets players choose a name, pick one of three archetypes, all
 
 ## 6. Architecture & Technical Guarantees
 
-- **Modular Pure Core (`src/core/`):** 20 pure TypeScript modules (`session.ts`, `sessionShared.ts`, `binding.ts`, `classes.ts`, `combat.ts`, `constructs.ts`, `dialogue.ts`, `dice.ts`, `factions.ts`, `grid.ts`, `items.ts`, `persistence.ts`, `progression.ts`, `quests.ts`, `rng.ts`, `skills.ts`, `trade.ts`, `travel.ts`, `worldMap.ts`, `index.ts`) with zero DOM, Canvas, `AudioContext`, or `localStorage` imports.
+- **Modular Pure Core (`src/core/`):** 21 pure TypeScript modules (`session.ts`, `sessionShared.ts`, `binding.ts`, `classes.ts`, `combat.ts`, `constructs.ts`, `dialogue.ts`, `dice.ts`, `endings.ts`, `factions.ts`, `grid.ts`, `items.ts`, `persistence.ts`, `progression.ts`, `quests.ts`, `rng.ts`, `skills.ts`, `trade.ts`, `travel.ts`, `worldMap.ts`, `index.ts`) with zero DOM, Canvas, `AudioContext`, or `localStorage` imports.
 - **Zod-Validated Data & Saves:** All 9 `data/*.json` files and every `localStorage` save payload (`src/core/persistence.ts`) are validated via **Zod** (`safeParse` for saves).
-- **Automated Quality Gates:** CI enforces `npm audit --audit-level=high`, `npm run check:hygiene` (core purity, zero-`innerHTML` & zero-raw-dice in `src/ui/`, no-BOM JSON), `npx tsc --noEmit`, `npm test` (22 suites / 205 tests), `npm run build`, and CodeQL SAST.
+- **Automated Quality Gates:** CI enforces `npm audit --audit-level=high`, `npm run check:hygiene` (core purity, zero-`innerHTML` & zero-raw-dice in `src/ui/`, no-BOM JSON, `CHANGELOG.md` version sync), `npx tsc --noEmit`, `npm test`, `npm run build`, and CodeQL SAST.
 
 ---
 
-## 7. Future Direction (`0.18.0`+)
+## 7. Future Direction (`0.19.0`+)
 
-- **Chapter 3 & Five-Way Civil War Arc:** Faction-aligned strongholds, branching faction quests, deeper NPC dialogue trees, and Corruption-aware endings reflecting player allegiances and Forbidden Vial consumption.
-- **Environmental & Combat Variety:** Daylight/outdoor terrain palettes, new construct tiers, status-effect combos, and automated reachability/save-migration regression suites.
+- **Chapter 3 & Environmental Variety:** New outdoor/daylight terrain palettes, Chapter 3 regions, new construct archetypes, and deeper skill/status-effect combos.
+- **Tooling & Regression Coverage:** ESLint/Prettier CI formatting gates plus automated map-reachability and save-migration regression suites.

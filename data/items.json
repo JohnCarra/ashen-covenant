@@ -179,5 +179,46 @@
       "combatApCost": 2,
       "explorationApCost": 0
     }
+  },
+  {
+    "id": "vigil_justiciar_halberd",
+    "name": "Justiciar's Oath-Halberd",
+    "kind": "equipment",
+    "tier": "rare",
+    "slot": "weapon",
+    "value": 160,
+    "description": "A Crown's Vigil ceremonial polearm awarded only to enforcers of the Iron Decree.",
+    "bonuses": {
+      "damage": 9,
+      "armor": 1
+    }
+  },
+  {
+    "id": "hearthbound_mantle",
+    "name": "Hearthbound Ward-Mantle",
+    "kind": "equipment",
+    "tier": "rare",
+    "slot": "armor",
+    "value": 160,
+    "description": "Woven with Free-Hearth ember-thread to shield unbound Shapers and their constructs.",
+    "bonuses": {
+      "armor": 3,
+      "maxHp": 45,
+      "maxSoulBreath": 20
+    }
+  },
+  {
+    "id": "ledger_arbiter_seal",
+    "name": "Arbiter's Silver Seal",
+    "kind": "equipment",
+    "tier": "rare",
+    "slot": "relic",
+    "value": 160,
+    "description": "An engraved Silver Ledger signet granting authority across every tollgate in the marches.",
+    "bonuses": {
+      "maxSoulBreath": 45,
+      "combatBreathRegen": 5,
+      "guile": 4
+    }
   }
 ]

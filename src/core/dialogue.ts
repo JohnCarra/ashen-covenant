@@ -134,10 +134,16 @@ export const DialogueChoiceSchema = z
     }
   });
 
+export const ConditionalTextSchema = z.object({
+  conditions: z.array(DialogueConditionSchema).min(1),
+  text: NonBlankStringSchema,
+});
+
 export const DialogueNodeInputSchema = z.object({
   id: NonBlankStringSchema,
   speaker: NonBlankStringSchema,
   text: NonBlankStringSchema,
+  textVariants: z.array(ConditionalTextSchema).default([]),
   isTerminal: z.boolean().default(false),
   choices: z.array(DialogueChoiceSchema).default([]),
 });
@@ -154,6 +160,7 @@ export type DialogueCondition = z.infer<typeof DialogueConditionSchema>;
 export type DialogueEffect = z.infer<typeof DialogueEffectSchema>;
 export type SkillCheckDefinition = z.infer<typeof SkillCheckSchema>;
 export type DialogueChoice = z.infer<typeof DialogueChoiceSchema>;
+export type ConditionalText = z.infer<typeof ConditionalTextSchema>;
 export type DialogueNode = z.infer<typeof DialogueNodeInputSchema>;
 
 export interface DialogueTree {
@@ -184,11 +191,19 @@ export interface EvaluatedSkillCheck {
   readonly likelihood: LikelihoodLabel;
 }
 
+export interface ChoiceConsequenceTag {
+  readonly kind: "reputation" | "corruption" | "hostile";
+  readonly label: string;
+  readonly positive: boolean;
+  readonly spillover?: boolean;
+}
+
 export interface EvaluatedChoice {
   readonly choice: DialogueChoice;
   readonly available: boolean;
   readonly failedReasons: readonly string[];
   readonly skillCheckPreview: EvaluatedSkillCheck | null;
+  readonly consequenceTags: readonly ChoiceConsequenceTag[];
 }
 
 export interface SkillCheckOutcome {
@@ -274,6 +289,22 @@ export function createDialogueCatalog(
         throw new Error(
           `Non-terminal node "${node.id}" in dialogue "${rawTree.id}" has no choices (dead end)`
         );
+      }
+
+      for (const variant of node.textVariants) {
+        for (const condition of variant.conditions) {
+          if (
+            condition.type === "reputation" ||
+            condition.type === "standing" ||
+            condition.type === "hostile"
+          ) {
+            assertFactionExists(
+              factionCatalog,
+              condition.factionId,
+              `Text variant condition in node "${node.id}"`
+            );
+          }
+        }
       }
 
       const seenChoiceIds = new Set<string>();
@@ -477,6 +508,74 @@ export function evaluateCondition(
   }
 }
 
+export function resolveDialogueNodeText(
+  node: DialogueNode,
+  context: DialogueContext,
+  factionCatalog: FactionCatalog
+): string {
+  for (const variant of node.textVariants) {
+    const allPassed = variant.conditions.every(
+      (condition) => evaluateCondition(condition, context, factionCatalog).passed
+    );
+    if (allPassed) {
+      return variant.text;
+    }
+  }
+  return node.text;
+}
+
+export function getChoiceConsequenceTags(
+  choice: DialogueChoice,
+  factionCatalog: FactionCatalog
+): readonly ChoiceConsequenceTag[] {
+  const tags: ChoiceConsequenceTag[] = [];
+
+  for (const effect of choice.effects) {
+    if (effect.type === "reputation") {
+      const faction = factionCatalog[effect.factionId];
+      const name = faction?.name ?? effect.factionId;
+      const sign = effect.delta >= 0 ? "+" : "";
+      tags.push({
+        kind: "reputation",
+        label: `${sign}${effect.delta} ${name}`,
+        positive: effect.delta >= 0,
+      });
+
+      const shouldSpillover =
+        effect.delta > 0 && (effect.applySpillover ?? true);
+      if (shouldSpillover && faction) {
+        for (const [rivalId, multiplier] of Object.entries(faction.rivals)) {
+          const rivalDelta = -Math.trunc(effect.delta * multiplier);
+          if (rivalDelta === 0) continue;
+          const rivalName = factionCatalog[rivalId]?.name ?? rivalId;
+          tags.push({
+            kind: "reputation",
+            label: `${rivalDelta} ${rivalName}`,
+            positive: false,
+            spillover: true,
+          });
+        }
+      }
+    } else if (effect.type === "corruption") {
+      const sign = effect.delta >= 0 ? "+" : "";
+      tags.push({
+        kind: "corruption",
+        label: `${sign}${effect.delta} Corruption`,
+        positive: effect.delta < 0,
+      });
+    } else if (effect.type === "setHostile") {
+      const name = factionCatalog[effect.factionId]?.name ?? effect.factionId;
+      tags.push({
+        kind: "hostile",
+        label: effect.hostile ? `${name} Hostile` : `${name} Truce`,
+        positive: !effect.hostile,
+      });
+    }
+  }
+
+  return tags;
+}
+
 export function evaluateDialogueChoices(
   tree: DialogueTree,
   nodeId: string,
@@ -484,6 +583,7 @@ export function evaluateDialogueChoices(
   factionCatalog: FactionCatalog
 ): DialogueResult<{
   readonly node: DialogueNode;
+  readonly resolvedText: string;
   readonly choices: readonly EvaluatedChoice[];
 }> {
   if (!Object.hasOwn(tree.nodes, nodeId)) {
@@ -494,6 +594,7 @@ export function evaluateDialogueChoices(
   }
 
   const node = tree.nodes[nodeId];
+  const resolvedText = resolveDialogueNodeText(node, context, factionCatalog);
   const choices: EvaluatedChoice[] = [];
 
   for (const choice of node.choices) {
@@ -532,10 +633,11 @@ export function evaluateDialogueChoices(
       available,
       failedReasons,
       skillCheckPreview,
+      consequenceTags: getChoiceConsequenceTags(choice, factionCatalog),
     });
   }
 
-  return { ok: true, node, choices };
+  return { ok: true, node, resolvedText, choices };
 }
 
 function applyEffects(

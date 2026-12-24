@@ -8,6 +8,7 @@ import {
   evaluateDialogueChoices,
   type DialogueCatalog,
 } from "../core/dialogue";
+import { resolveCampaignEnding } from "../core/endings";
 import { getStandingTier, type FactionCatalog } from "../core/factions";
 import {
   formatItemBonusSummary,
@@ -345,6 +346,9 @@ function getSpeakerPortraitPath(
 function getSpeakerSubtitle(speakerId: string, speakerName: string): string {
   const key = `${speakerId} ${speakerName}`.toLowerCase();
   if (key.includes("veylan")) return "Arch-Foundry Magister";
+  if (key.includes("brenna")) return "Crown's Vigil Justiciar";
+  if (key.includes("maren")) return "Free-Hearth Emissary";
+  if (key.includes("cassian")) return "Silver Ledger Arbiter";
   if (key.includes("malakor")) return "Crucible Sanctum Commander";
   if (key.includes("varek")) return "Warden's Gate Commander";
   if (
@@ -1143,27 +1147,34 @@ export function renderHud(
   roots.modalSlot.replaceChildren();
 
   if (view.campaignVictoryOpen) {
+    const ending = resolveCampaignEnding(session);
     const backdrop = el("div", "modal-backdrop");
     backdrop.setAttribute("role", "dialog");
     backdrop.setAttribute("aria-modal", "true");
-    backdrop.setAttribute("aria-label", "Chapter Two Complete — Victory");
+    backdrop.setAttribute("aria-label", ending.title);
 
-    const modal = el("div", "modal campaign-victory-modal crpg-frame");
-    modal.appendChild(el("div", "title-crest", "✦  ✦  ✦"));
-    modal.appendChild(
-      el(
-        "h2",
-        "modal-title campaign-victory-title",
-        "Chapter Two Complete — Victory"
-      )
+    const modal = el(
+      "div",
+      `modal campaign-victory-modal ending-theme-${ending.id} crpg-frame`
     );
+    modal.style.setProperty("--ending-accent", ending.accentColor);
+    modal.appendChild(el("div", "title-crest ending-crest", ending.crest));
     modal.appendChild(
-      el(
-        "p",
-        "modal-text campaign-victory-text",
-        `Arch-Warden Malakor lies defeated in The Crucible Sanctum. The inner kiln cools beneath your hand, freeing The Ashen Marches from the Crown's siege.`
-      )
+      el("h2", "modal-title campaign-victory-title", ending.title)
     );
+    modal.appendChild(el("div", "ending-subtitle", ending.subtitle));
+    modal.appendChild(
+      el("p", "modal-text campaign-victory-text", ending.bannerSummary)
+    );
+
+    const slidesBox = el("div", "ending-slides");
+    for (const slide of ending.slides) {
+      const card = el("div", "ending-slide");
+      card.appendChild(el("div", "ending-slide-heading", slide.heading));
+      card.appendChild(el("p", "ending-slide-body", slide.body));
+      slidesBox.appendChild(card);
+    }
+    modal.appendChild(slidesBox);
 
     const statsGrid = el("div", "campaign-victory-stats");
     const completedCount = session.completedQuestIds.length;
@@ -1238,17 +1249,22 @@ export function renderHud(
         const backdrop = el("div", "modal-backdrop");
         const modal = el("div", "modal dialogue-modal crpg-frame");
         const speakerKey = `${session.activeDialogue.npcId} ${session.activeDialogue.dialogueId}`;
+        const activeNpc = session.npcs.find(
+          (npc) => npc.id === session.activeDialogue?.npcId
+        );
         const portraitStage = createDialoguePortraitStage({
           playerName: playerUnit?.name ?? session.playerClassName,
           playerClassId: session.playerClassId,
           playerClassName: session.playerClassName,
           speakerId: speakerKey,
           speakerName: evaluated.node.speaker,
-          speakerSubtitle: getSpeakerSubtitle(speakerKey, evaluated.node.speaker),
+          speakerSubtitle:
+            activeNpc?.title ??
+            getSpeakerSubtitle(speakerKey, evaluated.node.speaker),
         });
         modal.appendChild(portraitStage);
         modal.appendChild(el("h3", "modal-title", evaluated.node.speaker));
-        modal.appendChild(el("p", "modal-text", evaluated.node.text));
+        modal.appendChild(el("p", "modal-text", evaluated.resolvedText));
 
         const list = el("div", "modal-list");
         if (evaluated.node.isTerminal) {
@@ -1272,6 +1288,19 @@ export function renderHud(
               );
             }
             btn.appendChild(el("span", undefined, item.choice.text));
+            if (item.consequenceTags.length > 0) {
+              const shiftRow = el("span", "choice-shift-row");
+              for (const tag of item.consequenceTags) {
+                const tagClass =
+                  tag.kind === "corruption"
+                    ? "choice-shift-tag choice-shift-corrupt"
+                    : tag.positive
+                      ? "choice-shift-tag choice-shift-pos"
+                      : "choice-shift-tag choice-shift-neg";
+                shiftRow.appendChild(el("span", tagClass, tag.label));
+              }
+              btn.appendChild(shiftRow);
+            }
             if (!item.available && item.failedReasons.length > 0) {
               btn.appendChild(
                 el("span", "choice-reason", item.failedReasons.join(" · "))
@@ -1281,7 +1310,10 @@ export function renderHud(
             btn.onclick = () => callbacks.onChooseDialogue(item.choice.id);
             list.appendChild(btn);
           }
-          if (session.activeDialogue.dialogueId === "foundry_veylan") {
+          if (
+            session.activeDialogue.dialogueId === "foundry_veylan" ||
+            session.activeDialogue.dialogueId === "envoy_ledger_cassian"
+          ) {
             const tradeBtn = el("button", "crpg-btn choice-btn trade-choice-btn");
             tradeBtn.type = "button";
             tradeBtn.disabled = session.mode !== "exploration";
@@ -1415,27 +1447,45 @@ export function renderHud(
     );
     const questSection = el("div", "journal-section");
     questSection.appendChild(
-      el("div", "gear-section-title", "Active & Completed Quests")
+      el("div", "gear-section-title", "Quests & Faction Decrees")
     );
     for (const qs of questStates) {
-      const card = el(
-        "div",
-        `quest-row${qs.completed ? " quest-row-done" : ""}`
-      );
+      const rowStateClass = qs.completed
+        ? " quest-row-done"
+        : qs.failed
+          ? " quest-row-failed"
+          : "";
+      const progressStateClass = qs.completed
+        ? " quest-progress-done"
+        : qs.failed
+          ? " quest-progress-failed"
+          : "";
+      const card = el("div", `quest-row${rowStateClass}`);
       const top = el("div", "quest-row-top");
-      top.appendChild(el("span", "quest-title", qs.quest.title));
+      const titleGroup = el("span", "quest-title-group");
+      titleGroup.appendChild(el("span", "quest-title", qs.quest.title));
+      if (qs.quest.factionId && Object.hasOwn(factionCatalog, qs.quest.factionId)) {
+        titleGroup.appendChild(
+          el(
+            "span",
+            "quest-faction-pill",
+            factionCatalog[qs.quest.factionId].name
+          )
+        );
+      }
+      top.appendChild(titleGroup);
       top.appendChild(
-        el(
-          "span",
-          `quest-progress${qs.completed ? " quest-progress-done" : ""}`,
-          qs.progressLabel
-        )
+        el("span", `quest-progress${progressStateClass}`, qs.progressLabel)
       );
       card.appendChild(top);
       card.appendChild(el("div", "quest-desc", qs.quest.description));
-      card.appendChild(
-        el("div", "quest-reward", `Reward: ${qs.rewardLabel}`)
-      );
+      if (qs.failed && qs.lockoutReason) {
+        card.appendChild(el("div", "quest-lockout-reason", qs.lockoutReason));
+      } else {
+        card.appendChild(
+          el("div", "quest-reward", `Reward: ${qs.rewardLabel}`)
+        );
+      }
       questSection.appendChild(card);
     }
     modal.appendChild(questSection);

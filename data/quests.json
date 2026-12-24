@@ -129,5 +129,114 @@
       "gold": 150,
       "items": []
     }
+  },
+  {
+    "id": "vigil_iron_decree",
+    "title": "The Iron Decree",
+    "description": "Swear the Crown's Vigil Iron Decree with Warden-Envoy Brenna in Foundry Courtyard (locks out Free-Hearth's Liberation Pact).",
+    "factionId": "crowns_vigil",
+    "lockoutFlags": [
+      "decreed_hearth_rebellion"
+    ],
+    "lockoutReason": "Locked out: You signed the Free-Hearth Liberation Pact.",
+    "objective": {
+      "type": "any_flag",
+      "flags": [
+        "decreed_vigil_order"
+      ],
+      "unitLabel": "Decree"
+    },
+    "rewards": {
+      "xp": 90,
+      "gold": 80,
+      "items": [
+        {
+          "itemId": "vigil_justiciar_halberd",
+          "quantity": 1
+        }
+      ]
+    }
+  },
+  {
+    "id": "hearth_liberation_pact",
+    "title": "The Liberation Pact",
+    "description": "Sign the Free-Hearth Liberation Pact with Hearth-Keeper Maren at Warden's Gate (locks out Crown's Vigil's Iron Decree).",
+    "factionId": "free_hearth",
+    "lockoutFlags": [
+      "decreed_vigil_order"
+    ],
+    "lockoutReason": "Locked out: You swore the Crown's Vigil Iron Decree.",
+    "objective": {
+      "type": "any_flag",
+      "flags": [
+        "decreed_hearth_rebellion"
+      ],
+      "unitLabel": "Pact"
+    },
+    "rewards": {
+      "xp": 90,
+      "gold": 80,
+      "items": [
+        {
+          "itemId": "hearthbound_mantle",
+          "quantity": 1
+        }
+      ]
+    }
+  },
+  {
+    "id": "ledger_silver_charter",
+    "title": "The Silver Charter",
+    "description": "Endorse the Silver Ledger Trade Charter with Factor Cassian in The Sunken Cistern.",
+    "factionId": "silver_ledger",
+    "lockoutFlags": [
+      "ash_tyrant_claimed"
+    ],
+    "lockoutReason": "Locked out: You claimed the Ash Sovereign's forbidden crown.",
+    "objective": {
+      "type": "any_flag",
+      "flags": [
+        "ledger_charter_signed"
+      ],
+      "unitLabel": "Charter"
+    },
+    "rewards": {
+      "xp": 100,
+      "gold": 120,
+      "items": [
+        {
+          "itemId": "ledger_arbiter_seal",
+          "quantity": 1
+        }
+      ]
+    }
+  },
+  {
+    "id": "covenant_of_ash",
+    "title": "The Ash Sovereign's Claim",
+    "description": "Reach 40+ Forbidden Vial Corruption and claim Malakor's Crucible before Factor Cassian in The Sunken Cistern.",
+    "factionId": "red_tithe",
+    "lockoutFlags": [
+      "ledger_charter_signed",
+      "unbound_covenant_vowed"
+    ],
+    "lockoutReason": "Locked out: You rejected the path of Forbidden Ash dominion.",
+    "objective": {
+      "type": "any_flag",
+      "flags": [
+        "ash_tyrant_claimed"
+      ],
+      "unitLabel": "Claim"
+    },
+    "rewards": {
+      "xp": 110,
+      "gold": 90,
+      "items": [
+        {
+          "itemId": "aether_vial",
+          "quantity": 2
+        }
+      ]
+    }
   }
 ]

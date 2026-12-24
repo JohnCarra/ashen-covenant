@@ -3229,3 +3229,151 @@ canvas#minimap-canvas {
   gap: 10px;
   padding-top: 4px;
 }
+
+/* ── Civil War Factions, Choice Shifts, Locked Quests, Trade Rates & Branching Endings ── */
+.choice-shift-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 3px;
+}
+
+.choice-shift-tag {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1px solid rgba(180, 152, 100, 0.35);
+}
+
+.choice-shift-pos {
+  color: #8ee6ad;
+  background: rgba(24, 62, 38, 0.58);
+  border-color: rgba(98, 196, 134, 0.45);
+}
+
+.choice-shift-neg {
+  color: #f09e9e;
+  background: rgba(74, 24, 24, 0.58);
+  border-color: rgba(224, 110, 110, 0.45);
+}
+
+.choice-shift-corrupt {
+  color: #df9eff;
+  background: rgba(62, 22, 82, 0.62);
+  border-color: rgba(196, 77, 255, 0.48);
+}
+
+.quest-title-group {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.quest-faction-pill {
+  font-size: 9.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1px solid rgba(217, 180, 91, 0.45);
+  background: rgba(68, 52, 22, 0.52);
+  color: #ebd08c;
+}
+
+.quest-row-failed {
+  border-color: rgba(214, 92, 92, 0.45);
+  background: rgba(44, 18, 18, 0.6);
+  opacity: 0.85;
+}
+
+.quest-progress-failed {
+  color: #f09292;
+  border-color: rgba(214, 92, 92, 0.55);
+  background: rgba(84, 24, 24, 0.55);
+}
+
+.quest-lockout-reason {
+  font-size: 10.5px;
+  color: #e8a0a0;
+  font-style: italic;
+}
+
+.shop-standing-banner {
+  padding: 6px 10px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  border: 1px solid rgba(163, 134, 86, 0.4);
+  background: rgba(24, 20, 16, 0.85);
+  color: #e6d5b3;
+}
+
+.shop-standing-discount {
+  border-color: rgba(98, 196, 134, 0.55);
+  background: rgba(18, 46, 28, 0.72);
+  color: #98ebb5;
+}
+
+.shop-standing-markup {
+  border-color: rgba(224, 102, 102, 0.55);
+  background: rgba(62, 18, 18, 0.72);
+  color: #f5a0a0;
+}
+
+.shop-price-base {
+  font-size: 10px;
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.campaign-victory-modal {
+  border-color: var(--ending-accent, #d9b45b);
+}
+
+.ending-crest {
+  color: var(--ending-accent, #f0ca7d);
+}
+
+.ending-subtitle {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--ending-accent, #d9b45b);
+  font-weight: 700;
+  margin-top: -8px;
+}
+
+.ending-slides {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  text-align: left;
+}
+
+.ending-slide {
+  padding: 9px 11px;
+  border-radius: 5px;
+  border: 1px solid rgba(163, 134, 86, 0.38);
+  border-left: 3px solid var(--ending-accent, #d9b45b);
+  background: rgba(16, 14, 12, 0.82);
+}
+
+.ending-slide-heading {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 11.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--ending-accent, #f0ca7d);
+  margin-bottom: 3px;
+}
+
+.ending-slide-body {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: #e4d8c1;
+}

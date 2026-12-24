@@ -58,8 +58,8 @@ function startCellar(seed = 7): GameSessionState {
 }
 
 describe("Quest catalog & item Gold pricing Zod validation", () => {
-  it("validates data/quests.json with all 8 Chapter 1 and Chapter 2 quests", () => {
-    expect(questCatalog.list).toHaveLength(8);
+  it("validates data/quests.json with all 12 Chapter 1, Chapter 2, and Civil War faction quests", () => {
+    expect(questCatalog.list).toHaveLength(12);
     expect(Object.keys(questCatalog.byId)).toEqual([
       "first_shaping",
       "arm_yourself",
@@ -69,6 +69,10 @@ describe("Quest catalog & item Gold pricing Zod validation", () => {
       "topple_varek",
       "cross_the_cistern",
       "shatter_the_crucible",
+      "vigil_iron_decree",
+      "hearth_liberation_pact",
+      "ledger_silver_charter",
+      "covenant_of_ash",
     ]);
     expect(questCatalog.byId.first_shaping.rewards.xp).toBe(35);
     expect(questCatalog.byId.first_shaping.rewards.gold).toBe(25);

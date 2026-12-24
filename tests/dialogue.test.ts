@@ -21,6 +21,9 @@ describe("createDialogueCatalog", () => {
     expect(Object.keys(dialogueCatalog)).toEqual([
       "vigil_checkpoint",
       "foundry_veylan",
+      "envoy_vigil_brenna",
+      "envoy_hearth_maren",
+      "envoy_ledger_cassian",
     ]);
     expect(checkpoint.startNodeId).toBe("gate_arrival");
     expect(Object.isFrozen(dialogueCatalog)).toBe(true);

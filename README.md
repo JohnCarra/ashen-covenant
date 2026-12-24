@@ -17,15 +17,28 @@ A medieval fantasy turn-based isometric CRPG inspired by *Geneforge 5*, built wi
 | --- | --- |
 | Core Simulation | Pure TypeScript (`^7.1.2`, strict mode), Mulberry32 deterministic PRNG, Zod (`^4.6.7`) |
 | Client & Build | HTML5 Canvas 2D (2:1 isometric), Vite (`^8.4.5`), Web Audio API |
-| Testing | Vitest (`^5.1.2`) — 22 test suites / 205 unit tests |
+| Testing | Vitest (`^5.1.2`) — pure headless `src/core/` & content regression suites |
 | Art Pipeline | Python 3 + Pillow (`scripts/slice_assets.py`) → 47 PNGs + `public/assets/manifest.json` |
 | CI/CD & Security | GitHub Actions (Node.js 24, SHA-pinned), CodeQL (`security-extended`), Dependabot, `npm audit`, `npm run check:hygiene` |
 
 ---
 
-## Current State (`0.17.1`)
+## Current State (`0.18.0`)
 
-`main` ships a playable **Chapters 1–2** campaign across **The Ashen Marches**:
+`main` ships a playable **Chapters 1–2** branching campaign across **The Ashen Marches**:
+
+### Repository Snapshot
+<!-- AUTO-STATS:START -->
+| Metric | Count |
+| --- | --- |
+| Release Version | `0.18.0` |
+| Playable Zones | 5 (4 NPCs) |
+| Factions / Dialogues | 5 factions · 5 dialogue trees |
+| Quests & Items | 12 quests · 17 items |
+| Pure Core Modules | 21 modules (`src/core/`) · 9 Zod JSON files |
+| Bundled Art Assets | 47 PNGs (21 sprites) |
+| Automated Test Suites | 23 Vitest suites (`tests/`) |
+<!-- AUTO-STATS:END -->
 
 - **5 Playable Zones (Linear Campaign Progression):**
   1. *The Ash-Foundry Cellar* (`30×30`) — Tutorial dungeon, Magister Veylan encounter, and Forbidden Vial pedestal.
@@ -45,8 +58,8 @@ A medieval fantasy turn-based isometric CRPG inspired by *Geneforge 5*, built wi
 - **Soul-Breath Binding & Targeted Summon Placement:** Geneforge-style capacity locking (`currentSoulBreath` / `reservedSoulBreath` / `maxSoulBreath`), active construct cap (`10`), unbind refunds vs. death capacity-only release, interactive tile-targeted construct placement highlighting valid adjacent walkable tiles (`getValidSummonTiles`), and 4 constructs with custom sprites: **Hound of Clay** (25), **Lantern Wisp** (30), **Ironback Boar** (50), and Level-2 **Ash Golem** (65).
 - **6 Skills & Spells:** `Melee Strike`, `Cinder Bolt`, `Mend Construct`, `Shatter Hex` (5-tile cross AoE + *Shattered* debuff), `War-Ward` (*Warded* mitigation buff), and `Blight Dart`, with plain-English tooltips, hotbar hover range/LoS grids, target damage pills, and spell VFX.
 - **Isometric Exploration, 360° Camera & Tactical Combat:** Full-screen 2:1 Canvas 2D viewport with pre-baked floor caching, frustum culling, pure 360° pan/zoom camera controller (`src/render/camera.ts`) with minimap zoom controls, real-time BFS exploration with shared party Fog of War, automatic seamless transition into turn-based AP combat, Bresenham wall LoS, 2-tier stacked walls with automatic actor occlusion fade, `Q`/`E` party cycling, and a double-tap unused-AP End Turn guard.
-- **Progression, Gear, Gold & Quests:** XP leveling (+2 Attribute Points per level), **14 handcrafted items** (12 equipment items across `weapon`, `armor`, and `relic` slots—including *Crucible Edge*, *Sanctum Aegis Plate*, and *Heart of the Kiln*—plus **Crimson Draught** and **Aether Vial** consumables), visual **Paper-Doll Character & Gear** modal, loot chests, seeded enemy drops, Gold economy with Buy/Sell merchant trading, and **8 auto-tracking quests** (from *Awaken the Clay* through *Shatter the Crucible*).
-- **Dialogue & Five-Way Factions:** Branching dialogue trees (`vigil_checkpoint`, `foundry_veylan`) with split back-and-forth speaker portraits, probabilistic skill checks, Forbidden Vial corruption (`0..100`), and 5 rival factions (**Crown's Vigil**, **Silver Ledger**, **Free-Hearth**, **Red Tithe**, **Crow's Toll**) with single-hop rival spillover and hostility hysteresis.
+- **Progression, Gear, Gold & Quests:** XP leveling (+2 Attribute Points per level), **17 handcrafted items** (15 equipment items across `weapon`, `armor`, and `relic` slots—including Chapter 2 rares *Crucible Edge*, *Sanctum Aegis Plate*, *Heart of the Kiln*, and 3 exclusive faction rewards *Justiciar's Oath-Halberd*, *Hearthbound Ward-Mantle*, and *Arbiter's Silver Seal*—plus **Crimson Draught** and **Aether Vial** consumables), visual **Paper-Doll Character & Gear** modal, loot chests, seeded enemy drops, Gold economy with faction-standing merchant discounts/markups (`-15%` allied to `+15%` hostile), and **12 auto-tracking quests** including 4 competing, mutually exclusive civil-war decrees.
+- **Civil War Factions, Envoys & Branching Endings:** 5 branching dialogue trees (`vigil_checkpoint`, `foundry_veylan`, plus 3 Faction Envoys: **Warden-Envoy Brenna**, **Hearth-Keeper Maren**, and **Factor Cassian**) with standing- and corruption-aware conditional greetings, split speaker portraits, plain-English faction-shift consequence tags, probabilistic skill checks, Forbidden Vial corruption (`0..100`), 5 rival factions (**Crown's Vigil**, **Silver Ledger**, **Free-Hearth**, **Red Tithe**, **Crow's Toll**) with single-hop rival spillover and hostility hysteresis, and **5 corruption-aware campaign endings** (`src/core/endings.ts`) rendered as multi-slide Victory Epilogues.
 - **Custom Art & Procedural Audio:** 47 manifest-driven PNGs (`21` custom sprites normalized to uniform `128×104` / `84px` standing humanoid height—including dedicated **Ash Golem** and **Arch-Warden Malakor** sprites—`14` tiles/walls/props, `6` skill icons, `6` VFX sprites) with silhouette fallbacks, paired with a zero-asset Web Audio SFX synthesizer and persistent mute toggle (`localStorage`).
 - **Hardened Local Saves:** Backward-compatible `localStorage` Save / Load / New Game protected by strict **Zod `safeParse`** schema validation (`src/core/persistence.ts`).
 
@@ -75,13 +88,13 @@ See [CHANGELOG.md](CHANGELOG.md) for detailed release notes across every version
 | `0.16.0` | 360° pan/zoom camera (`src/render/camera.ts`), modular `src/core/` domain split, full Zod `safeParse` save validation (`src/core/persistence.ts`), unified world-map unlocks |
 | `0.17.0` | Dedicated **Ash Golem** & **Arch-Warden Malakor** sprites, interactive targeted construct summon placement (`getValidSummonTiles`) |
 | `0.17.1` | CI/CD least-privilege hardening, automated `check:hygiene` gate, updated branch/tag workflow, security & project docs sync |
+| `0.18.0` | Civil War Faction Envoys, standing/corruption conditional dialogue, mutually exclusive faction quests & exclusive rewards, standing-based merchant pricing, 5 corruption-aware campaign endings (`src/core/endings.ts`), and `npm run docs:sync` + changelog hygiene guard |
 
 ---
 
 ## Roadmap
 
-### Planned Next (`0.18.0`+)
-- **Civil War & Branching Endings:** Expand the five-way faction arc in [docs/GDD.md](docs/GDD.md) with additional NPC dialogue trees, faction-gated quests, and corruption-aware campaign endings.
+### Planned Next (`0.19.0`+)
 - **World & Tactical Expansion:** Add outdoor/daylight tile palettes, Chapter 3 regions, new construct archetypes, and deeper skill synergies.
 - **Tooling & QA:** Introduce ESLint/Prettier formatting gates in CI plus automated map-reachability and save-migration regression tests.
 
@@ -112,24 +125,25 @@ See [CHANGELOG.md](CHANGELOG.md) for detailed release notes across every version
 ```text
 ashen-covenant/
 ├── src/
-│   ├── core/               # Pure headless TypeScript simulation (20 modules; ZERO DOM/Canvas/Audio/Storage)
+│   ├── core/               # Pure headless TypeScript simulation (21 modules; ZERO DOM/Canvas/Audio/Storage)
 │   │   ├── binding.ts          # Soul-Breath capacity locking, bind/unbind/kill rules
 │   │   ├── classes.ts          # Playable classes, attribute allocation, stat computation
 │   │   ├── combat.ts           # Grid combat, AP, turns, LoS, AoE, hit/crit/armor math
 │   │   ├── constructs.ts       # Zod schema & catalog for construct templates
-│   │   ├── dialogue.ts         # Branching graph evaluator, conditions, skill checks
+│   │   ├── dialogue.ts         # Branching graph evaluator, conditional greetings, consequence tags, skill checks
 │   │   ├── dice.ts             # Dice formula parser & deterministic roller
+│   │   ├── endings.ts          # Deterministic corruption- & faction-aware campaign ending resolver
 │   │   ├── factions.ts         # Reputation tiers, rival spillover, hysteresis, corruption
 │   │   ├── grid.ts             # Coordinates, Manhattan distance, BFS pathing, Bresenham LoS
 │   │   ├── items.ts            # Equipment/consumable schemas, XP/level curve, gold & drops
 │   │   ├── persistence.ts      # Strict Zod safeParse save serialization & migration defaults
 │   │   ├── progression.ts      # XP, leveling, attribute allocation, equipment & potions
-│   │   ├── quests.ts           # Quest schemas, catalog, tracking & reward formatting
+│   │   ├── quests.ts           # Quest schemas, rival lockout rules, tracking & reward formatting
 │   │   ├── rng.ts              # Deterministic Mulberry32 PRNG
 │   │   ├── session.ts          # Top-level GameSession orchestration & targeted summon placement
 │   │   ├── sessionShared.ts    # Shared session types, snapshots, and pure helper utilities
 │   │   ├── skills.ts           # Skill schemas, range/LoS grid helper, plain-English formatters
-│   │   ├── trade.ts            # Gold economy & merchant buy/sell transactions
+│   │   ├── trade.ts            # Gold economy, standing price modifiers & buy/sell transactions
 │   │   ├── travel.ts           # Zone transitions, unified worldMap unlocks & zone memory
 │   │   ├── worldMap.ts         # Overworld node schemas, unlock predicates & catalog
 │   │   └── index.ts            # Public core barrel export
@@ -146,9 +160,10 @@ ashen-covenant/
 │   ├── items.json, quests.json, skills.json, worldMap.json, zones.json
 ├── public/assets/          # 47 bundled PNGs + manifest.json (icons, sprites, tiles, vfx)
 ├── scripts/
-│   ├── check-hygiene.mjs   # Automated CI/local check for src/core purity, UI safety & JSON BOMs
+│   ├── check-hygiene.mjs   # Automated CI/local check for src/core purity, UI safety, JSON BOMs & changelog sync
+│   ├── sync-docs.mjs       # Auto-updates README.md AUTO-STATS snapshot from live repo data
 │   └── slice_assets.py     # Offline Pillow sprite-sheet slicer & manifest generator (reads raw_assets/)
-├── tests/                  # 22 Vitest unit test files (205 tests)
+├── tests/                  # Vitest unit test suites covering pure core & content invariants
 ├── docs/                   # Game Design Document (GDD.md)
 ├── features/               # Versioned feature specs (overview.md, questions.md, todos.md)
 ├── .agents/                # Mandatory feature-branch, PR & release workflow rules
@@ -171,7 +186,8 @@ ashen-covenant/
 ```bash
 npm ci                 # Clean install from package-lock.json
 npm run dev            # Start local Vite dev server
-npm run check:hygiene  # Run src/core purity, src/ui DOM/dice, and JSON BOM checks
+npm run check:hygiene  # Run src/core purity, src/ui DOM/dice, JSON BOM & changelog sync checks
+npm run docs:sync      # Refresh dynamic AUTO-STATS snapshot in README.md
 npm run typecheck      # Run strict TypeScript check (tsc --noEmit)
 npm test               # Run Vitest unit test suite
 npm run test:watch     # Run Vitest in watch mode

@@ -78,10 +78,35 @@ function checkJsonNoBom(dir, violations) {
   return files.length;
 }
 
+function checkChangelogVersionSync(violations) {
+  const pkgPath = path.join(ROOT, "package.json");
+  const changelogPath = path.join(ROOT, "CHANGELOG.md");
+  if (!fs.existsSync(pkgPath) || !fs.existsSync(changelogPath)) {
+    violations.push("package.json or CHANGELOG.md is missing");
+    return null;
+  }
+  const pkg = JSON.parse(fs.readFileSync(pkgPath, "utf8"));
+  const version = typeof pkg.version === "string" ? pkg.version.trim() : "";
+  if (!version) {
+    violations.push("package.json: version is empty or invalid");
+    return null;
+  }
+  const changelog = fs.readFileSync(changelogPath, "utf8");
+  const escaped = version.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const headingPattern = new RegExp(`^##\\s+\\[?${escaped}\\]?(?:\\s|$)`, "m");
+  if (!headingPattern.test(changelog)) {
+    violations.push(
+      `CHANGELOG.md — missing release heading for package.json version "${version}" (expected "## [${version}]")`
+    );
+  }
+  return version;
+}
+
 const violations = [];
 const coreCount = scanDirectory(CORE_DIR, ".ts", CORE_FORBIDDEN, violations);
 const uiCount = scanDirectory(UI_DIR, ".ts", UI_FORBIDDEN, violations);
 const dataCount = checkJsonNoBom(DATA_DIR, violations);
+const version = checkChangelogVersionSync(violations);
 
 if (violations.length > 0) {
   console.error("Hygiene check failed:");
@@ -92,5 +117,5 @@ if (violations.length > 0) {
 }
 
 console.log(
-  `Hygiene check passed (${coreCount} src/core files, ${uiCount} src/ui files, ${dataCount} data/*.json files).`,
+  `Hygiene check passed (v${version}, ${coreCount} src/core files, ${uiCount} src/ui files, ${dataCount} data/*.json files).`,
 );

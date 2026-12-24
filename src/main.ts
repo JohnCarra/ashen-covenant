@@ -45,6 +45,7 @@ import {
   openLootChest,
   openPedestalInSession,
   positionsEqual,
+  resolveCampaignEnding,
   runEnemyTurn,
   sanitizeCharacterName,
   selectUnitInSession,
@@ -469,6 +470,8 @@ function markAndOpenCampaignVictory(): void {
   if (flagged.ok) {
     session = { ...session, factions: flagged.state };
   }
+  const ending = resolveCampaignEnding(session);
+  showToast(`Ending Unlocked: ${ending.title}`);
   campaignVictoryOpen = true;
 }
 
