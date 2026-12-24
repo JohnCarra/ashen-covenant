@@ -3944,6 +3944,18 @@ export function getUnlockedZoneIds(
   ) {
     unlocked.add("wardens_gate");
   }
+  if (isZoneClearedForProgression(session, "wardens_gate", "topple_varek")) {
+    unlocked.add("sunken_cistern");
+  }
+  if (
+    isZoneClearedForProgression(
+      session,
+      "sunken_cistern",
+      "cross_the_cistern"
+    )
+  ) {
+    unlocked.add("crucible_sanctum");
+  }
   return unlocked;
 }
 
@@ -3959,6 +3971,12 @@ export function getZoneLockReason(
   }
   if (targetZoneId === "wardens_gate") {
     return "Purge Foundry Courtyard to unlock Warden's Gate.";
+  }
+  if (targetZoneId === "sunken_cistern") {
+    return "Clear Warden's Gate or topple Gate-Captain Varek to unlock The Sunken Cistern.";
+  }
+  if (targetZoneId === "crucible_sanctum") {
+    return "Drain The Sunken Cistern to unlock The Crucible Sanctum.";
   }
   return "Clear the previous zone to unlock this location.";
 }

@@ -70,6 +70,7 @@ export interface HudCallbacks {
   readonly onEquipItem: (itemId: string) => void;
   readonly onUnequipSlot: (slot: EquipmentSlot) => void;
   readonly onUsePotion: (itemId: string) => void;
+  readonly onCloseCampaignVictory: () => void;
 }
 
 export interface HudViewState {
@@ -89,6 +90,7 @@ export interface HudViewState {
   readonly inventoryOpen: boolean;
   readonly shopOpen: boolean;
   readonly shopTab: ShopTab;
+  readonly campaignVictoryOpen: boolean;
   readonly sfxMuted: boolean;
   readonly zoom: number;
 }
@@ -268,7 +270,7 @@ function getSpeakerPortraitPath(
   if (key.includes("veylan")) {
     return "./assets/sprites/magister_veylan.png";
   }
-  if (key.includes("varek")) {
+  if (key.includes("varek") || key.includes("malakor")) {
     return "./assets/sprites/gate_captain_varek.png";
   }
   if (key.includes("arbalest")) {
@@ -295,6 +297,7 @@ function getSpeakerPortraitPath(
 function getSpeakerSubtitle(speakerId: string, speakerName: string): string {
   const key = `${speakerId} ${speakerName}`.toLowerCase();
   if (key.includes("veylan")) return "Arch-Foundry Magister";
+  if (key.includes("malakor")) return "Crucible Sanctum Commander";
   if (key.includes("varek")) return "Warden's Gate Commander";
   if (
     key.includes("vial") ||
@@ -1074,7 +1077,86 @@ export function renderHud(
   // --- Modals ---
   roots.modalSlot.replaceChildren();
 
-  if (session.activeDialogue) {
+  if (view.campaignVictoryOpen) {
+    const backdrop = el("div", "modal-backdrop");
+    backdrop.setAttribute("role", "dialog");
+    backdrop.setAttribute("aria-modal", "true");
+    backdrop.setAttribute("aria-label", "Chapter Two Complete — Victory");
+
+    const modal = el("div", "modal campaign-victory-modal crpg-frame");
+    modal.appendChild(el("div", "title-crest", "✦  ✦  ✦"));
+    modal.appendChild(
+      el(
+        "h2",
+        "modal-title campaign-victory-title",
+        "Chapter Two Complete — Victory"
+      )
+    );
+    modal.appendChild(
+      el(
+        "p",
+        "modal-text campaign-victory-text",
+        `Arch-Warden Malakor lies defeated in The Crucible Sanctum. The inner kiln cools beneath your hand, freeing The Ashen Marches from the Crown's siege.`
+      )
+    );
+
+    const statsGrid = el("div", "campaign-victory-stats");
+    const completedCount = session.completedQuestIds.length;
+    const totalQuests = view.questCatalog.list.length;
+    const summaryPairs: readonly [string, string][] = [
+      ["Class", session.playerClassName],
+      ["Level", `Level ${session.level}`],
+      ["Day", `Day ${session.day}`],
+      ["Gold", `${session.gold} Gold`],
+      ["Quests Completed", `${completedCount} / ${totalQuests}`],
+      ["Corruption", `${session.factions.corruption} / 100`],
+    ];
+    for (const [label, value] of summaryPairs) {
+      const cell = el("div", "campaign-victory-stat");
+      cell.appendChild(el("span", "campaign-victory-stat-label", label));
+      cell.appendChild(el("span", "campaign-victory-stat-value", value));
+      statsGrid.appendChild(cell);
+    }
+    modal.appendChild(statsGrid);
+
+    const factionBox = el("div", "campaign-victory-factions");
+    factionBox.appendChild(
+      el("div", "gear-section-title", "Faction Standings")
+    );
+    for (const faction of Object.values(factionCatalog)) {
+      const standing = session.factions.standings[faction.id];
+      const tier = getStandingTier(standing.reputation);
+      const row = el("div", "faction-row");
+      row.appendChild(el("span", undefined, faction.name));
+      row.appendChild(
+        el(
+          "span",
+          `tier-${standing.hostile ? "hostile" : tier}`,
+          `${standing.reputation >= 0 ? "+" : ""}${standing.reputation} (${standing.hostile ? "Hostile" : tier.charAt(0).toUpperCase() + tier.slice(1)})`
+        )
+      );
+      factionBox.appendChild(row);
+    }
+    modal.appendChild(factionBox);
+
+    const actions = el("div", "campaign-victory-actions");
+    const continueBtn = el(
+      "button",
+      "crpg-btn title-primary-btn",
+      "Continue Exploring"
+    );
+    continueBtn.type = "button";
+    continueBtn.onclick = callbacks.onCloseCampaignVictory;
+
+    const newRunBtn = el("button", "crpg-btn", "Start New Run");
+    newRunBtn.type = "button";
+    newRunBtn.onclick = callbacks.onNewGame;
+
+    actions.append(continueBtn, newRunBtn);
+    modal.appendChild(actions);
+    backdrop.appendChild(modal);
+    roots.modalSlot.appendChild(backdrop);
+  } else if (session.activeDialogue) {
     const tree = dialogueCatalog[session.activeDialogue.dialogueId];
     if (tree) {
       const evaluated = evaluateDialogueChoices(

@@ -36,6 +36,18 @@
     }
   },
   {
+    "id": "crucible_edge",
+    "name": "Crucible Edge",
+    "kind": "equipment",
+    "tier": "rare",
+    "slot": "weapon",
+    "value": 180,
+    "description": "A kiln-forged greatsword veined with cooling ash-glass that shears through heavy plate.",
+    "bonuses": {
+      "damage": 10
+    }
+  },
+  {
     "id": "soot_gambeson",
     "name": "Soot-Stained Gambeson",
     "kind": "equipment",
@@ -72,6 +84,19 @@
     "bonuses": {
       "armor": 3,
       "maxHp": 35
+    }
+  },
+  {
+    "id": "sanctum_plate",
+    "name": "Sanctum Aegis Plate",
+    "kind": "equipment",
+    "tier": "rare",
+    "slot": "armor",
+    "value": 180,
+    "description": "Layered sanctum steel annealed in cistern-quenched runes to turn lethal blows.",
+    "bonuses": {
+      "armor": 4,
+      "maxHp": 50
     }
   },
   {
@@ -113,6 +138,20 @@
       "maxSoulBreath": 40,
       "combatBreathRegen": 5,
       "guile": 3
+    }
+  },
+  {
+    "id": "heart_of_the_kiln",
+    "name": "Heart of the Kiln",
+    "kind": "equipment",
+    "tier": "rare",
+    "slot": "relic",
+    "value": 180,
+    "description": "A caged ember-core taken from the inner crucible that deepens and steadies Soul-Breath.",
+    "bonuses": {
+      "maxSoulBreath": 55,
+      "combatBreathRegen": 6,
+      "guile": 4
     }
   },
   {
