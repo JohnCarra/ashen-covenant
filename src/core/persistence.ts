@@ -12,10 +12,13 @@ import {
   STARTING_GOLD,
 } from "./items";
 import {
+  AttackStatusEffectSchema,
   NonBlankStringSchema,
   PositionSchema,
   SurfaceTypeSchema,
+  TacticalStatusKindSchema,
   ZoneDoorSchema,
+  ZoneForgeSchema,
   ZoneLeverSchema,
   ZoneNpcSchema,
   ZonePropSchema,
@@ -78,6 +81,7 @@ const AttackProfileSchema = z.object({
   guaranteedHit: z.boolean().optional(),
   allowFriendlyFire: z.boolean().optional(),
   hostileOnly: z.boolean().optional(),
+  statusEffect: AttackStatusEffectSchema.optional(),
 });
 
 const CombatantSchema = z
@@ -95,6 +99,7 @@ const CombatantSchema = z
     initiative: z.number().int().min(0).optional(),
     armor: z.number().int().min(0).optional(),
     bonusArmor: z.number().int().min(0).optional(),
+    armorPenalty: z.number().int().min(0).optional(),
     accuracy: z.number().int().optional(),
     evasion: z.number().int().optional(),
     critChance: z.number().int().min(0).max(100).optional(),
@@ -102,6 +107,8 @@ const CombatantSchema = z
     bonusDamage: z.number().int().optional(),
     bonusSpellDamage: z.number().int().optional(),
     bonusDamageTaken: z.number().int().min(0).optional(),
+    isStunned: z.boolean().optional(),
+    isSnared: z.boolean().optional(),
     attack: AttackProfileSchema,
   })
   .superRefine((unit, ctx) => {
@@ -185,8 +192,17 @@ const ActivePedestalSchema = z.object({
 const ActiveDebuffSchema = z.object({
   id: NonBlankStringSchema,
   name: NonBlankStringSchema,
-  bonusDamageTaken: z.number().int().min(0),
+  bonusDamageTaken: z.number().int().min(0).default(0),
   remainingRounds: z.number().int().min(1),
+  statusKind: TacticalStatusKindSchema.optional(),
+  damagePerTurn: z.number().int().min(0).optional(),
+  armorReduction: z.number().int().min(0).optional(),
+});
+
+const EnemyPatrolStateSchema = z.object({
+  route: z.array(PositionSchema).min(1),
+  waypointIndex: z.number().int().min(0),
+  direction: z.union([z.literal(1), z.literal(-1)]).default(1),
 });
 
 const ActiveBuffSchema = z.object({
@@ -231,6 +247,9 @@ const ZoneSnapshotSchema = z
     doors: z.array(ZoneDoorSchema).default([]),
     levers: z.array(ZoneLeverSchema).default([]),
     traps: z.array(ZoneTrapSchema).default([]),
+    forges: z.array(ZoneForgeSchema).default([]),
+    patrolStatesByUnitId: z.record(z.string(), EnemyPatrolStateSchema).default({}),
+    aggroRadiusByUnitId: z.record(z.string(), z.number().int().min(1)).default({}),
     facingByUnitId: z.record(z.string(), FacingDirectionSchema).default({}),
     playerReturnPos: PositionSchema,
   })
@@ -290,6 +309,9 @@ export const GameSessionSchema = z
     doors: z.array(ZoneDoorSchema).default([]),
     levers: z.array(ZoneLeverSchema).default([]),
     traps: z.array(ZoneTrapSchema).default([]),
+    forges: z.array(ZoneForgeSchema).default([]),
+    patrolStatesByUnitId: z.record(z.string(), EnemyPatrolStateSchema).default({}),
+    aggroRadiusByUnitId: z.record(z.string(), z.number().int().min(1)).default({}),
     fog: z.array(z.array(VisibilityStateSchema)).optional(),
     facingByUnitId: z
       .record(z.string(), FacingDirectionSchema)
@@ -467,6 +489,9 @@ export function deserializeSession(rawJson: string): SessionResult {
     doors: data.doors,
     levers: data.levers,
     traps: data.traps,
+    forges: data.forges,
+    patrolStatesByUnitId: data.patrolStatesByUnitId,
+    aggroRadiusByUnitId: data.aggroRadiusByUnitId,
     fog,
     facingByUnitId: data.facingByUnitId,
     npcs: data.npcs,

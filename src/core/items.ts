@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { nextInt } from "./rng";
+import { TacticalStatusKindSchema } from "./zoneSchema";
 
 const NonBlankStringSchema = z
   .string()
@@ -19,18 +20,35 @@ export const EquipmentBonusesSchema = z.object({
   guile: z.number().int().min(0).default(0),
 });
 
+export const ConsumableStatusEffectSchema = z.object({
+  kind: TacticalStatusKindSchema,
+  durationRounds: z.number().int().min(1).default(2),
+  damagePerTurn: z.number().int().min(0).default(0),
+  armorReduction: z.number().int().min(0).default(0),
+});
+
 export const ConsumableEffectSchema = z
   .object({
     healHp: z.number().int().min(0).default(0),
     restoreSoulBreath: z.number().int().min(0).default(0),
+    tacticalDamage: z.number().int().min(0).default(0),
+    range: z.number().int().min(0).default(0),
+    aoeRadius: z.number().int().min(0).default(0),
+    applyStatus: ConsumableStatusEffectSchema.optional(),
     combatApCost: z.number().int().min(0).default(2),
     explorationApCost: z.number().int().min(0).default(0),
   })
   .superRefine((effect, ctx) => {
-    if (effect.healHp < 1 && effect.restoreSoulBreath < 1) {
+    if (
+      effect.healHp < 1 &&
+      effect.restoreSoulBreath < 1 &&
+      effect.tacticalDamage < 1 &&
+      effect.applyStatus === undefined
+    ) {
       ctx.addIssue({
         code: "custom",
-        message: "Consumable must restore HP or Soul-Breath",
+        message:
+          "Consumable must restore HP/Soul-Breath or deal tactical damage/status",
       });
     }
   });
@@ -56,9 +74,19 @@ export const ConsumableItemSchema = z.object({
   effect: ConsumableEffectSchema,
 });
 
+export const ReagentItemSchema = z.object({
+  id: NonBlankStringSchema,
+  name: NonBlankStringSchema,
+  kind: z.literal("reagent"),
+  tier: ItemTierSchema.default("common"),
+  value: z.number().int().min(0).default(20),
+  description: NonBlankStringSchema,
+});
+
 export const ItemDefinitionSchema = z.discriminatedUnion("kind", [
   EquipmentItemSchema,
   ConsumableItemSchema,
+  ReagentItemSchema,
 ]);
 
 export const ItemListSchema = z.array(ItemDefinitionSchema);
@@ -66,9 +94,11 @@ export const ItemListSchema = z.array(ItemDefinitionSchema);
 export type EquipmentSlot = z.infer<typeof EquipmentSlotSchema>;
 export type ItemTier = z.infer<typeof ItemTierSchema>;
 export type EquipmentBonuses = z.infer<typeof EquipmentBonusesSchema>;
+export type ConsumableStatusEffect = z.infer<typeof ConsumableStatusEffectSchema>;
 export type ConsumableEffect = z.infer<typeof ConsumableEffectSchema>;
 export type EquipmentItem = z.infer<typeof EquipmentItemSchema>;
 export type ConsumableItem = z.infer<typeof ConsumableItemSchema>;
+export type ReagentItem = z.infer<typeof ReagentItemSchema>;
 export type ItemDefinition = z.infer<typeof ItemDefinitionSchema>;
 export type ItemCatalog = Readonly<Record<string, ItemDefinition>>;
 
@@ -115,6 +145,13 @@ export const BOSS_MALAKOR_GOLD = 100;
 export const MERCHANT_POTION_IDS: readonly string[] = Object.freeze([
   "crimson_draught",
   "aether_vial",
+  "snare_bolas",
+]);
+
+export const MERCHANT_REAGENT_IDS: readonly string[] = Object.freeze([
+  "cinder_core",
+  "tempered_ash_steel",
+  "corrosive_bile_vial",
 ]);
 
 export const MERCHANT_GEAR_IDS: readonly string[] = Object.freeze([
@@ -212,6 +249,9 @@ export function getItemSellValue(
 }
 
 export function formatItemBonusSummary(item: ItemDefinition): string {
+  if (item.kind === "reagent") {
+    return "Forge Crafting Reagent";
+  }
   if (item.kind === "consumable") {
     const parts: string[] = [];
     if (item.effect.healHp > 0) {
@@ -219,6 +259,26 @@ export function formatItemBonusSummary(item: ItemDefinition): string {
     }
     if (item.effect.restoreSoulBreath > 0) {
       parts.push(`Restores ${item.effect.restoreSoulBreath} Breath`);
+    }
+    if (item.effect.tacticalDamage > 0) {
+      parts.push(`Deals ${item.effect.tacticalDamage} Dmg`);
+    }
+    if (item.effect.applyStatus) {
+      const st = item.effect.applyStatus;
+      if (st.kind === "acid") {
+        parts.push(
+          `Acid (${st.damagePerTurn} Dmg/turn, -${st.armorReduction} Armor, ${st.durationRounds} turns)`
+        );
+      } else if (st.kind === "stun") {
+        parts.push(
+          `Stun (skips ${st.durationRounds} turn${st.durationRounds === 1 ? "" : "s"})`
+        );
+      } else if (st.kind === "snare") {
+        parts.push(`Snare (roots ${st.durationRounds} turns)`);
+      }
+    }
+    if (item.effect.range > 0) {
+      parts.push(`Range ${item.effect.range}`);
     }
     parts.push(`${item.effect.combatApCost} AP in combat`);
     return parts.join(" · ");

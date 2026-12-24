@@ -85,6 +85,7 @@ const TRAP_EFFECT_MAP: Readonly<Record<TrapEffect, TrapEffectConfig>> = {
       name: "Snared",
       bonusDamageTaken: 1,
       remainingRounds: 2,
+      statusKind: "snare",
     },
     vfx: "arcane_pulse",
     zeroAp: true,
@@ -226,6 +227,13 @@ function isTileOccupiedByActorOrProp(
           prop.type === "brazier" ||
           prop.type === "chest") &&
         positionsEqual(prop.position, pos)
+    )
+  ) {
+    return true;
+  }
+  if (
+    session.forges.some((forge) =>
+      positionsEqual({ x: forge.x, y: forge.y }, pos)
     )
   ) {
     return true;

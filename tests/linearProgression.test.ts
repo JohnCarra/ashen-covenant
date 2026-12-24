@@ -170,6 +170,7 @@ describe("Linear zone unlocking (0.14.0)", () => {
       doors: [],
       levers: [],
       traps: [],
+      forges: [],
       facingByUnitId: {},
       playerReturnPos: zoneCatalog.foundry_courtyard.playerStart,
     };

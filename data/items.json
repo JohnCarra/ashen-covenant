@@ -220,5 +220,140 @@
       "combatBreathRegen": 5,
       "guile": 4
     }
+  },
+  {
+    "id": "cinder_core",
+    "name": "Cinder Core",
+    "kind": "reagent",
+    "tier": "common",
+    "value": 25,
+    "description": "A glowing kiln-ember core pulsing with retained foundry heat for anvil forging."
+  },
+  {
+    "id": "tempered_ash_steel",
+    "name": "Tempered Ash-Steel",
+    "kind": "reagent",
+    "tier": "common",
+    "value": 30,
+    "description": "Dense slag-forged ingot folded over charcoal and ash-glass."
+  },
+  {
+    "id": "corrosive_bile_vial",
+    "name": "Vial of Corrosive Bile",
+    "kind": "reagent",
+    "tier": "common",
+    "value": 25,
+    "description": "Caustic alchemical ichor distilled from foundry sluice-vats."
+  },
+  {
+    "id": "runed_band",
+    "name": "Runed Band",
+    "kind": "reagent",
+    "tier": "rare",
+    "value": 45,
+    "description": "An unetched silver-brass ring ready to be bound with ember runes at a forge."
+  },
+  {
+    "id": "forgefire_blade",
+    "name": "Forgefire Blade",
+    "kind": "equipment",
+    "tier": "rare",
+    "slot": "weapon",
+    "value": 110,
+    "description": "An ash-steel blade tempered in a live Cinder Core, humming with radiant heat.",
+    "bonuses": {
+      "damage": 6,
+      "armor": 1
+    }
+  },
+  {
+    "id": "ashscale_hauberk",
+    "name": "Ash-Scale Hauberk",
+    "kind": "equipment",
+    "tier": "rare",
+    "slot": "armor",
+    "value": 115,
+    "description": "Interlocking scales of tempered ash-steel hammered over cured hearth-leather.",
+    "bonuses": {
+      "armor": 3,
+      "maxHp": 25
+    }
+  },
+  {
+    "id": "ember_signet",
+    "name": "Ember-Bound Signet",
+    "kind": "equipment",
+    "tier": "rare",
+    "slot": "relic",
+    "value": 110,
+    "description": "A runed band sealed around a Cinder Core shard to steady Soul-Breath and insight.",
+    "bonuses": {
+      "maxSoulBreath": 30,
+      "combatBreathRegen": 4,
+      "guile": 2
+    }
+  },
+  {
+    "id": "acid_flask",
+    "name": "Corrosive Acid Flask",
+    "kind": "consumable",
+    "tier": "common",
+    "value": 35,
+    "description": "A brittle glass grenade filled with foundry acid that eats through armor and flesh.",
+    "effect": {
+      "tacticalDamage": 10,
+      "range": 4,
+      "aoeRadius": 0,
+      "applyStatus": {
+        "kind": "acid",
+        "durationRounds": 3,
+        "damagePerTurn": 5,
+        "armorReduction": 2
+      },
+      "combatApCost": 3,
+      "explorationApCost": 0
+    }
+  },
+  {
+    "id": "concussion_bomb",
+    "name": "Kiln Concussion Bomb",
+    "kind": "consumable",
+    "tier": "common",
+    "value": 45,
+    "description": "A compressed slag-powder charge that staggers and stuns its target for a full turn.",
+    "effect": {
+      "tacticalDamage": 8,
+      "range": 4,
+      "aoeRadius": 0,
+      "applyStatus": {
+        "kind": "stun",
+        "durationRounds": 1,
+        "damagePerTurn": 0,
+        "armorReduction": 0
+      },
+      "combatApCost": 3,
+      "explorationApCost": 0
+    }
+  },
+  {
+    "id": "snare_bolas",
+    "name": "Cinder-Web Bolas",
+    "kind": "consumable",
+    "tier": "common",
+    "value": 30,
+    "description": "Weighted chain-cords that root a hostile in place for 2 turns while leaving them open to ranged fire.",
+    "effect": {
+      "tacticalDamage": 6,
+      "range": 4,
+      "aoeRadius": 0,
+      "applyStatus": {
+        "kind": "snare",
+        "durationRounds": 2,
+        "damagePerTurn": 0,
+        "armorReduction": 0
+      },
+      "combatApCost": 3,
+      "explorationApCost": 0
+    }
   }
 ]

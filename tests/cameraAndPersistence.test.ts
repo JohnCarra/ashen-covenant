@@ -84,6 +84,7 @@ function makeTestZone(overrides: Partial<ZoneDefinition> = {}): ZoneDefinition {
     doors: [],
     levers: [],
     traps: [],
+    forges: [],
     enemies: [
       {
         id: "cistern_guard",

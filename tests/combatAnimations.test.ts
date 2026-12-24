@@ -65,6 +65,7 @@ const testArenaZone: ZoneDefinition = {
   doors: [],
   levers: [],
   traps: [],
+  forges: [],
   enemies: [
     {
       id: "warden_1",

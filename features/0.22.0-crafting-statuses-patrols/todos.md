@@ -3,9 +3,9 @@
 *Agent: Full end-to-end autonomous execution is pre-approved. Execute all phases in order, validate after every item (`npm run check:hygiene`, `npx tsc --noEmit`, `npm test`, `npm run build`), check off `[x]`, commit per phase, and push. Do NOT merge to `main`.*
 
 ## Phase 1: Pure Core Crafting, Statuses (`acid`/`stun`/`snare`) & Patrol Engine (`src/core/`, `data/`)
-- [ ] Extend `src/core/zoneSchema.ts` with optional `forges`, enemy `aggroRadius`, and `patrolRoute`; add crafting reagents/output items in `data/items.json` and Zod-validated `data/recipes.json`; implement pure `src/core/crafting.ts` (`getAvailableRecipes`, `craftRecipe`)
+- [x] Extend `src/core/zoneSchema.ts` with optional `forges`, enemy `aggroRadius`, and `patrolRoute`; add crafting reagents/output items in `data/items.json` and Zod-validated `data/recipes.json`; implement pure `src/core/crafting.ts` (`getAvailableRecipes`, `craftRecipe`)
   - Validation: `npm run check:hygiene`, `npx tsc --noEmit`, and `npm test`
-- [ ] Implement `acid` (DoT + armor debuff), `stun` (skip turn), and `snare` (root, attacks still allowed) in `src/core/combat.ts` & `src/core/skills.ts`, implement pure `src/core/patrol.ts` (Peace-mode patrol stepping + LoS `aggroRadius` combat trigger), wire into `src/core/session.ts` & `src/core/index.ts`, and verify backward-compatible persistence in `src/core/persistence.ts`
+- [x] Implement `acid` (DoT + armor debuff), `stun` (skip turn), and `snare` (root, attacks still allowed) in `src/core/combat.ts` & `src/core/skills.ts`, implement pure `src/core/patrol.ts` (Peace-mode patrol stepping + LoS `aggroRadius` combat trigger), wire into `src/core/session.ts` & `src/core/index.ts`, and verify backward-compatible persistence in `src/core/persistence.ts`
   - Validation: `npm run check:hygiene`, `npx tsc --noEmit`, and `npm test`
 
 ## Phase 2: Tiled Importer Extension & Showcase Zone Content (`scripts/`, `maps/`, `data/zones/`)

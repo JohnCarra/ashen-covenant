@@ -64,6 +64,16 @@ export const ZoneNpcSchema = z.object({
   dialogueId: NonBlankStringSchema,
 });
 
+export const TacticalStatusKindSchema = z.enum(["acid", "stun", "snare"]);
+
+export const AttackStatusEffectSchema = z.object({
+  kind: TacticalStatusKindSchema,
+  durationRounds: z.number().int().min(1).default(2),
+  damagePerTurn: z.number().int().min(0).default(0),
+  armorReduction: z.number().int().min(0).default(0),
+  chance: z.number().int().min(1).max(100).default(100),
+});
+
 export const ZoneEnemySchema = z.object({
   id: NonBlankStringSchema,
   name: NonBlankStringSchema,
@@ -77,12 +87,15 @@ export const ZoneEnemySchema = z.object({
   evasion: z.number().int().default(0),
   critChance: z.number().int().min(0).max(100).default(10),
   critMultiplier: z.number().finite().min(1).default(1.5),
+  aggroRadius: z.number().int().min(1).optional(),
+  patrolRoute: z.array(PositionSchema).min(1).optional(),
   attack: z.object({
     type: NonBlankStringSchema,
     damage: NonBlankStringSchema,
     range: z.number().int().min(0),
     apCost: z.number().int().min(0).default(5),
     ignoresWalls: z.boolean().optional(),
+    statusEffect: AttackStatusEffectSchema.optional(),
   }),
 });
 
@@ -122,6 +135,13 @@ export const ZoneTrapSchema = z.object({
   effect: TrapEffectSchema.optional(),
 });
 
+export const ZoneForgeSchema = z.object({
+  id: NonBlankStringSchema,
+  name: NonBlankStringSchema,
+  x: z.number().int().min(0),
+  y: z.number().int().min(0),
+});
+
 export const ZoneDefinitionSchema = z.object({
   id: NonBlankStringSchema,
   name: NonBlankStringSchema,
@@ -139,10 +159,13 @@ export const ZoneDefinitionSchema = z.object({
   doors: z.array(ZoneDoorSchema).default([]),
   levers: z.array(ZoneLeverSchema).default([]),
   traps: z.array(ZoneTrapSchema).default([]),
+  forges: z.array(ZoneForgeSchema).default([]),
 });
 
 export const ZoneListSchema = z.array(ZoneDefinitionSchema);
 
+export type TacticalStatusKind = z.infer<typeof TacticalStatusKindSchema>;
+export type AttackStatusEffect = z.infer<typeof AttackStatusEffectSchema>;
 export type ZoneTheme = z.infer<typeof ZoneThemeSchema>;
 export type SurfaceType = z.infer<typeof SurfaceTypeSchema>;
 export type PropType = z.infer<typeof PropTypeSchema>;
@@ -155,5 +178,6 @@ export type ZoneEnemy = z.infer<typeof ZoneEnemySchema>;
 export type ZoneDoor = z.infer<typeof ZoneDoorSchema>;
 export type ZoneLever = z.infer<typeof ZoneLeverSchema>;
 export type ZoneTrap = z.infer<typeof ZoneTrapSchema>;
+export type ZoneForge = z.infer<typeof ZoneForgeSchema>;
 export type ZoneDefinition = z.infer<typeof ZoneDefinitionSchema>;
 export type ZoneCatalog = Readonly<Record<string, ZoneDefinition>>;

@@ -595,5 +595,6 @@
       "damage": 10,
       "effect": "snare"
     }
-  ]
+  ],
+  "forges": []
 }

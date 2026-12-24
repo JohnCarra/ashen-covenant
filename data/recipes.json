@@ -1,0 +1,62 @@
+[
+  {
+    "id": "craft_forgefire_blade",
+    "name": "Forgefire Blade",
+    "description": "Reforge an Iron Foundry Knife with Tempered Ash-Steel and a Cinder Core into a balanced high-damage blade.",
+    "ingredients": [
+      { "itemId": "iron_dagger", "quantity": 1 },
+      { "itemId": "tempered_ash_steel", "quantity": 1 },
+      { "itemId": "cinder_core", "quantity": 1 }
+    ],
+    "goldCost": 25,
+    "outputItemId": "forgefire_blade",
+    "outputQuantity": 1
+  },
+  {
+    "id": "craft_ashscale_hauberk",
+    "name": "Ash-Scale Hauberk",
+    "description": "Hammer two Tempered Ash-Steel ingots over a glowing Cinder Core into sturdy foundry mail.",
+    "ingredients": [
+      { "itemId": "tempered_ash_steel", "quantity": 2 },
+      { "itemId": "cinder_core", "quantity": 1 }
+    ],
+    "goldCost": 40,
+    "outputItemId": "ashscale_hauberk",
+    "outputQuantity": 1
+  },
+  {
+    "id": "craft_ember_signet",
+    "name": "Ember-Bound Signet",
+    "description": "Seal a Cinder Core sliver into a Runed Band to amplify Soul-Breath reserves and clarity.",
+    "ingredients": [
+      { "itemId": "runed_band", "quantity": 1 },
+      { "itemId": "cinder_core", "quantity": 1 }
+    ],
+    "goldCost": 35,
+    "outputItemId": "ember_signet",
+    "outputQuantity": 1
+  },
+  {
+    "id": "craft_acid_flask",
+    "name": "Corrosive Acid Flask",
+    "description": "Pressurize a Vial of Corrosive Bile into a throwable grenade that melts armor and deals acid damage over time.",
+    "ingredients": [
+      { "itemId": "corrosive_bile_vial", "quantity": 1 }
+    ],
+    "goldCost": 15,
+    "outputItemId": "acid_flask",
+    "outputQuantity": 1
+  },
+  {
+    "id": "craft_concussion_bomb",
+    "name": "Kiln Concussion Bomb",
+    "description": "Pack a Cinder Core inside a Tempered Ash-Steel shell to craft a stun grenade that skips an enemy's turn.",
+    "ingredients": [
+      { "itemId": "cinder_core", "quantity": 1 },
+      { "itemId": "tempered_ash_steel", "quantity": 1 }
+    ],
+    "goldCost": 20,
+    "outputItemId": "concussion_bomb",
+    "outputQuantity": 1
+  }
+]

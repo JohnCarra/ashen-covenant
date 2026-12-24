@@ -2,6 +2,10 @@ import { getCombatOutcome, type CombatState, type Combatant } from "./combat";
 import { createGridMap, isWalkable, type Position } from "./grid";
 import { detectNearbyTraps } from "./interactivity";
 import {
+  createInitialAggroRadii,
+  createInitialPatrolStates,
+} from "./patrol";
+import {
   appendLog,
   buildSurfaceGrid,
   countLivingHostiles,
@@ -103,6 +107,9 @@ function snapshotCurrentZone(session: GameSessionState): ZoneSnapshot {
     doors: session.doors.map((door) => ({ ...door })),
     levers: session.levers.map((lever) => ({ ...lever })),
     traps: session.traps.map((trap) => ({ ...trap })),
+    forges: session.forges.map((forge) => ({ ...forge })),
+    patrolStatesByUnitId: { ...session.patrolStatesByUnitId },
+    aggroRadiusByUnitId: { ...session.aggroRadiusByUnitId },
     facingByUnitId,
     playerReturnPos: player
       ? { x: player.position.x, y: player.position.y }
@@ -356,6 +363,15 @@ export function travelToZone(
   const targetTraps = existingSnapshot
     ? existingSnapshot.traps.map((trap) => ({ ...trap }))
     : (targetZone.traps ?? []).map((trap) => ({ ...trap }));
+  const targetForges = existingSnapshot
+    ? existingSnapshot.forges.map((forge) => ({ ...forge }))
+    : (targetZone.forges ?? []).map((forge) => ({ ...forge }));
+  const targetPatrolStates = existingSnapshot
+    ? { ...(existingSnapshot.patrolStatesByUnitId ?? {}) }
+    : createInitialPatrolStates(targetZone.enemies);
+  const targetAggroRadii = existingSnapshot
+    ? { ...(existingSnapshot.aggroRadiusByUnitId ?? {}) }
+    : createInitialAggroRadii(targetZone.enemies);
   const targetEnemies: Combatant[] = existingSnapshot
     ? existingSnapshot.enemies.map((enemy) => ({
         ...enemy,
@@ -405,6 +421,9 @@ export function travelToZone(
     if (!door.isOpen) {
       blockedKeys.add(`${door.x},${door.y}`);
     }
+  }
+  for (const forge of targetForges) {
+    blockedKeys.add(`${forge.x},${forge.y}`);
   }
 
   const nextFacing: Record<string, FacingDirection> = existingSnapshot
@@ -491,6 +510,9 @@ export function travelToZone(
     doors: targetDoors,
     levers: targetLevers,
     traps: targetTraps,
+    forges: targetForges,
+    patrolStatesByUnitId: targetPatrolStates,
+    aggroRadiusByUnitId: targetAggroRadii,
     fog: targetFog,
     facingByUnitId: nextFacing,
     npcs: targetNpcs,

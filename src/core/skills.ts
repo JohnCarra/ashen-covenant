@@ -8,6 +8,7 @@ import {
   manhattanDistance,
 } from "./grid";
 import type { GameSessionState } from "./session";
+import { TacticalStatusKindSchema, type TacticalStatusKind } from "./zoneSchema";
 
 export const COMBAT_BREATH_REGEN = 8;
 
@@ -30,8 +31,11 @@ export const SkillVfxSchema = z.enum([
 export const SkillDebuffSchema = z.object({
   id: NonBlankStringSchema,
   name: NonBlankStringSchema,
-  bonusDamageTaken: z.number().int().min(1),
+  bonusDamageTaken: z.number().int().min(0).default(0),
   durationRounds: z.number().int().min(1),
+  statusKind: TacticalStatusKindSchema.optional(),
+  damagePerTurn: z.number().int().min(0).optional(),
+  armorReduction: z.number().int().min(0).optional(),
 });
 
 export const SkillBuffSchema = z.object({
@@ -58,6 +62,7 @@ export const SkillDefinitionSchema = z
     requiresLoS: z.boolean().default(true),
     debuff: SkillDebuffSchema.optional(),
     buff: SkillBuffSchema.optional(),
+    cleanseStatuses: z.array(TacticalStatusKindSchema).optional(),
     vfx: SkillVfxSchema.default("melee"),
     description: NonBlankStringSchema,
   })
@@ -107,6 +112,9 @@ export interface ActiveDebuff {
   readonly name: string;
   readonly bonusDamageTaken: number;
   readonly remainingRounds: number;
+  readonly statusKind?: TacticalStatusKind;
+  readonly damagePerTurn?: number;
+  readonly armorReduction?: number;
 }
 
 export interface ActiveBuff {
@@ -114,6 +122,70 @@ export interface ActiveBuff {
   readonly name: string;
   readonly damageReduction: number;
   readonly remainingRounds: number;
+}
+
+export function createTacticalStatusDebuff(spec: {
+  readonly kind: TacticalStatusKind;
+  readonly durationRounds?: number;
+  readonly damagePerTurn?: number;
+  readonly armorReduction?: number;
+}): ActiveDebuff {
+  const duration = Math.max(1, Math.floor(spec.durationRounds ?? (spec.kind === "stun" ? 1 : 2)));
+  if (spec.kind === "acid") {
+    return {
+      id: "acid",
+      name: "Acid",
+      bonusDamageTaken: 0,
+      remainingRounds: duration,
+      statusKind: "acid",
+      damagePerTurn: Math.max(1, Math.floor(spec.damagePerTurn ?? 4)),
+      armorReduction: Math.max(0, Math.floor(spec.armorReduction ?? 2)),
+    };
+  }
+  if (spec.kind === "stun") {
+    return {
+      id: "stun",
+      name: "Stunned",
+      bonusDamageTaken: 0,
+      remainingRounds: duration,
+      statusKind: "stun",
+      damagePerTurn: 0,
+      armorReduction: 0,
+    };
+  }
+  return {
+    id: "snare",
+    name: "Snared",
+    bonusDamageTaken: 0,
+    remainingRounds: duration,
+    statusKind: "snare",
+    damagePerTurn: 0,
+    armorReduction: 0,
+  };
+}
+
+export function formatDebuffTooltip(debuff: ActiveDebuff): string {
+  const turns = `${debuff.remainingRounds} turn${debuff.remainingRounds === 1 ? "" : "s"}`;
+  if (debuff.statusKind === "acid") {
+    const parts: string[] = [];
+    if ((debuff.damagePerTurn ?? 0) > 0) {
+      parts.push(`${debuff.damagePerTurn} damage/turn`);
+    }
+    if ((debuff.armorReduction ?? 0) > 0) {
+      parts.push(`-${debuff.armorReduction} Armor`);
+    }
+    return `${debuff.name} (${parts.join(", ")}, ${turns})`;
+  }
+  if (debuff.statusKind === "stun") {
+    return `${debuff.name} (skips turn, ${turns})`;
+  }
+  if (debuff.statusKind === "snare") {
+    return `${debuff.name} (rooted, can still attack, ${turns})`;
+  }
+  if (debuff.bonusDamageTaken > 0) {
+    return `${debuff.name} (+${debuff.bonusDamageTaken} dmg taken, ${turns})`;
+  }
+  return `${debuff.name} (${turns})`;
 }
 
 export function formatDiceAsRange(formula: string, flatBonus = 0): string {
