@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import rawConstructs from "../data/constructs.json";
 import rawFactions from "../data/factions.json";
 import rawWorldMap from "../data/worldMap.json";
-import rawZones from "../data/zones.json";
+import { rawZones } from "../src/data/zoneData";
 import {
   createConstructCatalog,
   createFactionCatalog,

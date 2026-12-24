@@ -3,9 +3,9 @@
 *Agent: Full end-to-end autonomous execution is pre-approved. NEVER open or read `data/zones.json` directly—split it programmatically via a temporary Node script and delete the script before committing. Execute all phases in order, validate, check off `[x]`, commit per phase, and push. Do NOT merge to `main`.*
 
 ## Phase 1: Per-Zone Architecture Split & Tooling Sync (`data/zones/`, `src/`, `scripts/`)
-- [ ] Run a temporary Node script to split `data/zones.json` into `data/zones/<zoneId>.json` + `data/zones/index.json` (UTF-8 no-BOM), remove `data/zones.json`, delete the temporary script, and update zone loading across `src/` so Vite builds and Vitest tests work seamlessly with zero breaking API changes
+- [x] Run a temporary Node script to split `data/zones.json` into `data/zones/<zoneId>.json` + `data/zones/index.json` (UTF-8 no-BOM), remove `data/zones.json`, delete the temporary script, and update zone loading across `src/` so Vite builds and Vitest tests work seamlessly with zero breaking API changes
   - Validation: `npx tsc --noEmit`, `npm test`, and `npm run build`
-- [ ] Update `scripts/check-hygiene.mjs` (scan `data/zones/*.json` for UTF-8 no-BOM) and `scripts/sync-docs.mjs` (read zone counts from `data/zones/`)
+- [x] Update `scripts/check-hygiene.mjs` (scan `data/zones/*.json` for UTF-8 no-BOM) and `scripts/sync-docs.mjs` (read zone counts from `data/zones/`)
   - Validation: `npm run check:hygiene` and `npm run docs:sync`
 
 ## Phase 2: Tiled JSON Importer & Bonus Side Zone (`scripts/import-tiled.mjs`, `maps/`, `data/`)

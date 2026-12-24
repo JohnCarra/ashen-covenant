@@ -6,7 +6,7 @@ import rawItems from "../data/items.json";
 import rawQuests from "../data/quests.json";
 import rawSkills from "../data/skills.json";
 import rawWorldMap from "../data/worldMap.json";
-import rawZones from "../data/zones.json";
+import { rawZones } from "./data/zoneData";
 import { soundEngine } from "./audio/soundEngine";
 import {
   STARTING_ATTRIBUTE_POINTS,

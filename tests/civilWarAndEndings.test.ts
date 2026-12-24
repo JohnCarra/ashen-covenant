@@ -3,7 +3,7 @@ import rawDialogue from "../data/dialogue.json";
 import rawFactions from "../data/factions.json";
 import rawItems from "../data/items.json";
 import rawQuests from "../data/quests.json";
-import rawZones from "../data/zones.json";
+import { rawZones } from "../src/data/zoneData";
 import {
   MERCHANT_FACTION_ID,
   buyMerchantItem,

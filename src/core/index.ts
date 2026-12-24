@@ -411,3 +411,12 @@ export {
   type EndingConsequenceSlide,
   type CampaignEnding,
 } from "./endings";
+
+export {
+  ZONE_INDEX_FILE_NAME,
+  ZoneIndexSchema,
+  assembleZoneList,
+  getZoneFileName,
+  toZoneFileName,
+  type ZoneIndex,
+} from "./zoneRegistry";

@@ -3,7 +3,7 @@ import rawClasses from "../data/classes.json";
 import rawConstructs from "../data/constructs.json";
 import rawFactions from "../data/factions.json";
 import rawSkills from "../data/skills.json";
-import rawZones from "../data/zones.json";
+import { rawZones } from "../src/data/zoneData";
 import {
   BASE_LORE_SKILL,
   BASE_PERSUASION_SKILL,

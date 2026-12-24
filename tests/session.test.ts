@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import rawConstructs from "../data/constructs.json";
 import rawDialogue from "../data/dialogue.json";
 import rawFactions from "../data/factions.json";
-import rawZones from "../data/zones.json";
+import { rawZones } from "../src/data/zoneData";
 import {
   PEDESTAL_CORRUPTION_GAIN,
   PEDESTAL_DEFAULT_FLAG,
@@ -41,7 +41,7 @@ const zoneCatalog = createZoneCatalog(rawZones);
 const foundry = zoneCatalog.foundry_cellar;
 
 describe("createZoneCatalog (30x30 Ash-Foundry Cellar)", () => {
-  it("loads and validates 30x30 data/zones.json with all landmarks reachable", () => {
+  it("loads and validates 30x30 data/zones/ catalog with all landmarks reachable", () => {
     expect(Object.keys(zoneCatalog)).toEqual([
       "foundry_cellar",
       "foundry_courtyard",
