@@ -19,5 +19,5 @@
   - Validation: `npm run check:hygiene`, `npx tsc --noEmit`, `npm test`, and `npm run build`
 
 ## Phase 4: Docs Sync & Push (`package.json`, `CHANGELOG.md`, `README.md`)
-- [ ] Bump `package.json` to `0.20.0`, run `npm run docs:sync`, prepend `0.20.0` to `CHANGELOG.md`, update `README.md` with the per-zone layout and `npm run import:tiled` workflow, check off `todos.md`, verify clean `git status` (no leftover migration script), push `0.20.0-zone-architecture-and-tiled` to `origin`, and print PR link, summary, and playtest checklist. **STOP here — do NOT merge.**
+- [x] Bump `package.json` to `0.20.0`, run `npm run docs:sync`, prepend `0.20.0` to `CHANGELOG.md`, update `README.md` with the per-zone layout and `npm run import:tiled` workflow, check off `todos.md`, verify clean `git status` (no leftover migration script), push `0.20.0-zone-architecture-and-tiled` to `origin`, and print PR link, summary, and playtest checklist. **STOP here — do NOT merge.**
   - Validation: `npm run check:hygiene`, `npx tsc --noEmit`, `npm test`, and `npm run build` all green on final commit

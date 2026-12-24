@@ -2,6 +2,20 @@
 
 All notable changes to **Ashen Covenant** are documented in this file.
 
+## [0.20.0] — Per-Zone Architecture Refactor, Tiled Importer & Map Integrity CI
+### Modular Per-Zone Architecture & Tooling
+- Split monolithic `data/zones.json` into individual UTF-8 (no BOM) per-zone files (`data/zones/<zoneId>.json`) with an ordered `data/zones/index.json` manifest.
+- Extracted dependency-free Zod zone schemas into pure `src/core/zoneSchema.ts` (re-exported from `src/core/sessionShared.ts` and `src/core/index.ts` with zero breaking API changes) and added pure `src/core/zoneRegistry.ts` (`assembleZoneList`) paired with `src/data/zoneData.ts` (`import.meta.glob`) so Vite browser builds and Vitest tests share the exact same catalog pipeline.
+- Updated `scripts/check-hygiene.mjs` to scan `data/zones/*.json` and `maps/*.tmj` for UTF-8 no-BOM, validate `data/zones/index.json` manifest parity, and guard against the legacy monolithic `data/zones.json` returning; updated `scripts/sync-docs.mjs` to compute zone stats from `data/zones/`.
+
+### Tiled Isometric Importer & Bonus Side Zone
+- Added `scripts/import-tiled.mjs` (exporting pure `convertTiledMapToZone` + CLI wired to `npm run import:tiled -- <input.tmj> <zoneId> [--dry-run]`) supporting Tiled isometric JSON maps (`tilelayer`: `ground`, `walls`, `props`; `objectgroup`: `spawns`, `npcs`, `chests`, `enemies`) with a documented `ashen_terrain` tileset mapping (`maps/README.md`), strict Zod validation, UTF-8 no-BOM output, and automatic `data/zones/index.json` registration.
+- Authored `maps/smugglers_alcove.tmj` and generated `data/zones/smugglers_alcove.json` (*The Smuggler's Alcove*), wired into `data/worldMap.json` as an optional side vault off *Foundry Courtyard* with 2 hostiles, 2 loot chests, and props.
+
+### CI/CD Regression & Integration Gates
+- Added `tests/zoneIntegrity.test.ts` as an automated map regression gate validating every zone in `data/zones/` with Zod, walkable spawn/exit checks, 4-directional BFS flood-fill reachability for every NPC, chest, pedestal, exit, and enemy, cross-zone ID uniqueness, bounds checks, and `assembleZoneList` unit tests.
+- Added `tests/tiledImporter.test.ts` validating `maps/smugglers_alcove.tmj` conversion parity against `data/zones/smugglers_alcove.json` and rejecting malformed `.tmj` inputs (missing spawns, unknown tile GIDs, out-of-bounds entities, wrong layers, wall overlaps, duplicate IDs, and schema errors).
+
 ## [0.19.0] — Kinetic Combat Animations, Projectiles, Hit-Feel & Turn Pacing
 ### Combat Visuals & Animation Pipeline
 - Extended pure `src/core/session.ts` and `src/core/sessionShared.ts` to emit structured `CombatVisualEvent` payloads from skills, melee/ranged strikes, construct summons, and sequenced enemy turns (`runEnemyTurn`) while keeping `src/core/` 100% headless.
