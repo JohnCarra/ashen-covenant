@@ -15,7 +15,7 @@
   - Validation: `npx tsc --noEmit` and `npm run build`
 
 ## Phase 3: Unit Tests & Push
-- [ ] Add unit tests in `tests/chapterTwo.test.ts` covering: Zod validation & walkability/reachability of `sunken_cistern` and `crucible_sanctum`, sequential unlocking (`wardens_gate` → `sunken_cistern` → `crucible_sanctum`), `cross_the_cistern` and `shatter_the_crucible` completion & rewards, Arch-Warden Malakor boss loot drop, and update any hardcoded zone/quest/manifest-dimension assertions in existing tests
+- [x] Add unit tests in `tests/chapterTwo.test.ts` covering: Zod validation & walkability/reachability of `sunken_cistern` and `crucible_sanctum`, sequential unlocking (`wardens_gate` → `sunken_cistern` → `crucible_sanctum`), `cross_the_cistern` and `shatter_the_crucible` completion & rewards, Arch-Warden Malakor boss loot drop, and update any hardcoded zone/quest/manifest-dimension assertions in existing tests
   - Validation: `npm test`, `npx tsc --noEmit`, `npm run build` all pass cleanly
-- [ ] Verify clean `git status` (no leftover generator script) on `0.15.0-chapter-two`, push to `origin`, and print PR link, summary, and playtest checklist. **STOP here — do NOT merge.**
+- [x] Verify clean `git status` (no leftover generator script) on `0.15.0-chapter-two`, push to `origin`, and print PR link, summary, and playtest checklist. **STOP here — do NOT merge.**
   - Validation: `npm test` and `npm run build` green on final commit

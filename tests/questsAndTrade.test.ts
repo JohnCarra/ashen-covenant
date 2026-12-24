@@ -58,8 +58,8 @@ function startCellar(seed = 7): GameSessionState {
 }
 
 describe("Quest catalog & item Gold pricing Zod validation", () => {
-  it("validates data/quests.json with all 6 Chapter 1 quests", () => {
-    expect(questCatalog.list).toHaveLength(6);
+  it("validates data/quests.json with all 8 Chapter 1 and Chapter 2 quests", () => {
+    expect(questCatalog.list).toHaveLength(8);
     expect(Object.keys(questCatalog.byId)).toEqual([
       "first_shaping",
       "arm_yourself",
@@ -67,6 +67,8 @@ describe("Quest catalog & item Gold pricing Zod validation", () => {
       "forbidden_vial",
       "purge_courtyard",
       "topple_varek",
+      "cross_the_cistern",
+      "shatter_the_crucible",
     ]);
     expect(questCatalog.byId.first_shaping.rewards.xp).toBe(35);
     expect(questCatalog.byId.first_shaping.rewards.gold).toBe(25);
@@ -142,14 +144,14 @@ describe("Quest catalog & item Gold pricing Zod validation", () => {
     ).toThrow();
   });
 
-  it("validates chest Gold bonuses (15g-40g) across all zones", () => {
+  it("validates chest Gold bonuses (15g-75g) across all zones", () => {
     for (const zone of Object.values(zoneCatalog)) {
       const chests = zone.props.filter((p) => p.type === "chest");
       expect(chests.length).toBeGreaterThanOrEqual(1);
       for (const chest of chests) {
         expect(chest.gold).toBeDefined();
         expect(chest.gold!).toBeGreaterThanOrEqual(15);
-        expect(chest.gold!).toBeLessThanOrEqual(40);
+        expect(chest.gold!).toBeLessThanOrEqual(75);
       }
     }
   });
