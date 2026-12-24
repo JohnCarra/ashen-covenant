@@ -4,3 +4,4 @@ coverage/
 .env
 *.log
 raw_assets/
+scrape_repo.py
