@@ -3,7 +3,7 @@ export const BASE_TILE_H = 36;
 export const HALF_TILE_W = BASE_TILE_W / 2;
 export const HALF_TILE_H = BASE_TILE_H / 2;
 
-export const MIN_ZOOM = 0.75;
+export const MIN_ZOOM = 0.65;
 export const MAX_ZOOM = 2.0;
 export const DEFAULT_ZOOM = 1.0;
 

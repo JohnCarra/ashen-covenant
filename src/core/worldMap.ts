@@ -1,5 +1,6 @@
 import { z } from "zod";
-import type { ZoneCatalog } from "./session";
+import rawWorldMap from "../../data/worldMap.json";
+import type { ZoneCatalog } from "./sessionShared";
 
 const NonBlankStringSchema = z
   .string()
@@ -15,8 +16,13 @@ export const WorldMapNodeSchema = z.object({
   x: z.number().finite().min(0).max(1),
   y: z.number().finite().min(0).max(1),
   neighbors: z.array(NonBlankStringSchema),
+  // Retained for backward compatibility with early world-map catalog schema tests.
   unlockedAtStart: z.boolean().default(false),
   unlockRequiresVisited: z.array(NonBlankStringSchema).default([]),
+  // Authoritative linear progression unlock rules & lock reason (single source of truth).
+  unlockRequiresClearedZoneId: NonBlankStringSchema.nullable().default(null),
+  unlockRequiresQuestId: NonBlankStringSchema.nullable().default(null),
+  lockReason: NonBlankStringSchema.nullable().default(null),
   isVictoryZone: z.boolean().default(false),
 });
 
@@ -123,6 +129,18 @@ export function createWorldMapCatalog(
         );
       }
     }
+    if (node.unlockRequiresClearedZoneId !== null) {
+      if (node.unlockRequiresClearedZoneId === node.id) {
+        throw new Error(
+          `World map node "${node.id}" cannot require itself to be cleared`
+        );
+      }
+      if (!Object.hasOwn(nodesById, node.unlockRequiresClearedZoneId)) {
+        throw new Error(
+          `World map node "${node.id}" references unknown cleared-zone prerequisite "${node.unlockRequiresClearedZoneId}"`
+        );
+      }
+    }
   }
 
   return Object.freeze({
@@ -132,6 +150,9 @@ export function createWorldMapCatalog(
     nodesById: Object.freeze(nodesById),
   });
 }
+
+export const DEFAULT_WORLD_MAP_CATALOG: WorldMapCatalog =
+  createWorldMapCatalog(rawWorldMap);
 
 export function isWorldMapNodeUnlocked(
   node: WorldMapNode,

@@ -1,5 +1,16 @@
 import { z } from "zod";
-import type { ItemCatalog } from "./items";
+import {
+  EQUIPMENT_SLOTS,
+  addItemToInventory,
+  type ItemCatalog,
+} from "./items";
+import {
+  appendLog,
+  applyLevelUp,
+  getChestFlagId,
+  type GameSessionState,
+  type ZoneCatalog,
+} from "./sessionShared";
 
 const NonBlankStringSchema = z
   .string()
@@ -105,4 +116,272 @@ export function formatQuestRewards(
     parts.push(`+${entry.quantity} ${label}`);
   }
   return parts.length > 0 ? parts.join(" · ") : "No reward";
+}
+
+function getZoneEnemyCounts(
+  session: GameSessionState,
+  zoneId: string,
+  zoneCatalog?: ZoneCatalog
+): {
+  readonly visited: boolean;
+  readonly living: number;
+  readonly total: number;
+} {
+  if (session.zoneId === zoneId) {
+    const enemies = session.combat.units.filter((u) => u.faction === "enemy");
+    return {
+      visited: true,
+      living: enemies.filter((u) => u.hp > 0).length,
+      total: enemies.length,
+    };
+  }
+  if (Object.hasOwn(session.zoneStatesById, zoneId)) {
+    const enemies = session.zoneStatesById[zoneId].enemies;
+    return {
+      visited: true,
+      living: enemies.filter((u) => u.hp > 0).length,
+      total: enemies.length,
+    };
+  }
+  const total =
+    zoneCatalog && Object.hasOwn(zoneCatalog, zoneId)
+      ? zoneCatalog[zoneId].enemies.length
+      : 0;
+  return { visited: false, living: total, total };
+}
+
+function isZoneEnemyDefeated(
+  session: GameSessionState,
+  zoneId: string,
+  enemyId: string
+): boolean {
+  if (session.zoneId === zoneId) {
+    const target = session.combat.units.find((u) => u.id === enemyId);
+    return Boolean(target && target.hp <= 0);
+  }
+  if (Object.hasOwn(session.zoneStatesById, zoneId)) {
+    const target = session.zoneStatesById[zoneId].enemies.find(
+      (u) => u.id === enemyId
+    );
+    return Boolean(target && target.hp <= 0);
+  }
+  return false;
+}
+
+function hasShapedConstruct(session: GameSessionState): boolean {
+  return (
+    session.factions.flags.first_construct_shaped === true ||
+    session.combat.bindingState.boundConstructs.length > 0 ||
+    session.combat.units.some((u) => u.faction === "player" && !u.isPlayer) ||
+    session.log.some((line) => line.startsWith("Shaped "))
+  );
+}
+
+function hasOpenedAnyChest(session: GameSessionState): boolean {
+  if (
+    session.props.some(
+      (p) =>
+        p.type === "chest" &&
+        session.factions.flags[getChestFlagId(p)] === true
+    )
+  ) {
+    return true;
+  }
+  for (const snap of Object.values(session.zoneStatesById)) {
+    if (
+      snap.props.some(
+        (p) =>
+          p.type === "chest" &&
+          session.factions.flags[getChestFlagId(p)] === true
+      )
+    ) {
+      return true;
+    }
+  }
+  return Object.entries(session.factions.flags).some(
+    ([flag, val]) => val === true && flag.startsWith("chest_opened_")
+  );
+}
+
+function hasEquippedAnyItem(session: GameSessionState): boolean {
+  return EQUIPMENT_SLOTS.some((slot) => Boolean(session.equippedItemIds[slot]));
+}
+
+function isQuestObjectiveMet(
+  session: GameSessionState,
+  objective: QuestObjective,
+  zoneCatalog?: ZoneCatalog
+): boolean {
+  if (objective.type === "clear_zone") {
+    if (session.clearedBonusZones.includes(objective.zoneId)) {
+      return true;
+    }
+    const counts = getZoneEnemyCounts(session, objective.zoneId, zoneCatalog);
+    return counts.visited && counts.living === 0;
+  }
+  if (objective.type === "any_flag") {
+    return objective.flags.some((flag) => session.factions.flags[flag] === true);
+  }
+  if (objective.type === "shape_construct") {
+    return hasShapedConstruct(session);
+  }
+  if (objective.type === "loot_and_equip") {
+    return hasOpenedAnyChest(session) && hasEquippedAnyItem(session);
+  }
+  return isZoneEnemyDefeated(session, objective.zoneId, objective.enemyId);
+}
+
+export function getQuestStates(
+  session: GameSessionState,
+  questCatalog: QuestCatalog,
+  zoneCatalog?: ZoneCatalog,
+  itemCatalog?: ItemCatalog
+): readonly QuestProgressView[] {
+  const completedSet = new Set(session.completedQuestIds);
+  return questCatalog.list.map((quest) => {
+    const completed = completedSet.has(quest.id);
+    const rewardLabel = formatQuestRewards(quest.rewards, itemCatalog);
+    const obj = quest.objective;
+
+    if (obj.type === "clear_zone") {
+      const counts = getZoneEnemyCounts(session, obj.zoneId, zoneCatalog);
+      const target = counts.total;
+      const current = completed
+        ? target
+        : counts.visited || target > 0
+          ? Math.max(0, target - counts.living)
+          : 0;
+      const progressLabel = completed
+        ? "Completed ✓"
+        : counts.visited || target > 0
+          ? `${current} / ${target} Hostiles`
+          : "Unvisited";
+      return { quest, completed, current, target, progressLabel, rewardLabel };
+    }
+
+    if (obj.type === "any_flag") {
+      const done =
+        completed ||
+        obj.flags.some((flag) => session.factions.flags[flag] === true);
+      const current = done ? 1 : 0;
+      return {
+        quest,
+        completed,
+        current,
+        target: 1,
+        progressLabel: completed ? "Completed ✓" : `${current} / 1 Pedestal`,
+        rewardLabel,
+      };
+    }
+
+    if (obj.type === "shape_construct") {
+      const done = completed || hasShapedConstruct(session);
+      const current = done ? 1 : 0;
+      return {
+        quest,
+        completed,
+        current,
+        target: 1,
+        progressLabel: completed ? "Completed ✓" : `${current} / 1 Construct`,
+        rewardLabel,
+      };
+    }
+
+    if (obj.type === "loot_and_equip") {
+      const looted = hasOpenedAnyChest(session);
+      const equipped = hasEquippedAnyItem(session);
+      const current = completed ? 2 : (looted ? 1 : 0) + (equipped ? 1 : 0);
+      return {
+        quest,
+        completed,
+        current,
+        target: 2,
+        progressLabel: completed ? "Completed ✓" : `${current} / 2 Steps`,
+        rewardLabel,
+      };
+    }
+
+    const defeated =
+      completed || isZoneEnemyDefeated(session, obj.zoneId, obj.enemyId);
+    const current = defeated ? 1 : 0;
+    return {
+      quest,
+      completed,
+      current,
+      target: 1,
+      progressLabel: completed ? "Completed ✓" : `${current} / 1 Defeated`,
+      rewardLabel,
+    };
+  });
+}
+
+export function evaluateQuests(
+  session: GameSessionState,
+  questCatalog: QuestCatalog,
+  itemCatalog?: ItemCatalog,
+  zoneCatalog?: ZoneCatalog
+): {
+  readonly session: GameSessionState;
+  readonly completedNow: readonly QuestDefinition[];
+  readonly logEntries: readonly string[];
+} {
+  const completedSet = new Set(session.completedQuestIds);
+  const completedNow: QuestDefinition[] = [];
+  const logEntries: string[] = [];
+  let xp = session.xp;
+  let gold = session.gold;
+  let inventory = session.inventory;
+  let completedQuestIds = session.completedQuestIds;
+
+  for (const quest of questCatalog.list) {
+    if (completedSet.has(quest.id)) {
+      continue;
+    }
+    if (!isQuestObjectiveMet(session, quest.objective, zoneCatalog)) {
+      continue;
+    }
+    completedSet.add(quest.id);
+    completedQuestIds = [...completedQuestIds, quest.id];
+    completedNow.push(quest);
+    xp += quest.rewards.xp;
+    gold += quest.rewards.gold;
+
+    for (const rewardItem of quest.rewards.items) {
+      if (itemCatalog && !Object.hasOwn(itemCatalog, rewardItem.itemId)) {
+        continue;
+      }
+      inventory = addItemToInventory(
+        inventory,
+        rewardItem.itemId,
+        rewardItem.quantity
+      );
+    }
+
+    logEntries.push(
+      `Quest Complete: ${quest.title} (${formatQuestRewards(quest.rewards, itemCatalog)}).`
+    );
+  }
+
+  if (completedNow.length === 0) {
+    return { session, completedNow, logEntries };
+  }
+
+  const levelResult = applyLevelUp(session, xp, session.combat);
+  logEntries.push(...levelResult.logEntries);
+
+  return {
+    session: {
+      ...session,
+      level: levelResult.level,
+      xp,
+      gold,
+      completedQuestIds,
+      unspentAttributePoints: levelResult.unspentAttributePoints,
+      inventory,
+      combat: levelResult.combat,
+      log: appendLog(session.log, ...logEntries),
+    },
+    completedNow,
+    logEntries,
+  };
 }

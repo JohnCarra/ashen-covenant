@@ -13,7 +13,7 @@ import {
 } from "../src/render/isoProjection";
 
 describe("isoProjection", () => {
-  it("clamps zoom into [0.75, 2.0] and falls back cleanly on non-finite input", () => {
+  it("clamps zoom into [0.65, 2.0] and falls back cleanly on non-finite input", () => {
     expect(clampZoom(0.2)).toBe(MIN_ZOOM);
     expect(clampZoom(1.25)).toBe(1.25);
     expect(clampZoom(5)).toBe(MAX_ZOOM);

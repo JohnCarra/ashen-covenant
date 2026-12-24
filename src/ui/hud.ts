@@ -111,6 +111,7 @@ export interface HudRoots {
   readonly roster: HTMLDivElement;
   readonly minimapFrame: HTMLDivElement;
   readonly minimapCanvas: HTMLCanvasElement;
+  readonly minimapZoomResetBtn: HTMLButtonElement;
   readonly minimapZoomLabel: HTMLSpanElement;
   readonly bannerSlot: HTMLDivElement;
   readonly bottomDock: HTMLDivElement;
@@ -197,18 +198,55 @@ export function updateTacticalPill(
   pill.style.top = `${Math.round(y)}px`;
 }
 
-export function createHudRoots(onRecenter: () => void): HudRoots {
+export interface MinimapZoomControls {
+  readonly onZoomOut: () => void;
+  readonly onZoomReset: () => void;
+  readonly onZoomIn: () => void;
+}
+
+export function createHudRoots(
+  onRecenter: () => void,
+  zoomControls?: MinimapZoomControls
+): HudRoots {
   const layer = el("div", "hud-layer");
 
   const roster = el("div", "roster-stack hud-interactive");
 
   const minimapFrame = el("div", "minimap-frame crpg-frame hud-interactive");
   const mmHeader = el("div", "minimap-header");
-  mmHeader.appendChild(el("span", undefined, "Area Map"));
+  const mmHeaderTop = el("div", "minimap-header-top");
+  mmHeaderTop.appendChild(el("span", undefined, "Area Map"));
   const centerBtn = el("button", "crpg-btn crpg-btn-sm", "Center (C)");
   centerBtn.type = "button";
   centerBtn.onclick = onRecenter;
-  mmHeader.appendChild(centerBtn);
+  mmHeaderTop.appendChild(centerBtn);
+  mmHeader.appendChild(mmHeaderTop);
+
+  const mmZoomControls = el("div", "minimap-zoom-controls");
+  const zoomOutBtn = el("button", "crpg-btn crpg-btn-sm minimap-zoom-btn", "−");
+  zoomOutBtn.type = "button";
+  zoomOutBtn.title = "Zoom out";
+  zoomOutBtn.setAttribute("aria-label", "Zoom out");
+  if (zoomControls) zoomOutBtn.onclick = zoomControls.onZoomOut;
+
+  const minimapZoomResetBtn = el(
+    "button",
+    "crpg-btn crpg-btn-sm minimap-zoom-btn minimap-zoom-reset",
+    "100%"
+  );
+  minimapZoomResetBtn.type = "button";
+  minimapZoomResetBtn.title = "Reset zoom to 100%";
+  minimapZoomResetBtn.setAttribute("aria-label", "Reset zoom to 100 percent");
+  if (zoomControls) minimapZoomResetBtn.onclick = zoomControls.onZoomReset;
+
+  const zoomInBtn = el("button", "crpg-btn crpg-btn-sm minimap-zoom-btn", "+");
+  zoomInBtn.type = "button";
+  zoomInBtn.title = "Zoom in";
+  zoomInBtn.setAttribute("aria-label", "Zoom in");
+  if (zoomControls) zoomInBtn.onclick = zoomControls.onZoomIn;
+
+  mmZoomControls.append(zoomOutBtn, minimapZoomResetBtn, zoomInBtn);
+  mmHeader.appendChild(mmZoomControls);
 
   const minimapCanvas = el("canvas");
   minimapCanvas.id = "minimap-canvas";
@@ -216,8 +254,8 @@ export function createHudRoots(onRecenter: () => void): HudRoots {
   minimapCanvas.height = 156;
 
   const mmFooter = el("div", "minimap-footer");
-  mmFooter.appendChild(el("span", undefined, "Click/Drag to Pan"));
-  const minimapZoomLabel = el("span", undefined, "1.0×");
+  mmFooter.appendChild(el("span", undefined, "Drag / Wheel"));
+  const minimapZoomLabel = el("span", undefined, "1.00×");
   mmFooter.appendChild(minimapZoomLabel);
 
   minimapFrame.append(mmHeader, minimapCanvas, mmFooter);
@@ -243,6 +281,7 @@ export function createHudRoots(onRecenter: () => void): HudRoots {
     roster,
     minimapFrame,
     minimapCanvas,
+    minimapZoomResetBtn,
     minimapZoomLabel,
     bannerSlot,
     bottomDock,
@@ -504,6 +543,7 @@ export function renderHud(
   const apRemainingUnitIds = new Set(apRemainingUnits.map((u) => u.id));
 
   roots.minimapZoomLabel.textContent = `${view.zoom.toFixed(2)}×`;
+  roots.minimapZoomResetBtn.textContent = `${Math.round(view.zoom * 100)}%`;
 
   // --- Top-Left Roster ---
   roots.roster.replaceChildren();
@@ -653,7 +693,7 @@ export function renderHud(
       "zone-banner crpg-frame zone-banner-defeat hud-interactive"
     );
     banner.appendChild(
-      el("span", undefined, `Your ${session.playerClassName} fell in the Foundry.`)
+      el("span", undefined, `Your ${session.playerClassName} fell in ${session.zoneName}.`)
     );
     const retry = el("button", "crpg-btn crpg-btn-sm", "New Game");
     retry.type = "button";
@@ -1007,8 +1047,7 @@ export function renderHud(
   mapBtn.type = "button";
   mapBtn.disabled = session.mode !== "exploration" || outcome === "defeat";
   mapBtn.title = courtyardLocked
-    ? (courtyardLockReason ??
-      "Clear the Cellar Lockdown to unlock Foundry Courtyard")
+    ? (courtyardLockReason ?? "Locked — clear the previous zone to unlock.")
     : "Open Overworld Map (M, Peace Mode only)";
   mapBtn.onclick = callbacks.onToggleWorldMap;
 
