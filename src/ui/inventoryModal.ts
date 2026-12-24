@@ -22,6 +22,7 @@ export interface InventoryModalCallbacks {
   readonly onEquipItem: (itemId: string) => void;
   readonly onUnequipSlot: (slot: EquipmentSlot) => void;
   readonly onUsePotion: (itemId: string) => void;
+  readonly onArmTacticalItem?: (itemId: string) => void;
 }
 
 function el<K extends keyof HTMLElementTagNameMap>(
@@ -446,7 +447,71 @@ export function renderInventoryModal(
     pRow.append(pInfo, drinkBtn);
     potionSection.appendChild(pRow);
   }
+  for (const entry of session.inventory) {
+    const def = itemCatalog[entry.itemId];
+    if (
+      !def ||
+      def.kind !== "consumable" ||
+      entry.quantity <= 0 ||
+      (def.effect.tacticalDamage < 1 && !def.effect.applyStatus)
+    ) {
+      continue;
+    }
+    const canThrow =
+      playerAlive &&
+      (session.mode !== "combat" ||
+        (outcome === "ongoing" &&
+          session.combat.activeSide === "player" &&
+          (player?.currentAp ?? 0) >= def.effect.combatApCost));
+    const bRow = el("div", "gear-item-row");
+    const bInfo = el("div", "gear-item-info");
+    bInfo.appendChild(
+      el("div", "gear-item-name", `${def.name} ×${entry.quantity}`)
+    );
+    bInfo.appendChild(
+      el("div", "gear-item-bonus", formatItemBonusSummary(def))
+    );
+    const throwBtn = el("button", "crpg-btn crpg-btn-sm", "Throw");
+    throwBtn.type = "button";
+    throwBtn.disabled = !canThrow || !callbacks.onArmTacticalItem;
+    throwBtn.onclick = () => callbacks.onArmTacticalItem?.(def.id);
+    bRow.append(bInfo, throwBtn);
+    potionSection.appendChild(bRow);
+  }
   leftCol.appendChild(potionSection);
+
+  // Crafting Reagents section
+  const reagentEntries = session.inventory
+    .map((entry) => ({ entry, item: itemCatalog[entry.itemId] }))
+    .filter(
+      (pair): pair is {
+        readonly entry: (typeof session.inventory)[number];
+        readonly item: Extract<
+          ItemCatalog[string],
+          { readonly kind: "reagent" }
+        >;
+      } =>
+        pair.entry.quantity > 0 &&
+        pair.item !== undefined &&
+        pair.item.kind === "reagent"
+    );
+  if (reagentEntries.length > 0) {
+    const reagentSection = el("div", "gear-section");
+    reagentSection.appendChild(
+      el("div", "gear-section-title", "Crafting Reagents")
+    );
+    for (const { entry, item } of reagentEntries) {
+      const rRow = el("div", "gear-item-row");
+      const rInfo = el("div", "gear-item-info");
+      rInfo.appendChild(
+        el("div", "gear-item-name", `${item.name} ×${entry.quantity}`)
+      );
+      rInfo.appendChild(el("div", "gear-item-bonus", item.description));
+      rRow.appendChild(rInfo);
+      reagentSection.appendChild(rRow);
+    }
+    leftCol.appendChild(reagentSection);
+  }
 
   // Right column: Carried Gear
   const rightCol = el("div", "gear-col");

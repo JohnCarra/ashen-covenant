@@ -6,6 +6,7 @@ import {
   type ReachableTile,
   type SurfaceType,
   type ZoneDoor,
+  type ZoneForge,
   type ZoneLever,
   type ZoneNpc,
   type ZoneTrap,
@@ -1215,6 +1216,107 @@ function drawLever(
   ctx.restore();
 }
 
+function drawForge(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  zoom: number,
+  time: number,
+  _forge: ZoneForge,
+  visible: boolean
+): void {
+  ctx.save();
+  ctx.translate(Math.floor(cx), Math.floor(cy));
+  ctx.scale(zoom, zoom);
+  if (!visible) ctx.globalAlpha = 0.5;
+
+  // Ground shadow
+  ctx.fillStyle = "rgba(0,0,0,0.48)";
+  ctx.beginPath();
+  ctx.ellipse(0, 4, 21, 10, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Warm forge hearth glow
+  if (visible) {
+    const flick = 0.72 + Math.sin(time * 6.5) * 0.2;
+    ctx.globalAlpha = flick;
+    ctx.drawImage(getBrazierGlowCanvas(), -48, -56, 96, 96);
+    ctx.globalAlpha = 1;
+  }
+
+  // Stone hearth block
+  ctx.fillStyle = "#3f3b3c";
+  ctx.beginPath();
+  ctx.moveTo(-17, -1);
+  ctx.lineTo(0, 7);
+  ctx.lineTo(0, -10);
+  ctx.lineTo(-17, -18);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = "#2d2a2d";
+  ctx.beginPath();
+  ctx.moveTo(0, 7);
+  ctx.lineTo(17, -1);
+  ctx.lineTo(17, -18);
+  ctx.lineTo(0, -10);
+  ctx.closePath();
+  ctx.fill();
+
+  // Top hearth lip
+  ctx.fillStyle = "#565154";
+  ctx.beginPath();
+  ctx.moveTo(0, -26);
+  ctx.lineTo(17, -18);
+  ctx.lineTo(0, -10);
+  ctx.lineTo(-17, -18);
+  ctx.closePath();
+  ctx.fill();
+
+  // Glowing ember coal bed
+  const emberPulse = 0.8 + Math.sin(time * 7.8) * 0.2;
+  ctx.fillStyle = `rgba(255, 118, 36, ${emberPulse})`;
+  ctx.beginPath();
+  ctx.moveTo(0, -23);
+  ctx.lineTo(11, -18);
+  ctx.lineTo(0, -13);
+  ctx.lineTo(-11, -18);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = "#ffe388";
+  ctx.beginPath();
+  ctx.ellipse(0, -18, 5, 2.5, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Heavy dark-iron anvil perched atop the hearth
+  ctx.fillStyle = "#48515e";
+  ctx.strokeStyle = "#181c22";
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.moveTo(-13, -24);
+  ctx.lineTo(9, -24);
+  ctx.lineTo(14, -27);
+  ctx.lineTo(9, -30);
+  ctx.lineTo(-11, -30);
+  ctx.lineTo(-15, -27);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Anvil waist & highlight edge
+  ctx.fillStyle = "#313844";
+  ctx.fillRect(-5, -24, 10, 6);
+  ctx.strokeStyle = "#a9b7ca";
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(-11, -29);
+  ctx.lineTo(9, -29);
+  ctx.stroke();
+
+  ctx.restore();
+}
+
 const enum DrawableKind {
   Wall = 0,
   Brazier = 1,
@@ -1227,6 +1329,7 @@ const enum DrawableKind {
   DeathFade = 8,
   Door = 9,
   Lever = 10,
+  Forge = 11,
 }
 
 interface DrawableEntry {
@@ -1245,6 +1348,7 @@ interface DrawableEntry {
   deathFade: DeathFadeEffect | null;
   door: ZoneDoor | null;
   lever: ZoneLever | null;
+  forge: ZoneForge | null;
 }
 
 const drawablePool: DrawableEntry[] = [];
@@ -1265,7 +1369,8 @@ function pushDrawable(
   gy = 0,
   deathFade: DeathFadeEffect | null = null,
   door: ZoneDoor | null = null,
-  lever: ZoneLever | null = null
+  lever: ZoneLever | null = null,
+  forge: ZoneForge | null = null
 ): void {
   let entry = drawablePool[drawableCount];
   if (!entry) {
@@ -1285,6 +1390,7 @@ function pushDrawable(
       deathFade,
       door,
       lever,
+      forge,
     };
     drawablePool.push(entry);
   } else {
@@ -1303,6 +1409,7 @@ function pushDrawable(
     entry.deathFade = deathFade;
     entry.door = door;
     entry.lever = lever;
+    entry.forge = forge;
   }
   drawableCount++;
 }
@@ -1927,6 +2034,35 @@ export function renderIsometricCanvas(
     );
   }
 
+  for (let i = 0; i < session.forges.length; i++) {
+    const forge = session.forges[i];
+    const vis = session.fog[forge.y]?.[forge.x] ?? 0;
+    if (vis === 0) continue;
+    const sx = (forge.x - forge.y) * hw - camera.x * zoom + vw / 2;
+    const sy = (forge.x + forge.y) * hh - camera.y * zoom + vh / 2;
+    if (sx < cullLeft || sx > cullRight || sy < cullTop || sy > cullBottom) {
+      continue;
+    }
+    pushDrawable(
+      DrawableKind.Forge,
+      forge.x + forge.y + 0.29,
+      sx,
+      sy,
+      vis,
+      0,
+      0,
+      null,
+      null,
+      null,
+      forge.x,
+      forge.y,
+      null,
+      null,
+      null,
+      forge
+    );
+  }
+
   if (exitVis > 0 && exitInView) {
     pushDrawable(
       DrawableKind.ExitArch,
@@ -2182,6 +2318,19 @@ export function renderIsometricCanvas(
           );
         }
         break;
+      case DrawableKind.Forge:
+        if (entry.forge) {
+          drawForge(
+            ctx,
+            entry.sx,
+            entry.sy,
+            zoom,
+            timeSeconds,
+            entry.forge,
+            entry.vis === 2
+          );
+        }
+        break;
       case DrawableKind.ExitArch:
         drawExitArch(
           ctx,
@@ -2273,6 +2422,31 @@ export function renderIsometricCanvas(
           ctx.stroke();
         }
 
+        const unitDebuffs = session.debuffsByUnitId[unit.id] ?? [];
+        const hasAcid = unitDebuffs.some((d) => d.statusKind === "acid");
+        const hasStun = Boolean(unit.isStunned);
+        const hasSnare = Boolean(unit.isSnared);
+
+        // Ground tactical status rings (Snare root web & Acid corrosive pool)
+        if (hasSnare) {
+          ctx.save();
+          ctx.strokeStyle = "rgba(245, 198, 86, 0.85)";
+          ctx.lineWidth = Math.max(1.5, 2.2 * zoom);
+          ctx.setLineDash([4 * zoom, 3 * zoom]);
+          ctx.beginPath();
+          ctx.ellipse(sx, sy + 1 * zoom, 16 * zoom, 8 * zoom, 0, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.restore();
+        }
+        if (hasAcid) {
+          const acidPulse = 0.28 + Math.sin(timeSeconds * 6.5) * 0.12;
+          ctx.fillStyle = `rgba(128, 240, 88, ${acidPulse})`;
+          ctx.beginPath();
+          ctx.ellipse(sx, sy + 2 * zoom, 15 * zoom, 7.5 * zoom, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
         const facing = session.facingByUnitId[unit.id] ?? "se";
         const kind = inferFigureKind(unit.name, {
           isPlayer: unit.isPlayer,
@@ -2341,6 +2515,60 @@ export function renderIsometricCanvas(
           ctx.closePath();
           ctx.fill();
           ctx.stroke();
+        }
+
+        // Tactical status icons above HP bar (Acid droplet, Stun orbiting stars, Snare chain mark)
+        let statusOffsetIdx = 0;
+        const statusRowY = barY - 8 * zoom;
+        if (hasAcid) {
+          const ax = sx + animOffX + (statusOffsetIdx - 0.5) * 11 * zoom;
+          ctx.fillStyle = "#8ef264";
+          ctx.strokeStyle = "#163810";
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(ax, statusRowY - 4.5 * zoom);
+          ctx.quadraticCurveTo(
+            ax + 4 * zoom,
+            statusRowY + 1 * zoom,
+            ax,
+            statusRowY + 4 * zoom
+          );
+          ctx.quadraticCurveTo(
+            ax - 4 * zoom,
+            statusRowY + 1 * zoom,
+            ax,
+            statusRowY - 4.5 * zoom
+          );
+          ctx.fill();
+          ctx.stroke();
+          statusOffsetIdx++;
+        }
+        if (hasSnare) {
+          const rx = sx + animOffX + (statusOffsetIdx - 0.5) * 11 * zoom;
+          ctx.strokeStyle = "#f5c85c";
+          ctx.lineWidth = Math.max(1.4, 1.8 * zoom);
+          ctx.beginPath();
+          ctx.moveTo(rx - 3.5 * zoom, statusRowY - 3.5 * zoom);
+          ctx.lineTo(rx + 3.5 * zoom, statusRowY + 3.5 * zoom);
+          ctx.moveTo(rx + 3.5 * zoom, statusRowY - 3.5 * zoom);
+          ctx.lineTo(rx - 3.5 * zoom, statusRowY + 3.5 * zoom);
+          ctx.stroke();
+          statusOffsetIdx++;
+        }
+        if (hasStun) {
+          const orbitCy = barY - 10 * zoom;
+          for (let sIdx = 0; sIdx < 3; sIdx++) {
+            const ang = timeSeconds * 4.5 + (sIdx * Math.PI * 2) / 3;
+            const ox = sx + animOffX + Math.cos(ang) * 10 * zoom;
+            const oy = orbitCy + Math.sin(ang) * 3.5 * zoom;
+            ctx.fillStyle = "#ffe57a";
+            ctx.strokeStyle = "#3a2806";
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.arc(ox, oy, 2.4 * zoom, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+          }
         }
         break;
       }

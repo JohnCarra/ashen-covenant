@@ -19,7 +19,12 @@ export type SoundId =
   | "lever_pull"
   | "trap_detect"
   | "trap_disarm"
-  | "trap_trigger";
+  | "trap_trigger"
+  | "forge_craft"
+  | "status_acid"
+  | "status_stun"
+  | "status_snare"
+  | "enemy_alert";
 
 const MUTE_STORAGE_KEY = "ashen_covenant_sfx_muted_v1";
 
@@ -206,6 +211,21 @@ export class SoundEngine {
           break;
         case "trap_trigger":
           this.synthTrapTrigger(ctx, out, now);
+          break;
+        case "forge_craft":
+          this.synthForgeCraft(ctx, out, now);
+          break;
+        case "status_acid":
+          this.synthStatusAcid(ctx, out, now);
+          break;
+        case "status_stun":
+          this.synthStatusStun(ctx, out, now);
+          break;
+        case "status_snare":
+          this.synthStatusSnare(ctx, out, now);
+          break;
+        case "enemy_alert":
+          this.synthEnemyAlert(ctx, out, now);
           break;
       }
     } catch {
@@ -445,6 +465,39 @@ export class SoundEngine {
     this.tone(ctx, out, "sawtooth", 260, 54, now, 0.24, 0.28);
     this.tone(ctx, out, "square", 720, 190, now, 0.09, 0.15);
     this.noiseBurst(ctx, out, "bandpass", 1800, 240, 1.3, now, 0.28, 0.34);
+  }
+
+  private synthForgeCraft(ctx: AudioContext, out: AudioNode, now: number): void {
+    // Ringing hammer-on-anvil strike + brief quench steam hiss
+    this.tone(ctx, out, "triangle", 1046.5, 987.77, now, 0.26, 0.22);
+    this.tone(ctx, out, "sine", 2093, 1975.5, now, 0.22, 0.12);
+    this.tone(ctx, out, "square", 523.25, 392, now, 0.08, 0.1);
+    this.noiseBurst(ctx, out, "highpass", 2400, 900, 1.4, now + 0.1, 0.18, 0.15);
+  }
+
+  private synthStatusAcid(ctx: AudioContext, out: AudioNode, now: number): void {
+    // Caustic bubbling hiss + descending corrosive sizzle
+    this.noiseBurst(ctx, out, "bandpass", 2200, 820, 2.4, now, 0.24, 0.22);
+    this.tone(ctx, out, "sawtooth", 340, 140, now + 0.03, 0.18, 0.1);
+  }
+
+  private synthStatusStun(ctx: AudioContext, out: AudioNode, now: number): void {
+    // Heavy percussive shock thud + disorienting metallic ring
+    this.tone(ctx, out, "triangle", 190, 62, now, 0.16, 0.3);
+    this.tone(ctx, out, "sine", 780, 620, now + 0.03, 0.26, 0.14);
+    this.tone(ctx, out, "sine", 830, 660, now + 0.05, 0.24, 0.11);
+  }
+
+  private synthStatusSnare(ctx: AudioContext, out: AudioNode, now: number): void {
+    // Iron jaw / chain cinch snap
+    this.tone(ctx, out, "square", 520, 180, now, 0.07, 0.18);
+    this.noiseBurst(ctx, out, "bandpass", 1700, 740, 3.0, now + 0.02, 0.12, 0.2);
+  }
+
+  private synthEnemyAlert(ctx: AudioContext, out: AudioNode, now: number): void {
+    // Crisp two-tone patrol warning sting
+    this.tone(ctx, out, "triangle", 523.25, 523.25, now, 0.09, 0.2);
+    this.tone(ctx, out, "sawtooth", 783.99, 740, now + 0.085, 0.16, 0.18);
   }
 }
 

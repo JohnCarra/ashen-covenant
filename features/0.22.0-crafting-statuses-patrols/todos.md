@@ -13,7 +13,7 @@
   - Validation: `npm run check:hygiene`, `npx tsc --noEmit`, and `npm run build`
 
 ## Phase 3: Forge Modal UI, Status Visuals, Patrol Alerts & Procedural SFX (`src/render/`, `src/ui/`, `src/main.ts`, `src/styles.css`)
-- [ ] Render Forges on the isometric canvas with hover tooltips and click/walk-to-interact, build the plain-English **Forge Crafting modal** in `src/ui/hud.ts` (zero `innerHTML`, zero raw dice notation), render `acid`/`stun`/`snare` status indicators/VFX + enemy aggro alert popups, and add procedural Web Audio SFX (`forge_craft`, `status_acid`, `status_stun`, `status_snare`, `enemy_alert`)
+- [x] Render Forges on the isometric canvas with hover tooltips and click/walk-to-interact, build the plain-English **Forge Crafting modal** in `src/ui/hud.ts` (zero `innerHTML`, zero raw dice notation), render `acid`/`stun`/`snare` status indicators/VFX + enemy aggro alert popups, and add procedural Web Audio SFX (`forge_craft`, `status_acid`, `status_stun`, `status_snare`, `enemy_alert`)
   - Validation: `npm run check:hygiene`, `npx tsc --noEmit`, and `npm run build`
 
 ## Phase 4: Unit/Integration Tests, Docs Sync & Push (`tests/`, `package.json`, `CHANGELOG.md`, `README.md`, `docs/GDD.md`)

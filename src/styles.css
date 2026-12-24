@@ -3377,3 +3377,114 @@ canvas#minimap-canvas {
   line-height: 1.45;
   color: #e4d8c1;
 }
+
+/* --- 0.22.0 Forge Crafting Modal & Tactical Status Pills --- */
+.status-pill-acid {
+  color: #b7ff96;
+  background: rgba(24, 68, 20, 0.78);
+  border-color: rgba(132, 236, 94, 0.65);
+}
+
+.status-pill-stun {
+  color: #fff0a6;
+  background: rgba(88, 66, 16, 0.82);
+  border-color: rgba(245, 206, 86, 0.72);
+}
+
+.status-pill-snare {
+  color: #ffd399;
+  background: rgba(82, 46, 18, 0.82);
+  border-color: rgba(236, 158, 72, 0.68);
+}
+
+.status-pill-debuff {
+  color: #e4b5ff;
+  background: rgba(62, 24, 82, 0.78);
+  border-color: rgba(196, 122, 240, 0.62);
+}
+
+.forge-modal {
+  width: min(720px, 100%);
+  max-height: calc(100vh - 36px);
+  overflow-y: auto;
+  gap: 10px;
+}
+
+.forge-recipe-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.forge-recipe-card {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 5px;
+  border: 1px solid rgba(163, 134, 86, 0.42);
+  background: rgba(20, 17, 14, 0.86);
+}
+
+.forge-recipe-card.forge-recipe-ready {
+  border-color: rgba(240, 178, 78, 0.72);
+  background: rgba(34, 24, 15, 0.9);
+}
+
+.forge-recipe-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  flex: 1;
+}
+
+.forge-recipe-desc {
+  font-size: 11px;
+  color: #d6c8ae;
+  line-height: 1.35;
+}
+
+.forge-ingredients {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 2px;
+}
+
+.forge-ing-pill {
+  font-size: 10px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid rgba(163, 134, 86, 0.4);
+  background: rgba(16, 14, 12, 0.72);
+}
+
+.forge-ing-ok {
+  color: #9be8b4;
+  border-color: rgba(102, 204, 134, 0.55);
+  background: rgba(20, 56, 32, 0.65);
+}
+
+.forge-ing-missing {
+  color: #f4a49e;
+  border-color: rgba(214, 102, 92, 0.55);
+  background: rgba(66, 24, 22, 0.65);
+}
+
+.forge-recipe-action {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.forge-reason {
+  font-size: 10px;
+  color: #d8a98a;
+  text-align: right;
+  max-width: 140px;
+}

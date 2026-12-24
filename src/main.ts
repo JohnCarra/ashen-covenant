@@ -4,6 +4,7 @@ import rawDialogue from "../data/dialogue.json";
 import rawFactions from "../data/factions.json";
 import rawItems from "../data/items.json";
 import rawQuests from "../data/quests.json";
+import rawRecipes from "../data/recipes.json";
 import rawSkills from "../data/skills.json";
 import rawWorldMap from "../data/worldMap.json";
 import { rawZones } from "./data/zoneData";
@@ -16,6 +17,7 @@ import {
   chooseDialogueOptionInSession,
   closeDialogueInSession,
   closePedestalInSession,
+  craftRecipe,
   createClassCatalog,
   createConstructCatalog,
   createDialogueCatalog,
@@ -23,10 +25,12 @@ import {
   createGameSession,
   createItemCatalog,
   createQuestCatalog,
+  createRecipeCatalog,
   createSkillCatalog,
   createWorldMapCatalog,
   createZoneCatalog,
   describeDoorTooltip,
+  describeForgeTooltip,
   describeLeverTooltip,
   describeTrapTooltip,
   deserializeSession,
@@ -39,6 +43,7 @@ import {
   getCombatOutcome,
   getDetectedTrapAt,
   getDoorAt,
+  getForgeAt,
   getFriendlyUnitsWithRemainingAp,
   getItemQuantity,
   getLeverAt,
@@ -73,6 +78,7 @@ import {
   unequipSlot,
   usePotion,
   useSkill,
+  useTacticalItem,
   type AttributeKey,
   type CombatVisualEvent,
   type EquipmentSlot,
@@ -82,6 +88,7 @@ import {
   type SkillDefinition,
   type SkillEffectSummary,
   type SkillRangeTile,
+  type ZoneForge,
   type ZoneTrap,
 } from "./core";
 import { startAssetPreload } from "./render/assetLoader";
@@ -159,6 +166,7 @@ const factionCatalog = createFactionCatalog(rawFactions);
 const dialogueCatalog = createDialogueCatalog(rawDialogue, factionCatalog);
 const skillCatalog = createSkillCatalog(rawSkills);
 const itemCatalog = createItemCatalog(rawItems);
+const recipeCatalog = createRecipeCatalog(rawRecipes, itemCatalog);
 const questCatalog = createQuestCatalog(rawQuests);
 const classCatalog = createClassCatalog(rawClasses, skillCatalog);
 const zoneCatalog = createZoneCatalog(rawZones);
@@ -176,6 +184,7 @@ let hoveredTile: Position | null = null;
 let lastMouseClientX = 0;
 let lastMouseClientY = 0;
 let armedSkillId: string | null = null;
+let armedBombId: string | null = null;
 let hoveredSkillId: string | null = null;
 let pendingSummonTemplateId: string | null = null;
 let shapeMenuOpen = false;
@@ -183,6 +192,7 @@ let journalOpen = false;
 let inventoryOpen = false;
 let shopOpen = false;
 let shopTab: ShopTab = "buy";
+let activeForge: ZoneForge | null = null;
 let worldMapOpen = false;
 let worldMapSelectedZoneId: string = startingZone.id;
 let chapterVictoryOpen = false;
@@ -195,6 +205,7 @@ let pendingInteraction:
   | { readonly type: "door"; readonly id: string }
   | { readonly type: "lever"; readonly id: string }
   | { readonly type: "trap"; readonly id: string }
+  | { readonly type: "forge"; readonly id: string }
   | null = null;
 let stepAccumMs = 0;
 
@@ -355,6 +366,37 @@ function pushFloatingText(
   );
 }
 
+function playStatusAudioForEvents(events: readonly CombatVisualEvent[]): void {
+  const played = new Set<string>();
+  for (const ev of events) {
+    if (ev.skillKey === "status_acid" && !played.has("acid")) {
+      soundEngine.play("status_acid");
+      played.add("acid");
+    } else if (ev.skillKey === "status_stun" && !played.has("stun")) {
+      soundEngine.play("status_stun");
+      played.add("stun");
+    } else if (ev.skillKey === "status_snare" && !played.has("snare")) {
+      soundEngine.play("status_snare");
+      played.add("snare");
+    }
+    for (const t of ev.targets) {
+      for (const statusName of t.appliedStatuses) {
+        const lower = statusName.toLowerCase();
+        if (lower.includes("acid") && !played.has("acid")) {
+          soundEngine.play("status_acid");
+          played.add("acid");
+        } else if (lower.includes("stun") && !played.has("stun")) {
+          soundEngine.play("status_stun");
+          played.add("stun");
+        } else if (lower.includes("snare") && !played.has("snare")) {
+          soundEngine.play("status_snare");
+          played.add("snare");
+        }
+      }
+    }
+  }
+}
+
 function emitSkillEffectFeedback(
   effect: SkillEffectSummary,
   _skill: SkillDefinition,
@@ -369,6 +411,7 @@ function emitSkillEffectFeedback(
       facingByUnitId: session.facingByUnitId,
       lockInput: true,
     });
+    playStatusAudioForEvents([combatEvent]);
   }
 
   if (prevSession) {
@@ -554,7 +597,8 @@ function handleEndTurn(): void {
 
   clearEndTurnConfirm(false);
   soundEngine.play("turn_end");
-  const res = runEnemyTurn(session);
+  const prev = session;
+  const res = runEnemyTurn(session, itemCatalog, questCatalog);
   if (!res.ok) {
     showToast(res.error.message);
     syncHud();
@@ -562,6 +606,7 @@ function handleEndTurn(): void {
   }
   session = res.session;
   armedSkillId = null;
+  armedBombId = null;
   hoveredSkillId = null;
   pendingSummonTemplateId = null;
   if (res.events.length > 0) {
@@ -571,6 +616,11 @@ function handleEndTurn(): void {
       facingByUnitId: session.facingByUnitId,
       lockInput: true,
     });
+    playStatusAudioForEvents(res.events);
+  }
+  const player = session.combat.units.find((u) => u.isPlayer === true);
+  if (player) {
+    emitProgressFeedback(prev, session, player.position);
   }
   syncHud();
 }
@@ -595,6 +645,7 @@ function handleSelectSkill(skillId: string): void {
     return;
   }
   armedSkillId = skillId;
+  armedBombId = null;
   hoveredSkillId = null;
   pendingSummonTemplateId = null;
   walkPath = [];
@@ -860,7 +911,9 @@ function openShop(tab: ShopTab = "buy"): void {
   shapeMenuOpen = false;
   journalOpen = false;
   inventoryOpen = false;
+  activeForge = null;
   armedSkillId = null;
+  armedBombId = null;
   pendingSummonTemplateId = null;
   walkPath = [];
   pendingInteraction = null;
@@ -887,6 +940,7 @@ function openWorldMap(): void {
   journalOpen = false;
   inventoryOpen = false;
   shopOpen = false;
+  activeForge = null;
   chapterVictoryOpen = false;
   campaignVictoryOpen = false;
   armedSkillId = null;
@@ -914,6 +968,7 @@ function handleToggleWorldMap(): void {
     journalOpen ||
     inventoryOpen ||
     shopOpen ||
+    Boolean(activeForge) ||
     chapterVictoryOpen ||
     campaignVictoryOpen
   ) {
@@ -941,6 +996,7 @@ function handleTravelToZone(targetZoneId: string): void {
   worldMapSelectedZoneId = session.zoneId;
   clearEndTurnConfirm(false);
   armedSkillId = null;
+  armedBombId = null;
   hoveredSkillId = null;
   pendingSummonTemplateId = null;
   walkPath = [];
@@ -955,6 +1011,7 @@ function handleTravelToZone(targetZoneId: string): void {
   journalOpen = false;
   inventoryOpen = false;
   shopOpen = false;
+  activeForge = null;
   cameraFocusUnitId = null;
   clearInteractionInputs();
   unitRenderPos.clear();
@@ -1015,6 +1072,8 @@ function loadSavedRun(): boolean {
     journalOpen = false;
     inventoryOpen = false;
     shopOpen = false;
+    activeForge = null;
+    armedBombId = null;
     worldMapOpen = false;
     chapterVictoryOpen = false;
     campaignVictoryOpen = false;
@@ -1046,6 +1105,8 @@ function returnToTitle(): void {
   journalOpen = false;
   inventoryOpen = false;
   shopOpen = false;
+  activeForge = null;
+  armedBombId = null;
   worldMapOpen = false;
   chapterVictoryOpen = false;
   campaignVictoryOpen = false;
@@ -1196,9 +1257,11 @@ function syncHud(): void {
       dialogueCatalog,
       skillCatalog,
       itemCatalog,
+      recipeCatalog,
       questCatalog,
       zoneCatalog,
       armedSkillId,
+      armedBombId,
       pendingSummonName: pendingSummonTemplateId
         ? (constructCatalog[pendingSummonTemplateId]?.name ?? null)
         : null,
@@ -1209,6 +1272,7 @@ function syncHud(): void {
       inventoryOpen,
       shopOpen,
       shopTab,
+      activeForge,
       campaignVictoryOpen,
       sfxMuted: soundEngine.isMuted(),
       zoom: camera.zoom,
@@ -1440,6 +1504,49 @@ function syncHud(): void {
             );
           }
         }
+        syncHud();
+      },
+      onArmTacticalItem(itemId) {
+        const def = itemCatalog[itemId];
+        if (!def || def.kind !== "consumable") return;
+        inventoryOpen = false;
+        armedSkillId = null;
+        pendingSummonTemplateId = null;
+        armedBombId = itemId;
+        walkPath = [];
+        pendingInteraction = null;
+        soundEngine.play("ui_click");
+        showToast(`Click a hostile within Range ${def.effect.range} to throw ${def.name}.`);
+        syncHud();
+      },
+      onCancelTacticalItem() {
+        if (!armedBombId) return;
+        armedBombId = null;
+        soundEngine.play("ui_click");
+        syncHud();
+      },
+      onCraftRecipe(recipeId) {
+        const res = craftRecipe(session, recipeId, recipeCatalog, itemCatalog);
+        if (!res.ok) {
+          showToast(res.error.message);
+          return;
+        }
+        session = res.session;
+        soundEngine.play("forge_craft");
+        if (activeForge) {
+          pushFloatingText(
+            `FORGED ${res.craftedItem.name.toUpperCase()}!`,
+            { x: activeForge.x, y: activeForge.y },
+            "#ffd966",
+            1700
+          );
+        }
+        showToast(`Forged ${res.craftedItem.name}!`);
+        syncHud();
+      },
+      onCloseForge() {
+        activeForge = null;
+        soundEngine.play("ui_click");
         syncHud();
       },
       onToggleWorldMap: handleToggleWorldMap,
@@ -1731,6 +1838,26 @@ function tryOpenPendingInteraction(): boolean {
       }
       showToast(res.error.message);
     }
+  } else if (pendingInteraction.type === "forge") {
+    const forge = session.forges.find((f) => f.id === pendingInteraction!.id);
+    if (forge && manhattanDistance(player.position, { x: forge.x, y: forge.y }) <= 1) {
+      pendingInteraction = null;
+      walkPath = [];
+      if (session.mode !== "exploration") {
+        showToast("Return to Peace Mode to use the Forge.");
+        return true;
+      }
+      shapeMenuOpen = false;
+      journalOpen = false;
+      inventoryOpen = false;
+      shopOpen = false;
+      armedSkillId = null;
+      armedBombId = null;
+      activeForge = forge;
+      soundEngine.play("ui_click");
+      syncHud();
+      return true;
+    }
   }
   return false;
 }
@@ -1744,6 +1871,7 @@ function walkPlayerToAdjacent(
     | { readonly type: "door"; readonly id: string }
     | { readonly type: "lever"; readonly id: string }
     | { readonly type: "trap"; readonly id: string }
+    | { readonly type: "forge"; readonly id: string }
 ): void {
   const player = session.combat.units.find((u) => u.isPlayer === true);
   if (!player) return;
@@ -1794,7 +1922,8 @@ function modalIsOpen(): boolean {
         session.activePedestal ||
         journalOpen ||
         inventoryOpen ||
-        shopOpen
+        shopOpen ||
+        activeForge
     )
   );
 }
@@ -2007,6 +2136,13 @@ canvas.addEventListener("contextmenu", (event) => {
     syncHud();
     return;
   }
+  if (armedBombId !== null) {
+    event.preventDefault();
+    armedBombId = null;
+    soundEngine.play("ui_click");
+    syncHud();
+    return;
+  }
   if (armedSkillId !== null) {
     event.preventDefault();
     armedSkillId = null;
@@ -2096,6 +2232,42 @@ canvas.addEventListener("click", (event) => {
   const clickedUnit = session.combat.units.find(
     (u) => u.hp > 0 && positionsEqual(u.position, tile)
   );
+
+  // -0.5. If a tactical bomb is armed, throw it at the clicked hostile enemy
+  if (armedBombId !== null) {
+    if (!clickedUnit || clickedUnit.faction !== "enemy") {
+      showToast("Click a hostile unit in range to throw (Esc/Right-click to cancel).");
+      return;
+    }
+    const bombId = armedBombId;
+    const prev = session;
+    const res = useTacticalItem(
+      session,
+      bombId,
+      clickedUnit.id,
+      itemCatalog,
+      questCatalog
+    );
+    if (!res.ok) {
+      showToast(res.error.message);
+      return;
+    }
+    session = res.session;
+    armedBombId = null;
+    clearEndTurnConfirm(false);
+    walkPath = [];
+    pendingInteraction = null;
+    enqueueCombatEvent(combatAnim, res.combatEvent, {
+      nowMs: performance.now(),
+      playerClassId: session.playerClassId,
+      facingByUnitId: session.facingByUnitId,
+      lockInput: true,
+    });
+    playStatusAudioForEvents([res.combatEvent]);
+    emitProgressFeedback(prev, session, clickedUnit.position);
+    syncHud();
+    return;
+  }
 
   // 0. If a skill is currently armed, resolve skill targeting first
   const armedSkill = getActiveArmedSkill();
@@ -2252,6 +2424,16 @@ canvas.addEventListener("click", (event) => {
     walkPlayerToAdjacent({ x: detectedTrap.x, y: detectedTrap.y }, {
       type: "trap",
       id: detectedTrap.id,
+    });
+    return;
+  }
+
+  // 2.9. Forge click → walk adjacent and open Forge Crafting modal
+  const forge = getForgeAt(session, tile);
+  if (forge) {
+    walkPlayerToAdjacent({ x: forge.x, y: forge.y }, {
+      type: "forge",
+      id: forge.id,
     });
     return;
   }
@@ -2417,13 +2599,20 @@ window.addEventListener("keydown", (event) => {
       journalOpen = false;
       inventoryOpen = false;
       shopOpen = false;
+      activeForge = null;
       if (session.activeDialogue) session = closeDialogueInSession(session);
       if (session.activePedestal) session = closePedestalInSession(session);
       syncHud();
       return;
     }
-    if (armedSkillId !== null || shapeMenuOpen || pendingSummonTemplateId !== null) {
+    if (
+      armedSkillId !== null ||
+      armedBombId !== null ||
+      shapeMenuOpen ||
+      pendingSummonTemplateId !== null
+    ) {
       armedSkillId = null;
+      armedBombId = null;
       shapeMenuOpen = false;
       pendingSummonTemplateId = null;
     }
@@ -2619,10 +2808,26 @@ function frame(nowMs: number): void {
         if (prevMode === "exploration" && session.mode === "combat") {
           walkPath = [];
           pendingInteraction = null;
-          if (player) {
+          soundEngine.play("enemy_alert");
+          if (res.alertedEnemyIds.length > 0) {
+            for (const eid of res.alertedEnemyIds) {
+              const spotter = session.combat.units.find((u) => u.id === eid);
+              if (spotter) {
+                pushFloatingText(
+                  "! SPOTTED",
+                  spotter.position,
+                  "#ff7878",
+                  1400
+                );
+              }
+            }
+          } else if (player) {
             pushFloatingText("HOSTILE!", player.position, "#ff7878", 1300);
           }
-          showToast("Hostile spotted — Combat Mode engaged!");
+          showToast(
+            session.log[session.log.length - 1] ??
+              "Hostile spotted — Combat Mode engaged!"
+          );
           syncHud();
         } else if (
           !wasOnExit &&
@@ -2930,7 +3135,10 @@ function frame(nowMs: number): void {
         : undefined;
     if (hoveredEnemy) {
       updateTacticalPill(hudRoots, {
-        text: formatEnemyInspectPill(hoveredEnemy),
+        text: formatEnemyInspectPill(
+          hoveredEnemy,
+          session.debuffsByUnitId[hoveredEnemy.id]
+        ),
         tone: "inspect",
         clientX: lastMouseClientX,
         clientY: lastMouseClientY,
@@ -2941,9 +3149,19 @@ function frame(nowMs: number): void {
       const hoveredDoor = getDoorAt(session, hoveredTile);
       const hoveredLever = getLeverAt(session, hoveredTile);
       const hoveredTrap = getDetectedTrapAt(session, hoveredTile);
+      const hoveredForge = getForgeAt(session, hoveredTile);
       const mechanics = getPlayerMechanics(session);
 
-      if (hoveredDoor) {
+      if (hoveredForge) {
+        updateTacticalPill(hudRoots, {
+          text: describeForgeTooltip(hoveredForge),
+          tone: "support",
+          clientX: lastMouseClientX,
+          clientY: lastMouseClientY,
+          viewportWidth: viewportW,
+          viewportHeight: viewportH,
+        });
+      } else if (hoveredDoor) {
         const hasKey =
           Boolean(hoveredDoor.keyItemId) &&
           getItemQuantity(session.inventory, hoveredDoor.keyItemId!) > 0;
