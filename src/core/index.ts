@@ -393,3 +393,16 @@ export {
   type QuestCatalog,
   type QuestProgressView,
 } from "./quests";
+
+export {
+  CORRUPTION_TAINTED_THRESHOLD,
+  CORRUPTION_CLAIM_THRESHOLD,
+  CORRUPTION_ASCENDANCY_THRESHOLD,
+  FACTION_DOMINANCE_MIN_REP,
+  getCorruptionTier,
+  resolveCampaignEnding,
+  type CampaignEndingId,
+  type CorruptionTier,
+  type EndingConsequenceSlide,
+  type CampaignEnding,
+} from "./endings";

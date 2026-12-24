@@ -9,9 +9,9 @@
   - Validation: `npm run check:hygiene`, `npx tsc --noEmit`, and `npm test`
 
 ## Phase 2: Corruption-Aware Branching Endings & UI Updates (`src/core/endings.ts`, `src/ui/`, `src/styles.css`, `src/main.ts`)
-- [ ] Create pure `src/core/endings.ts` (`resolveCampaignEnding(session)`) covering 4+ faction/corruption endings and export it from `src/core/index.ts`
+- [x] Create pure `src/core/endings.ts` (`resolveCampaignEnding(session)`) covering 4+ faction/corruption endings and export it from `src/core/index.ts`
   - Validation: `npm run check:hygiene` and `npx tsc --noEmit`
-- [ ] Upgrade the Dialogue choice UI (showing faction-shift indicators), Journal modal (displaying locked/failed rival quests), Trade modal (showing faction price modifier), and Victory Epilogue modal (rendering resolved ending title + consequence slides) in `src/ui/hud.ts`, `src/styles.css`, and `src/main.ts` (zero `innerHTML`, zero raw dice notation)
+- [x] Upgrade the Dialogue choice UI (showing faction-shift indicators), Journal modal (displaying locked/failed rival quests), Trade modal (showing faction price modifier), and Victory Epilogue modal (rendering resolved ending title + consequence slides) in `src/ui/hud.ts`, `src/styles.css`, and `src/main.ts` (zero `innerHTML`, zero raw dice notation)
   - Validation: `npm run check:hygiene`, `npx tsc --noEmit`, and `npm run build`
 
 ## Phase 3: Auto-Docs Sync Script & Documentation Update (`scripts/`, `package.json`, `README.md`, `CHANGELOG.md`, `docs/GDD.md`)

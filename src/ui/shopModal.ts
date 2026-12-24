@@ -5,7 +5,11 @@ import {
   type ItemCatalog,
   type ItemDefinition,
 } from "../core/items";
-import { getMerchantStock, type GameSessionState } from "../core/session";
+import {
+  getMerchantPriceModifier,
+  getMerchantStock,
+  type GameSessionState,
+} from "../core/session";
 
 export type ShopTab = "buy" | "sell";
 
@@ -95,6 +99,21 @@ export function renderShopModal(
     );
   }
 
+  const priceModifier = getMerchantPriceModifier(session);
+  const standingTone =
+    priceModifier.percentDelta < 0
+      ? "shop-standing-discount"
+      : priceModifier.percentDelta > 0
+        ? "shop-standing-markup"
+        : "shop-standing-neutral";
+  modal.appendChild(
+    el(
+      "div",
+      `shop-standing-banner ${standingTone}`,
+      `Silver Ledger Standing: ${priceModifier.label}`
+    )
+  );
+
   const tabs = el("div", "shop-tabs");
   const buyTabBtn = el(
     "button",
@@ -129,7 +148,7 @@ export function renderShopModal(
       );
     } else {
       for (const entry of stock) {
-        const { item, price, unlimited } = entry;
+        const { item, basePrice, price, unlimited } = entry;
         const canAfford = session.gold >= price;
         const row = el("div", "gear-item-row shop-item-row");
         const info = el("div", "gear-item-info");
@@ -154,6 +173,11 @@ export function renderShopModal(
             `${price} Gold`
           )
         );
+        if (price !== basePrice) {
+          actionCol.appendChild(
+            el("span", "shop-price-base", `Base ${basePrice}g`)
+          );
+        }
         const buyBtn = el("button", "crpg-btn crpg-btn-sm", "Buy");
         buyBtn.type = "button";
         buyBtn.disabled = !isPeaceMode || !canAfford;
