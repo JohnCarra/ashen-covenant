@@ -9,9 +9,9 @@
   - Validation: `npx tsc --noEmit`; verify zero DOM/Canvas imports in `src/core/`
 
 ## Phase 2: Sprite Scale Calibration & Campaign Victory Epilogue Modal (`src/render/`, `src/ui/`, `src/styles.css`, `src/main.ts`)
-- [ ] Calibrate `src/render/canvasRenderer.ts` (and portrait CSS in `src/styles.css` if needed) for the newly committed `128x104` uniform-scale humanoid sprites (`drawH ~66–68px * zoom` so the `84px` body matches stacked wall height cleanly with zero size jump across directions and clean HP bar alignment)
+- [x] Calibrate `src/render/canvasRenderer.ts` (and portrait CSS in `src/styles.css` if needed) for the newly committed `128x104` uniform-scale humanoid sprites (`drawH ~66–68px * zoom` so the `84px` body matches stacked wall height cleanly with zero size jump across directions and clean HP bar alignment)
   - Validation: `npx tsc --noEmit`
-- [ ] Add the plain-English **Chapter Two Complete — Victory** modal in `src/ui/hud.ts` and `src/styles.css` (triggered once when `shatter_the_crucible` completes in `src/main.ts`, persisted via flag, with **Continue Exploring** and **Start New Run** actions; zero `innerHTML`, zero raw dice notation)
+- [x] Add the plain-English **Chapter Two Complete — Victory** modal in `src/ui/hud.ts` and `src/styles.css` (triggered once when `shatter_the_crucible` completes in `src/main.ts`, persisted via flag, with **Continue Exploring** and **Start New Run** actions; zero `innerHTML`, zero raw dice notation)
   - Validation: `npx tsc --noEmit` and `npm run build`
 
 ## Phase 3: Unit Tests & Push

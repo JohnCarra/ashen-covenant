@@ -49,6 +49,7 @@ import {
   selectUnitInSession,
   sellInventoryItem,
   serializeSession,
+  setWorldFlag,
   shapeConstructInSession,
   spendAttributePoint,
   startDialogueInSession,
@@ -144,6 +145,7 @@ let shopTab: ShopTab = "buy";
 let worldMapOpen = false;
 let worldMapSelectedZoneId: string = startingZone.id;
 let chapterVictoryOpen = false;
+let campaignVictoryOpen = false;
 let walkPath: Position[] = [];
 let pendingInteraction:
   | { readonly type: "npc"; readonly id: string }
@@ -408,6 +410,12 @@ function emitProgressFeedback(
     if (next.level <= prev.level) {
       showToast(`Quest Complete: ${firstTitle}!`);
     }
+    if (
+      newlyCompleted.includes("shatter_the_crucible") &&
+      next.factions.flags.chapter_two_victory_shown !== true
+    ) {
+      markAndOpenCampaignVictory();
+    }
   }
 
   if (next.level > prev.level && player) {
@@ -425,6 +433,21 @@ function emitProgressFeedback(
       `Level ${next.level}! +${gainedPts} Attribute Points (press I).${unlockNote}`
     );
   }
+}
+
+function markAndOpenCampaignVictory(): void {
+  if (session.factions.flags.chapter_two_victory_shown === true) {
+    return;
+  }
+  const flagged = setWorldFlag(
+    session.factions,
+    "chapter_two_victory_shown",
+    true
+  );
+  if (flagged.ok) {
+    session = { ...session, factions: flagged.state };
+  }
+  campaignVictoryOpen = true;
 }
 
 function clearEndTurnConfirm(shouldSync = false): void {
@@ -718,6 +741,7 @@ function openWorldMap(): void {
   inventoryOpen = false;
   shopOpen = false;
   chapterVictoryOpen = false;
+  campaignVictoryOpen = false;
   armedSkillId = null;
   walkPath = [];
   pendingInteraction = null;
@@ -742,7 +766,8 @@ function handleToggleWorldMap(): void {
     journalOpen ||
     inventoryOpen ||
     shopOpen ||
-    chapterVictoryOpen
+    chapterVictoryOpen ||
+    campaignVictoryOpen
   ) {
     return;
   }
@@ -764,6 +789,7 @@ function handleTravelToZone(targetZoneId: string): void {
   session = res.session;
   worldMapOpen = false;
   chapterVictoryOpen = false;
+  campaignVictoryOpen = false;
   worldMapSelectedZoneId = session.zoneId;
   clearEndTurnConfirm(false);
   armedSkillId = null;
@@ -837,6 +863,7 @@ function loadSavedRun(): boolean {
     shopOpen = false;
     worldMapOpen = false;
     chapterVictoryOpen = false;
+    campaignVictoryOpen = false;
     worldMapSelectedZoneId = session.zoneId;
     unitRenderPos.clear();
     for (const unit of session.combat.units) {
@@ -865,6 +892,7 @@ function returnToTitle(): void {
   shopOpen = false;
   worldMapOpen = false;
   chapterVictoryOpen = false;
+  campaignVictoryOpen = false;
   keysHeld.clear();
   creationDraft = createInitialCreationDraft(classCatalog);
   syncHud();
@@ -977,6 +1005,7 @@ function syncFlow(): void {
         shopOpen = false;
         worldMapOpen = false;
         chapterVictoryOpen = false;
+        campaignVictoryOpen = false;
         worldMapSelectedZoneId = session.zoneId;
         unitRenderPos.clear();
         for (const unit of session.combat.units) {
@@ -1017,6 +1046,7 @@ function syncHud(): void {
       inventoryOpen,
       shopOpen,
       shopTab,
+      campaignVictoryOpen,
       sfxMuted: soundEngine.isMuted(),
       zoom: camera.zoom,
     },
@@ -1307,6 +1337,11 @@ function syncHud(): void {
         soundEngine.play("ui_click");
         syncHud();
       },
+      onCloseCampaignVictory() {
+        campaignVictoryOpen = false;
+        soundEngine.play("ui_click");
+        syncHud();
+      },
     }
   );
 }
@@ -1419,6 +1454,7 @@ function modalIsOpen(): boolean {
     appScreen !== "playing" ||
     worldMapOpen ||
     chapterVictoryOpen ||
+    campaignVictoryOpen ||
     Boolean(
       session.activeDialogue ||
         session.activePedestal ||
@@ -1624,7 +1660,8 @@ canvas.addEventListener("click", (event) => {
       armedSkill.id,
       { unitId: clickedUnit.id },
       skillCatalog,
-      itemCatalog
+      itemCatalog,
+      questCatalog
     );
     if (!res.ok) {
       showToast(res.error.message);
@@ -1814,6 +1851,11 @@ window.addEventListener("keydown", (event) => {
     if (chapterVictoryOpen) {
       chapterVictoryOpen = false;
       syncWorldMapOverlay();
+      return;
+    }
+    if (campaignVictoryOpen) {
+      campaignVictoryOpen = false;
+      syncHud();
       return;
     }
     if (modalIsOpen()) {
@@ -2020,16 +2062,21 @@ function frame(nowMs: number): void {
           pendingInteraction = null;
           keysHeld.clear();
           const currentNode = worldMapCatalog.nodesById[session.zoneId];
-          const captainAlive = session.combat.units.some(
-            (u) => u.id === "gate_captain_varek" && u.hp > 0
+          const malakorAlive = session.combat.units.some(
+            (u) => u.id === "arch_warden_malakor" && u.hp > 0
           );
-          if (currentNode?.isVictoryZone && !captainAlive) {
-            chapterVictoryOpen = true;
+          if (currentNode?.isVictoryZone && !malakorAlive) {
+            if (session.factions.flags.chapter_two_victory_shown !== true) {
+              markAndOpenCampaignVictory();
+            } else {
+              worldMapSelectedZoneId = session.zoneId;
+              worldMapOpen = true;
+            }
             syncHud();
             syncWorldMapOverlay();
           } else {
-            if (currentNode?.isVictoryZone && captainAlive) {
-              showToast("Gate-Captain Varek still holds the Freedom Gate!");
+            if (currentNode?.isVictoryZone && malakorAlive) {
+              showToast("Arch-Warden Malakor still holds The Crucible Sanctum!");
             }
             worldMapSelectedZoneId = session.zoneId;
             worldMapOpen = true;

@@ -14,10 +14,15 @@ export type FigureKind =
   | "iron_warden"
   | "vigil_arbalest";
 
+export const HUMANOID_DRAW_HEIGHT = 68;
+export const QUADRUPED_DRAW_HEIGHT = 48;
+export const BOSS_DRAW_HEIGHT = 74;
+
 export interface EntitySpriteSpec {
   readonly key: string;
   readonly flipX: boolean;
   readonly hasBakedShadow: boolean;
+  readonly drawHeight: number;
   readonly feetOffsetY: number;
   readonly barHeight: number;
 }
@@ -55,7 +60,13 @@ export function inferFigureKind(
   }
 
   const lower = name.toLowerCase();
-  if (lower.includes("varek") || lower.includes("gate captain")) {
+  if (
+    lower.includes("varek") ||
+    lower.includes("gate captain") ||
+    lower.includes("malakor") ||
+    lower.includes("arch-warden") ||
+    lower.includes("arch warden")
+  ) {
     return "gate_captain_varek";
   }
   if (options.isNpc || lower.includes("veylan")) return "veylan";
@@ -84,8 +95,9 @@ export function resolveEntitySprite(
           key: "sprites/artificer_cast.png",
           flipX: facesLeft,
           hasBakedShadow: true,
-          feetOffsetY: 3,
-          barHeight: 84,
+          drawHeight: HUMANOID_DRAW_HEIGHT,
+          feetOffsetY: 2,
+          barHeight: 62,
         };
       }
       if (facing === "sw") {
@@ -93,8 +105,9 @@ export function resolveEntitySprite(
           key: "sprites/artificer_front_left.png",
           flipX: false,
           hasBakedShadow: true,
-          feetOffsetY: 3,
-          barHeight: 84,
+          drawHeight: HUMANOID_DRAW_HEIGHT,
+          feetOffsetY: 2,
+          barHeight: 62,
         };
       }
       if (facing === "se") {
@@ -102,8 +115,9 @@ export function resolveEntitySprite(
           key: "sprites/artificer_front_right.png",
           flipX: false,
           hasBakedShadow: true,
-          feetOffsetY: 3,
-          barHeight: 84,
+          drawHeight: HUMANOID_DRAW_HEIGHT,
+          feetOffsetY: 2,
+          barHeight: 62,
         };
       }
       // Artificer back pose faces NE naturally; mirror horizontally for NW.
@@ -111,8 +125,9 @@ export function resolveEntitySprite(
         key: "sprites/artificer_back_left.png",
         flipX: facing === "nw",
         hasBakedShadow: true,
-        feetOffsetY: 3,
-        barHeight: 84,
+        drawHeight: HUMANOID_DRAW_HEIGHT,
+        feetOffsetY: 2,
+        barHeight: 62,
       };
 
     case "player_iron_warden":
@@ -122,8 +137,9 @@ export function resolveEntitySprite(
           key: "sprites/iron_warden_attack.png",
           flipX: facesRight,
           hasBakedShadow: true,
-          feetOffsetY: 3,
-          barHeight: 84,
+          drawHeight: HUMANOID_DRAW_HEIGHT,
+          feetOffsetY: 2,
+          barHeight: 62,
         };
       }
       if (facing === "sw") {
@@ -131,8 +147,9 @@ export function resolveEntitySprite(
           key: "sprites/iron_warden_front_left.png",
           flipX: false,
           hasBakedShadow: true,
-          feetOffsetY: 3,
-          barHeight: 84,
+          drawHeight: HUMANOID_DRAW_HEIGHT,
+          feetOffsetY: 2,
+          barHeight: 62,
         };
       }
       if (facing === "se") {
@@ -140,16 +157,18 @@ export function resolveEntitySprite(
           key: "sprites/iron_warden_front_right.png",
           flipX: false,
           hasBakedShadow: true,
-          feetOffsetY: 3,
-          barHeight: 84,
+          drawHeight: HUMANOID_DRAW_HEIGHT,
+          feetOffsetY: 2,
+          barHeight: 62,
         };
       }
       return {
         key: "sprites/iron_warden_back_left.png",
         flipX: facing === "nw",
         hasBakedShadow: true,
-        feetOffsetY: 3,
-        barHeight: 84,
+        drawHeight: HUMANOID_DRAW_HEIGHT,
+        feetOffsetY: 2,
+        barHeight: 62,
       };
 
     case "ash_hexer":
@@ -158,8 +177,9 @@ export function resolveEntitySprite(
           key: "sprites/ash_hexer_attack.png",
           flipX: facesLeft,
           hasBakedShadow: true,
-          feetOffsetY: 3,
-          barHeight: 86,
+          drawHeight: HUMANOID_DRAW_HEIGHT,
+          feetOffsetY: 2,
+          barHeight: 62,
         };
       }
       if (facing === "sw") {
@@ -167,8 +187,9 @@ export function resolveEntitySprite(
           key: "sprites/ash_hexer_front_left.png",
           flipX: false,
           hasBakedShadow: true,
-          feetOffsetY: 3,
-          barHeight: 86,
+          drawHeight: HUMANOID_DRAW_HEIGHT,
+          feetOffsetY: 2,
+          barHeight: 62,
         };
       }
       if (facing === "se") {
@@ -176,16 +197,18 @@ export function resolveEntitySprite(
           key: "sprites/ash_hexer_front_right.png",
           flipX: false,
           hasBakedShadow: true,
-          feetOffsetY: 3,
-          barHeight: 86,
+          drawHeight: HUMANOID_DRAW_HEIGHT,
+          feetOffsetY: 2,
+          barHeight: 62,
         };
       }
       return {
         key: "sprites/ash_hexer_back_left.png",
         flipX: facing === "nw",
         hasBakedShadow: true,
-        feetOffsetY: 3,
-        barHeight: 86,
+        drawHeight: HUMANOID_DRAW_HEIGHT,
+        feetOffsetY: 2,
+        barHeight: 62,
       };
 
     case "clay_hound":
@@ -193,8 +216,9 @@ export function resolveEntitySprite(
         key: "sprites/clay_hound.png",
         flipX: facesRight,
         hasBakedShadow: false,
-        feetOffsetY: 3,
-        barHeight: 54,
+        drawHeight: QUADRUPED_DRAW_HEIGHT,
+        feetOffsetY: 2,
+        barHeight: 48,
       };
 
     case "lantern_wisp":
@@ -202,8 +226,9 @@ export function resolveEntitySprite(
         key: "sprites/lantern_wisp.png",
         flipX: false,
         hasBakedShadow: false,
-        feetOffsetY: 3,
-        barHeight: 78,
+        drawHeight: HUMANOID_DRAW_HEIGHT,
+        feetOffsetY: 2,
+        barHeight: 62,
       };
 
     case "ironback_boar":
@@ -211,8 +236,9 @@ export function resolveEntitySprite(
         key: "sprites/ironback_boar.png",
         flipX: facesRight,
         hasBakedShadow: false,
-        feetOffsetY: 3,
-        barHeight: 56,
+        drawHeight: QUADRUPED_DRAW_HEIGHT,
+        feetOffsetY: 2,
+        barHeight: 48,
       };
 
     case "ash_golem":
@@ -220,8 +246,9 @@ export function resolveEntitySprite(
         key: "sprites/ash_golem.png",
         flipX: facesRight,
         hasBakedShadow: false,
-        feetOffsetY: 3,
-        barHeight: 82,
+        drawHeight: BOSS_DRAW_HEIGHT,
+        feetOffsetY: 2,
+        barHeight: 72,
       };
 
     case "veylan":
@@ -229,8 +256,9 @@ export function resolveEntitySprite(
         key: "sprites/magister_veylan.png",
         flipX: facesRight,
         hasBakedShadow: false,
-        feetOffsetY: 3,
-        barHeight: 68,
+        drawHeight: HUMANOID_DRAW_HEIGHT,
+        feetOffsetY: 2,
+        barHeight: 62,
       };
 
     case "gate_captain_varek":
@@ -238,8 +266,9 @@ export function resolveEntitySprite(
         key: "sprites/gate_captain_varek.png",
         flipX: facesRight,
         hasBakedShadow: false,
-        feetOffsetY: 3,
-        barHeight: 86,
+        drawHeight: BOSS_DRAW_HEIGHT,
+        feetOffsetY: 2,
+        barHeight: 72,
       };
 
     case "vigil_arbalest":
@@ -247,8 +276,9 @@ export function resolveEntitySprite(
         key: "sprites/guard_vigil_arbalest.png",
         flipX: facesLeft,
         hasBakedShadow: false,
-        feetOffsetY: 3,
-        barHeight: 76,
+        drawHeight: HUMANOID_DRAW_HEIGHT,
+        feetOffsetY: 2,
+        barHeight: 62,
       };
 
     case "iron_warden":
@@ -257,8 +287,9 @@ export function resolveEntitySprite(
         key: "sprites/guard_iron_warden.png",
         flipX: facesRight,
         hasBakedShadow: true,
-        feetOffsetY: 3,
-        barHeight: 82,
+        drawHeight: HUMANOID_DRAW_HEIGHT,
+        feetOffsetY: 2,
+        barHeight: 62,
       };
   }
 }
@@ -271,45 +302,45 @@ export function getFigureBarHeight(kind: FigureKind): number {
 const PORTRAIT_CROP_SPECS: Readonly<Record<FigureKind, PortraitCropSpec>> = {
   artificer: {
     key: "sprites/artificer_front_left.png",
-    sx: 4,
-    sy: 26,
-    sw: 54,
+    sx: 36,
+    sy: 16,
+    sw: 56,
     sh: 58,
   },
   player_iron_warden: {
     key: "sprites/iron_warden_front_left.png",
-    sx: 2,
-    sy: 34,
-    sw: 56,
+    sx: 34,
+    sy: 16,
+    sw: 60,
     sh: 58,
   },
   ash_hexer: {
     key: "sprites/ash_hexer_front_left.png",
-    sx: 6,
-    sy: 44,
-    sw: 50,
-    sh: 50,
+    sx: 34,
+    sy: 16,
+    sw: 60,
+    sh: 58,
   },
   clay_hound: {
     key: "sprites/clay_hound.png",
-    sx: 0,
-    sy: 14,
-    sw: 72,
-    sh: 50,
+    sx: 4,
+    sy: 10,
+    sw: 76,
+    sh: 64,
   },
   lantern_wisp: {
     key: "sprites/lantern_wisp.png",
-    sx: 2,
-    sy: 38,
-    sw: 56,
-    sh: 68,
+    sx: 34,
+    sy: 16,
+    sw: 60,
+    sh: 62,
   },
   ironback_boar: {
     key: "sprites/ironback_boar.png",
-    sx: 0,
-    sy: 12,
-    sw: 72,
-    sh: 52,
+    sx: 4,
+    sy: 8,
+    sw: 76,
+    sh: 66,
   },
   ash_golem: {
     key: "sprites/ash_golem.png",
@@ -320,30 +351,30 @@ const PORTRAIT_CROP_SPECS: Readonly<Record<FigureKind, PortraitCropSpec>> = {
   },
   veylan: {
     key: "sprites/magister_veylan.png",
-    sx: 4,
-    sy: 44,
-    sw: 54,
+    sx: 34,
+    sy: 16,
+    sw: 60,
     sh: 58,
   },
   gate_captain_varek: {
     key: "sprites/gate_captain_varek.png",
-    sx: 4,
-    sy: 30,
-    sw: 76,
-    sh: 68,
+    sx: 24,
+    sy: 10,
+    sw: 80,
+    sh: 74,
   },
   iron_warden: {
     key: "sprites/guard_iron_warden.png",
-    sx: 2,
-    sy: 29,
-    sw: 56,
+    sx: 34,
+    sy: 16,
+    sw: 60,
     sh: 58,
   },
   vigil_arbalest: {
     key: "sprites/guard_vigil_arbalest.png",
-    sx: 2,
-    sy: 34,
-    sw: 56,
+    sx: 34,
+    sy: 16,
+    sw: 60,
     sh: 58,
   },
 };
@@ -497,8 +528,12 @@ export function drawIsometricFigure(
   }
 
   if (customImg) {
-    const drawW = Math.max(1, Math.round(customImg.width * zoom));
-    const drawH = Math.max(1, Math.round(customImg.height * zoom));
+    // Uniform height calibration keeps normalized 128x104 humanoids, 104x80 beasts,
+    // and 128x120 bosses at consistent world scale across all facing & action poses.
+    const targetDrawH = spec.drawHeight * zoom;
+    const scale = targetDrawH / customImg.height;
+    const drawW = Math.max(1, Math.round(customImg.width * scale));
+    const drawH = Math.max(1, Math.round(targetDrawH));
     const footLift = Math.round(spec.feetOffsetY * zoom);
 
     if (!spec.hasBakedShadow) {
