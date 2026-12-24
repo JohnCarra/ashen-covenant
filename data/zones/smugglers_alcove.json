@@ -539,7 +539,61 @@
       }
     }
   ],
-  "doors": [],
-  "levers": [],
-  "traps": []
+  "doors": [
+    {
+      "id": "alcove_west_portcullis",
+      "name": "Iron Portcullis",
+      "x": 3,
+      "y": 6,
+      "locked": true,
+      "lockDifficulty": 0,
+      "linkedLeverId": "alcove_gate_lever",
+      "isOpen": false
+    },
+    {
+      "id": "alcove_east_lockdoor",
+      "name": "Locked Contraband Door",
+      "x": 10,
+      "y": 6,
+      "locked": true,
+      "lockDifficulty": 2,
+      "isOpen": false
+    }
+  ],
+  "levers": [
+    {
+      "id": "alcove_gate_lever",
+      "name": "Portcullis Lever",
+      "x": 2,
+      "y": 8,
+      "targetDoorId": "alcove_west_portcullis",
+      "pulled": false
+    }
+  ],
+  "traps": [
+    {
+      "id": "alcove_cinder_mine",
+      "name": "Cinder Mine",
+      "x": 3,
+      "y": 5,
+      "armed": true,
+      "detected": false,
+      "disarmDifficulty": 1,
+      "detectDifficulty": 1,
+      "damage": 12,
+      "effect": "burn"
+    },
+    {
+      "id": "alcove_snare_wire",
+      "name": "Iron Jaw Snare",
+      "x": 10,
+      "y": 2,
+      "armed": true,
+      "detected": false,
+      "disarmDifficulty": 2,
+      "detectDifficulty": 1,
+      "damage": 10,
+      "effect": "snare"
+    }
+  ]
 }

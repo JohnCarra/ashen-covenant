@@ -10,8 +10,8 @@
  "tiledversion": "1.11.2",
  "type": "map",
  "version": "1.10",
- "nextlayerid": 7,
- "nextobjectid": 7,
+ "nextlayerid": 10,
+ "nextobjectid": 12,
  "properties": [
   {
    "name": "name",
@@ -490,6 +490,242 @@
        "name": "attackApCost",
        "type": "int",
        "value": 5
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": 7,
+   "name": "doors",
+   "type": "objectgroup",
+   "draworder": "topdown",
+   "x": 0,
+   "y": 0,
+   "opacity": 1,
+   "visible": true,
+   "objects": [
+    {
+     "id": 7,
+     "name": "Iron Portcullis",
+     "type": "door",
+     "x": 112,
+     "y": 208,
+     "width": 0,
+     "height": 0,
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "id",
+       "type": "string",
+       "value": "alcove_west_portcullis"
+      },
+      {
+       "name": "locked",
+       "type": "bool",
+       "value": true
+      },
+      {
+       "name": "lockDifficulty",
+       "type": "int",
+       "value": 0
+      },
+      {
+       "name": "linkedLeverId",
+       "type": "string",
+       "value": "alcove_gate_lever"
+      },
+      {
+       "name": "isOpen",
+       "type": "bool",
+       "value": false
+      }
+     ]
+    },
+    {
+     "id": 8,
+     "name": "Locked Contraband Door",
+     "type": "door",
+     "x": 336,
+     "y": 208,
+     "width": 0,
+     "height": 0,
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "id",
+       "type": "string",
+       "value": "alcove_east_lockdoor"
+      },
+      {
+       "name": "locked",
+       "type": "bool",
+       "value": true
+      },
+      {
+       "name": "lockDifficulty",
+       "type": "int",
+       "value": 2
+      },
+      {
+       "name": "isOpen",
+       "type": "bool",
+       "value": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": 8,
+   "name": "levers",
+   "type": "objectgroup",
+   "draworder": "topdown",
+   "x": 0,
+   "y": 0,
+   "opacity": 1,
+   "visible": true,
+   "objects": [
+    {
+     "id": 9,
+     "name": "Portcullis Lever",
+     "type": "lever",
+     "x": 80,
+     "y": 272,
+     "width": 0,
+     "height": 0,
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "id",
+       "type": "string",
+       "value": "alcove_gate_lever"
+      },
+      {
+       "name": "targetDoorId",
+       "type": "string",
+       "value": "alcove_west_portcullis"
+      },
+      {
+       "name": "pulled",
+       "type": "bool",
+       "value": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": 9,
+   "name": "traps",
+   "type": "objectgroup",
+   "draworder": "topdown",
+   "x": 0,
+   "y": 0,
+   "opacity": 1,
+   "visible": true,
+   "objects": [
+    {
+     "id": 10,
+     "name": "Cinder Mine",
+     "type": "trap",
+     "x": 112,
+     "y": 176,
+     "width": 0,
+     "height": 0,
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "id",
+       "type": "string",
+       "value": "alcove_cinder_mine"
+      },
+      {
+       "name": "armed",
+       "type": "bool",
+       "value": true
+      },
+      {
+       "name": "detected",
+       "type": "bool",
+       "value": false
+      },
+      {
+       "name": "detectDifficulty",
+       "type": "int",
+       "value": 1
+      },
+      {
+       "name": "disarmDifficulty",
+       "type": "int",
+       "value": 1
+      },
+      {
+       "name": "damage",
+       "type": "int",
+       "value": 12
+      },
+      {
+       "name": "effect",
+       "type": "string",
+       "value": "burn"
+      }
+     ]
+    },
+    {
+     "id": 11,
+     "name": "Iron Jaw Snare",
+     "type": "trap",
+     "x": 336,
+     "y": 80,
+     "width": 0,
+     "height": 0,
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "id",
+       "type": "string",
+       "value": "alcove_snare_wire"
+      },
+      {
+       "name": "armed",
+       "type": "bool",
+       "value": true
+      },
+      {
+       "name": "detected",
+       "type": "bool",
+       "value": false
+      },
+      {
+       "name": "detectDifficulty",
+       "type": "int",
+       "value": 1
+      },
+      {
+       "name": "disarmDifficulty",
+       "type": "int",
+       "value": 2
+      },
+      {
+       "name": "damage",
+       "type": "int",
+       "value": 10
+      },
+      {
+       "name": "effect",
+       "type": "string",
+       "value": "snare"
       }
      ]
     }

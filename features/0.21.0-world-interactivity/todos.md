@@ -7,7 +7,7 @@
   - Validation: `npm run check:hygiene`, `npx tsc --noEmit`, and `npm test`
 
 ## Phase 2: Tiled Importer Extension & Showcase Map Content (`scripts/`, `maps/`, `data/zones/`)
-- [ ] Extend `scripts/import-tiled.mjs` (and `maps/README.md`) to parse `doors`, `levers`, and `traps` Tiled object layers with Zod validation; upgrade `maps/smugglers_alcove.tmj` and re-generate `data/zones/smugglers_alcove.json` via `npm run import:tiled`, plus add showcase interactables to `data/zones/foundry_courtyard.json`
+- [x] Extend `scripts/import-tiled.mjs` (and `maps/README.md`) to parse `doors`, `levers`, and `traps` Tiled object layers with Zod validation; upgrade `maps/smugglers_alcove.tmj` and re-generate `data/zones/smugglers_alcove.json` via `npm run import:tiled`, plus add showcase interactables to `data/zones/foundry_courtyard.json`
   - Validation: `npm run check:hygiene`, `npx tsc --noEmit`, and `npm run build`
 
 ## Phase 3: Canvas Rendering, Click Interaction, Procedural SFX & HUD (`src/render/`, `src/ui/`, `src/main.ts`)

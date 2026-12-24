@@ -1836,5 +1836,33 @@
         "apCost": 5
       }
     }
+  ],
+  "doors": [],
+  "levers": [],
+  "traps": [
+    {
+      "id": "courtyard_cinder_mine",
+      "name": "Cinder Mine",
+      "x": 4,
+      "y": 7,
+      "armed": true,
+      "detected": false,
+      "disarmDifficulty": 1,
+      "detectDifficulty": 1,
+      "damage": 12,
+      "effect": "burn"
+    },
+    {
+      "id": "courtyard_venom_snare",
+      "name": "Blight Needle Trap",
+      "x": 15,
+      "y": 6,
+      "armed": true,
+      "detected": false,
+      "disarmDifficulty": 2,
+      "detectDifficulty": 1,
+      "damage": 10,
+      "effect": "poison"
+    }
   ]
 }
