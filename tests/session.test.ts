@@ -48,6 +48,7 @@ describe("createZoneCatalog (30x30 Ash-Foundry Cellar)", () => {
       "wardens_gate",
       "sunken_cistern",
       "crucible_sanctum",
+      "smugglers_alcove",
     ]);
     expect(foundry.width).toBe(30);
     expect(foundry.height).toBe(30);

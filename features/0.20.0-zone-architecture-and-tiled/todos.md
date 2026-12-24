@@ -9,9 +9,9 @@
   - Validation: `npm run check:hygiene` and `npm run docs:sync`
 
 ## Phase 2: Tiled JSON Importer & Bonus Side Zone (`scripts/import-tiled.mjs`, `maps/`, `data/`)
-- [ ] Implement `scripts/import-tiled.mjs` (exporting pure `convertTiledMapToZone` + CLI wired to `npm run import:tiled`) supporting isometric `tilelayer` (`ground`, `walls`, `props`) and `objectgroup` (`spawns`, `npcs`, `chests`, `enemies`) layers with strict Zod validation and UTF-8 no-BOM output
+- [x] Implement `scripts/import-tiled.mjs` (exporting pure `convertTiledMapToZone` + CLI wired to `npm run import:tiled`) supporting isometric `tilelayer` (`ground`, `walls`, `props`) and `objectgroup` (`spawns`, `npcs`, `chests`, `enemies`) layers with strict Zod validation and UTF-8 no-BOM output
   - Validation: `npx tsc --noEmit` and `npm run check:hygiene`
-- [ ] Create `maps/smugglers_alcove.tmj`, run `npm run import:tiled` to generate `data/zones/smugglers_alcove.json`, and wire `smugglers_alcove` into `data/worldMap.json` as an optional side zone connected to `foundry_courtyard`
+- [x] Create `maps/smugglers_alcove.tmj`, run `npm run import:tiled` to generate `data/zones/smugglers_alcove.json`, and wire `smugglers_alcove` into `data/worldMap.json` as an optional side zone connected to `foundry_courtyard`
   - Validation: `npm run check:hygiene`, `npx tsc --noEmit`, and `npm run build`
 
 ## Phase 3: CI Regression & Integration Tests (`tests/`)

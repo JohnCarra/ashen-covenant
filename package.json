@@ -16,6 +16,7 @@
     "typecheck": "tsc --noEmit",
     "check:hygiene": "node scripts/check-hygiene.mjs",
     "docs:sync": "node scripts/sync-docs.mjs",
+    "import:tiled": "node scripts/import-tiled.mjs",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",

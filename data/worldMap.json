@@ -24,7 +24,7 @@
       "description": "Cobblestone and ash-drifted outer yard bordered by ruined walls and iron braziers. Two Iron Wardens and a Vigil Arbalest guard a second Forbidden Vial pedestal and the North Gate.",
       "x": 0.33,
       "y": 0.54,
-      "neighbors": ["foundry_cellar", "wardens_gate"],
+      "neighbors": ["foundry_cellar", "wardens_gate", "smugglers_alcove"],
       "unlockedAtStart": true,
       "unlockRequiresVisited": [],
       "unlockRequiresClearedZoneId": "foundry_cellar",
@@ -76,6 +76,21 @@
       "unlockRequiresQuestId": "cross_the_cistern",
       "lockReason": "Drain The Sunken Cistern to unlock The Crucible Sanctum.",
       "isVictoryZone": true
+    },
+    {
+      "id": "smugglers_alcove",
+      "name": "The Smuggler's Alcove",
+      "regionLabel": "Hidden Side Vault",
+      "description": "An optional contraband vault behind the Foundry Courtyard's drainage grate. A Smuggler Cutthroat and a Smuggler Crossbowman guard two stashes of stolen Crown supplies.",
+      "x": 0.38,
+      "y": 0.76,
+      "neighbors": ["foundry_courtyard"],
+      "unlockedAtStart": true,
+      "unlockRequiresVisited": [],
+      "unlockRequiresClearedZoneId": "foundry_cellar",
+      "unlockRequiresQuestId": "escape_cellar",
+      "lockReason": "Clear the Cellar Lockdown to uncover The Smuggler's Alcove.",
+      "isVictoryZone": false
     }
   ]
 }
