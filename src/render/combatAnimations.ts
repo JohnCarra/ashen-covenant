@@ -1,0 +1,1850 @@
+import type {
+  CombatVisualActionKind,
+  CombatVisualEvent,
+  CombatVisualVfxKey,
+  FacingDirection,
+  Position,
+} from "../core";
+import { FIRE_BURST_VFX_KEY, getVfxAssetKey } from "./assetLoader";
+import { gridToWorld } from "./isoProjection";
+import { inferFigureKind, type FigureKind } from "./sprites";
+
+export type ActorAnimPose = "idle" | "attack" | "cast" | "hit" | "dead";
+
+export type CombatBeatPhase =
+  | "pending"
+  | "windup"
+  | "action"
+  | "impact"
+  | "recover"
+  | "done";
+
+export type ProjectileStyle =
+  | "ember_bolt"
+  | "crossbow_bolt"
+  | "lantern_bolt"
+  | "blight_dart"
+  | "arcane_orb";
+
+export type ImpactStyle =
+  | "metallic_sparks"
+  | "bolt_impact"
+  | "claw_slash"
+  | "spectral_burst"
+  | "dust_impact"
+  | "ash_shockwave"
+  | "boss_cleave"
+  | "boss_arcane_ash"
+  | "fire_burst"
+  | "arcane_pulse"
+  | "blight_burst"
+  | "heal_shimmer"
+  | "ward_shield"
+  | "summon_ring"
+  | "melee_slash";
+
+export type CombatAudioTriggerKind =
+  | "swing"
+  | "launch"
+  | "cast"
+  | "impact"
+  | "crit"
+  | "miss"
+  | "heal"
+  | "buff"
+  | "summon"
+  | "death";
+
+export interface CombatAudioCue {
+  readonly kind: CombatAudioTriggerKind;
+  readonly vfx: CombatVisualVfxKey;
+  readonly actorKind: FigureKind;
+  readonly skillKey: string;
+}
+
+export interface ArchetypeCombatCue {
+  readonly archetype: FigureKind;
+  readonly label: string;
+  readonly windupMs: number;
+  readonly actionMs: number;
+  readonly impactMs: number;
+  readonly recoverMs: number;
+  readonly pullbackPx: number;
+  readonly windupLiftPx: number;
+  readonly lungePx: number;
+  readonly lungeLiftPx: number;
+  readonly telegraphColor: string;
+  readonly telegraphGlow: boolean;
+  readonly projectileStyle: ProjectileStyle | null;
+  readonly projectileSpriteKey: string | null;
+  readonly impactStyle: ImpactStyle;
+  readonly impactSpriteKey: string | null;
+  readonly accentSpriteKey: string | null;
+  readonly particleColor: string;
+  readonly particleSecondaryColor: string;
+  readonly particleCount: number;
+  readonly shakeTrauma: number;
+}
+
+export interface ActorAnimOverride {
+  readonly pose: ActorAnimPose;
+  readonly offsetX: number;
+  readonly offsetY: number;
+  readonly scaleX: number;
+  readonly scaleY: number;
+  readonly alpha: number;
+  readonly hitFlashAlpha: number;
+  readonly hitFlashColor: string;
+  readonly telegraphAlpha: number;
+  readonly telegraphColor: string;
+  readonly summonProgress: number | null;
+}
+
+export interface ActiveProjectile {
+  readonly id: number;
+  readonly style: ProjectileStyle;
+  readonly spriteKey: string | null;
+  readonly fromGx: number;
+  readonly fromGy: number;
+  readonly toGx: number;
+  readonly toGy: number;
+  readonly currentGx: number;
+  readonly currentGy: number;
+  readonly progress: number;
+  readonly arcHeightPx: number;
+  readonly angleRad: number;
+  readonly color: string;
+  readonly trailColor: string;
+  readonly startedAtMs: number;
+  readonly durationMs: number;
+}
+
+export interface ActiveVfxBurst {
+  readonly id: number;
+  readonly style: ImpactStyle;
+  readonly spriteKey: string | null;
+  readonly accentSpriteKey: string | null;
+  readonly gx: number;
+  readonly gy: number;
+  readonly fromGx: number;
+  readonly fromGy: number;
+  readonly aoeRadius: number;
+  readonly color: string;
+  readonly secondaryColor: string;
+  readonly startedAtMs: number;
+  readonly durationMs: number;
+  readonly progress: number;
+}
+
+export interface ActiveParticle {
+  readonly id: number;
+  readonly gx: number;
+  readonly gy: number;
+  readonly ox: number;
+  readonly oy: number;
+  readonly vx: number;
+  readonly vy: number;
+  readonly gravity: number;
+  readonly size: number;
+  readonly color: string;
+  readonly ageMs: number;
+  readonly lifetimeMs: number;
+  readonly alpha: number;
+}
+
+export type FloatingPopupKind =
+  | "damage"
+  | "crit"
+  | "heal"
+  | "miss"
+  | "status"
+  | "system";
+
+export interface FloatingCombatPopup {
+  readonly id: number;
+  readonly kind: FloatingPopupKind;
+  readonly text: string;
+  readonly gx: number;
+  readonly gy: number;
+  readonly jitterPx: number;
+  readonly risePx: number;
+  readonly color: string;
+  readonly startedAtMs: number;
+  readonly durationMs: number;
+  readonly progress: number;
+  readonly alpha: number;
+  readonly scale: number;
+}
+
+export interface ActiveHitFlash {
+  readonly id: number;
+  readonly unitId: string;
+  readonly color: string;
+  readonly recoilDx: number;
+  readonly recoilDy: number;
+  readonly startedAtMs: number;
+  readonly durationMs: number;
+  readonly progress: number;
+}
+
+export interface SummonMaterialization {
+  readonly id: number;
+  readonly unitId: string;
+  readonly gx: number;
+  readonly gy: number;
+  readonly startedAtMs: number;
+  readonly durationMs: number;
+  readonly progress: number;
+}
+
+export interface DeathFadeEffect {
+  readonly id: number;
+  readonly unitId: string;
+  readonly name: string;
+  readonly kind: FigureKind;
+  readonly facing: FacingDirection;
+  readonly gx: number;
+  readonly gy: number;
+  readonly startedAtMs: number;
+  readonly durationMs: number;
+  readonly progress: number;
+  readonly alpha: number;
+  readonly offsetY: number;
+  readonly scaleX: number;
+  readonly scaleY: number;
+}
+
+export interface CameraShakeState {
+  readonly trauma: number;
+  readonly decayPerSec: number;
+  readonly maxOffsetPx: number;
+  readonly phase: number;
+  readonly offsetX: number;
+  readonly offsetY: number;
+}
+
+export interface CombatAnimBeat {
+  readonly id: number;
+  readonly event: CombatVisualEvent;
+  readonly actorKind: FigureKind;
+  readonly cue: ArchetypeCombatCue;
+  readonly facingByUnitId: Readonly<Record<string, FacingDirection>>;
+  readonly playerClassId: string;
+  readonly lockInput: boolean;
+  phase: CombatBeatPhase;
+  startedAtMs: number;
+  actionTriggered: boolean;
+  impactTriggered: boolean;
+}
+
+export interface CombatAnimationTimeline {
+  beats: CombatAnimBeat[];
+  projectiles: ActiveProjectile[];
+  vfxBursts: ActiveVfxBurst[];
+  particles: ActiveParticle[];
+  popups: FloatingCombatPopup[];
+  hitFlashes: ActiveHitFlash[];
+  summons: SummonMaterialization[];
+  deathFades: DeathFadeEffect[];
+  cameraShake: CameraShakeState;
+  actorOverrides: Map<string, ActorAnimOverride>;
+  pendingHpByUnitId: Map<string, number>;
+  inputLocked: boolean;
+  inputLockedSinceMs: number | null;
+  maxInputLockMs: number;
+  maxQueuedBeats: number;
+  watchdogTrippedCount: number;
+  nextId: number;
+  popupJitterCounter: number;
+}
+
+export interface CreateTimelineOptions {
+  readonly maxInputLockMs?: number;
+  readonly maxQueuedBeats?: number;
+  readonly shakeDecayPerSec?: number;
+  readonly maxShakeOffsetPx?: number;
+}
+
+export interface EnqueueCombatEventOptions {
+  readonly nowMs: number;
+  readonly playerClassId?: string;
+  readonly facingByUnitId?: Readonly<Record<string, FacingDirection>>;
+  readonly lockInput?: boolean;
+}
+
+export const DEFAULT_MAX_INPUT_LOCK_MS = 4500;
+export const DEFAULT_MAX_QUEUED_BEATS = 16;
+export const DEFAULT_SHAKE_DECAY_PER_SEC = 2.6;
+export const DEFAULT_MAX_SHAKE_OFFSET_PX = 9;
+export const SUMMON_MATERIALIZE_MS = 520;
+export const DEATH_FADE_MS = 460;
+export const HIT_FLASH_MS = 230;
+
+const VFX_SHATTER_HEX_KEY = "vfx/vfx_shatter_hex.png";
+const VFX_CINDER_BOLT_KEY = "vfx/vfx_cinder_bolt.png";
+const VFX_MEND_KEY = "vfx/vfx_mend_construct.png";
+const VFX_WARD_KEY = "vfx/vfx_war_ward.png";
+const VFX_BLIGHT_KEY = "vfx/vfx_blight_dart.png";
+
+const POPUP_JITTER_PATTERN = [0, -14, 14, -22, 22, -8, 8] as const;
+
+export const ARCHETYPE_COMBAT_CUES: Readonly<Record<FigureKind, ArchetypeCombatCue>> = {
+  artificer: {
+    archetype: "artificer",
+    label: "Artificer Strike",
+    windupMs: 70,
+    actionMs: 115,
+    impactMs: 65,
+    recoverMs: 135,
+    pullbackPx: 6,
+    windupLiftPx: -2,
+    lungePx: 18,
+    lungeLiftPx: -2,
+    telegraphColor: "#78e8e0",
+    telegraphGlow: true,
+    projectileStyle: null,
+    projectileSpriteKey: null,
+    impactStyle: "melee_slash",
+    impactSpriteKey: null,
+    accentSpriteKey: null,
+    particleColor: "#ffdf99",
+    particleSecondaryColor: "#74e8e0",
+    particleCount: 8,
+    shakeTrauma: 0.14,
+  },
+  player_iron_warden: {
+    archetype: "player_iron_warden",
+    label: "Warden Heavy Strike",
+    windupMs: 80,
+    actionMs: 110,
+    impactMs: 70,
+    recoverMs: 140,
+    pullbackPx: 8,
+    windupLiftPx: 1,
+    lungePx: 22,
+    lungeLiftPx: 0,
+    telegraphColor: "#e6b468",
+    telegraphGlow: true,
+    projectileStyle: null,
+    projectileSpriteKey: null,
+    impactStyle: "metallic_sparks",
+    impactSpriteKey: null,
+    accentSpriteKey: null,
+    particleColor: "#fff0c2",
+    particleSecondaryColor: "#ff9b4a",
+    particleCount: 10,
+    shakeTrauma: 0.22,
+  },
+  ash_hexer: {
+    archetype: "ash_hexer",
+    label: "Hexer Lash",
+    windupMs: 75,
+    actionMs: 115,
+    impactMs: 65,
+    recoverMs: 135,
+    pullbackPx: 6,
+    windupLiftPx: -3,
+    lungePx: 17,
+    lungeLiftPx: -2,
+    telegraphColor: "#d684ff",
+    telegraphGlow: true,
+    projectileStyle: null,
+    projectileSpriteKey: null,
+    impactStyle: "arcane_pulse",
+    impactSpriteKey: VFX_SHATTER_HEX_KEY,
+    accentSpriteKey: null,
+    particleColor: "#e5a3ff",
+    particleSecondaryColor: "#ff9e5e",
+    particleCount: 10,
+    shakeTrauma: 0.18,
+  },
+  iron_warden: {
+    archetype: "iron_warden",
+    label: "Iron Warden Shield-Brace & Strike",
+    windupMs: 95,
+    actionMs: 110,
+    impactMs: 70,
+    recoverMs: 140,
+    pullbackPx: 7,
+    windupLiftPx: 2,
+    lungePx: 20,
+    lungeLiftPx: 0,
+    telegraphColor: "#c2d4e8",
+    telegraphGlow: true,
+    projectileStyle: null,
+    projectileSpriteKey: null,
+    impactStyle: "metallic_sparks",
+    impactSpriteKey: null,
+    accentSpriteKey: VFX_WARD_KEY,
+    particleColor: "#eef6ff",
+    particleSecondaryColor: "#ffb85c",
+    particleCount: 12,
+    shakeTrauma: 0.22,
+  },
+  vigil_arbalest: {
+    archetype: "vigil_arbalest",
+    label: "Vigil Arbalest Crossbow Volley",
+    windupMs: 110,
+    actionMs: 145,
+    impactMs: 60,
+    recoverMs: 125,
+    pullbackPx: 5,
+    windupLiftPx: 0,
+    lungePx: -9,
+    lungeLiftPx: 0,
+    telegraphColor: "#f5d47a",
+    telegraphGlow: true,
+    projectileStyle: "crossbow_bolt",
+    projectileSpriteKey: null,
+    impactStyle: "bolt_impact",
+    impactSpriteKey: null,
+    accentSpriteKey: null,
+    particleColor: "#ffe8a6",
+    particleSecondaryColor: "#d99248",
+    particleCount: 9,
+    shakeTrauma: 0.14,
+  },
+  clay_hound: {
+    archetype: "clay_hound",
+    label: "Clay Hound Pounce",
+    windupMs: 80,
+    actionMs: 95,
+    impactMs: 70,
+    recoverMs: 120,
+    pullbackPx: 8,
+    windupLiftPx: 3,
+    lungePx: 24,
+    lungeLiftPx: -7,
+    telegraphColor: "#e6a465",
+    telegraphGlow: true,
+    projectileStyle: null,
+    projectileSpriteKey: null,
+    impactStyle: "claw_slash",
+    impactSpriteKey: null,
+    accentSpriteKey: null,
+    particleColor: "#ffd89c",
+    particleSecondaryColor: "#b87a4b",
+    particleCount: 10,
+    shakeTrauma: 0.18,
+  },
+  lantern_wisp: {
+    archetype: "lantern_wisp",
+    label: "Lantern Wisp Arcane Bolt",
+    windupMs: 100,
+    actionMs: 165,
+    impactMs: 65,
+    recoverMs: 130,
+    pullbackPx: 4,
+    windupLiftPx: -5,
+    lungePx: -6,
+    lungeLiftPx: -3,
+    telegraphColor: "#74f7ee",
+    telegraphGlow: true,
+    projectileStyle: "lantern_bolt",
+    projectileSpriteKey: VFX_CINDER_BOLT_KEY,
+    impactStyle: "spectral_burst",
+    impactSpriteKey: VFX_SHATTER_HEX_KEY,
+    accentSpriteKey: null,
+    particleColor: "#8efcf4",
+    particleSecondaryColor: "#ffe28a",
+    particleCount: 12,
+    shakeTrauma: 0.16,
+  },
+  ironback_boar: {
+    archetype: "ironback_boar",
+    label: "Ironback Boar Charge",
+    windupMs: 115,
+    actionMs: 115,
+    impactMs: 75,
+    recoverMs: 145,
+    pullbackPx: 11,
+    windupLiftPx: 2,
+    lungePx: 26,
+    lungeLiftPx: -2,
+    telegraphColor: "#d9b98c",
+    telegraphGlow: true,
+    projectileStyle: null,
+    projectileSpriteKey: null,
+    impactStyle: "dust_impact",
+    impactSpriteKey: null,
+    accentSpriteKey: null,
+    particleColor: "#ded0ba",
+    particleSecondaryColor: "#9c8870",
+    particleCount: 14,
+    shakeTrauma: 0.34,
+  },
+  ash_golem: {
+    archetype: "ash_golem",
+    label: "Ash Golem Ground Slam",
+    windupMs: 130,
+    actionMs: 120,
+    impactMs: 85,
+    recoverMs: 165,
+    pullbackPx: 9,
+    windupLiftPx: -5,
+    lungePx: 22,
+    lungeLiftPx: 3,
+    telegraphColor: "#ff7e29",
+    telegraphGlow: true,
+    projectileStyle: null,
+    projectileSpriteKey: null,
+    impactStyle: "ash_shockwave",
+    impactSpriteKey: FIRE_BURST_VFX_KEY,
+    accentSpriteKey: null,
+    particleColor: "#ff923b",
+    particleSecondaryColor: "#9e8f85",
+    particleCount: 18,
+    shakeTrauma: 0.48,
+  },
+  gate_captain_varek: {
+    archetype: "gate_captain_varek",
+    label: "Gate-Captain Varek Sweeping Cleave",
+    windupMs: 125,
+    actionMs: 125,
+    impactMs: 85,
+    recoverMs: 160,
+    pullbackPx: 10,
+    windupLiftPx: -3,
+    lungePx: 25,
+    lungeLiftPx: -2,
+    telegraphColor: "#ff5c4a",
+    telegraphGlow: true,
+    projectileStyle: null,
+    projectileSpriteKey: null,
+    impactStyle: "boss_cleave",
+    impactSpriteKey: FIRE_BURST_VFX_KEY,
+    accentSpriteKey: null,
+    particleColor: "#ff7a5c",
+    particleSecondaryColor: "#ffe099",
+    particleCount: 18,
+    shakeTrauma: 0.52,
+  },
+  arch_warden_malakor: {
+    archetype: "arch_warden_malakor",
+    label: "Arch-Warden Malakor Crucible Wrath",
+    windupMs: 135,
+    actionMs: 130,
+    impactMs: 90,
+    recoverMs: 170,
+    pullbackPx: 11,
+    windupLiftPx: -4,
+    lungePx: 26,
+    lungeLiftPx: -3,
+    telegraphColor: "#ff6633",
+    telegraphGlow: true,
+    projectileStyle: null,
+    projectileSpriteKey: null,
+    impactStyle: "boss_arcane_ash",
+    impactSpriteKey: VFX_SHATTER_HEX_KEY,
+    accentSpriteKey: FIRE_BURST_VFX_KEY,
+    particleColor: "#ff863d",
+    particleSecondaryColor: "#d982ff",
+    particleCount: 22,
+    shakeTrauma: 0.62,
+  },
+  veylan: {
+    archetype: "veylan",
+    label: "Arcane Gesture",
+    windupMs: 80,
+    actionMs: 120,
+    impactMs: 60,
+    recoverMs: 120,
+    pullbackPx: 4,
+    windupLiftPx: -2,
+    lungePx: 10,
+    lungeLiftPx: 0,
+    telegraphColor: "#e3bc5b",
+    telegraphGlow: true,
+    projectileStyle: null,
+    projectileSpriteKey: null,
+    impactStyle: "arcane_pulse",
+    impactSpriteKey: VFX_SHATTER_HEX_KEY,
+    accentSpriteKey: null,
+    particleColor: "#ffe08a",
+    particleSecondaryColor: "#c88bff",
+    particleCount: 8,
+    shakeTrauma: 0.12,
+  },
+};
+
+function clamp01(value: number): number {
+  if (!Number.isFinite(value)) return 0;
+  return Math.max(0, Math.min(1, value));
+}
+
+function easeOutCubic(t: number): number {
+  const c = clamp01(t);
+  return 1 - (1 - c) * (1 - c) * (1 - c);
+}
+
+function easeInOutQuad(t: number): number {
+  const c = clamp01(t);
+  return c < 0.5 ? 2 * c * c : 1 - Math.pow(-2 * c + 2, 2) / 2;
+}
+
+/**
+ * Computes a normalized directional vector in isometric screen space (at zoom 1.0)
+ * pointing from `from` tile toward `to` tile.
+ */
+export function computeIsometricDirection(
+  from: Position,
+  to: Position
+): { readonly dx: number; readonly dy: number } {
+  const wFrom = gridToWorld(from.x, from.y);
+  const wTo = gridToWorld(to.x, to.y);
+  const rx = wTo.wx - wFrom.wx;
+  const ry = wTo.wy - wFrom.wy;
+  const len = Math.hypot(rx, ry);
+  if (len < 0.001) {
+    return { dx: 0.8944, dy: 0.4472 };
+  }
+  return { dx: rx / len, dy: ry / len };
+}
+
+/**
+ * Resolves the actor's active sprite pose for the current combat beat phase.
+ * Playable classes switch to `"attack"` on melee/ranged strikes and `"cast"`
+ * on spells, buffs, heals, and construct binding.
+ */
+export function resolveCombatActorPose(
+  actorKind: FigureKind,
+  eventKind: CombatVisualActionKind,
+  phase: CombatBeatPhase
+): ActorAnimPose {
+  if (phase === "pending" || phase === "done") {
+    return "idle";
+  }
+  if (phase === "recover") {
+    return "idle";
+  }
+  const isCastAction =
+    eventKind === "spell" || eventKind === "summon" || eventKind === "status";
+  if (
+    actorKind === "artificer" ||
+    actorKind === "player_iron_warden" ||
+    actorKind === "ash_hexer"
+  ) {
+    return isCastAction ? "cast" : "attack";
+  }
+  return isCastAction ? "cast" : "attack";
+}
+
+/**
+ * Maps an actor archetype and combat event into a concrete timing, motion,
+ * projectile, VFX sprite, particle, and shake cue profile.
+ */
+export function getArchetypeCombatCue(
+  kind: FigureKind,
+  event?: Pick<CombatVisualEvent, "kind" | "vfx" | "skillKey">
+): ArchetypeCombatCue {
+  const base = ARCHETYPE_COMBAT_CUES[kind];
+  if (!event) {
+    return base;
+  }
+
+  if (event.kind === "summon" || event.vfx === "summon") {
+    return {
+      ...base,
+      label: "Bind Construct",
+      windupMs: 85,
+      actionMs: 130,
+      impactMs: 70,
+      recoverMs: 140,
+      pullbackPx: 4,
+      windupLiftPx: -4,
+      lungePx: -4,
+      lungeLiftPx: -2,
+      telegraphColor: "#6ee8e0",
+      telegraphGlow: true,
+      projectileStyle: null,
+      projectileSpriteKey: null,
+      impactStyle: "summon_ring",
+      impactSpriteKey: VFX_MEND_KEY,
+      accentSpriteKey: null,
+      particleColor: "#78f5ed",
+      particleSecondaryColor: "#ffd966",
+      particleCount: 16,
+      shakeTrauma: 0.16,
+    };
+  }
+
+  if (event.vfx === "ember_bolt" && kind !== "lantern_wisp" && kind !== "vigil_arbalest") {
+    return {
+      ...base,
+      label: "Cinder Bolt",
+      windupMs: 80,
+      actionMs: 185,
+      impactMs: 65,
+      recoverMs: 120,
+      pullbackPx: 5,
+      windupLiftPx: -3,
+      lungePx: -7,
+      lungeLiftPx: -2,
+      telegraphColor: "#ff9a42",
+      telegraphGlow: true,
+      projectileStyle: "ember_bolt",
+      projectileSpriteKey: getVfxAssetKey("ember_bolt") ?? VFX_CINDER_BOLT_KEY,
+      impactStyle: "fire_burst",
+      impactSpriteKey: FIRE_BURST_VFX_KEY,
+      accentSpriteKey: null,
+      particleColor: "#ffaa47",
+      particleSecondaryColor: "#fff0b3",
+      particleCount: 14,
+      shakeTrauma: 0.24,
+    };
+  }
+
+  if (event.vfx === "blight_dart") {
+    return {
+      ...base,
+      label: "Blight Dart",
+      windupMs: 75,
+      actionMs: 175,
+      impactMs: 65,
+      recoverMs: 120,
+      pullbackPx: 5,
+      windupLiftPx: -2,
+      lungePx: -6,
+      lungeLiftPx: -1,
+      telegraphColor: "#98f078",
+      telegraphGlow: true,
+      projectileStyle: "blight_dart",
+      projectileSpriteKey: null,
+      impactStyle: "blight_burst",
+      impactSpriteKey: getVfxAssetKey("blight_dart") ?? VFX_BLIGHT_KEY,
+      accentSpriteKey: null,
+      particleColor: "#a8f57e",
+      particleSecondaryColor: "#58b84c",
+      particleCount: 12,
+      shakeTrauma: 0.16,
+    };
+  }
+
+  if (event.vfx === "arcane_pulse") {
+    return {
+      ...base,
+      label: "Arcane Pulse",
+      windupMs: 95,
+      actionMs: 135,
+      impactMs: 80,
+      recoverMs: 140,
+      pullbackPx: 6,
+      windupLiftPx: -4,
+      lungePx: -5,
+      lungeLiftPx: -3,
+      telegraphColor: "#d684ff",
+      telegraphGlow: true,
+      projectileStyle: "arcane_orb",
+      projectileSpriteKey: null,
+      impactStyle: "arcane_pulse",
+      impactSpriteKey: getVfxAssetKey("arcane_pulse") ?? VFX_SHATTER_HEX_KEY,
+      accentSpriteKey: null,
+      particleColor: "#dfa1ff",
+      particleSecondaryColor: "#ffe09a",
+      particleCount: 18,
+      shakeTrauma: 0.34,
+    };
+  }
+
+  if (event.vfx === "heal_shimmer") {
+    return {
+      ...base,
+      label: "Mend Shimmer",
+      windupMs: 75,
+      actionMs: 110,
+      impactMs: 75,
+      recoverMs: 125,
+      pullbackPx: 3,
+      windupLiftPx: -4,
+      lungePx: -3,
+      lungeLiftPx: -2,
+      telegraphColor: "#7dff9e",
+      telegraphGlow: true,
+      projectileStyle: null,
+      projectileSpriteKey: null,
+      impactStyle: "heal_shimmer",
+      impactSpriteKey: getVfxAssetKey("heal_shimmer") ?? VFX_MEND_KEY,
+      accentSpriteKey: null,
+      particleColor: "#8cffad",
+      particleSecondaryColor: "#e6ffe8",
+      particleCount: 12,
+      shakeTrauma: 0,
+    };
+  }
+
+  if (event.vfx === "ward_shield") {
+    return {
+      ...base,
+      label: "War-Ward",
+      windupMs: 75,
+      actionMs: 110,
+      impactMs: 75,
+      recoverMs: 125,
+      pullbackPx: 4,
+      windupLiftPx: -3,
+      lungePx: -3,
+      lungeLiftPx: 0,
+      telegraphColor: "#7fd6ff",
+      telegraphGlow: true,
+      projectileStyle: null,
+      projectileSpriteKey: null,
+      impactStyle: "ward_shield",
+      impactSpriteKey: getVfxAssetKey("ward_shield") ?? VFX_WARD_KEY,
+      accentSpriteKey: null,
+      particleColor: "#8edbff",
+      particleSecondaryColor: "#e0f7ff",
+      particleCount: 12,
+      shakeTrauma: 0.08,
+    };
+  }
+
+  return base;
+}
+
+export function createCombatAnimationTimeline(
+  options: CreateTimelineOptions = {}
+): CombatAnimationTimeline {
+  return {
+    beats: [],
+    projectiles: [],
+    vfxBursts: [],
+    particles: [],
+    popups: [],
+    hitFlashes: [],
+    summons: [],
+    deathFades: [],
+    cameraShake: {
+      trauma: 0,
+      decayPerSec: options.shakeDecayPerSec ?? DEFAULT_SHAKE_DECAY_PER_SEC,
+      maxOffsetPx: options.maxShakeOffsetPx ?? DEFAULT_MAX_SHAKE_OFFSET_PX,
+      phase: 0,
+      offsetX: 0,
+      offsetY: 0,
+    },
+    actorOverrides: new Map(),
+    pendingHpByUnitId: new Map(),
+    inputLocked: false,
+    inputLockedSinceMs: null,
+    maxInputLockMs: options.maxInputLockMs ?? DEFAULT_MAX_INPUT_LOCK_MS,
+    maxQueuedBeats: options.maxQueuedBeats ?? DEFAULT_MAX_QUEUED_BEATS,
+    watchdogTrippedCount: 0,
+    nextId: 1,
+    popupJitterCounter: 0,
+  };
+}
+
+export function addCameraTrauma(
+  timeline: CombatAnimationTimeline,
+  amount: number
+): void {
+  if (!Number.isFinite(amount) || amount <= 0) return;
+  const nextTrauma = clamp01(timeline.cameraShake.trauma + amount);
+  timeline.cameraShake = {
+    ...timeline.cameraShake,
+    trauma: nextTrauma,
+  };
+}
+
+export function enqueueFloatingPopup(
+  timeline: CombatAnimationTimeline,
+  input: {
+    readonly kind: FloatingPopupKind;
+    readonly text: string;
+    readonly gx: number;
+    readonly gy: number;
+    readonly color: string;
+    readonly durationMs?: number;
+  },
+  nowMs: number
+): FloatingCombatPopup {
+  const jitter =
+    POPUP_JITTER_PATTERN[
+      timeline.popupJitterCounter % POPUP_JITTER_PATTERN.length
+    ];
+  timeline.popupJitterCounter++;
+  const durationMs = input.durationMs ?? (input.kind === "crit" ? 1250 : 1050);
+  const popup: FloatingCombatPopup = {
+    id: timeline.nextId++,
+    kind: input.kind,
+    text: input.text,
+    gx: input.gx,
+    gy: input.gy,
+    jitterPx: jitter,
+    risePx: 0,
+    color: input.color,
+    startedAtMs: nowMs,
+    durationMs,
+    progress: 0,
+    alpha: 1,
+    scale: input.kind === "crit" ? 1.15 : 0.9,
+  };
+  timeline.popups.push(popup);
+  return popup;
+}
+
+function recordPendingTargetHp(
+  timeline: CombatAnimationTimeline,
+  event: CombatVisualEvent
+): void {
+  for (let i = 0; i < event.targets.length; i++) {
+    const target = event.targets[i];
+    if (!timeline.pendingHpByUnitId.has(target.targetId)) {
+      timeline.pendingHpByUnitId.set(target.targetId, target.hpBefore);
+    }
+  }
+}
+
+export function enqueueCombatEvent(
+  timeline: CombatAnimationTimeline,
+  event: CombatVisualEvent,
+  options: EnqueueCombatEventOptions
+): CombatAnimBeat {
+  const playerClassId = options.playerClassId ?? "artificer";
+  const actorKind = inferFigureKind(event.actorName, {
+    isPlayer: event.actorIsPlayer,
+    playerClassId,
+  });
+  const cue = getArchetypeCombatCue(actorKind, event);
+  const lockInput = options.lockInput ?? true;
+
+  // Enforce hard queue cap so runaway sequences can never stall gameplay
+  if (timeline.beats.length >= timeline.maxQueuedBeats) {
+    flushCombatAnimations(timeline, options.nowMs);
+  }
+
+  recordPendingTargetHp(timeline, event);
+
+  const beat: CombatAnimBeat = {
+    id: timeline.nextId++,
+    event,
+    actorKind,
+    cue,
+    facingByUnitId: options.facingByUnitId ?? {},
+    playerClassId,
+    lockInput,
+    phase: "pending",
+    startedAtMs: options.nowMs,
+    actionTriggered: false,
+    impactTriggered: false,
+  };
+
+  timeline.beats.push(beat);
+  if (lockInput) {
+    timeline.inputLocked = true;
+    if (timeline.inputLockedSinceMs === null) {
+      timeline.inputLockedSinceMs = options.nowMs;
+    }
+  }
+
+  // Start immediately if no earlier beat is still in its active window (windup/action/impact)
+  startNextEligibleBeat(timeline, options.nowMs);
+  return beat;
+}
+
+export function enqueueCombatEvents(
+  timeline: CombatAnimationTimeline,
+  events: readonly CombatVisualEvent[],
+  options: EnqueueCombatEventOptions
+): readonly CombatAnimBeat[] {
+  const created: CombatAnimBeat[] = [];
+  for (let i = 0; i < events.length; i++) {
+    created.push(enqueueCombatEvent(timeline, events[i], options));
+  }
+  return created;
+}
+
+function hasActiveNonRecoveringBeat(timeline: CombatAnimationTimeline): boolean {
+  for (let i = 0; i < timeline.beats.length; i++) {
+    const phase = timeline.beats[i].phase;
+    if (phase === "windup" || phase === "action" || phase === "impact") {
+      return true;
+    }
+  }
+  return false;
+}
+
+function startNextEligibleBeat(
+  timeline: CombatAnimationTimeline,
+  nowMs: number
+): void {
+  if (hasActiveNonRecoveringBeat(timeline)) {
+    return;
+  }
+  for (let i = 0; i < timeline.beats.length; i++) {
+    const beat = timeline.beats[i];
+    if (beat.phase === "pending") {
+      beat.phase = "windup";
+      beat.startedAtMs = nowMs;
+      return;
+    }
+  }
+}
+
+function spawnParticleBurst(
+  timeline: CombatAnimationTimeline,
+  gx: number,
+  gy: number,
+  count: number,
+  primaryColor: string,
+  secondaryColor: string,
+  style: ImpactStyle
+): void {
+  const isRising =
+    style === "heal_shimmer" ||
+    style === "summon_ring" ||
+    style === "ward_shield";
+  const isHeavy =
+    style === "ash_shockwave" ||
+    style === "boss_cleave" ||
+    style === "boss_arcane_ash" ||
+    style === "dust_impact";
+
+  for (let i = 0; i < count; i++) {
+    // Deterministic radial distribution so unit tests and frames are reproducible
+    const frac = count > 0 ? i / count : 0;
+    const angle = frac * Math.PI * 2 + (timeline.nextId % 7) * 0.23;
+    const speed = isRising
+      ? 24 + (i % 3) * 14
+      : (isHeavy ? 72 : 52) + (i % 4) * 18;
+    const vx = Math.cos(angle) * speed * (isRising ? 0.55 : 1);
+    const vy = isRising
+      ? -(42 + (i % 4) * 16)
+      : Math.sin(angle) * speed * 0.65 - (isHeavy ? 28 : 18);
+
+    timeline.particles.push({
+      id: timeline.nextId++,
+      gx,
+      gy,
+      ox: Math.cos(angle) * (isRising ? 10 : 4),
+      oy: isRising ? -8 : -26,
+      vx,
+      vy,
+      gravity: isRising ? -24 : 155,
+      size: (isHeavy ? 3.8 : 2.8) + (i % 3) * 0.9,
+      color: i % 2 === 0 ? primaryColor : secondaryColor,
+      ageMs: 0,
+      lifetimeMs: (isHeavy ? 380 : 300) + (i % 4) * 45,
+      alpha: 1,
+    });
+  }
+}
+
+function triggerBeatAction(
+  timeline: CombatAnimationTimeline,
+  beat: CombatAnimBeat,
+  nowMs: number,
+  audioOut: CombatAudioCue[]
+): void {
+  if (beat.actionTriggered) return;
+  beat.actionTriggered = true;
+
+  const { event, cue, actorKind } = beat;
+  if (event.kind === "summon" && event.summonedActor) {
+    timeline.summons.push({
+      id: timeline.nextId++,
+      unitId: event.summonedActor.unitId,
+      gx: event.summonedActor.position.x,
+      gy: event.summonedActor.position.y,
+      startedAtMs: nowMs,
+      durationMs: SUMMON_MATERIALIZE_MS,
+      progress: 0,
+    });
+    audioOut.push({
+      kind: "summon",
+      vfx: event.vfx,
+      actorKind,
+      skillKey: event.skillKey,
+    });
+    return;
+  }
+
+  if (cue.projectileStyle) {
+    const dir = computeIsometricDirection(
+      event.actorPosition,
+      event.targetPosition
+    );
+    const angleRad = Math.atan2(dir.dy, dir.dx);
+    const arcHeightPx =
+      cue.projectileStyle === "blight_dart"
+        ? 14
+        : cue.projectileStyle === "crossbow_bolt"
+          ? 4
+          : 8;
+    timeline.projectiles.push({
+      id: timeline.nextId++,
+      style: cue.projectileStyle,
+      spriteKey: cue.projectileSpriteKey,
+      fromGx: event.actorPosition.x,
+      fromGy: event.actorPosition.y,
+      toGx: event.targetPosition.x,
+      toGy: event.targetPosition.y,
+      currentGx: event.actorPosition.x,
+      currentGy: event.actorPosition.y,
+      progress: 0,
+      arcHeightPx,
+      angleRad,
+      color: cue.particleColor,
+      trailColor: cue.telegraphColor,
+      startedAtMs: nowMs,
+      durationMs: Math.max(60, cue.actionMs),
+    });
+    audioOut.push({
+      kind: "launch",
+      vfx: event.vfx,
+      actorKind,
+      skillKey: event.skillKey,
+    });
+  } else if (event.kind === "spell" || event.kind === "status") {
+    audioOut.push({
+      kind: "cast",
+      vfx: event.vfx,
+      actorKind,
+      skillKey: event.skillKey,
+    });
+  } else {
+    audioOut.push({
+      kind: "swing",
+      vfx: event.vfx,
+      actorKind,
+      skillKey: event.skillKey,
+    });
+  }
+}
+
+function triggerBeatImpact(
+  timeline: CombatAnimationTimeline,
+  beat: CombatAnimBeat,
+  nowMs: number,
+  audioOut: CombatAudioCue[]
+): void {
+  if (beat.impactTriggered) return;
+  beat.impactTriggered = true;
+
+  const { event, cue, actorKind } = beat;
+  const burstDuration =
+    cue.impactStyle === "arcane_pulse" ||
+    cue.impactStyle === "heal_shimmer" ||
+    cue.impactStyle === "ward_shield" ||
+    cue.impactStyle === "summon_ring"
+      ? 460
+      : cue.impactStyle === "boss_arcane_ash" ||
+          cue.impactStyle === "boss_cleave" ||
+          cue.impactStyle === "ash_shockwave"
+        ? 420
+        : 320;
+
+  if (event.kind === "summon" && event.summonedActor) {
+    timeline.vfxBursts.push({
+      id: timeline.nextId++,
+      style: "summon_ring",
+      spriteKey: cue.impactSpriteKey,
+      accentSpriteKey: cue.accentSpriteKey,
+      gx: event.summonedActor.position.x,
+      gy: event.summonedActor.position.y,
+      fromGx: event.actorPosition.x,
+      fromGy: event.actorPosition.y,
+      aoeRadius: 0,
+      color: cue.particleColor,
+      secondaryColor: cue.particleSecondaryColor,
+      startedAtMs: nowMs,
+      durationMs: burstDuration,
+      progress: 0,
+    });
+    spawnParticleBurst(
+      timeline,
+      event.summonedActor.position.x,
+      event.summonedActor.position.y,
+      cue.particleCount,
+      cue.particleColor,
+      cue.particleSecondaryColor,
+      "summon_ring"
+    );
+    enqueueFloatingPopup(
+      timeline,
+      {
+        kind: "status",
+        text: "BOUND",
+        gx: event.summonedActor.position.x,
+        gy: event.summonedActor.position.y,
+        color: "#6ee8e0",
+        durationMs: 950,
+      },
+      nowMs
+    );
+    addCameraTrauma(timeline, cue.shakeTrauma);
+    return;
+  }
+
+  // Primary VFX burst at target tile (always emitted for AoE/spells/heals, or on hit/swing)
+  const anyHit = event.targets.some((t) => t.hit);
+  const anyCrit = event.targets.some((t) => t.hit && t.critical);
+  const anyHeal = event.targets.some((t) => t.heal > 0);
+  const anyBuff = event.targets.some(
+    (t) => t.damage === 0 && t.appliedStatuses.length > 0
+  );
+  const anyKilled = event.targets.some((t) => t.killed);
+
+  if (anyHit || event.aoeRadius > 0 || event.kind === "spell" || event.kind === "status") {
+    timeline.vfxBursts.push({
+      id: timeline.nextId++,
+      style: cue.impactStyle,
+      spriteKey: cue.impactSpriteKey,
+      accentSpriteKey: cue.accentSpriteKey,
+      gx: event.targetPosition.x,
+      gy: event.targetPosition.y,
+      fromGx: event.actorPosition.x,
+      fromGy: event.actorPosition.y,
+      aoeRadius: event.aoeRadius,
+      color: cue.particleColor,
+      secondaryColor: cue.particleSecondaryColor,
+      startedAtMs: nowMs,
+      durationMs: burstDuration,
+      progress: 0,
+    });
+    spawnParticleBurst(
+      timeline,
+      event.targetPosition.x,
+      event.targetPosition.y,
+      anyCrit ? Math.round(cue.particleCount * 1.4) : cue.particleCount,
+      cue.particleColor,
+      cue.particleSecondaryColor,
+      cue.impactStyle
+    );
+  }
+
+  const attackDir = computeIsometricDirection(
+    event.actorPosition,
+    event.targetPosition
+  );
+
+  for (let i = 0; i < event.targets.length; i++) {
+    const target = event.targets[i];
+    timeline.pendingHpByUnitId.set(target.targetId, target.hpAfter);
+
+    if (event.kind === "status" || (target.damage === 0 && (target.heal > 0 || target.appliedStatuses.length > 0))) {
+      if (event.vfx === "heal_shimmer") {
+        enqueueFloatingPopup(
+          timeline,
+          {
+            kind: "heal",
+            text: target.heal > 0 ? `+${target.heal} HP` : "FULL",
+            gx: target.targetPosition.x,
+            gy: target.targetPosition.y,
+            color: "#7dff9e",
+            durationMs: 1200,
+          },
+          nowMs
+        );
+      }
+      for (const status of target.appliedStatuses) {
+        enqueueFloatingPopup(
+          timeline,
+          {
+            kind: "status",
+            text: status.toUpperCase(),
+            gx: target.targetPosition.x,
+            gy: target.targetPosition.y - 0.15,
+            color: "#7fd6ff",
+            durationMs: 1300,
+          },
+          nowMs
+        );
+      }
+      continue;
+    }
+
+    if (!target.hit) {
+      enqueueFloatingPopup(
+        timeline,
+        {
+          kind: "miss",
+          text: "MISS",
+          gx: target.targetPosition.x,
+          gy: target.targetPosition.y,
+          color: "#c9c4b8",
+          durationMs: 950,
+        },
+        nowMs
+      );
+      continue;
+    }
+
+    // Target hit-flash & directional knockback recoil
+    const recoilStrength = target.critical ? 12 : 7;
+    timeline.hitFlashes.push({
+      id: timeline.nextId++,
+      unitId: target.targetId,
+      color: target.critical ? "#fff4cc" : "#ff665c",
+      recoilDx: attackDir.dx * recoilStrength,
+      recoilDy: attackDir.dy * recoilStrength,
+      startedAtMs: nowMs,
+      durationMs: target.critical ? HIT_FLASH_MS + 60 : HIT_FLASH_MS,
+      progress: 0,
+    });
+
+    const isEnemyAttacker = event.actorFaction === "enemy";
+    const dmgColor = target.critical
+      ? "#ff9c4d"
+      : isEnemyAttacker
+        ? "#ff7878"
+        : "#ffde7a";
+    enqueueFloatingPopup(
+      timeline,
+      {
+        kind: target.critical ? "crit" : "damage",
+        text: target.critical ? `-${target.damage}!` : `-${target.damage}`,
+        gx: target.targetPosition.x,
+        gy: target.targetPosition.y,
+        color: dmgColor,
+        durationMs: target.critical ? 1280 : 1080,
+      },
+      nowMs
+    );
+
+    for (const status of target.appliedStatuses) {
+      enqueueFloatingPopup(
+        timeline,
+        {
+          kind: "status",
+          text: status.toUpperCase(),
+          gx: target.targetPosition.x,
+          gy: target.targetPosition.y - 0.18,
+          color: "#cf94ff",
+          durationMs: 1350,
+        },
+        nowMs
+      );
+    }
+
+    if (target.killed) {
+      const targetIsPlayer = target.targetId === "player";
+      const targetKind = inferFigureKind(target.targetName, {
+        isPlayer: targetIsPlayer,
+        playerClassId: beat.playerClassId,
+      });
+      const facing = beat.facingByUnitId[target.targetId] ?? "se";
+      timeline.deathFades.push({
+        id: timeline.nextId++,
+        unitId: target.targetId,
+        name: target.targetName,
+        kind: targetKind,
+        facing,
+        gx: target.targetPosition.x,
+        gy: target.targetPosition.y,
+        startedAtMs: nowMs,
+        durationMs: DEATH_FADE_MS,
+        progress: 0,
+        alpha: 1,
+        offsetY: 0,
+        scaleX: 1,
+        scaleY: 1,
+      });
+      spawnParticleBurst(
+        timeline,
+        target.targetPosition.x,
+        target.targetPosition.y,
+        12,
+        "#d8cfc4",
+        "#ff8652",
+        "dust_impact"
+      );
+    }
+  }
+
+  // Camera trauma scaled by archetype, crits, heavy hits, and boss strikes
+  if (anyHit) {
+    const heavyHit = event.targets.some((t) => t.hit && t.damage >= 14);
+    const traumaBoost =
+      (anyCrit ? 0.28 : 0) + (heavyHit ? 0.12 : 0) + (anyKilled ? 0.1 : 0);
+    addCameraTrauma(timeline, cue.shakeTrauma + traumaBoost);
+  } else if (cue.shakeTrauma > 0 && event.aoeRadius > 0) {
+    addCameraTrauma(timeline, cue.shakeTrauma * 0.65);
+  }
+
+  // Synchronized impact audio cues
+  if (anyHeal) {
+    audioOut.push({
+      kind: "heal",
+      vfx: event.vfx,
+      actorKind,
+      skillKey: event.skillKey,
+    });
+  } else if (anyBuff) {
+    audioOut.push({
+      kind: "buff",
+      vfx: event.vfx,
+      actorKind,
+      skillKey: event.skillKey,
+    });
+  } else if (anyCrit) {
+    audioOut.push({
+      kind: "crit",
+      vfx: event.vfx,
+      actorKind,
+      skillKey: event.skillKey,
+    });
+  } else if (anyHit) {
+    audioOut.push({
+      kind: "impact",
+      vfx: event.vfx,
+      actorKind,
+      skillKey: event.skillKey,
+    });
+  } else if (event.targets.length > 0) {
+    audioOut.push({
+      kind: "miss",
+      vfx: event.vfx,
+      actorKind,
+      skillKey: event.skillKey,
+    });
+  }
+
+  if (anyKilled) {
+    audioOut.push({
+      kind: "death",
+      vfx: event.vfx,
+      actorKind,
+      skillKey: event.skillKey,
+    });
+  }
+}
+
+function updateInputLockState(
+  timeline: CombatAnimationTimeline,
+  nowMs: number
+): void {
+  const needsLock = timeline.beats.some(
+    (b) =>
+      b.lockInput &&
+      (b.phase === "pending" ||
+        b.phase === "windup" ||
+        b.phase === "action" ||
+        b.phase === "impact")
+  );
+  if (needsLock) {
+    timeline.inputLocked = true;
+    if (timeline.inputLockedSinceMs === null) {
+      timeline.inputLockedSinceMs = nowMs;
+    }
+  } else {
+    timeline.inputLocked = false;
+    timeline.inputLockedSinceMs = null;
+  }
+}
+
+function rebuildActorOverrides(
+  timeline: CombatAnimationTimeline,
+  nowMs: number
+): void {
+  timeline.actorOverrides.clear();
+
+  const ensureMutable = (unitId: string): {
+    pose: ActorAnimPose;
+    offsetX: number;
+    offsetY: number;
+    scaleX: number;
+    scaleY: number;
+    alpha: number;
+    hitFlashAlpha: number;
+    hitFlashColor: string;
+    telegraphAlpha: number;
+    telegraphColor: string;
+    summonProgress: number | null;
+  } => {
+    const existing = timeline.actorOverrides.get(unitId);
+    if (existing) {
+      return { ...existing };
+    }
+    return {
+      pose: "idle",
+      offsetX: 0,
+      offsetY: 0,
+      scaleX: 1,
+      scaleY: 1,
+      alpha: 1,
+      hitFlashAlpha: 0,
+      hitFlashColor: "#ff665c",
+      telegraphAlpha: 0,
+      telegraphColor: "#ffffff",
+      summonProgress: null,
+    };
+  };
+
+  // 1. Active beats (attacker windup / lunge / recoil / recover)
+  for (let i = 0; i < timeline.beats.length; i++) {
+    const beat = timeline.beats[i];
+    if (beat.phase === "pending" || beat.phase === "done") continue;
+
+    const { cue, event, actorKind } = beat;
+    const elapsed = Math.max(0, nowMs - beat.startedAtMs);
+    const dir = computeIsometricDirection(
+      event.actorPosition,
+      event.targetPosition
+    );
+    const state = ensureMutable(event.actorId);
+    state.pose = resolveCombatActorPose(actorKind, event.kind, beat.phase);
+
+    if (beat.phase === "windup") {
+      const t = easeInOutQuad(elapsed / Math.max(1, cue.windupMs));
+      state.offsetX += -dir.dx * cue.pullbackPx * t;
+      state.offsetY += -dir.dy * cue.pullbackPx * t + cue.windupLiftPx * t;
+      if (cue.windupLiftPx > 0) {
+        // Crouch squash (e.g., Clay Hound, Ironback Boar, Iron Warden brace)
+        state.scaleY = 1 - 0.08 * t;
+        state.scaleX = 1 + 0.06 * t;
+      } else if (cue.windupLiftPx < 0) {
+        // Channel / raise stretch (e.g., Ash Golem, Malakor, Lantern Wisp)
+        state.scaleY = 1 + 0.06 * t;
+        state.scaleX = 1 - 0.03 * t;
+      }
+      if (cue.telegraphGlow) {
+        state.telegraphAlpha = Math.sin(t * Math.PI) * 0.72 + 0.18 * t;
+        state.telegraphColor = cue.telegraphColor;
+      }
+    } else if (beat.phase === "action") {
+      const actionElapsed = elapsed - cue.windupMs;
+      const t = easeOutCubic(actionElapsed / Math.max(1, cue.actionMs));
+      const startX = -dir.dx * cue.pullbackPx;
+      const startY = -dir.dy * cue.pullbackPx + cue.windupLiftPx;
+      const endX = dir.dx * cue.lungePx;
+      const endY = dir.dy * cue.lungePx + cue.lungeLiftPx;
+      state.offsetX += startX + (endX - startX) * t;
+      state.offsetY += startY + (endY - startY) * t;
+      if (cue.lungePx > 0) {
+        const stretch = Math.sin(t * Math.PI) * 0.07;
+        state.scaleX = 1 + stretch;
+        state.scaleY = 1 - stretch * 0.5;
+      }
+      if (cue.telegraphGlow) {
+        state.telegraphAlpha = (1 - t) * 0.45;
+        state.telegraphColor = cue.telegraphColor;
+      }
+    } else if (beat.phase === "impact") {
+      state.offsetX += dir.dx * cue.lungePx;
+      state.offsetY += dir.dy * cue.lungePx + cue.lungeLiftPx;
+    } else if (beat.phase === "recover") {
+      const recStart = cue.windupMs + cue.actionMs + cue.impactMs;
+      const t = easeOutCubic((elapsed - recStart) / Math.max(1, cue.recoverMs));
+      const rem = 1 - t;
+      state.offsetX += dir.dx * cue.lungePx * rem;
+      state.offsetY += (dir.dy * cue.lungePx + cue.lungeLiftPx) * rem;
+    }
+
+    timeline.actorOverrides.set(event.actorId, state);
+  }
+
+  // 2. Hit flashes & target knockback recoil
+  for (let i = 0; i < timeline.hitFlashes.length; i++) {
+    const hf = timeline.hitFlashes[i];
+    const state = ensureMutable(hf.unitId);
+    const recoilCurve = Math.sin(hf.progress * Math.PI);
+    state.offsetX += hf.recoilDx * recoilCurve;
+    state.offsetY += hf.recoilDy * recoilCurve;
+    const flashAlpha = (1 - hf.progress) * 0.85;
+    if (flashAlpha > state.hitFlashAlpha) {
+      state.hitFlashAlpha = flashAlpha;
+      state.hitFlashColor = hf.color;
+    }
+    if (state.pose === "idle" && hf.progress < 0.65) {
+      state.pose = "hit";
+    }
+    timeline.actorOverrides.set(hf.unitId, state);
+  }
+
+  // 3. Construct summon materialization fade-in & stretch settle
+  for (let i = 0; i < timeline.summons.length; i++) {
+    const s = timeline.summons[i];
+    const state = ensureMutable(s.unitId);
+    const eased = easeOutCubic(s.progress);
+    state.alpha *= 0.15 + eased * 0.85;
+    state.scaleX *= 0.72 + eased * 0.28;
+    state.scaleY *= 1.24 - eased * 0.24;
+    state.offsetY -= (1 - eased) * 10;
+    state.summonProgress = s.progress;
+    timeline.actorOverrides.set(s.unitId, state);
+  }
+}
+
+/**
+ * Advances all combat beats, projectiles, VFX bursts, particles, hit-flashes,
+ * summons, death fades, floating popups, camera shake decay, and watchdog checks.
+ * Returns any audio cues triggered on this step.
+ */
+export function advanceCombatAnimations(
+  timeline: CombatAnimationTimeline,
+  nowMs: number,
+  dtMs: number
+): CombatAudioCue[] {
+  const safeDtMs = Number.isFinite(dtMs) && dtMs > 0 ? Math.min(dtMs, 100) : 0;
+  const dtSec = safeDtMs / 1000;
+  const audioCues: CombatAudioCue[] = [];
+
+  // Hard watchdog fail-safe: input lock can NEVER deadlock combat
+  if (
+    timeline.inputLocked &&
+    timeline.inputLockedSinceMs !== null &&
+    nowMs - timeline.inputLockedSinceMs >= timeline.maxInputLockMs
+  ) {
+    timeline.watchdogTrippedCount++;
+    audioCues.push(...flushCombatAnimations(timeline, nowMs));
+  }
+
+  // 1. Advance queued/active beats
+  startNextEligibleBeat(timeline, nowMs);
+  for (let i = 0; i < timeline.beats.length; i++) {
+    const beat = timeline.beats[i];
+    if (beat.phase === "pending" || beat.phase === "done") continue;
+
+    const { cue } = beat;
+    const elapsed = Math.max(0, nowMs - beat.startedAtMs);
+    const actionEnd = cue.windupMs + cue.actionMs;
+    const impactEnd = actionEnd + cue.impactMs;
+    const totalEnd = impactEnd + cue.recoverMs;
+
+    if (elapsed >= cue.windupMs && !beat.actionTriggered) {
+      triggerBeatAction(timeline, beat, nowMs, audioCues);
+    }
+    if (elapsed >= actionEnd && !beat.impactTriggered) {
+      triggerBeatImpact(timeline, beat, nowMs, audioCues);
+    }
+
+    if (elapsed < cue.windupMs) {
+      beat.phase = "windup";
+    } else if (elapsed < actionEnd) {
+      beat.phase = "action";
+    } else if (elapsed < impactEnd) {
+      beat.phase = "impact";
+    } else if (elapsed < totalEnd) {
+      beat.phase = "recover";
+    } else {
+      beat.phase = "done";
+    }
+  }
+
+  // Overlap tail recovery: once active beat enters "recover" or finishes, start next beat immediately!
+  startNextEligibleBeat(timeline, nowMs);
+
+  // Prune completed beats
+  let writeBeat = 0;
+  for (let i = 0; i < timeline.beats.length; i++) {
+    if (timeline.beats[i].phase !== "done") {
+      if (writeBeat !== i) timeline.beats[writeBeat] = timeline.beats[i];
+      writeBeat++;
+    }
+  }
+  timeline.beats.length = writeBeat;
+
+  if (timeline.beats.length === 0) {
+    timeline.pendingHpByUnitId.clear();
+  }
+
+  // 2. Advance projectiles
+  let writeProj = 0;
+  for (let i = 0; i < timeline.projectiles.length; i++) {
+    const p = timeline.projectiles[i];
+    const progress = (nowMs - p.startedAtMs) / Math.max(1, p.durationMs);
+    if (progress <= 1) {
+      const c = clamp01(progress);
+      timeline.projectiles[writeProj++] = {
+        ...p,
+        progress: c,
+        currentGx: p.fromGx + (p.toGx - p.fromGx) * c,
+        currentGy: p.fromGy + (p.toGy - p.fromGy) * c,
+      };
+    }
+  }
+  timeline.projectiles.length = writeProj;
+
+  // 3. Advance VFX bursts
+  let writeBurst = 0;
+  for (let i = 0; i < timeline.vfxBursts.length; i++) {
+    const b = timeline.vfxBursts[i];
+    const progress = (nowMs - b.startedAtMs) / Math.max(1, b.durationMs);
+    if (progress <= 1) {
+      timeline.vfxBursts[writeBurst++] = {
+        ...b,
+        progress: clamp01(progress),
+      };
+    }
+  }
+  timeline.vfxBursts.length = writeBurst;
+
+  // 4. Advance procedural particles
+  let writePart = 0;
+  for (let i = 0; i < timeline.particles.length; i++) {
+    const p = timeline.particles[i];
+    const nextAge = p.ageMs + safeDtMs;
+    if (nextAge < p.lifetimeMs) {
+      const t = nextAge / Math.max(1, p.lifetimeMs);
+      const nextVy = p.vy + p.gravity * dtSec;
+      timeline.particles[writePart++] = {
+        ...p,
+        ox: p.ox + p.vx * dtSec,
+        oy: p.oy + nextVy * dtSec,
+        vy: nextVy,
+        ageMs: nextAge,
+        alpha: Math.max(0, 1 - t * t),
+      };
+    }
+  }
+  timeline.particles.length = writePart;
+
+  // 5. Advance hit-flashes
+  let writeFlash = 0;
+  for (let i = 0; i < timeline.hitFlashes.length; i++) {
+    const hf = timeline.hitFlashes[i];
+    const progress = (nowMs - hf.startedAtMs) / Math.max(1, hf.durationMs);
+    if (progress <= 1) {
+      timeline.hitFlashes[writeFlash++] = {
+        ...hf,
+        progress: clamp01(progress),
+      };
+    }
+  }
+  timeline.hitFlashes.length = writeFlash;
+
+  // 6. Advance summon materializations
+  let writeSummon = 0;
+  for (let i = 0; i < timeline.summons.length; i++) {
+    const s = timeline.summons[i];
+    const progress = (nowMs - s.startedAtMs) / Math.max(1, s.durationMs);
+    if (progress <= 1) {
+      timeline.summons[writeSummon++] = {
+        ...s,
+        progress: clamp01(progress),
+      };
+    }
+  }
+  timeline.summons.length = writeSummon;
+
+  // 7. Advance death collapses/fades
+  let writeDeath = 0;
+  for (let i = 0; i < timeline.deathFades.length; i++) {
+    const d = timeline.deathFades[i];
+    const progress = (nowMs - d.startedAtMs) / Math.max(1, d.durationMs);
+    if (progress <= 1) {
+      const c = clamp01(progress);
+      const eased = easeOutCubic(c);
+      timeline.deathFades[writeDeath++] = {
+        ...d,
+        progress: c,
+        alpha: Math.max(0, 1 - c * c),
+        offsetY: eased * 13,
+        scaleX: 1 + eased * 0.16,
+        scaleY: Math.max(0.45, 1 - eased * 0.44),
+      };
+    }
+  }
+  timeline.deathFades.length = writeDeath;
+
+  // 8. Advance floating popups
+  let writePopup = 0;
+  for (let i = 0; i < timeline.popups.length; i++) {
+    const ft = timeline.popups[i];
+    const age = nowMs - ft.startedAtMs;
+    if (age >= 0 && age <= ft.durationMs) {
+      const t = clamp01(age / Math.max(1, ft.durationMs));
+      const baseScale = ft.kind === "crit" ? 1.18 : 1.0;
+      const popScale =
+        t < 0.14
+          ? (0.82 + (t / 0.14) * 0.38) * baseScale
+          : t < 0.28
+            ? (1.2 - ((t - 0.14) / 0.14) * 0.2) * baseScale
+            : baseScale;
+      const alpha = t > 0.72 ? Math.max(0, 1 - (t - 0.72) / 0.28) : 1;
+      const risePx = easeOutCubic(t) * (ft.kind === "crit" ? 40 : 34);
+      timeline.popups[writePopup++] = {
+        ...ft,
+        progress: t,
+        risePx,
+        alpha,
+        scale: popScale,
+      };
+    }
+  }
+  timeline.popups.length = writePopup;
+
+  // 9. Decay camera shake trauma (quadratic intensity -> smooth crisp micro-shake)
+  const shake = timeline.cameraShake;
+  if (shake.trauma > 0) {
+    const nextTrauma = Math.max(0, shake.trauma - shake.decayPerSec * dtSec);
+    const nextPhase = shake.phase + dtSec * 48;
+    const intensity = nextTrauma * nextTrauma * shake.maxOffsetPx;
+    timeline.cameraShake = {
+      ...shake,
+      trauma: nextTrauma,
+      phase: nextPhase,
+      offsetX:
+        nextTrauma > 0.001
+          ? Math.sin(nextPhase * 1.13) * intensity
+          : 0,
+      offsetY:
+        nextTrauma > 0.001
+          ? Math.cos(nextPhase * 1.47) * intensity * 0.72
+          : 0,
+    };
+  } else if (shake.offsetX !== 0 || shake.offsetY !== 0) {
+    timeline.cameraShake = {
+      ...shake,
+      offsetX: 0,
+      offsetY: 0,
+    };
+  }
+
+  // 10. Rebuild per-actor overrides & input lock
+  rebuildActorOverrides(timeline, nowMs);
+  updateInputLockState(timeline, nowMs);
+
+  return audioCues;
+}
+
+/**
+ * Immediately resolves any pending/un-impacted beats so damage popups and
+ * target HP sync cleanly, unlocks input, and clears active beat queues.
+ */
+export function flushCombatAnimations(
+  timeline: CombatAnimationTimeline,
+  nowMs: number
+): CombatAudioCue[] {
+  const audioCues: CombatAudioCue[] = [];
+  for (let i = 0; i < timeline.beats.length; i++) {
+    const beat = timeline.beats[i];
+    if (!beat.impactTriggered) {
+      triggerBeatImpact(timeline, beat, nowMs, audioCues);
+    }
+    beat.phase = "done";
+  }
+  timeline.beats.length = 0;
+  timeline.projectiles.length = 0;
+  timeline.pendingHpByUnitId.clear();
+  timeline.inputLocked = false;
+  timeline.inputLockedSinceMs = null;
+  rebuildActorOverrides(timeline, nowMs);
+  return audioCues;
+}
+
+/**
+ * Hard-clears all animations, particles, popups, death fades, summons, shake,
+ * and input lock (called on zone travel, save/load, combat exit, or reset).
+ */
+export function clearCombatAnimations(timeline: CombatAnimationTimeline): void {
+  timeline.beats.length = 0;
+  timeline.projectiles.length = 0;
+  timeline.vfxBursts.length = 0;
+  timeline.particles.length = 0;
+  timeline.popups.length = 0;
+  timeline.hitFlashes.length = 0;
+  timeline.summons.length = 0;
+  timeline.deathFades.length = 0;
+  timeline.actorOverrides.clear();
+  timeline.pendingHpByUnitId.clear();
+  timeline.inputLocked = false;
+  timeline.inputLockedSinceMs = null;
+  timeline.cameraShake = {
+    ...timeline.cameraShake,
+    trauma: 0,
+    phase: 0,
+    offsetX: 0,
+    offsetY: 0,
+  };
+}

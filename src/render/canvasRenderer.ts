@@ -21,10 +21,19 @@ import {
   type WallDrawSpec,
 } from "./assetLoader";
 import {
+  applyCameraShakeOffset,
   clampCameraToBounds,
   getZoneWorldBounds,
   type CameraState,
 } from "./camera";
+import type {
+  ActiveParticle,
+  ActiveProjectile,
+  ActiveVfxBurst,
+  CombatAnimationTimeline,
+  DeathFadeEffect,
+  FloatingCombatPopup,
+} from "./combatAnimations";
 import {
   HALF_TILE_H,
   HALF_TILE_W,
@@ -87,6 +96,7 @@ export interface IsoRenderOptions {
   readonly actionAnimByUnitId?: ReadonlyMap<string, ActionAnimState>;
   readonly spellVfx: readonly SpellVfxEvent[];
   readonly floatingTexts: readonly FloatingText[];
+  readonly combatAnim?: CombatAnimationTimeline;
   readonly timeSeconds: number;
   readonly nowMs: number;
   readonly viewportWidth?: number;
@@ -922,6 +932,7 @@ const enum DrawableKind {
   Corpse = 5,
   Unit = 6,
   Chest = 7,
+  DeathFade = 8,
 }
 
 interface DrawableEntry {
@@ -937,6 +948,7 @@ interface DrawableEntry {
   specs: readonly WallDrawSpec[] | null;
   unit: Combatant | null;
   npc: ZoneNpc | null;
+  deathFade: DeathFadeEffect | null;
 }
 
 const drawablePool: DrawableEntry[] = [];
@@ -954,7 +966,8 @@ function pushDrawable(
   unit: Combatant | null,
   npc: ZoneNpc | null,
   gx = 0,
-  gy = 0
+  gy = 0,
+  deathFade: DeathFadeEffect | null = null
 ): void {
   let entry = drawablePool[drawableCount];
   if (!entry) {
@@ -971,6 +984,7 @@ function pushDrawable(
       specs,
       unit,
       npc,
+      deathFade,
     };
     drawablePool.push(entry);
   } else {
@@ -986,6 +1000,7 @@ function pushDrawable(
     entry.specs = specs;
     entry.unit = unit;
     entry.npc = npc;
+    entry.deathFade = deathFade;
   }
   drawableCount++;
 }
@@ -1057,10 +1072,15 @@ export function renderIsometricCanvas(
   const w = grid.width;
   const h = grid.height;
   const { timeSeconds } = options;
-  const camera = clampCameraToBounds(
+  const baseCamera = clampCameraToBounds(
     options.camera,
     getZoneWorldBounds(w, h)
   );
+  const shake = options.combatAnim?.cameraShake;
+  const camera =
+    shake && (shake.offsetX !== 0 || shake.offsetY !== 0)
+      ? applyCameraShakeOffset(baseCamera, shake.offsetX, shake.offsetY)
+      : baseCamera;
   const zoom = camera.zoom;
   const hw = HALF_TILE_W * zoom;
   const hh = HALF_TILE_H * zoom;
@@ -1575,16 +1595,50 @@ export function renderIsometricCanvas(
       `${options.hoveredTile.x},${options.hoveredTile.y}`
     );
 
+  const activeDeathFadeIds = new Set<string>();
+  const combatAnim = options.combatAnim;
+  if (combatAnim && combatAnim.deathFades.length > 0) {
+    for (let i = 0; i < combatAnim.deathFades.length; i++) {
+      const df = combatAnim.deathFades[i];
+      activeDeathFadeIds.add(df.unitId);
+      const vis =
+        session.fog[Math.round(df.gy)]?.[Math.round(df.gx)] ?? 2;
+      if (vis === 0) continue;
+      const sx = (df.gx - df.gy) * hw - camera.x * zoom + vw / 2;
+      const sy = (df.gx + df.gy) * hh - camera.y * zoom + vh / 2;
+      if (sx < cullLeft || sx > cullRight || sy < cullTop || sy > cullBottom) {
+        continue;
+      }
+      pushDrawable(
+        DrawableKind.DeathFade,
+        df.gx + df.gy + 0.42,
+        sx,
+        sy,
+        vis,
+        0,
+        0,
+        null,
+        null,
+        null,
+        df.gx,
+        df.gy,
+        df
+      );
+    }
+  }
+
   for (let i = 0; i < session.combat.units.length; i++) {
     const unit = session.combat.units[i];
     const renderPos = options.unitRenderPos.get(unit.id) ?? unit.position;
     const tileVis = session.fog[unit.position.y]?.[unit.position.x] ?? 0;
-    if (unit.faction === "enemy" && unit.hp > 0 && tileVis !== 2) {
+    const displayedHp =
+      combatAnim?.pendingHpByUnitId.get(unit.id) ?? unit.hp;
+    if (unit.faction === "enemy" && displayedHp > 0 && tileVis !== 2) {
       continue;
     }
     if (tileVis === 0) continue;
 
-    if (unit.hp > 0) {
+    if (displayedHp > 0) {
       pushVisibleActor(renderPos.x, renderPos.y);
     }
 
@@ -1594,7 +1648,10 @@ export function renderIsometricCanvas(
       continue;
     }
 
-    if (unit.hp <= 0) {
+    if (displayedHp <= 0) {
+      if (activeDeathFadeIds.has(unit.id)) {
+        continue;
+      }
       pushDrawable(
         DrawableKind.Corpse,
         renderPos.x + renderPos.y + 0.05,
@@ -1627,10 +1684,13 @@ export function renderIsometricCanvas(
       rangeSkill.targetType === "ally" &&
       isSkillTarget;
     const actionAnim = options.actionAnimByUnitId?.get(unit.id);
+    const animOverride = combatAnim?.actorOverrides.get(unit.id);
     const isActing =
-      actionAnim !== undefined &&
-      options.nowMs >= actionAnim.startedAt &&
-      options.nowMs - actionAnim.startedAt <= actionAnim.durationMs;
+      (actionAnim !== undefined &&
+        options.nowMs >= actionAnim.startedAt &&
+        options.nowMs - actionAnim.startedAt <= actionAnim.durationMs) ||
+      animOverride?.pose === "attack" ||
+      animOverride?.pose === "cast";
 
     const bits =
       (isAttackable ? 1 : 0) |
@@ -1744,6 +1804,30 @@ export function renderIsometricCanvas(
         ctx.ellipse(entry.sx, entry.sy, 12 * zoom, 6 * zoom, 0, 0, Math.PI * 2);
         ctx.fill();
         break;
+      case DrawableKind.DeathFade:
+        if (entry.deathFade) {
+          const df = entry.deathFade;
+          drawIsometricFigure(
+            ctx,
+            df.kind,
+            entry.sx,
+            entry.sy,
+            zoom,
+            df.facing,
+            timeSeconds,
+            false,
+            {
+              pose: "dead",
+              offsetY: df.offsetY,
+              scaleX: df.scaleX,
+              scaleY: df.scaleY,
+              alpha: df.alpha,
+              hitFlashAlpha: df.progress < 0.25 ? (1 - df.progress / 0.25) * 0.6 : 0,
+              hitFlashColor: "#ffb8a8",
+            }
+          );
+        }
+        break;
       case DrawableKind.Unit: {
         const unit = entry.unit;
         if (!unit) break;
@@ -1754,6 +1838,7 @@ export function renderIsometricCanvas(
         const isHealable = (entry.extra & 2) !== 0;
         const inAoePreview = (entry.extra & 4) !== 0;
         const isActing = (entry.extra & 8) !== 0;
+        const override = combatAnim?.actorOverrides.get(unit.id);
 
         if (isHealable) {
           const pulse = 0.7 + Math.sin(timeSeconds * 6) * 0.28;
@@ -1793,16 +1878,21 @@ export function renderIsometricCanvas(
           zoom,
           facing,
           timeSeconds,
-          isActing
+          isActing,
+          override
         );
 
         const barW = Math.round(30 * zoom);
         const barH = Math.max(3, Math.round(4 * zoom));
         // Calibrated in sprites.ts against uniform 128x104 (68px), 104x80 (48px), and boss (74px) draw heights
         const barOffsetY = getFigureBarHeight(kind);
-        const barY = Math.floor(sy - barOffsetY * zoom);
-        const barX = Math.floor(sx - barW / 2);
-        const hpRatio = Math.max(0, Math.min(1, unit.hp / unit.maxHp));
+        const animOffX = (override?.offsetX ?? 0) * zoom;
+        const animOffY = (override?.offsetY ?? 0) * zoom;
+        const barY = Math.floor(sy + animOffY - barOffsetY * zoom);
+        const barX = Math.floor(sx + animOffX - barW / 2);
+        const displayedHp =
+          combatAnim?.pendingHpByUnitId.get(unit.id) ?? unit.hp;
+        const hpRatio = Math.max(0, Math.min(1, displayedHp / unit.maxHp));
         ctx.fillStyle = "rgba(0,0,0,0.78)";
         ctx.fillRect(barX - 1, barY - 1, barW + 2, barH + 2);
         ctx.fillStyle = unit.faction === "enemy" ? "#df5b5b" : "#62c97a";
@@ -1810,7 +1900,7 @@ export function renderIsometricCanvas(
 
         if ((unit.bonusDamageTaken ?? 0) > 0) {
           const pulse = 0.72 + Math.sin(timeSeconds * 8) * 0.25;
-          const badgeX = sx + barW / 2 + 6 * zoom;
+          const badgeX = sx + animOffX + barW / 2 + 6 * zoom;
           const badgeY = barY + barH / 2;
           ctx.fillStyle = `rgba(204, 128, 255, ${pulse})`;
           ctx.strokeStyle = "#2b123d";
@@ -1827,7 +1917,7 @@ export function renderIsometricCanvas(
 
         if ((unit.bonusArmor ?? 0) > 0) {
           const pulse = 0.78 + Math.sin(timeSeconds * 5) * 0.2;
-          const badgeX = sx - barW / 2 - 6 * zoom;
+          const badgeX = sx + animOffX - barW / 2 - 6 * zoom;
           const badgeY = barY + barH / 2;
           ctx.fillStyle = `rgba(116, 206, 245, ${pulse})`;
           ctx.strokeStyle = "#123447";
@@ -2088,7 +2178,41 @@ export function renderIsometricCanvas(
     ctx.restore();
   }
 
+  // Layer 3.6: Combat Animation Projectiles, VFX Bursts & Procedural Particles
+  if (combatAnim) {
+    for (let i = 0; i < combatAnim.projectiles.length; i++) {
+      drawCombatProjectile(
+        ctx,
+        combatAnim.projectiles[i],
+        camera,
+        vw,
+        vh,
+        zoom
+      );
+    }
+    for (let i = 0; i < combatAnim.vfxBursts.length; i++) {
+      drawCombatVfxBurst(
+        ctx,
+        combatAnim.vfxBursts[i],
+        camera,
+        vw,
+        vh,
+        zoom,
+        hw,
+        hh
+      );
+    }
+    for (let i = 0; i < combatAnim.particles.length; i++) {
+      drawCombatParticle(ctx, combatAnim.particles[i], camera, vw, vh, zoom);
+    }
+  }
+
   // Layer 4: Bold black-outlined floating combat popups raised cleanly above tall sprites
+  if (combatAnim) {
+    for (let i = 0; i < combatAnim.popups.length; i++) {
+      drawCombatPopup(ctx, combatAnim.popups[i], camera, vw, vh, zoom);
+    }
+  }
   for (let i = 0; i < options.floatingTexts.length; i++) {
     const ft = options.floatingTexts[i];
     const age = options.nowMs - ft.startedAt;
@@ -2126,4 +2250,379 @@ export function renderIsometricCanvas(
 
   // Subtle cached edge vignette (rebuilt only on viewport resize)
   ctx.drawImage(getVignetteCanvas(vw, vh), 0, 0, vw, vh);
+}
+
+function drawCombatProjectile(
+  ctx: CanvasRenderingContext2D,
+  proj: ActiveProjectile,
+  camera: CameraState,
+  vw: number,
+  vh: number,
+  zoom: number
+): void {
+  const from = gridToScreen(proj.fromGx, proj.fromGy, camera, vw, vh);
+  const to = gridToScreen(proj.toGx, proj.toGy, camera, vw, vh);
+  const fx0 = from.sx;
+  const fy0 = from.sy - 34 * zoom;
+  const fx1 = to.sx;
+  const fy1 = to.sy - 30 * zoom;
+  const t = proj.progress;
+  const arcLift = Math.sin(t * Math.PI) * proj.arcHeightPx * zoom;
+  const px = fx0 + (fx1 - fx0) * t;
+  const py = fy0 + (fy1 - fy0) * t - arcLift;
+
+  const tailT = Math.max(0, t - (proj.style === "crossbow_bolt" ? 0.24 : 0.34));
+  const tailLift = Math.sin(tailT * Math.PI) * proj.arcHeightPx * zoom;
+  const tx = fx0 + (fx1 - fx0) * tailT;
+  const ty = fy0 + (fy1 - fy0) * tailT - tailLift;
+  const angle = Math.atan2(py - ty || fy1 - fy0, px - tx || fx1 - fx0);
+
+  ctx.save();
+  if (proj.style === "crossbow_bolt") {
+    // Crisp speed streak + metallic bolt shaft & golden fletching
+    ctx.strokeStyle = "rgba(255, 240, 196, 0.55)";
+    ctx.lineWidth = Math.max(1.4, 2.2 * zoom);
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(tx, ty);
+    ctx.lineTo(px, py);
+    ctx.stroke();
+
+    ctx.translate(Math.floor(px), Math.floor(py));
+    ctx.rotate(angle);
+    // Shaft
+    ctx.strokeStyle = "#cfd8e3";
+    ctx.lineWidth = Math.max(1.8, 2.6 * zoom);
+    ctx.beginPath();
+    ctx.moveTo(-12 * zoom, 0);
+    ctx.lineTo(7 * zoom, 0);
+    ctx.stroke();
+    // Steel broadhead tip
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.moveTo(10 * zoom, 0);
+    ctx.lineTo(4 * zoom, -3 * zoom);
+    ctx.lineTo(4 * zoom, 3 * zoom);
+    ctx.closePath();
+    ctx.fill();
+    // Fletching
+    ctx.strokeStyle = "#f2c15a";
+    ctx.lineWidth = Math.max(1.2, 1.6 * zoom);
+    ctx.beginPath();
+    ctx.moveTo(-10 * zoom, 0);
+    ctx.lineTo(-14 * zoom, -3.5 * zoom);
+    ctx.moveTo(-10 * zoom, 0);
+    ctx.lineTo(-14 * zoom, 3.5 * zoom);
+    ctx.stroke();
+    ctx.restore();
+    return;
+  }
+
+  // Luminous trail for elemental / arcane projectiles
+  ctx.strokeStyle = proj.trailColor;
+  ctx.globalAlpha = 0.72;
+  ctx.lineWidth = Math.max(2, (proj.style === "blight_dart" ? 3 : 4.2) * zoom);
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(tx, ty);
+  ctx.lineTo(px, py);
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+
+  const spriteImg = proj.spriteKey ? getAsset(proj.spriteKey) : null;
+  if (spriteImg) {
+    const size = Math.floor(
+      (proj.style === "lantern_bolt" ? 38 : 46) * zoom
+    );
+    const half = Math.floor(size / 2);
+    ctx.translate(Math.floor(px), Math.floor(py));
+    ctx.rotate(angle);
+    ctx.drawImage(spriteImg, -half, -half, size, size);
+    if (proj.style === "lantern_bolt") {
+      // Spectral teal core glow over lantern wisp bolt
+      ctx.fillStyle = "rgba(130, 255, 246, 0.72)";
+      ctx.beginPath();
+      ctx.arc(0, 0, Math.max(3, 5.5 * zoom), 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+    return;
+  }
+
+  // Procedural glowing core fallback (used for blight_dart, arcane_orb, or unloaded sprites)
+  ctx.fillStyle = proj.color;
+  ctx.beginPath();
+  ctx.arc(px, py, Math.max(3, 5.2 * zoom), 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#ffffff";
+  ctx.beginPath();
+  ctx.arc(px, py, Math.max(1.6, 2.5 * zoom), 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawCombatVfxBurst(
+  ctx: CanvasRenderingContext2D,
+  burst: ActiveVfxBurst,
+  camera: CameraState,
+  vw: number,
+  vh: number,
+  zoom: number,
+  hw: number,
+  hh: number
+): void {
+  const t = burst.progress;
+  const alpha = Math.max(0, 1 - t * t);
+  const to = gridToScreen(burst.gx, burst.gy, camera, vw, vh);
+  const from = gridToScreen(burst.fromGx, burst.fromGy, camera, vw, vh);
+  const impactAngle = Math.atan2(to.sy - from.sy, to.sx - from.sx);
+  const cx = to.sx;
+  const cy = to.sy - 30 * zoom;
+  const primaryImg = burst.spriteKey ? getAsset(burst.spriteKey) : null;
+  const accentImg = burst.accentSpriteKey
+    ? getAsset(burst.accentSpriteKey)
+    : null;
+
+  ctx.save();
+
+  // 1. Sprite-based VFX layer (all public/assets/vfx/*.png sprites)
+  if (primaryImg) {
+    if (
+      burst.style === "arcane_pulse" ||
+      burst.style === "boss_arcane_ash" ||
+      burst.style === "spectral_burst"
+    ) {
+      const span = Math.floor(
+        hw *
+          2 *
+          (0.75 +
+            t *
+              (burst.aoeRadius > 0
+                ? burst.aoeRadius + 0.7
+                : burst.style === "boss_arcane_ash"
+                  ? 1.15
+                  : 0.65))
+      );
+      const half = Math.floor(span / 2);
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.translate(Math.floor(to.sx), Math.floor(to.sy - 6 * zoom));
+      ctx.scale(1, 0.56);
+      ctx.drawImage(primaryImg, -half, -half, span, span);
+      ctx.restore();
+    } else if (burst.style === "heal_shimmer" || burst.style === "summon_ring") {
+      const size = Math.floor((52 + t * 22) * zoom);
+      const half = Math.floor(size / 2);
+      const drawY = Math.floor(to.sy - (26 + t * 34) * zoom - half);
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.drawImage(primaryImg, Math.floor(to.sx - half), drawY, size, size);
+      ctx.restore();
+    } else if (burst.style === "ward_shield") {
+      const size = Math.floor((48 + t * 32) * zoom);
+      const half = Math.floor(size / 2);
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.drawImage(
+        primaryImg,
+        Math.floor(to.sx - half),
+        Math.floor(to.sy - 36 * zoom - half),
+        size,
+        size
+      );
+      ctx.restore();
+    } else if (burst.style === "blight_burst") {
+      const size = Math.floor((42 + t * 34) * zoom);
+      const half = Math.floor(size / 2);
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.drawImage(
+        primaryImg,
+        Math.floor(to.sx - half),
+        Math.floor(to.sy - size + 6 * zoom),
+        size,
+        size
+      );
+      ctx.restore();
+    } else {
+      // fire_burst, ash_shockwave, boss_cleave
+      const size = Math.floor((38 + t * 58) * zoom);
+      const half = Math.floor(size / 2);
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, 1 - t);
+      ctx.drawImage(primaryImg, Math.floor(cx - half), Math.floor(cy - half), size, size);
+      ctx.restore();
+    }
+  }
+
+  if (accentImg) {
+    const size = Math.floor((36 + t * 52) * zoom);
+    const half = Math.floor(size / 2);
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, (1 - t) * 0.85);
+    ctx.drawImage(accentImg, Math.floor(cx - half), Math.floor(cy - half), size, size);
+    ctx.restore();
+  }
+
+  // 2. Procedural combat arcs, shockwaves, and fallback accents
+  if (
+    burst.style === "melee_slash" ||
+    burst.style === "metallic_sparks" ||
+    burst.style === "boss_cleave" ||
+    burst.style === "boss_arcane_ash"
+  ) {
+    const isBoss =
+      burst.style === "boss_cleave" || burst.style === "boss_arcane_ash";
+    const radius = (isBoss ? 30 : 22) * zoom;
+    const sweepStart = impactAngle - Math.PI * 0.65 + t * 0.45;
+    const sweepEnd = impactAngle + Math.PI * 0.35 + t * 0.45;
+    ctx.globalAlpha = alpha;
+    ctx.strokeStyle = burst.color;
+    ctx.lineWidth = Math.max(2, (isBoss ? 5.2 : 3.2) * zoom * (1 - t * 0.45));
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius, sweepStart, sweepEnd);
+    ctx.stroke();
+
+    if (isBoss || burst.style === "metallic_sparks") {
+      ctx.strokeStyle = burst.secondaryColor;
+      ctx.lineWidth = Math.max(1.5, 2.2 * zoom);
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius * 0.72, sweepStart + 0.15, sweepEnd - 0.1);
+      ctx.stroke();
+    }
+  } else if (burst.style === "claw_slash") {
+    // Triple diagonal claw marks across target
+    ctx.globalAlpha = alpha;
+    ctx.strokeStyle = burst.color;
+    ctx.lineWidth = Math.max(1.6, 2.6 * zoom * (1 - t * 0.35));
+    ctx.lineCap = "round";
+    for (let s = -1; s <= 1; s++) {
+      const off = s * 6 * zoom;
+      const len = (10 + t * 14) * zoom;
+      ctx.beginPath();
+      ctx.moveTo(cx - len + off, cy - len * 0.7 + off * 0.5);
+      ctx.lineTo(cx + len + off, cy + len * 0.7 + off * 0.5);
+      ctx.stroke();
+    }
+  } else if (burst.style === "bolt_impact") {
+    // Crisp piercing star burst
+    ctx.globalAlpha = alpha;
+    ctx.strokeStyle = burst.color;
+    ctx.lineWidth = Math.max(1.5, 2.4 * zoom);
+    const r = (6 + t * 18) * zoom;
+    ctx.beginPath();
+    ctx.moveTo(cx - r, cy);
+    ctx.lineTo(cx + r, cy);
+    ctx.moveTo(cx, cy - r * 0.75);
+    ctx.lineTo(cx, cy + r * 0.75);
+    ctx.stroke();
+  } else if (
+    burst.style === "ash_shockwave" ||
+    burst.style === "dust_impact"
+  ) {
+    const expand = 0.45 + t * (burst.style === "ash_shockwave" ? 1.35 : 0.95);
+    ctx.globalAlpha = alpha;
+    ctx.strokeStyle = burst.color;
+    ctx.lineWidth = Math.max(1.8, 3.4 * zoom * (1 - t * 0.4));
+    ctx.beginPath();
+    ctx.ellipse(
+      to.sx,
+      to.sy,
+      hw * expand,
+      hh * expand,
+      0,
+      0,
+      Math.PI * 2
+    );
+    ctx.stroke();
+    if (burst.style === "ash_shockwave") {
+      ctx.strokeStyle = burst.secondaryColor;
+      ctx.lineWidth = Math.max(1.2, 2 * zoom);
+      ctx.beginPath();
+      ctx.ellipse(
+        to.sx,
+        to.sy,
+        hw * expand * 0.65,
+        hh * expand * 0.65,
+        0,
+        0,
+        Math.PI * 2
+      );
+      ctx.stroke();
+    }
+  } else if (!primaryImg) {
+    // Procedural fallback when spell/heal/ward/summon PNG is not yet loaded
+    ctx.globalAlpha = alpha;
+    ctx.strokeStyle = burst.color;
+    ctx.lineWidth = Math.max(1.6, 2.8 * zoom);
+    const rx = (14 + t * (burst.aoeRadius > 0 ? hw * 1.4 : 20)) * zoom;
+    const ry = rx * 0.52;
+    ctx.beginPath();
+    ctx.ellipse(to.sx, to.sy - 12 * zoom, rx, ry, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  ctx.restore();
+}
+
+function drawCombatParticle(
+  ctx: CanvasRenderingContext2D,
+  particle: ActiveParticle,
+  camera: CameraState,
+  vw: number,
+  vh: number,
+  zoom: number
+): void {
+  if (particle.alpha <= 0.01) return;
+  const base = gridToScreen(particle.gx, particle.gy, camera, vw, vh);
+  const px = base.sx + particle.ox * zoom;
+  const py = base.sy + particle.oy * zoom;
+  const size = Math.max(1.5, particle.size * zoom);
+
+  ctx.save();
+  ctx.globalAlpha = particle.alpha;
+  ctx.fillStyle = particle.color;
+  ctx.fillRect(
+    Math.floor(px - size / 2),
+    Math.floor(py - size / 2),
+    Math.ceil(size),
+    Math.ceil(size)
+  );
+  ctx.restore();
+}
+
+function drawCombatPopup(
+  ctx: CanvasRenderingContext2D,
+  ft: FloatingCombatPopup,
+  camera: CameraState,
+  vw: number,
+  vh: number,
+  zoom: number
+): void {
+  if (ft.alpha <= 0.01) return;
+  const { sx, sy } = gridToScreen(ft.gx, ft.gy, camera, vw, vh);
+  const fontSize = Math.round(
+    (ft.kind === "crit" ? 16 : 14) * Math.max(0.95, zoom)
+  );
+  const px = sx + ft.jitterPx * zoom;
+  const py = sy - 98 * zoom - ft.risePx * zoom;
+
+  ctx.save();
+  ctx.globalAlpha = ft.alpha;
+  ctx.translate(Math.round(px), Math.round(py));
+  ctx.scale(ft.scale, ft.scale);
+  ctx.font = `900 ${fontSize}px ui-monospace, "Cascadia Mono", Consolas, monospace`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.lineJoin = "round";
+  ctx.miterLimit = 2;
+  ctx.lineWidth = Math.max(4, Math.round(4.5 * Math.max(0.95, zoom)));
+  ctx.strokeStyle = "#060608";
+  ctx.fillStyle = "#060608";
+  ctx.fillText(ft.text, 1, 2);
+  ctx.strokeText(ft.text, 0, 0);
+  ctx.fillStyle = ft.color;
+  ctx.fillText(ft.text, 0, 0);
+  ctx.restore();
 }

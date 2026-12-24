@@ -83,11 +83,28 @@ export function inferFigureKind(
   return "iron_warden";
 }
 
+export type EntitySpritePose = "idle" | "attack" | "cast" | "hit" | "dead";
+
+export interface FigureDrawAnimOptions {
+  readonly pose?: EntitySpritePose;
+  readonly offsetX?: number;
+  readonly offsetY?: number;
+  readonly scaleX?: number;
+  readonly scaleY?: number;
+  readonly alpha?: number;
+  readonly hitFlashAlpha?: number;
+  readonly hitFlashColor?: string;
+  readonly telegraphAlpha?: number;
+  readonly telegraphColor?: string;
+  readonly summonProgress?: number | null;
+}
+
 export function resolveEntitySprite(
   kind: FigureKind,
   facing: FacingDirection,
-  isActing = false
+  action: boolean | EntitySpritePose = false
 ): EntitySpriteSpec {
+  const isActing = action === true || action === "attack" || action === "cast";
   const facesLeft = facing === "nw" || facing === "sw";
   const facesRight = !facesLeft;
 
@@ -415,6 +432,99 @@ const FALLBACK_COLORS: Readonly<Record<FigureKind, { body: string; accent: strin
 };
 
 let wispGlowCache: HTMLCanvasElement | null = null;
+let spriteFlashScratch: HTMLCanvasElement | null = null;
+
+function drawTintedSprite(
+  ctx: CanvasRenderingContext2D,
+  img: HTMLImageElement,
+  drawW: number,
+  drawH: number,
+  tintColor: string,
+  tintAlpha: number
+): void {
+  const w = Math.max(1, drawW);
+  const h = Math.max(1, drawH);
+  if (!spriteFlashScratch) {
+    spriteFlashScratch = document.createElement("canvas");
+  }
+  if (spriteFlashScratch.width < w) spriteFlashScratch.width = w;
+  if (spriteFlashScratch.height < h) spriteFlashScratch.height = h;
+  const sctx = spriteFlashScratch.getContext("2d");
+  if (!sctx) {
+    ctx.drawImage(img, 0, 0, w, h);
+    return;
+  }
+  sctx.clearRect(0, 0, w, h);
+  sctx.imageSmoothingEnabled = false;
+  sctx.globalCompositeOperation = "source-over";
+  sctx.globalAlpha = 1;
+  sctx.drawImage(img, 0, 0, w, h);
+  sctx.globalCompositeOperation = "source-atop";
+  sctx.fillStyle = tintColor;
+  sctx.globalAlpha = Math.max(0, Math.min(1, tintAlpha));
+  sctx.fillRect(0, 0, w, h);
+  sctx.globalCompositeOperation = "source-over";
+  sctx.globalAlpha = 1;
+  ctx.drawImage(spriteFlashScratch, 0, 0, w, h, 0, 0, w, h);
+}
+
+function drawSummonRings(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  zoom: number,
+  progress: number,
+  drawH: number
+): void {
+  const alpha = Math.max(0, 1 - progress * progress);
+  const baseRx = (18 + progress * 14) * zoom;
+  const baseRy = baseRx * 0.48;
+  ctx.save();
+  // Ground binding circle
+  ctx.strokeStyle = `rgba(110, 238, 230, ${alpha * 0.9})`;
+  ctx.lineWidth = Math.max(1.5, 2.6 * zoom);
+  ctx.beginPath();
+  ctx.ellipse(cx, cy, baseRx, baseRy, 0, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Inner golden rune ring
+  ctx.strokeStyle = `rgba(255, 218, 108, ${alpha * 0.78})`;
+  ctx.lineWidth = Math.max(1.2, 1.8 * zoom);
+  ctx.beginPath();
+  ctx.ellipse(cx, cy, baseRx * 0.65, baseRy * 0.65, 0, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Rising materialization scan ring
+  const scanY = cy - progress * drawH * 0.92;
+  const scanRx = (16 - progress * 5) * zoom;
+  ctx.strokeStyle = `rgba(156, 255, 248, ${alpha})`;
+  ctx.lineWidth = Math.max(1.5, 2.4 * zoom);
+  ctx.beginPath();
+  ctx.ellipse(cx, scanY, scanRx, scanRx * 0.42, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawTelegraphAura(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  zoom: number,
+  color: string,
+  alpha: number
+): void {
+  ctx.save();
+  ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+  ctx.strokeStyle = color;
+  ctx.lineWidth = Math.max(1.6, 2.6 * zoom);
+  ctx.beginPath();
+  ctx.ellipse(cx, cy, 21 * zoom, 10 * zoom, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.fillStyle = color;
+  ctx.globalAlpha = Math.max(0, Math.min(0.24, alpha * 0.24));
+  ctx.fill();
+  ctx.restore();
+}
 
 function getWispGlowCanvas(): HTMLCanvasElement {
   if (wispGlowCache) return wispGlowCache;
@@ -516,12 +626,32 @@ export function drawIsometricFigure(
   zoom: number,
   facing: FacingDirection,
   time: number,
-  isActing = false
+  isActing = false,
+  anim?: FigureDrawAnimOptions
 ): void {
-  const spec = resolveEntitySprite(kind, facing, isActing);
+  const effectiveAction: boolean | EntitySpritePose =
+    anim?.pose && anim.pose !== "idle" ? anim.pose : isActing;
+  const actingActive =
+    effectiveAction === true ||
+    effectiveAction === "attack" ||
+    effectiveAction === "cast";
+  const spec = resolveEntitySprite(kind, facing, effectiveAction);
   const customImg = getAsset(spec.key);
-  const anchorX = Math.floor(screenX);
-  const anchorY = Math.floor(screenY);
+  const animOffsetX = (anim?.offsetX ?? 0) * zoom;
+  const animOffsetY = (anim?.offsetY ?? 0) * zoom;
+  const scaleX = anim?.scaleX ?? 1;
+  const scaleY = anim?.scaleY ?? 1;
+  const spriteAlpha = anim?.alpha ?? 1;
+  const hitFlashAlpha = anim?.hitFlashAlpha ?? 0;
+  const hitFlashColor = anim?.hitFlashColor ?? "#ff665c";
+  const telegraphAlpha = anim?.telegraphAlpha ?? 0;
+  const telegraphColor = anim?.telegraphColor ?? "#ffd966";
+  const summonProgress = anim?.summonProgress ?? null;
+
+  const baseAnchorX = Math.floor(screenX);
+  const baseAnchorY = Math.floor(screenY);
+  const anchorX = Math.floor(screenX + animOffsetX);
+  const anchorY = Math.floor(screenY + animOffsetY);
 
   let bobPx = 0;
   let shadowAlpha = 0.44;
@@ -530,7 +660,7 @@ export function drawIsometricFigure(
     bobPx = Math.floor((Math.sin(time * 4.0) * 3 - 4) * zoom);
     shadowAlpha = 0.28;
     shadowRx = 11 * zoom;
-  } else if (isActing) {
+  } else if (actingActive || anim?.pose === "dead" || anim?.pose === "hit") {
     bobPx = 0;
   } else if (kind === "ironback_boar") {
     bobPx = Math.floor(Math.sin(time * 2.6) * 0.7 * zoom);
@@ -548,6 +678,17 @@ export function drawIsometricFigure(
     bobPx = Math.floor(Math.sin(time * 3.1) * 0.8 * zoom);
   }
 
+  if (telegraphAlpha > 0.01) {
+    drawTelegraphAura(
+      ctx,
+      baseAnchorX,
+      baseAnchorY,
+      zoom,
+      telegraphColor,
+      telegraphAlpha
+    );
+  }
+
   if (customImg) {
     // Uniform height calibration keeps normalized 128x104 humanoids, 104x80 beasts,
     // and 128x120 bosses at consistent world scale across all facing & action poses.
@@ -557,10 +698,15 @@ export function drawIsometricFigure(
     const drawH = Math.max(1, Math.round(targetDrawH));
     const footLift = Math.round(spec.feetOffsetY * zoom);
 
+    ctx.save();
+    if (spriteAlpha < 0.999) {
+      ctx.globalAlpha *= Math.max(0, Math.min(1, spriteAlpha));
+    }
+
     if (!spec.hasBakedShadow) {
       ctx.save();
-      ctx.translate(anchorX, anchorY);
-      drawDropShadow(ctx, shadowRx, shadowRx * 0.42, shadowAlpha);
+      ctx.translate(anchorX, baseAnchorY);
+      drawDropShadow(ctx, shadowRx * scaleX, shadowRx * 0.42, shadowAlpha);
       ctx.restore();
     }
 
@@ -577,12 +723,27 @@ export function drawIsometricFigure(
       );
     }
 
+    const needsTransform =
+      spec.flipX ||
+      Math.abs(scaleX - 1) > 0.002 ||
+      Math.abs(scaleY - 1) > 0.002;
     const drawY = Math.floor(anchorY - drawH + footLift + bobPx);
-    if (spec.flipX) {
+
+    if (needsTransform) {
       ctx.save();
-      ctx.translate(anchorX, drawY);
-      ctx.scale(-1, 1);
-      ctx.drawImage(customImg, Math.floor(-drawW / 2), 0, drawW, drawH);
+      ctx.translate(anchorX, Math.floor(anchorY + footLift + bobPx));
+      ctx.scale(spec.flipX ? -scaleX : scaleX, scaleY);
+      if (hitFlashAlpha > 0.02) {
+        ctx.translate(Math.floor(-drawW / 2), -drawH);
+        drawTintedSprite(ctx, customImg, drawW, drawH, hitFlashColor, hitFlashAlpha);
+      } else {
+        ctx.drawImage(customImg, Math.floor(-drawW / 2), -drawH, drawW, drawH);
+      }
+      ctx.restore();
+    } else if (hitFlashAlpha > 0.02) {
+      ctx.save();
+      ctx.translate(Math.floor(anchorX - drawW / 2), drawY);
+      drawTintedSprite(ctx, customImg, drawW, drawH, hitFlashColor, hitFlashAlpha);
       ctx.restore();
     } else {
       ctx.drawImage(
@@ -592,6 +753,12 @@ export function drawIsometricFigure(
         drawW,
         drawH
       );
+    }
+
+    ctx.restore();
+
+    if (summonProgress !== null) {
+      drawSummonRings(ctx, baseAnchorX, baseAnchorY, zoom, summonProgress, drawH);
     }
 
     if (kind === "veylan") {
@@ -607,8 +774,11 @@ export function drawIsometricFigure(
 
   // Minimal silhouette fallback while PNG assets are still loading
   ctx.save();
+  if (spriteAlpha < 0.999) {
+    ctx.globalAlpha *= Math.max(0, Math.min(1, spriteAlpha));
+  }
   ctx.translate(anchorX, anchorY);
-  drawDropShadow(ctx, shadowRx, shadowRx * 0.42, shadowAlpha);
+  drawDropShadow(ctx, shadowRx * scaleX, shadowRx * 0.42, shadowAlpha);
 
   if (kind === "lantern_wisp") {
     const haloSize = Math.floor(46 * zoom);
@@ -623,8 +793,27 @@ export function drawIsometricFigure(
     );
   }
 
+  ctx.scale(scaleX, scaleY);
   drawFallbackSilhouette(ctx, kind, 0, bobPx, zoom);
+  if (hitFlashAlpha > 0.02) {
+    ctx.fillStyle = hitFlashColor;
+    ctx.globalAlpha *= Math.min(0.65, hitFlashAlpha);
+    ctx.beginPath();
+    ctx.arc(0, -24 * zoom, 16 * zoom, 0, Math.PI * 2);
+    ctx.fill();
+  }
   ctx.restore();
+
+  if (summonProgress !== null) {
+    drawSummonRings(
+      ctx,
+      baseAnchorX,
+      baseAnchorY,
+      zoom,
+      summonProgress,
+      spec.drawHeight * zoom
+    );
+  }
 
   if (kind === "veylan") {
     const qBob = Math.floor(Math.sin(time * 4.5) * 2.5 * zoom);

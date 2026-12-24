@@ -1,7 +1,13 @@
 import { z } from "zod";
 import { getEffectiveMaxSoulBreath, restoreSoulBreath } from "./binding";
 import type { AttributeAllocation, CharacterCreationConfig, ClassCatalog } from "./classes";
-import type { AttackHitResult, CombatOutcome, CombatState, Combatant } from "./combat";
+import type {
+  AttackHitResult,
+  CombatOutcome,
+  CombatState,
+  Combatant,
+  Faction,
+} from "./combat";
 import type { FactionState } from "./factions";
 import { hasLineOfSight, type Position } from "./grid";
 import {
@@ -236,6 +242,53 @@ export interface SkillEffectSummary {
   readonly debuffAppliedToIds: readonly string[];
   readonly buffAppliedToIds: readonly string[];
   readonly outcome: CombatOutcome;
+}
+
+export type CombatVisualActionKind =
+  | "melee"
+  | "ranged"
+  | "spell"
+  | "summon"
+  | "status";
+
+export type CombatVisualVfxKey = SkillVfx | "summon";
+
+export interface CombatVisualTarget {
+  readonly targetId: string;
+  readonly targetName: string;
+  readonly targetPosition: Position;
+  readonly targetFaction: Faction;
+  readonly hit: boolean;
+  readonly critical: boolean;
+  readonly damage: number;
+  readonly heal: number;
+  readonly hpBefore: number;
+  readonly hpAfter: number;
+  readonly killed: boolean;
+  readonly appliedStatuses: readonly string[];
+}
+
+export interface CombatVisualSummonInfo {
+  readonly unitId: string;
+  readonly name: string;
+  readonly templateId: string;
+  readonly position: Position;
+}
+
+export interface CombatVisualEvent {
+  readonly kind: CombatVisualActionKind;
+  readonly actorId: string;
+  readonly actorName: string;
+  readonly actorFaction: Faction;
+  readonly actorIsPlayer?: boolean;
+  readonly actorPosition: Position;
+  readonly targetPosition: Position;
+  readonly skillKey: string;
+  readonly vfx: CombatVisualVfxKey;
+  readonly aoeRadius: number;
+  readonly targets: readonly CombatVisualTarget[];
+  readonly summonedActor?: CombatVisualSummonInfo;
+  readonly movedPath?: readonly Position[];
 }
 
 export interface ReachableTile {

@@ -295,6 +295,29 @@ export function centerCameraOnWorldPoint(
     : nextCamera;
 }
 
+/**
+ * Applies a transient screen-space shake offset `(screenOffsetX, screenOffsetY)`
+ * to produce a render-only camera snapshot without mutating or drifting the
+ * authoritative camera target.
+ */
+export function applyCameraShakeOffset(
+  camera: CameraState,
+  screenOffsetX: number,
+  screenOffsetY: number
+): CameraState {
+  const safeZoom = clampZoom(camera.zoom);
+  const dx = Number.isFinite(screenOffsetX) ? screenOffsetX : 0;
+  const dy = Number.isFinite(screenOffsetY) ? screenOffsetY : 0;
+  if (dx === 0 && dy === 0) {
+    return camera;
+  }
+  return {
+    x: camera.x - dx / safeZoom,
+    y: camera.y - dy / safeZoom,
+    zoom: safeZoom,
+  };
+}
+
 export function createIdleDragState(): CameraDragState {
   return {
     active: false,
