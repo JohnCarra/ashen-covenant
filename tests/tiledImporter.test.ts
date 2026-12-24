@@ -130,6 +130,15 @@ describe("convertTiledMapToZone — maps/smugglers_alcove.tmj", () => {
     expect(zone.props.filter((p) => p.type !== "chest").length).toBeGreaterThanOrEqual(3);
     expect(zone.playerStart).toEqual({ x: 7, y: 11 });
     expect(zone.exitTile).toEqual({ x: 7, y: 13 });
+    expect(zone.doors.map((d) => d.id)).toEqual([
+      "alcove_west_portcullis",
+      "alcove_east_lockdoor",
+    ]);
+    expect(zone.levers.map((l) => l.id)).toEqual(["alcove_gate_lever"]);
+    expect(zone.traps.map((t) => t.id)).toEqual([
+      "alcove_cinder_mine",
+      "alcove_snare_wire",
+    ]);
   });
 
   it("is byte-for-byte in sync with the committed data/zones/smugglers_alcove.json", () => {
@@ -164,6 +173,118 @@ describe("convertTiledMapToZone — mapping rules", () => {
     expect(enemy.maxHp).toBe(12);
     expect(enemy.initiative).toBe(5);
     expect(enemy.attack.apCost).toBe(5);
+  });
+
+  it("parses doors, levers, and traps object layers with defaults and explicit properties", () => {
+    const zone = convert(
+      makeMap((map) => {
+        map.layers.push(
+          {
+            type: "objectgroup",
+            name: "doors",
+            objects: [
+              {
+                id: 30,
+                name: "Iron Portcullis",
+                type: "door",
+                ...at(2, 1),
+                properties: [
+                  prop("id", "gate_1"),
+                  prop("locked", true, "bool"),
+                  prop("lockDifficulty", 0),
+                  prop("linkedLeverId", "lever_1"),
+                ],
+              },
+              {
+                id: 31,
+                name: "Oak Side Door",
+                type: "door",
+                ...at(3, 2),
+                properties: [prop("id", "door_2"), prop("lockDifficulty", 2), prop("locked", true, "bool")],
+              },
+            ],
+          },
+          {
+            type: "objectgroup",
+            name: "levers",
+            objects: [
+              {
+                id: 32,
+                name: "Gate Lever",
+                type: "lever",
+                ...at(1, 2),
+                properties: [prop("id", "lever_1"), prop("targetDoorId", "gate_1")],
+              },
+            ],
+          },
+          {
+            type: "objectgroup",
+            name: "traps",
+            objects: [
+              {
+                id: 33,
+                name: "Cinder Mine",
+                type: "trap",
+                ...at(2, 2),
+                properties: [
+                  prop("id", "trap_1"),
+                  prop("disarmDifficulty", 2),
+                  prop("detectDifficulty", 1),
+                  prop("damage", 14),
+                  prop("effect", "burn"),
+                ],
+              },
+            ],
+          }
+        );
+      })
+    );
+
+    expect(zone.doors).toEqual([
+      {
+        id: "gate_1",
+        name: "Iron Portcullis",
+        x: 2,
+        y: 1,
+        locked: true,
+        lockDifficulty: 0,
+        linkedLeverId: "lever_1",
+        isOpen: false,
+      },
+      {
+        id: "door_2",
+        name: "Oak Side Door",
+        x: 3,
+        y: 2,
+        locked: true,
+        lockDifficulty: 2,
+        isOpen: false,
+      },
+    ]);
+    expect(zone.levers).toEqual([
+      {
+        id: "lever_1",
+        name: "Gate Lever",
+        x: 1,
+        y: 2,
+        targetDoorId: "gate_1",
+        pulled: false,
+      },
+    ]);
+    expect(zone.traps).toEqual([
+      {
+        id: "trap_1",
+        name: "Cinder Mine",
+        x: 2,
+        y: 2,
+        armed: true,
+        detected: false,
+        disarmDifficulty: 2,
+        detectDifficulty: 1,
+        damage: 14,
+        effect: "burn",
+      },
+    ]);
   });
 
   it("masks Tiled flip flags off GIDs", () => {
@@ -303,6 +424,79 @@ describe("convertTiledMapToZone — malformed input rejection", () => {
   it("rejects invalid JSON text", () => {
     expect(() => parseTiledJson("{ not json")).toThrow(/not valid JSON/);
     expect(parseTiledJson("\uFEFF{\"a\":1}")).toEqual({ a: 1 });
+  });
+
+  it("rejects malformed doors, levers, and traps (bad links, wall placement, duplicates, bad effect)", () => {
+    rejects((map) => {
+      map.layers.push({
+        type: "objectgroup",
+        name: "levers",
+        objects: [
+          {
+            id: 40,
+            name: "Bad Lever",
+            ...at(1, 2),
+            properties: [prop("id", "l1"), prop("targetDoorId", "missing_door")],
+          },
+        ],
+      });
+    }, /unknown targetDoorId "missing_door"/);
+
+    rejects((map) => {
+      map.layers.push({
+        type: "objectgroup",
+        name: "doors",
+        objects: [
+          {
+            id: 41,
+            name: "Orphan Gate",
+            ...at(2, 1),
+            properties: [prop("id", "d1"), prop("linkedLeverId", "missing_lever")],
+          },
+        ],
+      });
+    }, /unknown linkedLeverId "missing_lever"/);
+
+    rejects((map) => {
+      map.layers.push({
+        type: "objectgroup",
+        name: "doors",
+        objects: [
+          {
+            id: 42,
+            name: "Wall Door",
+            ...at(0, 2),
+            properties: [prop("id", "d_wall")],
+          },
+        ],
+      });
+    }, /placed on a wall/);
+
+    rejects((map) => {
+      map.layers.push({
+        type: "objectgroup",
+        name: "traps",
+        objects: [
+          {
+            id: 43,
+            name: "Bad Effect Trap",
+            ...at(2, 2),
+            properties: [prop("id", "t1"), prop("effect", "freeze")],
+          },
+        ],
+      });
+    }, /invalid trap effect "freeze"/);
+
+    rejects((map) => {
+      map.layers.push({
+        type: "objectgroup",
+        name: "traps",
+        objects: [
+          { id: 44, name: "Trap A", ...at(2, 2), properties: [prop("id", "dup_trap")] },
+          { id: 45, name: "Trap B", ...at(2, 1), properties: [prop("id", "dup_trap")] },
+        ],
+      });
+    }, /Duplicate trap id "dup_trap"/);
   });
 });
 

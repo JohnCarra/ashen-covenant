@@ -53,21 +53,59 @@ function inBounds(zone: ZoneDefinition, pos: Pos): boolean {
   return pos.x >= 0 && pos.y >= 0 && pos.x < zone.width && pos.y < zone.height;
 }
 
-/** 4-directional BFS flood-fill over non-wall tiles (matches grid.findShortestPath movement). */
-function floodFill(zone: ZoneDefinition): Set<string> {
+/**
+ * Unlock-aware 4-directional BFS flood-fill from playerStart.
+ * Closed doors block traversal until either:
+ *  - a reachable lever (adjacent or same tile) unlocks its targetDoorId, OR
+ *  - a reachable non-lever-only door (unlocked, keyed, or Mechanics-pickable) is reached from an adjacent tile.
+ */
+function unlockAwareFloodFill(zone: ZoneDefinition): Set<string> {
   const walls = new Set(zone.walls.map(key));
-  const reached = new Set<string>([key(zone.playerStart)]);
-  const queue: Pos[] = [zone.playerStart];
-  for (let head = 0; head < queue.length; head++) {
-    const current = queue[head];
-    for (const dir of ORTHOGONAL) {
-      const next = { x: current.x + dir.x, y: current.y + dir.y };
-      const nextKey = key(next);
-      if (!inBounds(zone, next) || walls.has(nextKey) || reached.has(nextKey)) continue;
-      reached.add(nextKey);
-      queue.push(next);
+  const doorByPos = new Map(zone.doors.map((d) => [key(d), d]));
+  const openDoorIds = new Set(zone.doors.filter((d) => d.isOpen).map((d) => d.id));
+
+  let reached = new Set<string>();
+  let progress = true;
+
+  while (progress) {
+    progress = false;
+    reached = new Set<string>([key(zone.playerStart)]);
+    const queue: Pos[] = [zone.playerStart];
+    for (let head = 0; head < queue.length; head++) {
+      const current = queue[head];
+      for (const dir of ORTHOGONAL) {
+        const next = { x: current.x + dir.x, y: current.y + dir.y };
+        const nextKey = key(next);
+        if (!inBounds(zone, next) || walls.has(nextKey) || reached.has(nextKey)) continue;
+        const door = doorByPos.get(nextKey);
+        if (door && !openDoorIds.has(door.id)) continue;
+        reached.add(nextKey);
+        queue.push(next);
+      }
+    }
+
+    // Pull any reachable lever to unlock its linked door
+    for (const lever of zone.levers) {
+      if (openDoorIds.has(lever.targetDoorId)) continue;
+      if (isInteractable(reached, lever)) {
+        openDoorIds.add(lever.targetDoorId);
+        progress = true;
+      }
+    }
+
+    // Open any reachable non-lever-only door (unlocked, key-locked, or Mechanics-pickable)
+    for (const door of zone.doors) {
+      if (openDoorIds.has(door.id)) continue;
+      const isPureLeverGate =
+        door.locked && Boolean(door.linkedLeverId) && door.lockDifficulty <= 0;
+      if (isPureLeverGate) continue;
+      if (isInteractable(reached, door)) {
+        openDoorIds.add(door.id);
+        progress = true;
+      }
     }
   }
+
   return reached;
 }
 
@@ -108,11 +146,14 @@ describe("data/zones/ manifest & loader parity", () => {
 });
 
 describe("cross-zone uniqueness", () => {
-  it("has no duplicate zone, entity, prop, or chest flag ids across ALL zones", () => {
+  it("has no duplicate zone, entity, prop, chest flag, or interactable ids across ALL zones", () => {
     const zoneIdSet = new Set<string>();
     const entityIds = new Map<string, string>();
     const propIds = new Map<string, string>();
     const chestFlags = new Map<string, string>();
+    const doorIds = new Map<string, string>();
+    const leverIds = new Map<string, string>();
+    const trapIds = new Map<string, string>();
     for (const zone of diskZones) {
       expect(zoneIdSet.has(zone.id), `duplicate zone id ${zone.id}`).toBe(false);
       zoneIdSet.add(zone.id);
@@ -128,13 +169,25 @@ describe("cross-zone uniqueness", () => {
           chestFlags.set(prop.flagId, zone.id);
         }
       }
+      for (const door of zone.doors) {
+        expect(doorIds.get(door.id), `door id "${door.id}" reused in ${zone.id}`).toBeUndefined();
+        doorIds.set(door.id, zone.id);
+      }
+      for (const lever of zone.levers) {
+        expect(leverIds.get(lever.id), `lever id "${lever.id}" reused in ${zone.id}`).toBeUndefined();
+        leverIds.set(lever.id, zone.id);
+      }
+      for (const trap of zone.traps) {
+        expect(trapIds.get(trap.id), `trap id "${trap.id}" reused in ${zone.id}`).toBeUndefined();
+        trapIds.set(trap.id, zone.id);
+      }
     }
   });
 });
 
 describe.each(diskZones.map((zone) => [zone.id, zone] as const))("zone %s", (_id, zone) => {
   const walls = new Set(zone.walls.map(key));
-  const reached = floodFill(zone);
+  const reached = unlockAwareFloodFill(zone);
 
   it("passes Zod validation and createZoneCatalog semantic checks", () => {
     expect(ZoneDefinitionSchema.safeParse(zone).success).toBe(true);
@@ -148,16 +201,46 @@ describe.each(diskZones.map((zone) => [zone.id, zone] as const))("zone %s", (_id
     expect(walls.has(key(zone.exitTile))).toBe(false);
   });
 
-  it("keeps every wall, surface, prop, NPC, and enemy in bounds", () => {
+  it("keeps every wall, surface, prop, NPC, enemy, door, lever, and trap in bounds", () => {
     const positions: Pos[] = [
       ...zone.walls,
       ...zone.surfaces,
       ...zone.props.map((prop) => prop.position),
       ...zone.npcs.map((npc) => npc.position),
       ...zone.enemies.map((enemy) => enemy.position),
+      ...zone.doors,
+      ...zone.levers,
+      ...zone.traps,
     ];
     for (const pos of positions) {
       expect(inBounds(zone, pos), `(${pos.x}, ${pos.y}) out of ${zone.width}x${zone.height}`).toBe(true);
+    }
+    for (const door of zone.doors) {
+      expect(walls.has(key(door)), `door ${door.id} placed on wall`).toBe(false);
+    }
+    for (const lever of zone.levers) {
+      expect(walls.has(key(lever)), `lever ${lever.id} placed on wall`).toBe(false);
+    }
+    for (const trap of zone.traps) {
+      expect(walls.has(key(trap)), `trap ${trap.id} placed on wall`).toBe(false);
+    }
+  });
+
+  it("validates unique door/lever/trap ids and lever-to-door reference integrity", () => {
+    const doorIds = new Set(zone.doors.map((d) => d.id));
+    expect(doorIds.size).toBe(zone.doors.length);
+    const leverIds = new Set(zone.levers.map((l) => l.id));
+    expect(leverIds.size).toBe(zone.levers.length);
+    const trapIds = new Set(zone.traps.map((t) => t.id));
+    expect(trapIds.size).toBe(zone.traps.length);
+
+    for (const lever of zone.levers) {
+      expect(doorIds.has(lever.targetDoorId), `lever ${lever.id} targets missing door ${lever.targetDoorId}`).toBe(true);
+    }
+    for (const door of zone.doors) {
+      if (door.linkedLeverId) {
+        expect(leverIds.has(door.linkedLeverId), `door ${door.id} links missing lever ${door.linkedLeverId}`).toBe(true);
+      }
     }
   });
 
@@ -181,13 +264,19 @@ describe.each(diskZones.map((zone) => [zone.id, zone] as const))("zone %s", (_id
     }
   });
 
-  it("every chest and Forbidden Vial pedestal can be reached for interaction", () => {
+  it("every chest, Forbidden Vial pedestal, lever, and door can be reached via unlock-aware BFS", () => {
     for (const prop of zone.props.filter((p) => p.type === "chest" || p.type === "vial_pedestal")) {
       expect(isInteractable(reached, prop.position), `${prop.type} ${prop.id} is unreachable`).toBe(true);
     }
+    for (const lever of zone.levers) {
+      expect(isInteractable(reached, lever), `lever ${lever.id} is unreachable`).toBe(true);
+    }
+    for (const door of zone.doors) {
+      expect(isInteractable(reached, door), `door ${door.id} is unreachable`).toBe(true);
+    }
   });
 
-  it("references only existing dialogue trees and items", () => {
+  it("references only existing dialogue trees, items, and key items", () => {
     const dialogueIds = new Set((rawDialogue as Array<{ id: string }>).map((tree) => tree.id));
     const itemIds = new Set((rawItems as Array<{ id: string }>).map((item) => item.id));
     for (const npc of zone.npcs) {
@@ -196,6 +285,11 @@ describe.each(diskZones.map((zone) => [zone.id, zone] as const))("zone %s", (_id
     for (const prop of zone.props) {
       for (const entry of prop.loot ?? []) {
         expect(itemIds.has(entry.itemId), `missing item ${entry.itemId}`).toBe(true);
+      }
+    }
+    for (const door of zone.doors) {
+      if (door.keyItemId) {
+        expect(itemIds.has(door.keyItemId), `door ${door.id} references missing key ${door.keyItemId}`).toBe(true);
       }
     }
   });
@@ -230,9 +324,52 @@ describe("flood-fill regression detector", () => {
         },
       ],
     });
-    const reached = floodFill(sealed);
+    const reached = unlockAwareFloodFill(sealed);
     expect(reached.has(key(sealed.exitTile))).toBe(true);
     expect(reached.has(key(sealed.enemies[0].position))).toBe(false);
+  });
+
+  it("flags a softlocked zone whose lever is trapped behind the very gate it unlocks", () => {
+    const softlocked = ZoneDefinitionSchema.parse({
+      id: "softlocked_gate",
+      name: "Softlocked Gate",
+      description: "",
+      width: 5,
+      height: 5,
+      walls: [
+        { x: 2, y: 0 },
+        { x: 2, y: 1 },
+        { x: 2, y: 3 },
+        { x: 2, y: 4 },
+      ],
+      playerStart: { x: 0, y: 2 },
+      exitTile: { x: 4, y: 2 },
+      doors: [
+        {
+          id: "locked_gate",
+          name: "Locked Gate",
+          x: 2,
+          y: 2,
+          locked: true,
+          lockDifficulty: 0,
+          linkedLeverId: "trapped_lever",
+          isOpen: false,
+        },
+      ],
+      levers: [
+        {
+          id: "trapped_lever",
+          name: "Trapped Lever",
+          x: 3,
+          y: 2,
+          targetDoorId: "locked_gate",
+          pulled: false,
+        },
+      ],
+    });
+    const reached = unlockAwareFloodFill(softlocked);
+    expect(reached.has(key(softlocked.exitTile))).toBe(false);
+    expect(isInteractable(reached, softlocked.levers[0])).toBe(false);
   });
 });
 
