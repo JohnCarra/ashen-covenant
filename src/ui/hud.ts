@@ -16,9 +16,11 @@ import {
   type ItemCatalog,
 } from "../core/items";
 import type { AttributeKey } from "../core/classes";
+import type { QuestCatalog } from "../core/quests";
 import {
   canUseSkill,
   getFriendlyUnitsWithRemainingAp,
+  getQuestStates,
   getUnitSkills,
   type GameSessionState,
 } from "../core/session";
@@ -29,9 +31,11 @@ import {
   type SkillCatalog,
   type SkillDefinition,
 } from "../core/skills";
+import type { ZoneCatalog } from "../core/session";
 import { getAssetPath, getSkillIconKey } from "../render/assetLoader";
 import { inferFigureKind, renderPortraitCanvas } from "../render/sprites";
 import { renderInventoryModal } from "./inventoryModal";
+import { renderShopModal, type ShopTab } from "./shopModal";
 
 export interface HudCallbacks {
   readonly onSelectUnit: (unitId: string) => void;
@@ -42,6 +46,12 @@ export interface HudCallbacks {
   readonly onCloseShapeMenu: () => void;
   readonly onToggleJournal: () => void;
   readonly onToggleInventory: () => void;
+  readonly onOpenShop: () => void;
+  readonly onCloseShop: () => void;
+  readonly onSwitchShopTab: (tab: ShopTab) => void;
+  readonly onBuyItem: (itemId: string) => void;
+  readonly onSellItem: (itemId: string) => void;
+  readonly onToggleMute: () => void;
   readonly onToggleWorldMap: () => void;
   readonly onToggleMode: () => void;
   readonly onEndTurn: () => void;
@@ -66,12 +76,17 @@ export interface HudViewState {
   readonly dialogueCatalog: DialogueCatalog;
   readonly skillCatalog: SkillCatalog;
   readonly itemCatalog: ItemCatalog;
+  readonly questCatalog: QuestCatalog;
+  readonly zoneCatalog: ZoneCatalog;
   readonly armedSkillId: string | null;
   readonly endTurnConfirmActive: boolean;
   readonly hasSave: boolean;
   readonly shapeMenuOpen: boolean;
   readonly journalOpen: boolean;
   readonly inventoryOpen: boolean;
+  readonly shopOpen: boolean;
+  readonly shopTab: ShopTab;
+  readonly sfxMuted: boolean;
   readonly zoom: number;
 }
 
@@ -703,15 +718,36 @@ export function renderHud(
     : "Aether Vial";
   aetherBtn.onclick = () => callbacks.onUsePotion("aether_vial");
 
-  const journalBtn = el("button", "crpg-btn", "Journal");
+  const journalBtn = el("button", "crpg-btn", "Journal [J]");
   journalBtn.type = "button";
+  journalBtn.title = "Open Quests & Journal (J)";
   journalBtn.onclick = callbacks.onToggleJournal;
+
+  const goldBtn = el(
+    "button",
+    "crpg-btn crpg-btn-sm gold-pill-btn",
+    `${session.gold}g`
+  );
+  goldBtn.type = "button";
+  goldBtn.disabled = session.mode !== "exploration" || outcome === "defeat";
+  goldBtn.title = "Gold carried — click to open Supply Exchange (Peace Mode only)";
+  goldBtn.onclick = callbacks.onOpenShop;
 
   const mapBtn = el("button", "crpg-btn", "Map [M]");
   mapBtn.type = "button";
   mapBtn.disabled = session.mode !== "exploration" || outcome === "defeat";
   mapBtn.title = "Open Overworld Map (M, Peace Mode only)";
   mapBtn.onclick = callbacks.onToggleWorldMap;
+
+  const muteBtn = el(
+    "button",
+    `crpg-btn crpg-btn-sm sfx-toggle-btn${view.sfxMuted ? " sfx-muted" : ""}`,
+    view.sfxMuted ? "SFX Off" : "SFX On"
+  );
+  muteBtn.type = "button";
+  muteBtn.setAttribute("aria-pressed", view.sfxMuted ? "true" : "false");
+  muteBtn.title = "Toggle Sound Effects";
+  muteBtn.onclick = callbacks.onToggleMute;
 
   const modeBtn = el(
     "button",
@@ -754,9 +790,11 @@ export function renderHud(
     crimsonBtn,
     aetherBtn,
     journalBtn,
+    goldBtn,
     mapBtn,
     modeBtn,
     endTurnBtn,
+    muteBtn,
     saveBtn,
     loadBtn,
     newBtn
@@ -815,6 +853,23 @@ export function renderHud(
             btn.onclick = () => callbacks.onChooseDialogue(item.choice.id);
             list.appendChild(btn);
           }
+          if (session.activeDialogue.dialogueId === "foundry_veylan") {
+            const tradeBtn = el("button", "crpg-btn choice-btn trade-choice-btn");
+            tradeBtn.type = "button";
+            tradeBtn.disabled = session.mode !== "exploration";
+            tradeBtn.appendChild(el("span", undefined, "Trade Supplies"));
+            tradeBtn.appendChild(
+              el(
+                "span",
+                "choice-tag",
+                session.mode === "exploration"
+                  ? `Buy / Sell · ${session.gold} Gold`
+                  : "Peace Mode only"
+              )
+            );
+            tradeBtn.onclick = callbacks.onOpenShop;
+            list.appendChild(tradeBtn);
+          }
           const back = el("button", "crpg-btn crpg-btn-sm", "Step Away");
           back.type = "button";
           back.onclick = callbacks.onCloseDialogue;
@@ -864,10 +919,20 @@ export function renderHud(
     modal.appendChild(list);
     backdrop.appendChild(modal);
     roots.modalSlot.appendChild(backdrop);
+  } else if (view.shopOpen) {
+    roots.modalSlot.appendChild(
+      renderShopModal(session, view.itemCatalog, view.shopTab, {
+        onSwitchTab: callbacks.onSwitchShopTab,
+        onBuy: callbacks.onBuyItem,
+        onSell: callbacks.onSellItem,
+        onClose: callbacks.onCloseShop,
+      })
+    );
   } else if (view.inventoryOpen) {
     roots.modalSlot.appendChild(
       renderInventoryModal(session, view.itemCatalog, {
         onClose: callbacks.onToggleInventory,
+        onOpenShop: callbacks.onOpenShop,
         onSpendAttribute: callbacks.onSpendAttribute,
         onEquipItem: callbacks.onEquipItem,
         onUnequipSlot: callbacks.onUnequipSlot,
@@ -876,8 +941,11 @@ export function renderHud(
     );
   } else if (view.journalOpen) {
     const backdrop = el("div", "modal-backdrop");
-    const modal = el("div", "modal crpg-frame");
-    modal.appendChild(el("h3", "modal-title", "Chronicle & Five-Way Factions"));
+    backdrop.onclick = (event) => {
+      if (event.target === backdrop) callbacks.onToggleJournal();
+    };
+    const modal = el("div", "modal journal-modal crpg-frame");
+    modal.appendChild(el("h3", "modal-title", "Journal, Quests & Factions"));
     const breathSummary =
       reserved > 0
         ? `${binding.currentSoulBreath}/${effectiveMax} (${reserved} Locked of ${binding.maxSoulBreath} Max)`
@@ -886,7 +954,7 @@ export function renderHud(
       el(
         "p",
         "modal-text",
-        `Day ${session.day} · ${session.zoneName} · Class: ${session.playerClassName} · Corruption: ${session.factions.corruption} / 100 · Breath: ${breathSummary}`
+        `Day ${session.day} · ${session.zoneName} · Gold: ${session.gold}g · Class: ${session.playerClassName} · Corruption: ${session.factions.corruption} / 100 · Breath: ${breathSummary}`
       )
     );
     modal.appendChild(
@@ -897,7 +965,43 @@ export function renderHud(
       )
     );
 
+    const questStates = getQuestStates(
+      session,
+      view.questCatalog,
+      view.zoneCatalog,
+      view.itemCatalog
+    );
+    const questSection = el("div", "journal-section");
+    questSection.appendChild(
+      el("div", "gear-section-title", "Active & Completed Quests")
+    );
+    for (const qs of questStates) {
+      const card = el(
+        "div",
+        `quest-row${qs.completed ? " quest-row-done" : ""}`
+      );
+      const top = el("div", "quest-row-top");
+      top.appendChild(el("span", "quest-title", qs.quest.title));
+      top.appendChild(
+        el(
+          "span",
+          `quest-progress${qs.completed ? " quest-progress-done" : ""}`,
+          qs.progressLabel
+        )
+      );
+      card.appendChild(top);
+      card.appendChild(el("div", "quest-desc", qs.quest.description));
+      card.appendChild(
+        el("div", "quest-reward", `Reward: ${qs.rewardLabel}`)
+      );
+      questSection.appendChild(card);
+    }
+    modal.appendChild(questSection);
+
     const list = el("div", "modal-list");
+    list.appendChild(
+      el("div", "gear-section-title", "Five-Way Faction Standings")
+    );
     for (const faction of Object.values(factionCatalog)) {
       const standing = session.factions.standings[faction.id];
       const tier = getStandingTier(standing.reputation);

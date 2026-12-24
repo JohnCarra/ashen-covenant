@@ -3,6 +3,7 @@ import type { WorldMapNodeView, WorldMapStateView } from "../core/worldMap";
 export interface WorldMapCallbacks {
   readonly onSelectNode: (zoneId: string) => void;
   readonly onTravel: (zoneId: string) => void;
+  readonly onOpenTrade: () => void;
   readonly onClose: () => void;
 }
 
@@ -774,11 +775,16 @@ export function renderWorldMapOverlay(
     travelBtn.disabled = !canTravelToNode;
     travelBtn.onclick = () => callbacks.onTravel(selectedNode.id);
 
+    const tradeBtn = el("button", "wm-btn wm-btn-trade", "Camp Supply / Trade");
+    tradeBtn.type = "button";
+    tradeBtn.disabled = !state.canTravel;
+    tradeBtn.onclick = callbacks.onOpenTrade;
+
     const returnBtn = el("button", "wm-btn wm-btn-return", "Return (Esc)");
     returnBtn.type = "button";
     returnBtn.onclick = callbacks.onClose;
 
-    actions.append(travelBtn, returnBtn);
+    actions.append(travelBtn, tradeBtn, returnBtn);
     card.append(infoLeft, actions);
     stage.appendChild(card);
   }

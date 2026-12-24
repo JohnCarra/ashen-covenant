@@ -13,7 +13,7 @@
   - Validation: `npx tsc --noEmit`
 
 ## Phase 3: Shop Modal, Journal Quests & Audio Wiring (`src/ui/`, `src/main.ts`, `src/styles.css`)
-- [ ] Create `src/ui/shopModal.ts` (Buy & Sell tabs with plain-English stats, Gold readout, disabled states for insufficient Gold or combat mode; zero `innerHTML`), add **Trade Supplies** access from Magister Veylan's dialogue & Overworld Map (`M`), update **Journal (`J`)** with Active/Completed Quests + progress + Gold summary, add **SFX Mute** toggle and **Gold** badge to the HUD, and wire `SoundEngine` triggers + `QUEST COMPLETE!` floating text in `src/main.ts`
+- [x] Create `src/ui/shopModal.ts` (Buy & Sell tabs with plain-English stats, Gold readout, disabled states for insufficient Gold or combat mode; zero `innerHTML`), add **Trade Supplies** access from Magister Veylan's dialogue & Overworld Map (`M`), update **Journal (`J`)** with Active/Completed Quests + progress + Gold summary, add **SFX Mute** toggle and **Gold** badge to the HUD, and wire `SoundEngine` triggers + `QUEST COMPLETE!` floating text in `src/main.ts`
   - Validation: `npx tsc --noEmit` and `npm run build`
 
 ## Phase 4: Unit Tests & Push

@@ -2417,3 +2417,198 @@ canvas#minimap-canvas {
   border: 1px solid rgba(111, 91, 62, 0.45);
   color: var(--muted);
 }
+
+/* --- 0.12.0 Shop, Quests Journal, Gold Pill & SFX Toggle --- */
+.gold-pill-btn {
+  border-color: rgba(235, 192, 84, 0.65);
+  color: #ffe394;
+}
+
+.sfx-toggle-btn {
+  min-width: 60px;
+}
+
+.sfx-toggle-btn.sfx-muted {
+  border-color: rgba(160, 120, 110, 0.5);
+  color: #bda8a2;
+  opacity: 0.78;
+}
+
+.wm-btn-trade {
+  border: 1.5px solid #8a6424;
+  background: linear-gradient(180deg, #ecd08c, #c49b4d);
+  color: #2b1a07;
+}
+
+.wm-btn-trade:hover:not(:disabled) {
+  filter: brightness(1.06);
+}
+
+.trade-choice-btn {
+  border-color: rgba(235, 192, 84, 0.6);
+  background: linear-gradient(180deg, rgba(66, 52, 24, 0.92), rgba(40, 31, 14, 0.94));
+}
+
+.shop-modal {
+  width: min(680px, 100%);
+  max-height: calc(100vh - 36px);
+  overflow-y: auto;
+  gap: 10px;
+}
+
+.shop-header-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.shop-gold-pill {
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(242, 198, 86, 0.7);
+  background: rgba(88, 62, 16, 0.55);
+  color: #ffe49c;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.shop-warning {
+  padding: 7px 10px;
+  border-radius: 4px;
+  border: 1px solid rgba(214, 96, 86, 0.6);
+  background: rgba(84, 28, 24, 0.65);
+  color: #ffd6d2;
+  font-size: 11px;
+}
+
+.shop-tabs {
+  display: flex;
+  gap: 6px;
+}
+
+.shop-tab-btn.btn-active {
+  border-color: #f0c96e;
+  background: linear-gradient(180deg, #4b3d22, #2b2212);
+  color: #fff0c2;
+}
+
+.shop-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: min(56vh, 420px);
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.shop-item-row {
+  align-items: center;
+}
+
+.shop-item-desc {
+  font-size: 10px;
+  color: var(--muted);
+}
+
+.shop-stock-tag {
+  font-size: 9px;
+  padding: 1px 5px;
+  border-radius: 3px;
+  border: 1px solid rgba(110, 200, 195, 0.45);
+  color: #9be0da;
+}
+
+.shop-action-col {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.shop-price {
+  font-size: 11px;
+  font-weight: 700;
+  color: #ffe28a;
+  white-space: nowrap;
+}
+
+.shop-price-short {
+  color: #f09088;
+}
+
+.shop-price-sell {
+  color: #9be8b2;
+}
+
+.journal-modal {
+  width: min(640px, 100%);
+  max-height: calc(100vh - 36px);
+  overflow-y: auto;
+  gap: 10px;
+}
+
+.journal-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px;
+  border-radius: 5px;
+  background: rgba(16, 14, 12, 0.72);
+  border: 1px solid rgba(111, 91, 62, 0.42);
+}
+
+.quest-row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 7px 9px;
+  border-radius: 4px;
+  border: 1px solid rgba(163, 134, 86, 0.35);
+  background: rgba(26, 22, 18, 0.85);
+}
+
+.quest-row-done {
+  border-color: rgba(98, 196, 134, 0.45);
+  background: rgba(20, 38, 28, 0.62);
+}
+
+.quest-row-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.quest-title {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #f6e4bc;
+}
+
+.quest-progress {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid rgba(235, 192, 84, 0.48);
+  color: #ffe294;
+  white-space: nowrap;
+}
+
+.quest-progress-done {
+  border-color: rgba(112, 218, 148, 0.6);
+  color: #a4f0be;
+}
+
+.quest-desc {
+  font-size: 10.5px;
+  color: #cfc5b2;
+}
+
+.quest-reward {
+  font-size: 10px;
+  color: #9ce8ff;
+}

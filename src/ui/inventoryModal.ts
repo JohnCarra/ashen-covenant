@@ -17,6 +17,7 @@ import type { GameSessionState } from "../core/session";
 
 export interface InventoryModalCallbacks {
   readonly onClose: () => void;
+  readonly onOpenShop: () => void;
   readonly onSpendAttribute: (key: AttributeKey) => void;
   readonly onEquipItem: (itemId: string) => void;
   readonly onUnequipSlot: (slot: EquipmentSlot) => void;
@@ -78,10 +79,22 @@ export function renderInventoryModal(
   titleWrap.appendChild(
     el("div", "shape-meta", `${session.playerClassName} · Level ${session.level}`)
   );
+  const headerRight = el("div", "shop-header-right");
+  const goldBtn = el(
+    "button",
+    "crpg-btn crpg-btn-sm gold-pill-btn",
+    `${session.gold} Gold · Trade`
+  );
+  goldBtn.type = "button";
+  goldBtn.disabled = session.mode !== "exploration";
+  goldBtn.title = "Open Supply Exchange & Trade (Peace Mode only)";
+  goldBtn.onclick = callbacks.onOpenShop;
+
   const closeBtn = el("button", "crpg-btn crpg-btn-sm", "Close [I]");
   closeBtn.type = "button";
   closeBtn.onclick = callbacks.onClose;
-  header.append(titleWrap, closeBtn);
+  headerRight.append(goldBtn, closeBtn);
+  header.append(titleWrap, headerRight);
   modal.appendChild(header);
 
   // XP progress bar
@@ -125,6 +138,7 @@ export function renderInventoryModal(
     ],
     ["Armor", String(player?.armor ?? 0)],
     ["Damage Bonus", `+${player?.bonusDamage ?? 0}`],
+    ["Gold", `${session.gold}g`],
     ["Breath/Turn", `+${session.combatBreathRegen}`],
     ["Persuasion", String(session.skills.persuasion ?? 0)],
     ["Lore", String(session.skills.lore ?? 0)],
