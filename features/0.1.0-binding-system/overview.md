@@ -1,13 +1,13 @@
 # 0.1.0 — Binding System (Soul-Breath Economy)
 
 ## Initial Vibe
-Geneforge 5-style Essence locking, reskinned as medieval **Soul-Breath**.
+Capacity-locking alchemical resource economy themed as medieval **Soul-Breath**.
 Every living construct (e.g., Hound of Clay, Lantern Wisp, Ironback Boar) the player shapes permanently reserves a chunk of their Max Soul-Breath until the construct dies or the player Unbinds (reclaims) it.
 This feature lives purely in `src/core/` with zero UI yet, so we can prove the math works before rendering anything.
 
 ## Decisions (Folded in from questions.md)
 
-### Soul-Breath Pool Model (Geneforge 5-Style)
+### Soul-Breath Pool Model (Capacity-Locking)
 - **Single source of truth:** State stores `maxSoulBreath`, `currentSoulBreath`, `maxBoundConstructs`, `nextInstanceId`, and `boundConstructs`.
 - **Derived values (not stored):**
   - `reservedSoulBreath` = sum of `lockedCost` across all `boundConstructs`.

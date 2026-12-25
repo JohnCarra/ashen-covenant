@@ -1,7 +1,7 @@
 # 0.23.0 — Hub Towns, Multi-Exit World Graph & Chapter 3 Daylight Outlands
 
 ## Initial Vibe
-Break *Ashen Covenant* out of the underground foundry into a true *Geneforge*-style world: add **Town Mode** (auto-rest, owned chests with witness theft aggro, and Skill Trainers), upgrade zone transitions to a **multi-exit world graph** (`targetSpawnId` + Zone Cleared tracking), add a **Daylight/Town tile palette**, and launch Chapter 3 with **1 full Hub Town** (`ashfall_outpost`) and **2 connected Daylight Outlands zones** (`ashen_causeway`, `cinderwood_ruins`) authored via Tiled `.tmj`.
+Break *Ashen Covenant* out of the underground foundry into a true open frontier CRPG world: add **Town Mode** (auto-rest, owned chests with witness theft aggro, and Skill Trainers), upgrade zone transitions to a **multi-exit world graph** (`targetSpawnId` + Zone Cleared tracking), add a **Daylight/Town tile palette**, and launch Chapter 3 with **1 full Hub Town** (`ashfall_outpost`) and **2 connected Daylight Outlands zones** (`ashen_causeway`, `cinderwood_ruins`) authored via Tiled `.tmj`.
 
 ## Finalized Decisions (Locked — Ready to Implement)
 

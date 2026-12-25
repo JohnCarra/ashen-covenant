@@ -1,13 +1,13 @@
 # Ashen Covenant — Game Design Document
 
-*Synced with release `0.25.0`.*
+*Synced with release `0.26.0`.*
 
 ---
 
 ## 1. Core Pillars
 1. **Grounded Medieval Alchemy-Meets-Feudalism:** Artificers, Soul-Breath, living clay/ash warbeasts, and rusted iron strongholds across *The Ashen Marches*.
 2. **Soul-Breath Binding Economy:** Summoning constructs permanently reserves max Soul-Breath capacity until the construct is unbound (full refund) or slain (capacity released, current Breath not refunded).
-3. **Forbidden Vials (Reliquaries):** Ancient canisters granting immense power and stat boosts at the cost of accumulating **Corruption** (`0..100`) and future faction/ending consequences.
+3. **Forbidden Vials (Reliquaries):** Ancient alchemical vials granting immense power and stat boosts at the cost of accumulating **Corruption** (`0..100`) and future faction/ending consequences.
 4. **Five-Way Civil War:** Competing allegiances among **Crown's Vigil**, **Silver Ledger**, **Free-Hearth**, **Red Tithe**, and **Crow's Toll**, modeled with single-hop rival spillover and hostility hysteresis.
 
 ---
@@ -68,7 +68,7 @@ Character creation lets players choose a name, pick one of three archetypes, all
 - **Skills, Tactical Statuses & Telegraphs:** 6 skills (`Melee Strike`, `Cinder Bolt`, `Mend Construct` healing + *Acid*/*Snare* cleanse, `Shatter Hex` 5-tile cross AoE + *Shattered*, `War-Ward` + *Warded*, `Blight Dart` + *Acid*) plus throwable tactical bombs (*Corrosive Acid Flask*, *Kiln Concussion Bomb*, *Cinder-Web Bolas*) and deterministic **Acid** (start-of-turn DoT + armor reduction), **Stun** (turn-skip), and **Snare** (root allowing attacks/spells) conditions, rendered with hotbar hover range/LoS grids (`getSkillRangeTiles`), Bresenham wall LoS, plain-English target damage pills (zero raw dice notation in UI), status badges/icons, and spell VFX.
 - **Interactive Dungeon Mechanics, Forges & Living Patrols (`0.21.0`–`0.22.0`):** Zones support optional `doors`, `levers`, `traps`, `forges`, and enemy `aggroRadius` / `patrolRoute` authored in JSON or Tiled object layers (`scripts/import-tiled.mjs`). Closed doors block movement, summon placement, Fog of War, and ranged Line of Sight until unlocked via keys, Mechanics checks, or linked levers; armed traps trigger damage and status effects (`burn`, `poison`, `snare`, `blast`); Forges open Peace-mode anvil crafting; patrolling enemies step along ping-pong waypoints in Peace Mode and engage Combat with alerts when the party enters their `aggroRadius` with clear LoS. All states persist across saves and zone travel.
 - **Isometric Renderer & 360° Camera:** 2:1 Canvas 2D projection with pre-baked floor caching, frustum culling, 2-tier stacked walls with automatic actor occlusion fade, and a pure 360° pan/zoom camera (`src/render/camera.ts`) supporting `WASD`/Arrows, middle-mouse drag, minimap drag/zoom, wheel zoom, and `C` re-center.
-- **Art & Procedural Audio:** Offline Python + Pillow pipeline (`scripts/slice_assets.py`) produces 47 normalized PNGs (`21` sprites calibrated to `128×104` / `84px` standing humanoid height, `14` tiles/walls/props, `6` skill icons, `6` VFX) plus `public/assets/manifest.json`. Audio is synthesized at runtime via the Web Audio API (`src/audio/soundEngine.ts`) with zero external audio assets.
+- **Art & Procedural Audio:** Offline Python + Pillow pipeline (`scripts/slice_assets.py`) plus custom isometric sprite sheets produce 69 normalized PNGs (`21` core sprites calibrated to `128×104` / `84px` standing humanoid height, `10` distinct `64×96` town NPCs, `7` `96×96` daylight/town props, `5` `96×96` late-game construct & Outlands creature sprites, `14` dungeon tiles/walls/props, `6` skill icons, `6` VFX) plus `public/assets/manifest.json`, with procedural Canvas fallbacks preserved. Audio is synthesized at runtime via the Web Audio API (`src/audio/soundEngine.ts`) with zero external audio assets.
 
 ---
 
@@ -81,7 +81,7 @@ Character creation lets players choose a name, pick one of three archetypes, all
 
 ---
 
-## 7. Future Direction (`0.26.0`+)
+## 7. Future Direction (`0.27.0`+)
 
-- **Chapter 3 Faction Questlines & Custom Outdoor Art:** Dedicated Chapter 3 Outlands faction questlines and drop-in hand-painted outdoor PNG tile sets.
+- **Chapter 3 Faction Questlines & Custom Outdoor Terrain Tiles:** Dedicated Chapter 3 Outlands faction questlines and drop-in hand-painted outdoor terrain PNG tiles (`grass`, `dirt_road`, `timber_wall`, `ruined_wall`).
 - **Tooling & Regression Coverage:** ESLint/Prettier CI formatting gates plus expanded end-to-end save-migration fixtures.

@@ -1,6 +1,6 @@
 # Ashen Covenant — Core Rules
 
-A medieval fantasy turn-based RPG inspired by Geneforge 5.
+A medieval fantasy turn-based isometric CRPG featuring construct binding, faction politics, and tactical grid combat.
 
 ## Architecture
 - `src/core/`: Pure TypeScript headless simulation. ZERO DOM, Canvas, or PixiJS imports.

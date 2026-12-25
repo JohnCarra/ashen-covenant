@@ -1,7 +1,7 @@
 # 0.24.0 — Persistent Leveling Constructs & Leadership Skill
 
 ## Initial Vibe
-Complete the final core *Geneforge 5* engine milestone: let shaped constructs travel with you across zones, gain XP/levels, auto-heal in friendly towns, and be cleanly dismissed/re-absorbed to reclaim Soul-Breath—while introducing the **Leadership** skill (trainable at Hub Town trainers and wired into dialogue checks across Chapters 1–3 to pacify threats, calm rogue constructs, and unlock diplomatic rewards).
+Complete the final core CRPG engine milestone: let shaped constructs travel with you across zones, gain XP/levels, auto-heal in friendly towns, and be cleanly dismissed/re-absorbed to reclaim Soul-Breath—while introducing the **Leadership** skill (trainable at Hub Town trainers and wired into dialogue checks across Chapters 1–3 to pacify threats, calm rogue constructs, and unlock diplomatic rewards).
 
 ## Finalized Decisions (Locked — Ready to Implement)
 

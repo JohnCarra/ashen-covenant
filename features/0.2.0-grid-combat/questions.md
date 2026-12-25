@@ -8,8 +8,8 @@
 1. **Grid Movement & Diagonal Corner Rules:**
    Should units move on **4-directional** (orthogonal only, Manhattan distance) or **8-directional** (diagonals allowed)? Note: 4-directional makes a single `ironback_boar` cleanly block a 1-tile doorway; if 8-directional, should walls block diagonal corner-cutting?
     Answer: I think 4 directional is easier to understand. if I block the door im blocking it you have to take m eout or something to get around me.
-2. **Attack AP Cost & Remaining AP (Geneforge AP is 5–7 in `data/constructs.json`):**
-   Look at the existing AP values (`ironback_boar`: 5, `clay_hound`: 6, `lantern_wisp`: 7). Should each attack cost a fixed AP (e.g., `4` AP, leaving room to step 1–3 tiles and still attack — configurable per unit later), OR should attacking work like Geneforge (fixed e.g. `5` AP, or consumes remaining AP to end that unit's action)? And does moving 1 tile cost `1` AP?
+2. **Attack AP Cost & Remaining AP (construct AP is 5–7 in `data/constructs.json`):**
+   Look at the existing AP values (`ironback_boar`: 5, `clay_hound`: 6, `lantern_wisp`: 7). Should each attack cost a fixed AP (e.g., `4` AP, leaving room to step 1–3 tiles and still attack — configurable per unit later), OR should attacking use a fixed cost (e.g. `5` AP, or consume remaining AP to end that unit's action)? And does moving 1 tile cost `1` AP?
    Answer: I think it should be a fixed amount if I have 5 AP and use all 5 AP on an attack im done for my turn.
 
 3. **Turn Order:**

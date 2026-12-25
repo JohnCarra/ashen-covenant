@@ -1,7 +1,7 @@
-# 0.25.0 — Living Geneforge Towns, Dynamic NPC AI & Campaign Pacing
+# 0.25.0 — Living Frontier Towns, Dynamic NPC AI & Campaign Pacing
 
 ## Initial Vibe
-Transform towns from dark dungeon squares filled with cloned wizard statues into lively, sunlit *Geneforge*-style settlements: warm daylight outdoor framing with full outdoor visibility, real multi-building layouts, role-distinct NPC sprites (ready for future PNG overrides), dynamic Peace-mode NPC routines with floating ambient barks, an early starter camp right after Chapter 1, and a fixed endgame trigger with a "Continue Exploring" option so Chapter 3 never cuts the run short.
+Transform towns from dark dungeon squares filled with cloned wizard statues into lively, sunlit frontier settlements: warm daylight outdoor framing with full outdoor visibility, real multi-building layouts, role-distinct NPC sprites (ready for future PNG overrides), dynamic Peace-mode NPC routines with floating ambient barks, an early starter camp right after Chapter 1, and a fixed endgame trigger with a "Continue Exploring" option so Chapter 3 never cuts the run short.
 
 ## Finalized Decisions (Locked — Ready to Implement)
 

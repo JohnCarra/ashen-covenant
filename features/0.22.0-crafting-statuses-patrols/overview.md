@@ -1,7 +1,7 @@
 # 0.22.0 — Forge Crafting, Deeper Tactical Statuses & Enemy Patrols
 
 ## Initial Vibe
-Add three foundational *Geneforge 5* gameplay systems ahead of Chapter 3 map authoring: an interactive **Forge/Anvil crafting system**, deeper tactical status effects (**Acid**, **Stun**, **Snare**), and living **enemy patrol routes with Line-of-Sight aggro radii**—all wired cleanly into `src/core/`, `scripts/import-tiled.mjs`, Zod persistence, and CI integrity tests.
+Add three foundational classic CRPG gameplay systems ahead of Chapter 3 map authoring: an interactive **Forge/Anvil crafting system**, deeper tactical status effects (**Acid**, **Stun**, **Snare**), and living **enemy patrol routes with Line-of-Sight aggro radii**—all wired cleanly into `src/core/`, `scripts/import-tiled.mjs`, Zod persistence, and CI integrity tests.
 
 ## Finalized Decisions (Locked — Ready to Implement)
 

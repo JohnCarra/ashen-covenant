@@ -1,7 +1,7 @@
 # 0.6.0 — Skills & Spells Hotbar
 
 ## Initial Vibe
-Make combat feel intuitive and tactical like Geneforge by adding a data-driven **Skills & Spells system** (`data/skills.json` + headless `src/core/` logic) and a **clickable Ability Hotbar (`1`–`4`)** with crisp hover tooltips in the bottom HUD.
+Make combat feel intuitive and deeply tactical by adding a data-driven **Skills & Spells system** (`data/skills.json` + headless `src/core/` logic) and a **clickable Ability Hotbar (`1`–`4`)** with crisp hover tooltips in the bottom HUD.
 
 ## Finalized Decisions (Locked — Ready to Implement)
 - **Player Skills (`data/skills.json`, validated with Zod):**

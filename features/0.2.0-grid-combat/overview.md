@@ -2,7 +2,7 @@
 
 ## Initial Vibe
 Turn-based grid combat (AP, movement, melee/ranged attacks) living purely in headless `src/core/` with zero DOM, Canvas, or PixiJS imports.
-Geneforge 5-style turn-based tactical combat on a 2D tile grid.
+Classic turn-based tactical combat on a 2D tile grid.
 The player, their shaped constructs (from 0.1.0), and enemy units take turns spending Action Points (AP) to move, block doorways, and make melee or ranged attacks.
 Keep it 100% headless in `src/core/` with zero rendering/UI yet, and wire it into the Binding System so that when a construct's HP hits 0 in combat, its reserved Soul-Breath is automatically released back to the player.
 

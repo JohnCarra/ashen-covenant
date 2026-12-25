@@ -1,7 +1,7 @@
 # 0.21.0 — Interactive Dungeon Mechanics (Doors, Levers, Traps & Mechanics Skill)
 
 ## Initial Vibe
-Close the biggest remaining *Geneforge 5* gameplay gap by adding interactive locked doors/gates, wall/floor levers, detectable & disarmable floor traps/mines, and a **Mechanics** skill check—wired cleanly into the pure `src/core/` engine, `scripts/import-tiled.mjs`, Zod persistence, and automated BFS reachability tests.
+Close the biggest remaining classic CRPG gameplay gap by adding interactive locked doors/gates, wall/floor levers, detectable & disarmable floor traps/mines, and a **Mechanics** skill check—wired cleanly into the pure `src/core/` engine, `scripts/import-tiled.mjs`, Zod persistence, and automated BFS reachability tests.
 
 ## Finalized Decisions (Locked — Ready to Implement)
 

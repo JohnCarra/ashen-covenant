@@ -1,7 +1,7 @@
 # 0.18.0 — Civil War Factions, Competing Quests, Branching Endings & Auto-Docs Sync
 
 ## Initial Vibe
-Expand *Ashen Covenant* from a linear Chapters 1–2 arc into a *Geneforge*-style branching CRPG where faction allegiance and Soul-Breath corruption drive NPC dialogue, mutually exclusive faction quests, merchant perks, and distinct post-Malakor endings—while adding an automated `scripts/sync-docs.mjs` stats sync so README/changelog hygiene stays effortless.
+Expand *Ashen Covenant* from a linear Chapters 1–2 arc into a full branching CRPG where faction allegiance and Soul-Breath corruption drive NPC dialogue, mutually exclusive faction quests, merchant perks, and distinct post-Malakor endings—while adding an automated `scripts/sync-docs.mjs` stats sync so README/changelog hygiene stays effortless.
 
 ## Finalized Decisions (Locked — Ready to Implement)
 

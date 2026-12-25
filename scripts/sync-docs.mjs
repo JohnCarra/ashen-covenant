@@ -44,7 +44,12 @@ const testSuites = countFiles("tests", ".test.ts");
 const dataFiles = countFiles("data", ".json");
 const manifestKeys = Object.keys(manifest);
 const totalPngs = manifestKeys.length;
-const spriteCount = manifestKeys.filter((k) => k.startsWith("sprites/")).length;
+const spriteCount = manifestKeys.filter(
+  (k) =>
+    k.startsWith("sprites/") ||
+    k.startsWith("npcs/") ||
+    k.startsWith("creatures/")
+).length;
 const npcCount = zones.reduce(
   (sum, zone) => sum + (Array.isArray(zone.npcs) ? zone.npcs.length : 0),
   0

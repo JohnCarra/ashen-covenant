@@ -11,5 +11,5 @@
   - Validation: `npm run check:hygiene`, `npx tsc --noEmit`, `npm test`, and `npm run build`
 
 ## Phase 3: Tests, Docs Sync & Agent-Authored PR (`tests/`, `package.json`, `CHANGELOG.md`, `README.md`, `docs/GDD.md`)
-- [ ] Add/update unit tests verifying all 22 sprite keys resolve to existing files in `public/assets/`, bump `package.json` to `0.26.0`, run `npm run docs:sync`, update `CHANGELOG.md`, `README.md`, and `docs/GDD.md`, check off `todos.md`, commit, push `0.26.0-art-overhaul` to `origin`, and create/update the GitHub PR via `gh` CLI (deleting temp `--body-file` afterward). Print the live PR URL and **STOP — do NOT merge**.
+- [x] Add/update unit tests verifying all 22 sprite keys resolve to existing files in `public/assets/`, bump `package.json` to `0.26.0`, run `npm run docs:sync`, update `CHANGELOG.md`, `README.md`, and `docs/GDD.md`, check off `todos.md`, commit, push `0.26.0-art-overhaul` to `origin`, and create/update the GitHub PR via `gh` CLI (deleting temp `--body-file` afterward). Print the live PR URL and **STOP — do NOT merge**.
   - Validation: All checks green on final commit and live PR URL returned
