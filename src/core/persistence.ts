@@ -43,6 +43,7 @@ import {
   type VisibilityState,
 } from "./sessionShared";
 import { COMBAT_BREATH_REGEN } from "./skills";
+import { createInitialNpcRoutineStates } from "./townAI";
 
 const TileTypeSchema = z.enum(["floor", "wall"]);
 const FacingDirectionSchema = z.enum(["nw", "ne", "sw", "se"]);
@@ -221,6 +222,16 @@ const EnemyPatrolStateSchema = z.object({
   direction: z.union([z.literal(1), z.literal(-1)]).default(1),
 });
 
+const NpcRoutineStateSchema = z.object({
+  homePosition: PositionSchema,
+  waypointIndex: z.number().int().min(0).default(0),
+  direction: z.union([z.literal(1), z.literal(-1)]).default(1),
+  pauseRemaining: z.number().int().min(0).default(0),
+  talkPauseTurns: z.number().int().min(0).default(0),
+  barkCooldown: z.number().int().min(0).default(0),
+  nextBarkIndex: z.number().int().min(0).default(0),
+});
+
 const ActiveBuffSchema = z.object({
   id: NonBlankStringSchema,
   name: NonBlankStringSchema,
@@ -256,6 +267,7 @@ const ZoneSnapshotSchema = z
     exitTile: PositionSchema,
     spawns: z.record(NonBlankStringSchema, PositionSchema).optional(),
     exits: z.array(ZoneExitSchema).optional(),
+    interiorTiles: z.array(PositionSchema).optional(),
     zoneCleared: z.boolean().default(false),
     zoneClearReason: ZoneClearReasonSchema.nullable().default(null),
     grid: GridMapSchema,
@@ -263,6 +275,10 @@ const ZoneSnapshotSchema = z
     props: z.array(ZonePropSchema).default([]),
     fog: z.array(z.array(VisibilityStateSchema)),
     npcs: z.array(ZoneNpcSchema).default([]),
+    npcRoutineStatesByNpcId: z
+      .record(z.string(), NpcRoutineStateSchema)
+      .optional(),
+    townTick: z.number().int().min(0).optional(),
     enemies: z.array(CombatantSchema).default([]),
     doors: z.array(ZoneDoorSchema).default([]),
     levers: z.array(ZoneLeverSchema).default([]),
@@ -326,8 +342,12 @@ export const GameSessionSchema = z
     exitTile: PositionSchema,
     spawns: z.record(NonBlankStringSchema, PositionSchema).default({}),
     exits: z.array(ZoneExitSchema).default([]),
+    interiorTiles: z.array(PositionSchema).default([]),
     zoneCleared: z.boolean().default(false),
     zoneClearReason: ZoneClearReasonSchema.nullable().default(null),
+    endingTriggered: z.boolean().default(false),
+    continueAfterEnding: z.boolean().default(false),
+    resolvedEndingId: NonBlankStringSchema.nullable().default(null),
     combat: CombatStateSchema,
     factions: FactionStateSchema,
     surfaces: z.array(z.array(SurfaceTypeSchema)).optional(),
@@ -338,6 +358,10 @@ export const GameSessionSchema = z
     forges: z.array(ZoneForgeSchema).default([]),
     patrolStatesByUnitId: z.record(z.string(), EnemyPatrolStateSchema).default({}),
     aggroRadiusByUnitId: z.record(z.string(), z.number().int().min(1)).default({}),
+    npcRoutineStatesByNpcId: z
+      .record(z.string(), NpcRoutineStateSchema)
+      .default({}),
+    townTick: z.number().int().min(0).default(0),
     fog: z.array(z.array(VisibilityStateSchema)).optional(),
     facingByUnitId: z
       .record(z.string(), FacingDirectionSchema)
@@ -550,6 +574,11 @@ export function deserializeSession(rawJson: string): SessionResult {
     restoredSkills.leadership = defaultLeadership;
   }
 
+  const hydratedNpcRoutineStates =
+    Object.keys(data.npcRoutineStatesByNpcId).length > 0
+      ? data.npcRoutineStatesByNpcId
+      : createInitialNpcRoutineStates(data.npcs);
+
   const restored: GameSessionState = {
     zoneId: data.zoneId,
     zoneName: data.zoneName,
@@ -564,8 +593,12 @@ export function deserializeSession(rawJson: string): SessionResult {
     exitTile: data.exitTile,
     spawns: data.spawns,
     exits: data.exits,
+    interiorTiles: data.interiorTiles,
     zoneCleared: data.zoneCleared,
     zoneClearReason: data.zoneClearReason,
+    endingTriggered: data.endingTriggered,
+    continueAfterEnding: data.continueAfterEnding,
+    resolvedEndingId: data.resolvedEndingId,
     combat: {
       grid: data.combat.grid,
       units: hydratedUnits,
@@ -587,6 +620,8 @@ export function deserializeSession(rawJson: string): SessionResult {
     forges: data.forges,
     patrolStatesByUnitId: data.patrolStatesByUnitId,
     aggroRadiusByUnitId: data.aggroRadiusByUnitId,
+    npcRoutineStatesByNpcId: hydratedNpcRoutineStates,
+    townTick: data.townTick,
     fog,
     facingByUnitId: data.facingByUnitId,
     npcs: data.npcs,

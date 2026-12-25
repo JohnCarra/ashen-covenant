@@ -79,12 +79,32 @@ export const NpcTrainerConfigSchema = z.object({
   skills: z.array(TrainerSkillOfferSchema).min(1),
 });
 
+export const NpcRoleSchema = z.enum([
+  "blacksmith",
+  "merchant",
+  "trainer",
+  "guard",
+  "envoy",
+  "townsfolk",
+  "elder",
+]);
+
+export const NpcTownRoutineSchema = z.object({
+  waypoints: z.array(PositionSchema).min(1),
+  pauseTurns: z.number().int().min(0).default(1),
+});
+
 export const ZoneNpcSchema = z.object({
   id: NonBlankStringSchema,
   name: NonBlankStringSchema,
   title: NonBlankStringSchema,
   position: PositionSchema,
   dialogueId: NonBlankStringSchema,
+  role: NpcRoleSchema.optional(),
+  spriteId: NonBlankStringSchema.optional(),
+  townRoutine: NpcTownRoutineSchema.optional(),
+  wanderRadius: z.number().int().min(0).optional(),
+  barks: z.array(NonBlankStringSchema).optional(),
   trainer: NpcTrainerConfigSchema.optional(),
 });
 
@@ -186,6 +206,7 @@ export const ZoneDefinitionSchema = z.object({
   width: z.number().int().min(3),
   height: z.number().int().min(3),
   walls: z.array(PositionSchema).default([]),
+  interiorTiles: z.array(PositionSchema).optional(),
   surfaces: z.array(ZoneSurfacePatchSchema).default([]),
   props: z.array(ZonePropSchema).default([]),
   playerStart: PositionSchema,
@@ -214,6 +235,8 @@ export type ChestLootEntry = z.infer<typeof ChestLootEntrySchema>;
 export type ZoneProp = z.infer<typeof ZonePropSchema>;
 export type TrainerSkillOffer = z.infer<typeof TrainerSkillOfferSchema>;
 export type NpcTrainerConfig = z.infer<typeof NpcTrainerConfigSchema>;
+export type NpcRole = z.infer<typeof NpcRoleSchema>;
+export type NpcTownRoutine = z.infer<typeof NpcTownRoutineSchema>;
 export type ZoneNpc = z.infer<typeof ZoneNpcSchema>;
 export type ZoneExit = z.infer<typeof ZoneExitSchema>;
 export type ZoneEnemy = z.infer<typeof ZoneEnemySchema>;

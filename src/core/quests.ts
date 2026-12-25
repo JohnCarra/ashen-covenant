@@ -1,4 +1,6 @@
 import { z } from "zod";
+import type { DialogueCatalog } from "./dialogue";
+import { FINAL_DECREE_FLAG, isFinalDecreeAvailable } from "./endings";
 import {
   EQUIPMENT_SLOTS,
   addItemToInventory,
@@ -10,6 +12,7 @@ import {
   getChestFlagId,
   type GameSessionState,
   type ZoneCatalog,
+  type ZoneNpc,
 } from "./sessionShared";
 
 const NonBlankStringSchema = z
@@ -70,6 +73,7 @@ export type QuestRewards = z.infer<typeof QuestRewardsSchema>;
 export type QuestObjective = z.infer<typeof QuestObjectiveSchema>;
 export type QuestDefinition = z.infer<typeof QuestDefinitionSchema>;
 export type QuestStatus = "active" | "completed" | "failed";
+export type NpcQuestMarker = "available" | "turn_in" | null;
 
 export interface QuestCatalog {
   readonly list: readonly QuestDefinition[];
@@ -456,4 +460,89 @@ export function evaluateQuests(
     completedNow,
     logEntries,
   };
+}
+
+/**
+ * Returns true once Chapter 2 (The Crucible Sanctum) has been completed,
+ * unlocking Chapter 3 (Ashfall Outpost & the Daylight Outlands).
+ */
+export function isChapterTwoComplete(
+  session: Pick<
+    GameSessionState,
+    | "zoneId"
+    | "completedQuestIds"
+    | "clearedBonusZones"
+    | "zoneStatesById"
+    | "combat"
+  >
+): boolean {
+  return isFinalDecreeAvailable(session);
+}
+
+/**
+ * Returns `"available"` (`!`), `"turn_in"` (`?`), or `null` for an NPC based
+ * strictly on whether their dialogue actually offers an active quest or a ready
+ * campaign turn-in / Final Decree resolution. Generic merchants, blacksmiths,
+ * trainers, guards, and townsfolk return `null`.
+ */
+export function getNpcQuestMarker(
+  session: GameSessionState,
+  npcOrId: string | Pick<ZoneNpc, "id" | "dialogueId">,
+  questCatalog: QuestCatalog,
+  dialogueCatalog: DialogueCatalog
+): NpcQuestMarker {
+  const npc =
+    typeof npcOrId === "string"
+      ? session.npcs.find((item) => item.id === npcOrId)
+      : npcOrId;
+  if (!npc) {
+    return null;
+  }
+
+  const tree = dialogueCatalog[npc.dialogueId];
+  if (!tree) {
+    return null;
+  }
+
+  const dialogueSetFlags = new Set<string>();
+  for (const node of Object.values(tree.nodes)) {
+    for (const choice of node.choices) {
+      for (const effect of choice.effects) {
+        if (effect.type === "setFlag" && effect.value === true) {
+          dialogueSetFlags.add(effect.flag);
+        }
+      }
+    }
+  }
+
+  if (dialogueSetFlags.size === 0) {
+    return null;
+  }
+
+  // Ready campaign turn-in (explicit Final Decree available after Chapter 2)
+  if (
+    dialogueSetFlags.has(FINAL_DECREE_FLAG) &&
+    isFinalDecreeAvailable(session) &&
+    !session.endingTriggered &&
+    !session.continueAfterEnding &&
+    session.factions.flags[FINAL_DECREE_FLAG] !== true
+  ) {
+    return "turn_in";
+  }
+
+  // Active (not completed, not locked out) flag-driven quests offered by this NPC
+  const completedSet = new Set(session.completedQuestIds);
+  for (const quest of questCatalog.list) {
+    if (completedSet.has(quest.id) || isQuestLockedOut(session, quest)) {
+      continue;
+    }
+    if (
+      quest.objective.type === "any_flag" &&
+      quest.objective.flags.some((flag) => dialogueSetFlags.has(flag))
+    ) {
+      return "available";
+    }
+  }
+
+  return null;
 }

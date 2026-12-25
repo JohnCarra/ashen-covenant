@@ -45,6 +45,8 @@ export {
   ZonePropSchema,
   TrainerSkillOfferSchema,
   NpcTrainerConfigSchema,
+  NpcRoleSchema,
+  NpcTownRoutineSchema,
   ZoneNpcSchema,
   ZoneExitSchema,
   ZoneEnemySchema,
@@ -68,6 +70,8 @@ export type {
   ZoneProp,
   TrainerSkillOffer,
   NpcTrainerConfig,
+  NpcRole,
+  NpcTownRoutine,
   ZoneNpc,
   ZoneExit,
   ZoneEnemy,
@@ -102,6 +106,24 @@ export interface EnemyPatrolState {
   readonly direction: 1 | -1;
 }
 
+export interface NpcRoutineState {
+  readonly homePosition: Position;
+  readonly waypointIndex: number;
+  readonly direction: 1 | -1;
+  readonly pauseRemaining: number;
+  readonly talkPauseTurns: number;
+  readonly barkCooldown: number;
+  readonly nextBarkIndex: number;
+}
+
+export interface NpcBarkEvent {
+  readonly npcId: string;
+  readonly npcName: string;
+  readonly text: string;
+  readonly x: number;
+  readonly y: number;
+}
+
 export interface ZoneSnapshot {
   readonly zoneId: string;
   readonly zoneName: string;
@@ -111,6 +133,7 @@ export interface ZoneSnapshot {
   readonly exitTile: Position;
   readonly spawns?: Readonly<Record<string, Position>>;
   readonly exits?: readonly ZoneExit[];
+  readonly interiorTiles?: readonly Position[];
   readonly zoneCleared: boolean;
   readonly zoneClearReason: "guards_defeated" | "exit_reached" | null;
   readonly grid: CombatState["grid"];
@@ -118,6 +141,8 @@ export interface ZoneSnapshot {
   readonly props: readonly ZoneProp[];
   readonly fog: readonly (readonly VisibilityState[])[];
   readonly npcs: readonly ZoneNpc[];
+  readonly npcRoutineStatesByNpcId?: Readonly<Record<string, NpcRoutineState>>;
+  readonly townTick?: number;
   readonly enemies: readonly Combatant[];
   readonly doors: readonly ZoneDoor[];
   readonly levers: readonly ZoneLever[];
@@ -143,8 +168,12 @@ export interface GameSessionState {
   readonly exitTile: Position;
   readonly spawns: Readonly<Record<string, Position>>;
   readonly exits: readonly ZoneExit[];
+  readonly interiorTiles: readonly Position[];
   readonly zoneCleared: boolean;
   readonly zoneClearReason: "guards_defeated" | "exit_reached" | null;
+  readonly endingTriggered: boolean;
+  readonly continueAfterEnding: boolean;
+  readonly resolvedEndingId: string | null;
   readonly combat: CombatState;
   readonly factions: FactionState;
   readonly surfaces: readonly (readonly SurfaceType[])[];
@@ -155,6 +184,8 @@ export interface GameSessionState {
   readonly forges: readonly ZoneForge[];
   readonly patrolStatesByUnitId: Readonly<Record<string, EnemyPatrolState>>;
   readonly aggroRadiusByUnitId: Readonly<Record<string, number>>;
+  readonly npcRoutineStatesByNpcId: Readonly<Record<string, NpcRoutineState>>;
+  readonly townTick: number;
   readonly fog: readonly (readonly VisibilityState[])[];
   readonly facingByUnitId: Readonly<Record<string, FacingDirection>>;
   readonly npcs: readonly ZoneNpc[];
@@ -574,6 +605,19 @@ export function checkAutoCombatTrigger(
   };
 }
 
+export function isFriendlyOutdoorTownSession(
+  session: Pick<
+    GameSessionState,
+    "isTown" | "zoneId" | "hostileTowns" | "zoneLighting"
+  >
+): boolean {
+  return (
+    session.isTown &&
+    !session.hostileTowns.includes(session.zoneId) &&
+    (session.zoneLighting === "daylight" || session.zoneLighting === "twilight")
+  );
+}
+
 export function recomputeFogOfWar(
   session: GameSessionState,
   radius = VISION_RADIUS
@@ -611,6 +655,82 @@ export function recomputeFogOfWar(
         if (hasLineOfSight(grid, observer.position, { x, y })) {
           nextFog[y][x] = 2;
         }
+      }
+    }
+  }
+
+  // Friendly outdoor daylight/twilight towns auto-reveal exterior streets and
+  // building facades while keeping closed interiors hidden behind closed doors.
+  if (isFriendlyOutdoorTownSession(session)) {
+    const interiorSet = new Set<string>(
+      (session.interiorTiles ?? []).map((pos) => `${pos.x},${pos.y}`)
+    );
+    const visited = new Set<string>();
+    const queue: Position[] = [];
+
+    const tryEnqueue = (x: number, y: number): void => {
+      if (x < 0 || y < 0 || x >= grid.width || y >= grid.height) {
+        return;
+      }
+      if (grid.tiles[y][x] !== "floor") {
+        return;
+      }
+      const key = `${x},${y}`;
+      if (visited.has(key) || interiorSet.has(key)) {
+        return;
+      }
+      visited.add(key);
+      queue.push({ x, y });
+    };
+
+    // Seed from perimeter floor tiles and named exits (natural outdoor anchors)
+    for (let x = 0; x < grid.width; x++) {
+      tryEnqueue(x, 0);
+      tryEnqueue(x, grid.height - 1);
+    }
+    for (let y = 0; y < grid.height; y++) {
+      tryEnqueue(0, y);
+      tryEnqueue(grid.width - 1, y);
+    }
+    for (const exit of session.exits) {
+      tryEnqueue(exit.x, exit.y);
+    }
+
+    // Fallback for enclosed synthetic test towns with no border gates
+    if (queue.length === 0) {
+      for (const observer of observers) {
+        tryEnqueue(observer.position.x, observer.position.y);
+      }
+    }
+
+    const dirs4: readonly Position[] = [
+      { x: 1, y: 0 },
+      { x: -1, y: 0 },
+      { x: 0, y: 1 },
+      { x: 0, y: -1 },
+    ];
+
+    for (let head = 0; head < queue.length; head++) {
+      const cur = queue[head];
+      nextFog[cur.y][cur.x] = 2;
+
+      // Reveal adjacent facade walls & closed doors (8-way for clean building corners)
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          if (dx === 0 && dy === 0) continue;
+          const nx = cur.x + dx;
+          const ny = cur.y + dy;
+          if (nx < 0 || ny < 0 || nx >= grid.width || ny >= grid.height) {
+            continue;
+          }
+          if (grid.tiles[ny][nx] === "wall") {
+            nextFog[ny][nx] = 2;
+          }
+        }
+      }
+
+      for (const d of dirs4) {
+        tryEnqueue(cur.x + d.x, cur.y + d.y);
       }
     }
   }

@@ -28,6 +28,8 @@ import {
   appendLog,
   buildEffectiveGrid,
   fail,
+  isFriendlyOutdoorTownSession,
+  recomputeFogOfWar,
   refreshPlayerSideAp,
   restoreBreathToEffectiveMax,
   type GameSessionState,
@@ -68,6 +70,15 @@ export function isCurrentTownFriendly(
   session: Pick<GameSessionState, "isTown" | "zoneId" | "hostileTowns">
 ): boolean {
   return session.isTown && !isTownHostile(session, session.zoneId);
+}
+
+export function isFriendlyOutdoorTown(
+  session: Pick<
+    GameSessionState,
+    "isTown" | "zoneId" | "hostileTowns" | "zoneLighting"
+  >
+): boolean {
+  return isFriendlyOutdoorTownSession(session);
 }
 
 export function getTrainedSkillRank(
@@ -268,11 +279,12 @@ export function triggerTownHostility(
     ? ` (${options.ownerFaction.replace(/_/g, " ")} standing ${THEFT_FACTION_REP_PENALTY})`
     : "";
 
-  return {
+  return recomputeFogOfWar({
     ...session,
     hostileTowns: nextHostileTowns,
     factions: nextFactions,
     npcs: [],
+    npcRoutineStatesByNpcId: {},
     mode: "combat",
     combat: nextCombat,
     facingByUnitId: nextFacing,
@@ -281,7 +293,7 @@ export function triggerTownHostility(
       session.log,
       `CRIME ALERT: ${witnessNames} caught you stealing from ${chestName}! ${session.zoneName} has turned hostile${factionNote}!`
     ),
-  };
+  });
 }
 
 export function getTrainerSkillOffers(
