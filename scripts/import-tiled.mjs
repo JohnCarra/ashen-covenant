@@ -46,9 +46,11 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { z } from "zod";
 import {
+  NpcTrainerConfigSchema,
   TacticalStatusKindSchema,
   TrapEffectSchema,
   ZoneDefinitionSchema,
+  ZoneLightingSchema,
   ZoneThemeSchema,
 } from "../src/core/zoneSchema.ts";
 
@@ -65,11 +67,19 @@ export const TERRAIN_TILE_MAP = Object.freeze({
   6: Object.freeze({ layer: "props", kind: "prop", prop: "brazier" }),
   7: Object.freeze({ layer: "props", kind: "prop", prop: "pillar" }),
   8: Object.freeze({ layer: "props", kind: "prop", prop: "doorway" }),
+  9: Object.freeze({ layer: "ground", kind: "surface", surface: "grass" }),
+  10: Object.freeze({ layer: "ground", kind: "surface", surface: "dirt_road" }),
+  11: Object.freeze({ layer: "walls", kind: "wall", wallProp: "ruined_wall" }),
+  12: Object.freeze({ layer: "walls", kind: "wall", wallProp: "timber_wall" }),
+  13: Object.freeze({ layer: "props", kind: "prop", prop: "ash_tree" }),
+  14: Object.freeze({ layer: "props", kind: "prop", prop: "boulder" }),
+  15: Object.freeze({ layer: "props", kind: "prop", prop: "market_stall" }),
 });
 
 export const SUPPORTED_TILE_LAYERS = Object.freeze(["ground", "walls", "props"]);
 export const SUPPORTED_OBJECT_LAYERS = Object.freeze([
   "spawns",
+  "exits",
   "npcs",
   "chests",
   "enemies",
@@ -339,6 +349,31 @@ function parsePatrolRoute(value, map, wallKeys, context) {
   return waypoints.length > 0 ? waypoints : undefined;
 }
 
+function parseTrainerSkills(value, context) {
+  if (value === undefined) return undefined;
+  if (typeof value !== "string" || value.trim().length === 0) {
+    throw new TiledImportError(
+      `${context}: property "trainerSkills" must be a non-empty JSON string describing trainer skills`
+    );
+  }
+  let parsed;
+  try {
+    parsed = JSON.parse(value);
+  } catch (error) {
+    throw new TiledImportError(
+      `${context}: invalid trainerSkills JSON: ${error instanceof Error ? error.message : String(error)}`
+    );
+  }
+  const normalized = Array.isArray(parsed) ? { skills: parsed } : parsed;
+  const validated = NpcTrainerConfigSchema.safeParse(normalized);
+  if (!validated.success) {
+    throw new TiledImportError(
+      `${context}: invalid trainerSkills schema: ${formatZodIssues(validated.error)}`
+    );
+  }
+  return validated.data;
+}
+
 function posKey(position) {
   return `${position.x},${position.y}`;
 }
@@ -365,7 +400,11 @@ export function convertTiledMapToZone(tiledJson, options) {
   }
   const map = parsed.data;
   const mapProps = propertiesToRecord(map.properties, "Map properties");
-  assertKnownProperties(mapProps, ["name", "description", "theme"], "Map properties");
+  assertKnownProperties(
+    mapProps,
+    ["name", "description", "theme", "isTown", "lighting"],
+    "Map properties"
+  );
 
   const seenLayerNames = new Set();
   const tileLayers = {};
@@ -432,6 +471,13 @@ export function convertTiledMapToZone(tiledJson, options) {
       } else if (tile.kind === "wall") {
         walls.push({ x, y });
         wallKeys.add(posKey({ x, y }));
+        if (tile.wallProp) {
+          props.push({
+            id: `${zoneId}_${tile.wallProp}_${x}_${y}`,
+            type: tile.wallProp,
+            position: { x, y },
+          });
+        }
       } else if (tile.kind === "prop") {
         props.push({ id: `${zoneId}_${tile.prop}_${x}_${y}`, type: tile.prop, position: { x, y } });
       }
@@ -447,6 +493,7 @@ export function convertTiledMapToZone(tiledJson, options) {
   // spawns
   let playerStart = null;
   let exitTile = null;
+  const namedSpawns = {};
   for (const object of objectLayers.spawns.objects) {
     const kind = objectClass(object);
     const context = `Spawn object ${JSON.stringify(object.name || kind)}`;
@@ -459,14 +506,58 @@ export function convertTiledMapToZone(tiledJson, options) {
       if (exitTile) throw new TiledImportError("Multiple exit objects in layer \"spawns\"");
       assertWalkable(position, "Exit tile");
       exitTile = position;
+    } else if (kind === "spawn") {
+      const record = propertiesToRecord(object.properties, context);
+      assertKnownProperties(record, ["id", "spawnId"], context);
+      const spawnId =
+        optionalString(record, "id", context) ??
+        optionalString(record, "spawnId", context) ??
+        object.name.trim();
+      if (!spawnId) {
+        throw new TiledImportError(
+          `${context}: named spawn requires an "id" property or object name`
+        );
+      }
+      if (Object.hasOwn(namedSpawns, spawnId)) {
+        throw new TiledImportError(`Duplicate named spawn "${spawnId}" in layer "spawns"`);
+      }
+      assertWalkable(position, `Named spawn "${spawnId}"`);
+      namedSpawns[spawnId] = position;
     } else {
       throw new TiledImportError(
-        `${context}: unknown spawn class "${kind}" (expected "player_start" or "exit")`
+        `${context}: unknown spawn class "${kind}" (expected "player_start", "exit", or "spawn")`
       );
     }
   }
   if (!playerStart) {
     throw new TiledImportError('Missing player spawn: add a "player_start" object to the "spawns" layer');
+  }
+
+  // exits (multi-exit portals)
+  const exits = [];
+  const exitProps = ["id", "targetZoneId", "targetSpawnId", "requiresFlag"];
+  for (const object of objectLayers.exits?.objects ?? []) {
+    const context = `Exit object ${JSON.stringify(object.name)}`;
+    const record = propertiesToRecord(object.properties, context);
+    assertKnownProperties(record, exitProps, context);
+    const position = objectToTile(object, map, context);
+    assertWalkable(position, context);
+    if (!object.name.trim()) throw new TiledImportError(`${context}: exit objects need a name`);
+    const exit = {
+      id: requireString(record, "id", context),
+      name: object.name.trim(),
+      x: position.x,
+      y: position.y,
+      targetZoneId: requireString(record, "targetZoneId", context),
+    };
+    const targetSpawnId = optionalString(record, "targetSpawnId", context);
+    if (targetSpawnId !== undefined) exit.targetSpawnId = targetSpawnId;
+    const requiresFlag = optionalString(record, "requiresFlag", context);
+    if (requiresFlag !== undefined) exit.requiresFlag = requiresFlag;
+    exits.push(exit);
+  }
+  if (!exitTile && exits.length > 0) {
+    exitTile = { x: exits[0].x, y: exits[0].y };
   }
   if (!exitTile) {
     throw new TiledImportError('Missing exit: add an "exit" object to the "spawns" layer');
@@ -477,24 +568,31 @@ export function convertTiledMapToZone(tiledJson, options) {
   for (const object of objectLayers.npcs?.objects ?? []) {
     const context = `NPC object ${JSON.stringify(object.name)}`;
     const record = propertiesToRecord(object.properties, context);
-    assertKnownProperties(record, ["id", "title", "dialogueId"], context);
+    assertKnownProperties(record, ["id", "title", "dialogueId", "trainerSkills"], context);
     const position = objectToTile(object, map, context);
     assertWalkable(position, context);
     if (!object.name.trim()) throw new TiledImportError(`${context}: NPC objects need a name`);
-    npcs.push({
+    const npc = {
       id: requireString(record, "id", context),
       name: object.name.trim(),
       title: requireString(record, "title", context),
       position,
       dialogueId: requireString(record, "dialogueId", context),
-    });
+    };
+    const trainer = parseTrainerSkills(record.trainerSkills, context);
+    if (trainer) npc.trainer = trainer;
+    npcs.push(npc);
   }
 
   // chests → chest props
   for (const object of objectLayers.chests?.objects ?? []) {
     const context = `Chest object ${JSON.stringify(object.name)}`;
     const record = propertiesToRecord(object.properties, context);
-    assertKnownProperties(record, ["id", "label", "gold", "loot", "flagId"], context);
+    assertKnownProperties(
+      record,
+      ["id", "label", "gold", "loot", "flagId", "isOwned", "ownerFaction"],
+      context
+    );
     const position = objectToTile(object, map, context);
     assertWalkable(position, context);
     const id = requireString(record, "id", context);
@@ -510,6 +608,10 @@ export function convertTiledMapToZone(tiledJson, options) {
     if (gold !== undefined) chest.gold = gold;
     const loot = parseLoot(record.loot, context);
     if (loot) chest.loot = loot;
+    const isOwned = optionalBoolean(record, "isOwned", context);
+    if (isOwned !== undefined) chest.isOwned = isOwned;
+    const ownerFaction = optionalString(record, "ownerFaction", context);
+    if (ownerFaction !== undefined) chest.ownerFaction = ownerFaction;
     props.push(chest);
   }
 
@@ -796,9 +898,25 @@ export function convertTiledMapToZone(tiledJson, options) {
     occupied.set(key, unit.id);
   }
 
+  const exitIds = new Set();
+  for (const exit of exits) {
+    if (exitIds.has(exit.id)) throw new TiledImportError(`Duplicate exit id "${exit.id}"`);
+    exitIds.add(exit.id);
+  }
+
   const themeResult = ZoneThemeSchema.safeParse(options.theme ?? mapProps.theme ?? "foundry_interior");
   if (!themeResult.success) {
     throw new TiledImportError(`Invalid theme: ${formatZodIssues(themeResult.error)}`);
+  }
+
+  const isTown = optionalBoolean(mapProps, "isTown", "Map properties");
+  let lighting;
+  if (Object.hasOwn(mapProps, "lighting")) {
+    const lightingResult = ZoneLightingSchema.safeParse(mapProps.lighting);
+    if (!lightingResult.success) {
+      throw new TiledImportError(`Invalid lighting: ${formatZodIssues(lightingResult.error)}`);
+    }
+    lighting = lightingResult.data;
   }
 
   const zone = {
@@ -806,6 +924,8 @@ export function convertTiledMapToZone(tiledJson, options) {
     name: options.name ?? mapProps.name ?? zoneId,
     description: options.description ?? mapProps.description ?? "",
     theme: themeResult.data,
+    ...(isTown !== undefined ? { isTown } : {}),
+    ...(lighting !== undefined ? { lighting } : {}),
     width: map.width,
     height: map.height,
     walls,
@@ -813,6 +933,8 @@ export function convertTiledMapToZone(tiledJson, options) {
     props,
     playerStart,
     exitTile,
+    ...(Object.keys(namedSpawns).length > 0 ? { spawns: namedSpawns } : {}),
+    ...(exits.length > 0 ? { exits } : {}),
     npcs,
     enemies,
     doors,

@@ -20,12 +20,22 @@ import {
   type ZoneSnapshot,
 } from "./sessionShared";
 import {
+  applyTownAutoRest,
+  convertNpcToHostileCombatant,
+  isTownHostile,
+} from "./towns";
+import {
   DEFAULT_WORLD_MAP_CATALOG,
   type WorldMapCatalog,
   type WorldMapNodeStatus,
   type WorldMapNodeView,
   type WorldMapStateView,
 } from "./worldMap";
+
+export interface TravelOptions {
+  readonly targetSpawnId?: string;
+  readonly viaExit?: boolean;
+}
 
 function findOpenSpawnTile(
   grid: CombatState["grid"],
@@ -89,7 +99,11 @@ function snapshotCurrentZone(session: GameSessionState): ZoneSnapshot {
     zoneId: session.zoneId,
     zoneName: session.zoneName,
     zoneTheme: session.zoneTheme,
+    isTown: session.isTown,
+    zoneLighting: session.zoneLighting,
     exitTile: { x: session.exitTile.x, y: session.exitTile.y },
+    spawns: { ...session.spawns },
+    exits: session.exits.map((exit) => ({ ...exit })),
     zoneCleared: session.zoneCleared,
     zoneClearReason: session.zoneClearReason,
     grid: session.combat.grid,
@@ -117,10 +131,28 @@ function snapshotCurrentZone(session: GameSessionState): ZoneSnapshot {
   };
 }
 
-function isZoneClearedForProgression(
+/**
+ * Returns true when all initial hostiles in a non-town zone have been defeated.
+ * Safe hub towns (`isTown: true`) are never marked as cleared dungeons.
+ */
+export function isZoneCleared(
   session: GameSessionState,
-  zoneId: string
+  zoneId: string,
+  zoneCatalog?: ZoneCatalog
 ): boolean {
+  if (zoneCatalog && Object.hasOwn(zoneCatalog, zoneId)) {
+    if (zoneCatalog[zoneId].isTown === true) {
+      return false;
+    }
+  } else if (session.zoneId === zoneId && session.isTown) {
+    return false;
+  } else if (
+    Object.hasOwn(session.zoneStatesById, zoneId) &&
+    session.zoneStatesById[zoneId].isTown === true
+  ) {
+    return false;
+  }
+
   if (session.clearedBonusZones.includes(zoneId)) {
     return true;
   }
@@ -131,6 +163,13 @@ function isZoneClearedForProgression(
     return countLivingHostiles(session.zoneStatesById[zoneId].enemies) === 0;
   }
   return false;
+}
+
+function isZoneClearedForProgression(
+  session: GameSessionState,
+  zoneId: string
+): boolean {
+  return isZoneCleared(session, zoneId);
 }
 
 /**
@@ -222,6 +261,12 @@ export function getWorldMapState(
       ? null
       : getZoneLockReason(session, node.id, worldMap);
 
+    const zoneDef = Object.hasOwn(zoneCatalog, node.id)
+      ? zoneCatalog[node.id]
+      : undefined;
+    const isTown = Boolean(zoneDef?.isTown);
+    const isHostile = isTown && isTownHostile(session, node.id);
+
     let hostileCount = 0;
     if (isCurrent) {
       hostileCount = countLivingHostiles(session.combat.units);
@@ -229,18 +274,22 @@ export function getWorldMapState(
       hostileCount = countLivingHostiles(
         session.zoneStatesById[node.id].enemies
       );
-    } else if (Object.hasOwn(zoneCatalog, node.id)) {
-      hostileCount = zoneCatalog[node.id].enemies.length;
+    } else if (zoneDef) {
+      hostileCount = zoneDef.enemies.length;
     }
 
-    const cleared = hostileCount === 0;
+    const cleared = isTown ? false : hostileCount === 0;
     const status: WorldMapNodeStatus = isCurrent
       ? "current"
       : !unlocked
         ? "locked"
-        : cleared
-          ? "cleared"
-          : "hostile";
+        : isTown
+          ? isHostile
+            ? "hostile"
+            : "town"
+          : cleared
+            ? "cleared"
+            : "hostile";
 
     return {
       id: node.id,
@@ -251,6 +300,8 @@ export function getWorldMapState(
       y: node.y,
       neighbors: node.neighbors,
       isVictoryZone: node.isVictoryZone,
+      isTown,
+      isHostileTown: isHostile,
       unlocked,
       visited,
       cleared,
@@ -276,8 +327,12 @@ export function travelToZone(
   session: GameSessionState,
   targetZoneId: string,
   worldMap: WorldMapCatalog,
-  zoneCatalog: ZoneCatalog
-): SessionResult {
+  zoneCatalog: ZoneCatalog,
+  options: TravelOptions = {}
+): SessionResult<{
+  readonly session: GameSessionState;
+  readonly townRested: boolean;
+}> {
   if (getCombatOutcome(session.combat) === "defeat") {
     return fail("PLAYER_DEFEATED", "Cannot travel while defeated.");
   }
@@ -287,24 +342,26 @@ export function travelToZone(
       "Cannot travel on the Overworld Map during Combat Mode."
     );
   }
-  if (
-    !Object.hasOwn(worldMap.nodesById, targetZoneId) ||
-    !Object.hasOwn(zoneCatalog, targetZoneId)
-  ) {
+  if (!Object.hasOwn(zoneCatalog, targetZoneId)) {
+    return fail("UNKNOWN_ZONE", `Unknown zone "${targetZoneId}".`);
+  }
+  if (!options.viaExit && !Object.hasOwn(worldMap.nodesById, targetZoneId)) {
     return fail("UNKNOWN_ZONE", `Unknown zone "${targetZoneId}".`);
   }
   if (targetZoneId === session.zoneId) {
     return fail("ALREADY_IN_ZONE", "You are already in that zone.");
   }
 
-  const targetNode = worldMap.nodesById[targetZoneId];
-  const unlockedZoneIds = getUnlockedZoneIds(session, worldMap);
-  if (!unlockedZoneIds.has(targetZoneId)) {
-    return fail(
-      "ZONE_LOCKED",
-      getZoneLockReason(session, targetZoneId, worldMap) ??
-        `${targetNode.name} is still locked. Clear the previous zone first.`
-    );
+  if (!options.viaExit) {
+    const targetNode = worldMap.nodesById[targetZoneId];
+    const unlockedZoneIds = getUnlockedZoneIds(session, worldMap);
+    if (!unlockedZoneIds.has(targetZoneId)) {
+      return fail(
+        "ZONE_LOCKED",
+        getZoneLockReason(session, targetZoneId, worldMap) ??
+          `${targetNode.name} is still locked. Clear the previous zone first.`
+      );
+    }
   }
 
   const playerUnit = session.combat.units.find(
@@ -345,7 +402,7 @@ export function travelToZone(
   const targetFog = existingSnapshot
     ? existingSnapshot.fog.map((row) => [...row])
     : createEmptyFog(targetZone.width, targetZone.height);
-  const targetNpcs = existingSnapshot
+  let targetNpcs = existingSnapshot
     ? existingSnapshot.npcs.map((npc) => ({
         ...npc,
         position: { x: npc.position.x, y: npc.position.y },
@@ -372,7 +429,7 @@ export function travelToZone(
   const targetAggroRadii = existingSnapshot
     ? { ...(existingSnapshot.aggroRadiusByUnitId ?? {}) }
     : createInitialAggroRadii(targetZone.enemies);
-  const targetEnemies: Combatant[] = existingSnapshot
+  let targetEnemies: Combatant[] = existingSnapshot
     ? existingSnapshot.enemies.map((enemy) => ({
         ...enemy,
         position: { x: enemy.position.x, y: enemy.position.y },
@@ -399,12 +456,36 @@ export function travelToZone(
         attack: { ...enemy.attack },
       }));
 
+  const targetIsTown = existingSnapshot?.isTown ?? targetZone.isTown ?? false;
+  const targetLighting =
+    existingSnapshot?.zoneLighting ?? targetZone.lighting ?? "dungeon";
+  const targetSpawns = existingSnapshot?.spawns
+    ? { ...existingSnapshot.spawns }
+    : { ...(targetZone.spawns ?? {}) };
+  const targetExits = existingSnapshot?.exits
+    ? existingSnapshot.exits.map((exit) => ({ ...exit }))
+    : (targetZone.exits ?? []).map((exit) => ({ ...exit }));
+  const targetIsHostileTown =
+    targetIsTown && isTownHostile(session, targetZoneId);
+
+  if (targetIsHostileTown && targetNpcs.length > 0) {
+    const existingEnemyIds = new Set(targetEnemies.map((e) => e.id));
+    const converted = targetNpcs
+      .filter((npc) => !existingEnemyIds.has(npc.id))
+      .map(convertNpcToHostileCombatant);
+    targetEnemies = [...targetEnemies, ...converted];
+    targetNpcs = [];
+  }
+
   const blockedKeys = new Set<string>();
   for (const prop of targetProps) {
     if (
       prop.type === "vial_pedestal" ||
       prop.type === "brazier" ||
-      prop.type === "chest"
+      prop.type === "chest" ||
+      prop.type === "ash_tree" ||
+      prop.type === "boulder" ||
+      prop.type === "market_stall"
     ) {
       blockedKeys.add(`${prop.position.x},${prop.position.y}`);
     }
@@ -435,23 +516,26 @@ export function travelToZone(
     }
   }
 
+  const arrivalAnchor: Position =
+    options.targetSpawnId &&
+    Object.hasOwn(targetSpawns, options.targetSpawnId)
+      ? targetSpawns[options.targetSpawnId]
+      : targetZone.playerStart;
+
+  const shouldOverworldRest = !options.viaExit;
   const carriedUnits: Combatant[] = [];
   const livingParty = session.combat.units
     .filter((u) => u.faction === "player" && u.hp > 0)
     .sort((a, b) => Number(Boolean(b.isPlayer)) - Number(Boolean(a.isPlayer)));
 
   for (const unit of livingParty) {
-    const spawnPos = findOpenSpawnTile(
-      targetGrid,
-      targetZone.playerStart,
-      blockedKeys
-    );
+    const spawnPos = findOpenSpawnTile(targetGrid, arrivalAnchor, blockedKeys);
     blockedKeys.add(`${spawnPos.x},${spawnPos.y}`);
     nextFacing[unit.id] = "ne";
     carriedUnits.push({
       ...unit,
       position: spawnPos,
-      hp: unit.maxHp,
+      hp: shouldOverworldRest ? unit.maxHp : unit.hp,
       currentAp: unit.maxAp,
       bonusArmor: 0,
       bonusDamageTaken: 0,
@@ -470,41 +554,56 @@ export function travelToZone(
       livingBoundIds.has(c.instanceId)
     ),
   };
-  const restedCombat = restoreBreathToEffectiveMax({
+  const baseArrivedCombat: CombatState = {
     ...session.combat,
     grid: targetGrid,
     units: [...carriedUnits, ...targetEnemies],
     bindingState: syncedBinding,
     activeSide: "player",
     round: 1,
-  });
+  };
+  const arrivedCombat = shouldOverworldRest
+    ? restoreBreathToEffectiveMax(baseArrivedCombat)
+    : baseArrivedCombat;
 
-  const nextDay = session.day + 1;
-  const targetCleared = existingSnapshot
-    ? existingSnapshot.zoneCleared
-    : countLivingHostiles(targetEnemies) === 0;
-  const targetClearReason = existingSnapshot
-    ? existingSnapshot.zoneClearReason
-    : targetCleared
-      ? "guards_defeated"
-      : null;
+  const nextDay = options.viaExit ? session.day : session.day + 1;
+  const targetCleared = targetIsTown
+    ? false
+    : existingSnapshot
+      ? existingSnapshot.zoneCleared
+      : countLivingHostiles(targetEnemies) === 0;
+  const targetClearReason = targetIsTown
+    ? null
+    : existingSnapshot
+      ? existingSnapshot.zoneClearReason
+      : targetCleared
+        ? "guards_defeated"
+        : null;
 
-  const arrivedSession: GameSessionState = {
+  const arrivalLogLine = options.viaExit
+    ? `Crossed into ${targetZone.name}.`
+    : `Day ${nextDay}: Arrived at ${targetZone.name}. Party rested — HP and available Soul-Breath restored.`;
+
+  let arrivedSession: GameSessionState = {
     ...session,
     zoneId: targetZone.id,
     zoneName: existingSnapshot ? existingSnapshot.zoneName : targetZone.name,
     zoneTheme: existingSnapshot
       ? existingSnapshot.zoneTheme
       : targetZone.theme,
+    isTown: targetIsTown,
+    zoneLighting: targetLighting,
     day: nextDay,
     zoneStatesById: nextZoneStatesById,
     mode: "exploration",
     exitTile: existingSnapshot
       ? { x: existingSnapshot.exitTile.x, y: existingSnapshot.exitTile.y }
       : { x: targetZone.exitTile.x, y: targetZone.exitTile.y },
+    spawns: targetSpawns,
+    exits: targetExits,
     zoneCleared: targetCleared,
     zoneClearReason: targetClearReason,
-    combat: restedCombat,
+    combat: arrivedCombat,
     surfaces: targetSurfaces,
     props: targetProps,
     doors: targetDoors,
@@ -522,14 +621,50 @@ export function travelToZone(
     cooldownsByUnitId: {},
     debuffsByUnitId: {},
     buffsByUnitId: {},
-    log: appendLog(
-      session.log,
-      `Day ${nextDay}: Arrived at ${targetZone.name}. Party rested — HP and available Soul-Breath restored.`
-    ),
+    log: appendLog(session.log, arrivalLogLine),
   };
+
+  let townRested = false;
+  if (targetIsTown && !targetIsHostileTown) {
+    const restResult = applyTownAutoRest(arrivedSession, {
+      suppressLog: !options.viaExit,
+    });
+    arrivedSession = restResult.session;
+    townRested = restResult.rested;
+  }
 
   return {
     ok: true,
+    townRested,
     session: detectNearbyTraps(recomputeFogOfWar(arrivedSession)).session,
   };
+}
+
+/**
+ * Travels through a named zone exit (`session.exits`) directly into
+ * `exit.targetZoneId` at `exit.targetSpawnId` (falling back to `playerStart`).
+ */
+export function travelViaExit(
+  session: GameSessionState,
+  exitId: string,
+  worldMap: WorldMapCatalog,
+  zoneCatalog: ZoneCatalog
+): SessionResult<{
+  readonly session: GameSessionState;
+  readonly townRested: boolean;
+}> {
+  const exit = session.exits.find((item) => item.id === exitId);
+  if (!exit) {
+    return fail("EXIT_NOT_FOUND", `Exit "${exitId}" not found in this zone.`);
+  }
+  if (exit.requiresFlag && session.factions.flags[exit.requiresFlag] !== true) {
+    return fail(
+      "EXIT_LOCKED",
+      `${exit.name} is not yet accessible.`
+    );
+  }
+  return travelToZone(session, exit.targetZoneId, worldMap, zoneCatalog, {
+    targetSpawnId: exit.targetSpawnId,
+    viaExit: true,
+  });
 }

@@ -23,31 +23,34 @@ A medieval fantasy turn-based isometric CRPG inspired by *Geneforge 5*, built wi
 
 ---
 
-## Current State (`0.22.0`)
+## Current State (`0.23.0`)
 
-`main` ships a playable **Chapters 1–2** branching campaign across **The Ashen Marches**:
+`main` ships a playable **Chapters 1–3** branching campaign across **The Ashen Marches** and the **Daylight Outlands**:
 
 ### Repository Snapshot
 <!-- AUTO-STATS:START -->
 | Metric | Count |
 | --- | --- |
-| Release Version | `0.22.0` |
-| Playable Zones | 6 (4 NPCs) |
-| Factions / Dialogues | 5 factions · 5 dialogue trees |
-| Quests & Items | 12 quests · 27 items |
-| Pure Core Modules | 26 modules (`src/core/`) · 16 Zod JSON files |
+| Release Version | `0.23.0` |
+| Playable Zones | 9 (8 NPCs) |
+| Factions / Dialogues | 5 factions · 9 dialogue trees |
+| Quests & Items | 12 quests · 32 items |
+| Pure Core Modules | 27 modules (`src/core/`) · 19 Zod JSON files |
 | Bundled Art Assets | 47 PNGs (21 sprites) |
-| Automated Test Suites | 28 Vitest suites (`tests/`) |
+| Automated Test Suites | 29 Vitest suites (`tests/`) |
 <!-- AUTO-STATS:END -->
 
-- **6 Playable Zones (5-Zone Linear Campaign + Optional Bonus Side Vault):**
+- **9 Playable Zones (Chapters 1–2 Under-Foundry + Optional Side Vault + Chapter 3 Daylight Outlands):**
   1. *The Ash-Foundry Cellar* (`30×30`) — Tutorial dungeon, Magister Veylan encounter, and Forbidden Vial pedestal.
   2. *Foundry Courtyard* (`20×20`) — Outer ash-yard with Iron Wardens, Vigil Arbalest, a second vial pedestal, and floor traps guarding the alcove and north chest.
      - *The Smuggler's Alcove* (`14×14`, optional side vault) — Authored in Tiled (`maps/smugglers_alcove.tmj`) and imported via `npm run import:tiled`; unlocks alongside *Foundry Courtyard* with a lever-controlled Iron Portcullis, a lockpickable Contraband Door, 2 disarmable traps, 2 smugglers, and 2 loot stashes.
   3. *Warden's Gate* (`20×20`) — Fortified gatehouse finale for Chapter 1 featuring boss **Gate-Captain Varek**.
   4. *The Sunken Cistern* — Flooded stone aqueduct with veteran guards, drowned vaults, and a vial pedestal.
-  5. *The Crucible Sanctum* — Inner ritual chamber culminating in final boss **Arch-Warden Malakor** (with dedicated boss sprite) and a **Chapter Two Complete — Victory** epilogue modal.
-  - Zones are stored as modular per-zone files (`data/zones/<zoneId>.json` + `data/zones/index.json`), with persistent per-zone snapshots preserving defeated hostiles, Fog of War, drained pedestals, and opened chests across travel and saves, and unified unlock rules driven from `data/worldMap.json`.
+  5. *The Crucible Sanctum* — Inner ritual chamber culminating in Chapter 2 boss **Arch-Warden Malakor** (with dedicated boss sprite) and the **Victory Epilogue** modal.
+  6. *Ashfall Outpost* (`20×20`, Chapter 3 Hub Town) — Sunlit daylight hub (`isTown: true`, `lighting: "daylight"`) with automatic HP/Soul-Breath rest, **Skill Trainer Master Torin** (Mechanics, Combat Mastery, Shaping Focus), **Smith Brann** + Town Forge, **Quartermaster Elara**, **Envoy Kaelen**, 2 owned chests (1 guarded in LoS, 1 stealable unseen), and 3 named exits.
+  7. *The Ashen Causeway* (`20×20`, Chapter 3 Outlands) — Open-air daylight border highway with patrolling sentries, a lever-latched checkpoint gate, and road traps.
+  8. *Cinderwood Ruins* (`20×20`, Chapter 3 Outlands) — Sun-bleached ruined outpost with Acid/Snare hazards, a field Forge, contraband reagent stashes, and elite outdoor raiders.
+  - Zones are stored as modular per-zone files (`data/zones/<zoneId>.json` + `data/zones/index.json`), connected via both the Overworld Map (`M`, showing **Town** and **Zone Cleared** seals) and direct multi-exit zone portals (`targetSpawnId` placement), with persistent per-zone snapshots and hostile-town memory across travel and saves.
 - **3 Playable Classes & Character Creation:** Custom naming, 3 starting Attribute Points (`Vitality`, `Soul-Breath`, `Power`, `Guile`), and 4 starting skills chosen from 6:
 
 | Class | Archetype | Base HP | Max Soul-Breath | AP / Turn | Combat Regen | Specialty |
@@ -96,14 +99,15 @@ See [CHANGELOG.md](CHANGELOG.md) for detailed release notes across every version
 | `0.20.0` | Modular per-zone data split (`data/zones/<zoneId>.json` + `index.json`), Tiled isometric JSON importer (`npm run import:tiled`), optional bonus side vault (*The Smuggler's Alcove*), and automated BFS map-reachability & importer CI regression gates |
 | `0.21.0` | Interactive dungeon mechanics (`src/core/interactivity.ts`): locked/keyed/lever doors with movement & LoS blocking, wall/floor levers, passive 2-tile trap detection, step-trigger status effects & disarm XP, Mechanics skill rating, Tiled `doors`/`levers`/`traps` layers, procedural SFX, and unlock-aware BFS CI validation |
 | `0.22.0` | Forge/Anvil crafting (`src/core/crafting.ts`, `data/recipes.json`, reagents & crafted gear/bombs), deeper tactical statuses (**Acid** DoT + armor debuff, **Stun** turn-skip, **Snare** root + cleanse counterplay), living enemy patrol routes with LoS `aggroRadius` combat triggers (`src/core/patrol.ts`), Tiled `forges`/patrol importer support, Forge modal UI, status visuals, and procedural SFX |
+| `0.23.0` | Hub Towns, Crime/Theft & Skill Trainers (`src/core/towns.ts`: auto-rest, LoS witness theft aggro + faction penalty, atomic `trainSkill`), multi-exit world graph (`targetSpawnId` + `isZoneCleared`), Daylight/Town tile palette & Tiled importer upgrade, 3 Chapter 3 Outlands `.tmj` zones (*Ashfall Outpost*, *The Ashen Causeway*, *Cinderwood Ruins*), top-tier Forge recipes, Skill Trainer modal, Town/Cleared World Map badges, and procedural SFX |
 
 ---
 
 ## Roadmap
 
-### Planned Next (`0.23.0`+)
-- **Chapter 3 & Environmental Expansion:** Add outdoor/daylight tile palettes, Chapter 3 regions authored via Tiled, and new construct archetypes.
-- **Tooling & QA:** Introduce ESLint/Prettier formatting gates in CI plus save-migration regression fixtures.
+### Planned Next (`0.24.0`+)
+- **Chapter 3 Expansion & New Constructs:** Add new construct archetypes, Chapter 3 faction questlines, and custom hand-painted outdoor PNG tile sets (dropping straight into `public/assets/tiles/`).
+- **Tooling & QA:** Introduce ESLint/Prettier formatting gates in CI plus expanded save-migration regression fixtures.
 
 ---
 
@@ -132,7 +136,7 @@ See [CHANGELOG.md](CHANGELOG.md) for detailed release notes across every version
 ```text
 ashen-covenant/
 ├── src/
-│   ├── core/               # Pure headless TypeScript simulation (26 modules; ZERO DOM/Canvas/Audio/Storage)
+│   ├── core/               # Pure headless TypeScript simulation (27 modules; ZERO DOM/Canvas/Audio/Storage)
 │   │   ├── binding.ts          # Soul-Breath capacity locking, bind/unbind/kill rules
 │   │   ├── classes.ts          # Playable classes, attribute allocation, stat computation
 │   │   ├── combat.ts           # Grid combat, AP, turns, LoS, AoE, Acid/Stun/Snare & hit/crit/armor math
@@ -153,8 +157,9 @@ ashen-covenant/
 │   │   ├── session.ts          # Top-level GameSession orchestration & targeted summon placement
 │   │   ├── sessionShared.ts    # Shared session types, snapshots, and pure helper utilities
 │   │   ├── skills.ts           # Skill schemas, range/LoS grid helper, plain-English formatters
+│   │   ├── towns.ts            # Hub town auto-rest, LoS witness theft aggro, Skill Trainers & tooltips
 │   │   ├── trade.ts            # Gold economy, standing price modifiers & buy/sell transactions
-│   │   ├── travel.ts           # Zone transitions, unified worldMap unlocks & zone memory
+│   │   ├── travel.ts           # Zone transitions, multi-exit targetSpawnId travel, isZoneCleared & zone memory
 │   │   ├── worldMap.ts         # Overworld node schemas, unlock predicates & catalog
 │   │   ├── zoneRegistry.ts     # Pure per-zone manifest validator & ordered list assembler
 │   │   ├── zoneSchema.ts       # Dependency-free Zod zone schemas (shared by core & Node tooling)

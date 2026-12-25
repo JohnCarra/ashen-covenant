@@ -23,12 +23,15 @@ import {
   getAvailableRecipes,
   getFriendlyUnitsWithRemainingAp,
   getQuestStates,
+  getTrainerSkillOffers,
   getUnitSkills,
   getUnlockedZoneIds,
   getZoneLockReason,
+  isTownHostile,
   type GameSessionState,
   type RecipeCatalog,
   type ZoneForge,
+  type ZoneNpc,
 } from "../core/session";
 import {
   formatDebuffTooltip,
@@ -81,6 +84,10 @@ export interface HudCallbacks {
   readonly onCancelTacticalItem: () => void;
   readonly onCraftRecipe: (recipeId: string) => void;
   readonly onCloseForge: () => void;
+  readonly onTrainSkill: (npcId: string, skillId: string) => void;
+  readonly onOpenTrainerFromDialogue: (npcId: string) => void;
+  readonly onTalkToTrainer: (npcId: string) => void;
+  readonly onCloseTrainer: () => void;
   readonly onCloseCampaignVictory: () => void;
 }
 
@@ -105,6 +112,7 @@ export interface HudViewState {
   readonly shopOpen: boolean;
   readonly shopTab: ShopTab;
   readonly activeForge: ZoneForge | null;
+  readonly activeTrainer: ZoneNpc | null;
   readonly campaignVictoryOpen: boolean;
   readonly sfxMuted: boolean;
   readonly zoom: number;
@@ -1329,6 +1337,17 @@ export function renderHud(
         modal.appendChild(el("p", "modal-text", evaluated.resolvedText));
 
         const list = el("div", "modal-list");
+        if (activeNpc?.trainer && !isTownHostile(session, session.zoneId)) {
+          const trainShortcutBtn = el(
+            "button",
+            "crpg-btn title-primary-btn",
+            `Train Skills with ${activeNpc.name}`
+          );
+          trainShortcutBtn.type = "button";
+          trainShortcutBtn.onclick = () =>
+            callbacks.onOpenTrainerFromDialogue(activeNpc.id);
+          list.appendChild(trainShortcutBtn);
+        }
         if (evaluated.node.isTerminal) {
           const close = el("button", "crpg-btn", "Close");
           close.type = "button";
@@ -1578,6 +1597,115 @@ export function renderHud(
       recipeList.appendChild(card);
     }
     modal.appendChild(recipeList);
+    backdrop.appendChild(modal);
+    roots.modalSlot.appendChild(backdrop);
+  } else if (view.activeTrainer) {
+    const trainer = view.activeTrainer;
+    const backdrop = el("div", "modal-backdrop");
+    backdrop.onclick = (event) => {
+      if (event.target === backdrop) callbacks.onCloseTrainer();
+    };
+    const modal = el("div", "modal trainer-modal crpg-frame");
+    modal.setAttribute("role", "dialog");
+    modal.setAttribute("aria-modal", "true");
+    modal.setAttribute("aria-label", `${trainer.name} Skill Training`);
+
+    const header = el("div", "gear-header");
+    const titleWrap = el("div", "gear-title-wrap");
+    titleWrap.appendChild(
+      el("h3", "modal-title", `${trainer.name} · Skill Training`)
+    );
+    titleWrap.appendChild(
+      el(
+        "div",
+        "shape-meta",
+        `${trainer.title} · Spend Gold to permanently increase your skill ranks`
+      )
+    );
+
+    const headerRight = el("div", "shop-header-right");
+    headerRight.appendChild(
+      el("span", "shop-gold-pill", `${session.gold} Gold`)
+    );
+    const talkBtn = el("button", "crpg-btn crpg-btn-sm", "Speak");
+    talkBtn.type = "button";
+    talkBtn.onclick = () => callbacks.onTalkToTrainer(trainer.id);
+    const closeBtn = el("button", "crpg-btn crpg-btn-sm", "Close [Esc]");
+    closeBtn.type = "button";
+    closeBtn.onclick = callbacks.onCloseTrainer;
+    headerRight.append(talkBtn, closeBtn);
+    header.append(titleWrap, headerRight);
+    modal.appendChild(header);
+
+    if (session.mode !== "exploration") {
+      modal.appendChild(
+        el(
+          "div",
+          "shop-warning",
+          "Skill training is only available in Peace Mode."
+        )
+      );
+    } else if (isTownHostile(session, session.zoneId)) {
+      modal.appendChild(
+        el(
+          "div",
+          "shop-warning",
+          `${session.zoneName} is hostile — trainers refuse to instruct you.`
+        )
+      );
+    }
+
+    const offerList = el("div", "trainer-skill-list");
+    const offers = getTrainerSkillOffers(session, trainer.id);
+    for (const offer of offers) {
+      const card = el(
+        "div",
+        `trainer-skill-card${offer.canTrain ? " trainer-skill-ready" : ""}`
+      );
+      const info = el("div", "trainer-skill-info");
+      const nameRow = el("div", "gear-item-name-row");
+      nameRow.appendChild(el("span", "gear-item-name", offer.label));
+      const maxed = offer.currentRank >= offer.maxRank;
+      nameRow.appendChild(
+        el(
+          "span",
+          `trainer-rank-pill${maxed ? " trainer-rank-maxed" : ""}`,
+          maxed
+            ? `Rank ${offer.currentRank}/${offer.maxRank} (Max)`
+            : `Rank ${offer.currentRank}/${offer.maxRank}`
+        )
+      );
+      info.appendChild(nameRow);
+      info.appendChild(el("div", "forge-recipe-desc", offer.description));
+
+      const actionCol = el("div", "trainer-skill-action");
+      actionCol.appendChild(
+        el(
+          "span",
+          `shop-price${session.gold >= offer.costPerRank && !maxed ? "" : " shop-price-short"}`,
+          maxed ? "Mastered" : `${offer.costPerRank} Gold`
+        )
+      );
+      const trainBtn = el(
+        "button",
+        "crpg-btn crpg-btn-sm",
+        maxed ? "Maxed" : "Train"
+      );
+      trainBtn.type = "button";
+      trainBtn.disabled = !offer.canTrain;
+      if (offer.reason) {
+        trainBtn.title = offer.reason;
+      }
+      trainBtn.onclick = () => callbacks.onTrainSkill(trainer.id, offer.skillId);
+      actionCol.appendChild(trainBtn);
+      if (offer.reason && !maxed) {
+        actionCol.appendChild(el("div", "forge-reason", offer.reason));
+      }
+
+      card.append(info, actionCol);
+      offerList.appendChild(card);
+    }
+    modal.appendChild(offerList);
     backdrop.appendChild(modal);
     roots.modalSlot.appendChild(backdrop);
   } else if (view.shopOpen) {

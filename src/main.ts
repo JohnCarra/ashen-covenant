@@ -30,8 +30,11 @@ import {
   createWorldMapCatalog,
   createZoneCatalog,
   describeDoorTooltip,
+  describeExitTooltip,
   describeForgeTooltip,
   describeLeverTooltip,
+  describeOwnedChestTooltip,
+  describeTrainerTooltip,
   describeTrapTooltip,
   deserializeSession,
   disarmTrap,
@@ -40,9 +43,11 @@ import {
   findExplorationPath,
   getAttributePointsSpent,
   getAttackableTargets,
+  getChestFlagId,
   getCombatOutcome,
   getDetectedTrapAt,
   getDoorAt,
+  getExitAt,
   getForgeAt,
   getFriendlyUnitsWithRemainingAp,
   getItemQuantity,
@@ -56,6 +61,7 @@ import {
   getWorldMapState,
   interactWithDoor,
   interactWithLever,
+  isTownHostile,
   manhattanDistance,
   moveUnitInSession,
   openLootChest,
@@ -73,7 +79,9 @@ import {
   startDialogueInSession,
   stepUnitInExploration,
   toggleCombatMode,
+  trainSkill,
   travelToZone,
+  travelViaExit,
   unbindConstructInSession,
   unequipSlot,
   usePotion,
@@ -89,6 +97,7 @@ import {
   type SkillEffectSummary,
   type SkillRangeTile,
   type ZoneForge,
+  type ZoneNpc,
   type ZoneTrap,
 } from "./core";
 import { startAssetPreload } from "./render/assetLoader";
@@ -193,6 +202,7 @@ let inventoryOpen = false;
 let shopOpen = false;
 let shopTab: ShopTab = "buy";
 let activeForge: ZoneForge | null = null;
+let activeTrainer: ZoneNpc | null = null;
 let worldMapOpen = false;
 let worldMapSelectedZoneId: string = startingZone.id;
 let chapterVictoryOpen = false;
@@ -912,6 +922,7 @@ function openShop(tab: ShopTab = "buy"): void {
   journalOpen = false;
   inventoryOpen = false;
   activeForge = null;
+  activeTrainer = null;
   armedSkillId = null;
   armedBombId = null;
   pendingSummonTemplateId = null;
@@ -941,6 +952,7 @@ function openWorldMap(): void {
   inventoryOpen = false;
   shopOpen = false;
   activeForge = null;
+  activeTrainer = null;
   chapterVictoryOpen = false;
   campaignVictoryOpen = false;
   armedSkillId = null;
@@ -969,6 +981,7 @@ function handleToggleWorldMap(): void {
     inventoryOpen ||
     shopOpen ||
     Boolean(activeForge) ||
+    Boolean(activeTrainer) ||
     chapterVictoryOpen ||
     campaignVictoryOpen
   ) {
@@ -977,19 +990,12 @@ function handleToggleWorldMap(): void {
   openWorldMap();
 }
 
-function handleTravelToZone(targetZoneId: string): void {
-  const res = travelToZone(
-    session,
-    targetZoneId,
-    worldMapCatalog,
-    zoneCatalog
-  );
-  if (!res.ok) {
-    showToast(res.error.message);
-    return;
-  }
-
-  session = res.session;
+function applyZoneArrival(
+  nextSession: GameSessionState,
+  townRested: boolean,
+  viaExit: boolean
+): void {
+  session = nextSession;
   worldMapOpen = false;
   chapterVictoryOpen = false;
   campaignVictoryOpen = false;
@@ -1012,6 +1018,7 @@ function handleTravelToZone(targetZoneId: string): void {
   inventoryOpen = false;
   shopOpen = false;
   activeForge = null;
+  activeTrainer = null;
   cameraFocusUnitId = null;
   clearInteractionInputs();
   unitRenderPos.clear();
@@ -1019,10 +1026,49 @@ function handleTravelToZone(targetZoneId: string): void {
     unitRenderPos.set(unit.id, { x: unit.position.x, y: unit.position.y });
   }
   recenterCamera();
-  soundEngine.play("travel");
-  showToast(`Day ${session.day} — ${session.zoneName}`);
+  if (townRested) {
+    soundEngine.play("town_rest");
+    const player = session.combat.units.find((u) => u.isPlayer === true);
+    if (player) {
+      pushFloatingText("TOWN RESTED", player.position, "#ffe28a", 1800);
+    }
+    showToast(`${session.zoneName} — Rested (HP & Soul-Breath restored).`);
+  } else {
+    soundEngine.play("travel");
+    showToast(
+      viaExit ? `Entered ${session.zoneName}` : `Day ${session.day} — ${session.zoneName}`
+    );
+  }
   syncHud();
   syncWorldMapOverlay();
+}
+
+function handleTravelToZone(targetZoneId: string): void {
+  const res = travelToZone(
+    session,
+    targetZoneId,
+    worldMapCatalog,
+    zoneCatalog
+  );
+  if (!res.ok) {
+    showToast(res.error.message);
+    return;
+  }
+  applyZoneArrival(res.session, res.townRested, false);
+}
+
+function handleTravelViaExit(exitId: string): void {
+  const res = travelViaExit(
+    session,
+    exitId,
+    worldMapCatalog,
+    zoneCatalog
+  );
+  if (!res.ok) {
+    showToast(res.error.message);
+    return;
+  }
+  applyZoneArrival(res.session, res.townRested, true);
 }
 
 function showToast(message: string): void {
@@ -1073,6 +1119,7 @@ function loadSavedRun(): boolean {
     inventoryOpen = false;
     shopOpen = false;
     activeForge = null;
+    activeTrainer = null;
     armedBombId = null;
     worldMapOpen = false;
     chapterVictoryOpen = false;
@@ -1106,6 +1153,7 @@ function returnToTitle(): void {
   inventoryOpen = false;
   shopOpen = false;
   activeForge = null;
+  activeTrainer = null;
   armedBombId = null;
   worldMapOpen = false;
   chapterVictoryOpen = false;
@@ -1273,6 +1321,7 @@ function syncHud(): void {
       shopOpen,
       shopTab,
       activeForge,
+      activeTrainer,
       campaignVictoryOpen,
       sfxMuted: soundEngine.isMuted(),
       zoom: camera.zoom,
@@ -1549,6 +1598,48 @@ function syncHud(): void {
         soundEngine.play("ui_click");
         syncHud();
       },
+      onTrainSkill(npcId, skillId) {
+        const res = trainSkill(session, npcId, skillId);
+        if (!res.ok) {
+          showToast(res.error.message);
+          return;
+        }
+        session = res.session;
+        soundEngine.play("train_skill");
+        const player = session.combat.units.find((u) => u.isPlayer === true);
+        if (player) {
+          pushFloatingText(
+            `RANK ${res.newRank}!`,
+            player.position,
+            "#ffe28a",
+            1500
+          );
+        }
+        showToast(session.log[session.log.length - 1] ?? "Skill trained!");
+        syncHud();
+      },
+      onOpenTrainerFromDialogue(npcId) {
+        const npc = session.npcs.find((n) => n.id === npcId);
+        if (!npc || !npc.trainer) return;
+        session = closeDialogueInSession(session);
+        activeTrainer = npc;
+        soundEngine.play("ui_click");
+        syncHud();
+      },
+      onTalkToTrainer(npcId) {
+        const res = startDialogueInSession(session, npcId, dialogueCatalog);
+        activeTrainer = null;
+        if (res.ok) {
+          session = res.session;
+        }
+        soundEngine.play("ui_click");
+        syncHud();
+      },
+      onCloseTrainer() {
+        activeTrainer = null;
+        soundEngine.play("ui_click");
+        syncHud();
+      },
       onToggleWorldMap: handleToggleWorldMap,
       onToggleMode: handleToggleMode,
       onEndTurn: handleEndTurn,
@@ -1684,9 +1775,20 @@ function tryOpenPendingInteraction(): boolean {
   if (pendingInteraction.type === "npc") {
     const npc = session.npcs.find((n) => n.id === pendingInteraction!.id);
     if (npc && manhattanDistance(player.position, npc.position) <= 2) {
-      const res = startDialogueInSession(session, npc.id, dialogueCatalog);
       pendingInteraction = null;
       walkPath = [];
+      if (npc.trainer && !isTownHostile(session, session.zoneId)) {
+        shapeMenuOpen = false;
+        journalOpen = false;
+        inventoryOpen = false;
+        shopOpen = false;
+        activeForge = null;
+        activeTrainer = npc;
+        soundEngine.play("ui_click");
+        syncHud();
+        return true;
+      }
+      const res = startDialogueInSession(session, npc.id, dialogueCatalog);
       if (res.ok) {
         session = res.session;
         syncHud();
@@ -1710,18 +1812,39 @@ function tryOpenPendingInteraction(): boolean {
     const prop = session.props.find((p) => p.id === pendingInteraction!.id);
     if (prop && manhattanDistance(player.position, prop.position) <= 2) {
       const prev = session;
-      const res = openLootChest(session, prop.id, itemCatalog, questCatalog);
+      const res = openLootChest(
+        session,
+        prop.id,
+        itemCatalog,
+        questCatalog,
+        factionCatalog
+      );
       pendingInteraction = null;
       walkPath = [];
       if (res.ok) {
         session = res.session;
-        soundEngine.play("loot");
+        if (res.theftDetected) {
+          soundEngine.play("crime_alert");
+          pushFloatingText(
+            "CRIME! TOWN HOSTILE!",
+            prop.position,
+            "#ff6b6b",
+            2200
+          );
+          showToast(
+            `Caught stealing from ${prop.label ?? "owned chest"}! ${session.zoneName} turned hostile!`
+          );
+        } else {
+          soundEngine.play("loot");
+          showToast(
+            res.stolenUnseen
+              ? `Quietly pilfered ${prop.label ?? "Owned Chest"} unseen.`
+              : res.itemsLooted.length > 0 || res.goldLooted > 0
+                ? `Looted ${prop.label ?? "Chest"} — press I for Gear.`
+                : `${prop.label ?? "Chest"} was empty.`
+          );
+        }
         emitProgressFeedback(prev, session, prop.position);
-        showToast(
-          res.itemsLooted.length > 0 || res.goldLooted > 0
-            ? `Looted ${prop.label ?? "Chest"} — press I for Gear.`
-            : `${prop.label ?? "Chest"} was empty.`
-        );
         syncHud();
         return true;
       }
@@ -1923,7 +2046,8 @@ function modalIsOpen(): boolean {
         journalOpen ||
         inventoryOpen ||
         shopOpen ||
-        activeForge
+        activeForge ||
+        activeTrainer
     )
   );
 }
@@ -2600,6 +2724,7 @@ window.addEventListener("keydown", (event) => {
       inventoryOpen = false;
       shopOpen = false;
       activeForge = null;
+      activeTrainer = null;
       if (session.activeDialogue) session = closeDialogueInSession(session);
       if (session.activePedestal) session = closePedestalInSession(session);
       syncHud();
@@ -2802,8 +2927,14 @@ function frame(nowMs: number): void {
         soundEngine.play("footstep");
         handleMoveTrapFeedback(res);
         const player = session.combat.units.find((u) => u.isPlayer === true);
+        const steppedExit =
+          player && session.exits.length > 0
+            ? getExitAt(session, player.position)
+            : undefined;
         const nowOnExit = Boolean(
-          player && positionsEqual(player.position, session.exitTile)
+          player &&
+            session.exits.length === 0 &&
+            positionsEqual(player.position, session.exitTile)
         );
         if (prevMode === "exploration" && session.mode === "combat") {
           walkPath = [];
@@ -2829,6 +2960,11 @@ function frame(nowMs: number): void {
               "Hostile spotted — Combat Mode engaged!"
           );
           syncHud();
+        } else if (steppedExit && session.mode === "exploration") {
+          walkPath = [];
+          pendingInteraction = null;
+          keysHeld.clear();
+          handleTravelViaExit(steppedExit.id);
         } else if (
           !wasOnExit &&
           nowOnExit &&
@@ -3150,9 +3286,49 @@ function frame(nowMs: number): void {
       const hoveredLever = getLeverAt(session, hoveredTile);
       const hoveredTrap = getDetectedTrapAt(session, hoveredTile);
       const hoveredForge = getForgeAt(session, hoveredTile);
+      const hoveredExit = getExitAt(session, hoveredTile);
+      const hoveredChest = session.props.find(
+        (p) =>
+          p.type === "chest" &&
+          positionsEqual(p.position, hoveredTile!) &&
+          session.factions.flags[getChestFlagId(p)] !== true
+      );
+      const hoveredTrainer = session.npcs.find(
+        (n) => Boolean(n.trainer) && positionsEqual(n.position, hoveredTile!)
+      );
       const mechanics = getPlayerMechanics(session);
 
-      if (hoveredForge) {
+      if (hoveredTrainer) {
+        updateTacticalPill(hudRoots, {
+          text: describeTrainerTooltip(hoveredTrainer),
+          tone: "support",
+          clientX: lastMouseClientX,
+          clientY: lastMouseClientY,
+          viewportWidth: viewportW,
+          viewportHeight: viewportH,
+        });
+      } else if (hoveredChest) {
+        updateTacticalPill(hudRoots, {
+          text: describeOwnedChestTooltip(hoveredChest),
+          tone: hoveredChest.isOwned ? "offensive" : "support",
+          clientX: lastMouseClientX,
+          clientY: lastMouseClientY,
+          viewportWidth: viewportW,
+          viewportHeight: viewportH,
+        });
+      } else if (hoveredExit) {
+        updateTacticalPill(hudRoots, {
+          text: describeExitTooltip(
+            hoveredExit,
+            zoneCatalog[hoveredExit.targetZoneId]?.name
+          ),
+          tone: "support",
+          clientX: lastMouseClientX,
+          clientY: lastMouseClientY,
+          viewportWidth: viewportW,
+          viewportHeight: viewportH,
+        });
+      } else if (hoveredForge) {
         updateTacticalPill(hudRoots, {
           text: describeForgeTooltip(hoveredForge),
           tone: "support",

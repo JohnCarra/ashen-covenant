@@ -67,6 +67,41 @@ function createLockSvg(): SVGSVGElement {
   return svg;
 }
 
+function createTownEmblemSvg(): SVGSVGElement {
+  const svgNs = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(svgNs, "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("width", "19");
+  svg.setAttribute("height", "19");
+  svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute("class", "wm-seal-icon");
+
+  const roof = document.createElementNS(svgNs, "path");
+  roof.setAttribute("d", "M4 11.5L12 5l8 6.5");
+  roof.setAttribute("fill", "none");
+  roof.setAttribute("stroke", "currentColor");
+  roof.setAttribute("stroke-width", "2.2");
+  roof.setAttribute("stroke-linecap", "round");
+  roof.setAttribute("stroke-linejoin", "round");
+
+  const walls = document.createElementNS(svgNs, "path");
+  walls.setAttribute("d", "M6.5 10.5V19h11v-8.5");
+  walls.setAttribute("fill", "none");
+  walls.setAttribute("stroke", "currentColor");
+  walls.setAttribute("stroke-width", "2");
+  walls.setAttribute("stroke-linejoin", "round");
+
+  const door = document.createElementNS(svgNs, "rect");
+  door.setAttribute("x", "10.2");
+  door.setAttribute("y", "13.2");
+  door.setAttribute("width", "3.6");
+  door.setAttribute("height", "5.8");
+  door.setAttribute("fill", "currentColor");
+
+  svg.append(roof, walls, door);
+  return svg;
+}
+
 function createSealEmblemSvg(cleared: boolean): SVGSVGElement {
   const svgNs = "http://www.w3.org/2000/svg";
   const svg = document.createElementNS(svgNs, "svg");
@@ -628,6 +663,12 @@ function drawParchmentMapCanvas(
 
 function getNodeStatusText(node: WorldMapNodeView): string {
   if (!node.unlocked) return "Locked";
+  if (node.isTown) {
+    if (node.isHostileTown) {
+      return node.isCurrent ? "Current · Hostile Town" : "Hostile Town";
+    }
+    return node.isCurrent ? "Current · Safe Town" : "Town";
+  }
   if (node.isCurrent) {
     return node.cleared
       ? "Current · Cleared"
@@ -662,19 +703,25 @@ export function renderWorldMapOverlay(
   );
   stage.appendChild(banner);
 
-  // Top-right legend: Crimson Seal = Hostile · Emerald Seal = Cleared
+  // Top-right legend: Amber Seal = Town · Crimson Seal = Hostile · Emerald Seal = Cleared
   const legend = el("div", "wm-legend");
+  const townItem = el("span", "wm-legend-item");
+  townItem.appendChild(el("span", "wm-legend-dot wm-dot-town"));
+  townItem.appendChild(el("span", undefined, "Amber = Town"));
+
+  const sep0 = el("span", "wm-legend-sep", "·");
+
   const hostileItem = el("span", "wm-legend-item");
   hostileItem.appendChild(el("span", "wm-legend-dot wm-dot-hostile"));
-  hostileItem.appendChild(el("span", undefined, "Crimson Seal = Hostile"));
+  hostileItem.appendChild(el("span", undefined, "Crimson = Hostile"));
 
   const sep = el("span", "wm-legend-sep", "·");
 
   const clearedItem = el("span", "wm-legend-item");
   clearedItem.appendChild(el("span", "wm-legend-dot wm-dot-cleared"));
-  clearedItem.appendChild(el("span", undefined, "Emerald Seal = Cleared"));
+  clearedItem.appendChild(el("span", undefined, "Emerald = Cleared"));
 
-  legend.append(hostileItem, sep, clearedItem);
+  legend.append(townItem, sep0, hostileItem, sep, clearedItem);
   stage.appendChild(legend);
 
   // Clickable wax-seal nodes positioned directly over canvas road endpoints
@@ -705,27 +752,37 @@ export function renderWorldMapOverlay(
     );
     btn.onclick = () => callbacks.onSelectNode(node.id);
 
+    const isFriendlyTown = node.isTown && !node.isHostileTown;
     const sealClasses = [
       "wm-seal",
       !node.unlocked
         ? "wm-seal-locked"
-        : node.cleared
-          ? "wm-seal-cleared"
-          : "wm-seal-hostile",
+        : isFriendlyTown
+          ? "wm-seal-town"
+          : node.cleared
+            ? "wm-seal-cleared"
+            : "wm-seal-hostile",
     ].join(" ");
     const seal = el("span", sealClasses);
     seal.appendChild(
-      node.unlocked ? createSealEmblemSvg(node.cleared) : createLockSvg()
+      !node.unlocked
+        ? createLockSvg()
+        : isFriendlyTown
+          ? createTownEmblemSvg()
+          : createSealEmblemSvg(node.cleared)
     );
 
     const plaque = el("span", "wm-node-plaque");
     plaque.appendChild(el("span", "wm-node-name", node.name));
+    const metaTone = !node.unlocked
+      ? "wm-meta-locked"
+      : isFriendlyTown
+        ? "wm-meta-town"
+        : node.cleared
+          ? "wm-meta-cleared"
+          : "wm-meta-hostile";
     plaque.appendChild(
-      el(
-        "span",
-        `wm-node-meta ${!node.unlocked ? "wm-meta-locked" : node.cleared ? "wm-meta-cleared" : "wm-meta-hostile"}`,
-        getNodeStatusText(node)
-      )
+      el("span", `wm-node-meta ${metaTone}`, getNodeStatusText(node))
     );
 
     btn.append(seal, plaque);
@@ -740,14 +797,31 @@ export function renderWorldMapOverlay(
 
     const metaRow = el("div", "wm-info-meta-row");
     metaRow.appendChild(el("span", "wm-info-region", selectedNode.regionLabel));
+    const selectedIsFriendlyTown =
+      selectedNode.isTown && !selectedNode.isHostileTown;
     const badgeClass = !selectedNode.unlocked
       ? "wm-status-badge wm-badge-locked"
-      : selectedNode.cleared
-        ? "wm-status-badge wm-badge-cleared"
-        : "wm-status-badge wm-badge-hostile";
+      : selectedIsFriendlyTown
+        ? "wm-status-badge wm-badge-town"
+        : selectedNode.cleared
+          ? "wm-status-badge wm-badge-cleared"
+          : "wm-status-badge wm-badge-hostile";
     metaRow.appendChild(
       el("span", badgeClass, getNodeStatusText(selectedNode))
     );
+    if (selectedNode.isTown && selectedNode.unlocked) {
+      metaRow.appendChild(
+        el(
+          "span",
+          `wm-status-badge ${selectedNode.isHostileTown ? "wm-badge-hostile" : "wm-badge-town"}`,
+          selectedNode.isHostileTown ? "Town · Hostile" : "Hub Town · Auto-Rest"
+        )
+      );
+    } else if (selectedNode.cleared && selectedNode.unlocked) {
+      metaRow.appendChild(
+        el("span", "wm-status-badge wm-badge-cleared", "Zone Cleared")
+      );
+    }
     if (selectedNode.isVictoryZone && selectedNode.unlocked) {
       metaRow.appendChild(
         el("span", "wm-status-badge wm-badge-finale", "Chapter Finale")

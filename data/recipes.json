@@ -58,5 +58,42 @@
     "goldCost": 20,
     "outputItemId": "concussion_bomb",
     "outputQuantity": 1
+  },
+  {
+    "id": "craft_sunforged_halberd",
+    "name": "Sunforged Halberd",
+    "description": "Fuse Sunstone Slag with two Tempered Ash-Steel ingots to forge a masterwork frontier polearm.",
+    "ingredients": [
+      { "itemId": "sunstone_slag", "quantity": 1 },
+      { "itemId": "tempered_ash_steel", "quantity": 2 }
+    ],
+    "goldCost": 65,
+    "outputItemId": "sunforged_halberd",
+    "outputQuantity": 1
+  },
+  {
+    "id": "craft_cinderwood_brigandine",
+    "name": "Cinderwood War-Plate",
+    "description": "Anneal Sunstone Slag, an Outlands Marrow Crystal, and Tempered Ash-Steel into resilient frontier armor.",
+    "ingredients": [
+      { "itemId": "sunstone_slag", "quantity": 1 },
+      { "itemId": "outlands_marrow_crystal", "quantity": 1 },
+      { "itemId": "tempered_ash_steel", "quantity": 1 }
+    ],
+    "goldCost": 70,
+    "outputItemId": "cinderwood_brigandine",
+    "outputQuantity": 1
+  },
+  {
+    "id": "craft_outlands_binding_prism",
+    "name": "Outlands Binding Prism",
+    "description": "Mount two Outlands Marrow Crystals inside a Runed Band to craft an apex shaping relic.",
+    "ingredients": [
+      { "itemId": "outlands_marrow_crystal", "quantity": 2 },
+      { "itemId": "runed_band", "quantity": 1 }
+    ],
+    "goldCost": 65,
+    "outputItemId": "outlands_binding_prism",
+    "outputQuantity": 1
   }
 ]

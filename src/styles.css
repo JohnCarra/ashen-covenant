@@ -3488,3 +3488,86 @@ canvas#minimap-canvas {
   text-align: right;
   max-width: 140px;
 }
+
+/* --- 0.23.0 Hub Town Seals & Skill Trainer Modal --- */
+.wm-dot-town {
+  background: #e2a83b;
+  box-shadow: 0 0 0 1px rgba(92, 58, 12, 0.7);
+}
+
+.wm-seal-town {
+  background: radial-gradient(circle at 34% 30%, #f4c668 0%, #c88725 60%, #7d4d10 100%);
+  color: #fff6dc;
+  border-color: #ffe3a0;
+}
+
+.wm-meta-town {
+  color: #8f5610;
+}
+
+.wm-badge-town {
+  background: rgba(212, 146, 36, 0.2);
+  border-color: rgba(182, 118, 22, 0.65);
+  color: #6b3f08;
+}
+
+.trainer-modal {
+  width: min(680px, 100%);
+  max-height: calc(100vh - 36px);
+  overflow-y: auto;
+  gap: 10px;
+}
+
+.trainer-skill-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.trainer-skill-card {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 5px;
+  border: 1px solid rgba(163, 134, 86, 0.42);
+  background: rgba(20, 17, 14, 0.86);
+}
+
+.trainer-skill-card.trainer-skill-ready {
+  border-color: rgba(112, 212, 168, 0.65);
+  background: rgba(18, 30, 24, 0.88);
+}
+
+.trainer-skill-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  flex: 1;
+}
+
+.trainer-rank-pill {
+  font-size: 9.5px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid rgba(132, 206, 232, 0.55);
+  background: rgba(22, 48, 62, 0.65);
+  color: #bceeff;
+}
+
+.trainer-rank-pill.trainer-rank-maxed {
+  border-color: rgba(244, 204, 104, 0.72);
+  background: rgba(84, 60, 16, 0.65);
+  color: #ffe8a6;
+}
+
+.trainer-skill-action {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  flex-shrink: 0;
+}

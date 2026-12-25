@@ -50,7 +50,12 @@ export interface WorldMapCatalog {
   readonly nodesById: Readonly<Record<string, WorldMapNode>>;
 }
 
-export type WorldMapNodeStatus = "current" | "cleared" | "hostile" | "locked";
+export type WorldMapNodeStatus =
+  | "current"
+  | "town"
+  | "cleared"
+  | "hostile"
+  | "locked";
 
 export interface WorldMapNodeView {
   readonly id: string;
@@ -61,6 +66,8 @@ export interface WorldMapNodeView {
   readonly y: number;
   readonly neighbors: readonly string[];
   readonly isVictoryZone: boolean;
+  readonly isTown: boolean;
+  readonly isHostileTown: boolean;
   readonly unlocked: boolean;
   readonly visited: boolean;
   readonly cleared: boolean;

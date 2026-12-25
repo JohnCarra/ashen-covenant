@@ -355,5 +355,61 @@
       "combatApCost": 3,
       "explorationApCost": 0
     }
+  },
+  {
+    "id": "sunstone_slag",
+    "name": "Sunstone Slag",
+    "kind": "reagent",
+    "tier": "rare",
+    "value": 55,
+    "description": "Vitrified outlands ember-glass quarried from Cinderwood Ruins; amplifies weapon heat at an anvil."
+  },
+  {
+    "id": "outlands_marrow_crystal",
+    "name": "Outlands Marrow Crystal",
+    "kind": "reagent",
+    "tier": "rare",
+    "value": 65,
+    "description": "Crystallized Soul-Breath mineral harvested along the daylight frontier beyond the foundry."
+  },
+  {
+    "id": "sunforged_halberd",
+    "name": "Sunforged Halberd",
+    "kind": "equipment",
+    "tier": "rare",
+    "slot": "weapon",
+    "value": 210,
+    "description": "An outlands polearm veined with Sunstone Slag that cleaves heavy armor in open daylight.",
+    "bonuses": {
+      "damage": 11,
+      "armor": 1
+    }
+  },
+  {
+    "id": "cinderwood_brigandine",
+    "name": "Cinderwood War-Plate",
+    "kind": "equipment",
+    "tier": "rare",
+    "slot": "armor",
+    "value": 210,
+    "description": "Layered ash-steel and marrow-crystal plates forged for frontier campaigns.",
+    "bonuses": {
+      "armor": 5,
+      "maxHp": 55
+    }
+  },
+  {
+    "id": "outlands_binding_prism",
+    "name": "Outlands Binding Prism",
+    "kind": "equipment",
+    "tier": "rare",
+    "slot": "relic",
+    "value": 210,
+    "description": "A faceted marrow-crystal prism that channels sunlit Soul-Breath with unmatched clarity.",
+    "bonuses": {
+      "maxSoulBreath": 60,
+      "combatBreathRegen": 7,
+      "guile": 4
+    }
   }
 ]

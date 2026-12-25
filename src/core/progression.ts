@@ -17,7 +17,7 @@ import {
   type AttributeKey,
 } from "./classes";
 import { getCombatOutcome, type CombatOutcome, type CombatState, type Combatant } from "./combat";
-import { setWorldFlag } from "./factions";
+import { setWorldFlag, type FactionCatalog } from "./factions";
 import { hasLineOfSight, manhattanDistance, positionsEqual } from "./grid";
 import {
   ZONE_CLEAR_XP_BONUS,
@@ -52,6 +52,11 @@ import {
   type SessionResult,
 } from "./sessionShared";
 import { createTacticalStatusDebuff } from "./skills";
+import {
+  findTheftWitnesses,
+  isTownHostile,
+  triggerTownHostility,
+} from "./towns";
 
 export { applyLevelUp, getChestFlagId };
 
@@ -99,7 +104,11 @@ export function applyKillAndClearRewards(
     }
   }
 
-  if (outcome === "victory" && !clearedBonusZones.includes(session.zoneId)) {
+  if (
+    outcome === "victory" &&
+    !session.isTown &&
+    !clearedBonusZones.includes(session.zoneId)
+  ) {
     xp += ZONE_CLEAR_XP_BONUS;
     clearedBonusZones = [...clearedBonusZones, session.zoneId];
     logEntries.push(`Zone Clear Bonus: +${ZONE_CLEAR_XP_BONUS} XP!`);
@@ -139,11 +148,15 @@ export function openLootChest(
   session: GameSessionState,
   propId: string,
   itemCatalog: ItemCatalog,
-  questCatalog?: QuestCatalog
+  questCatalog?: QuestCatalog,
+  factionCatalog?: FactionCatalog
 ): SessionResult<{
   readonly session: GameSessionState;
   readonly itemsLooted: readonly InventoryEntry[];
   readonly goldLooted: number;
+  readonly theftDetected: boolean;
+  readonly stolenUnseen: boolean;
+  readonly witnessIds: readonly string[];
 }> {
   const prop = session.props.find(
     (item) => item.id === propId && item.type === "chest"
@@ -179,11 +192,22 @@ export function openLootChest(
     lootNames.push(entry.quantity > 1 ? `${itemName} ×${entry.quantity}` : itemName);
   }
 
-  const label = prop.label ?? "Supply Chest";
-  const logLine =
-    lootNames.length > 0
-      ? `Opened ${label}: found ${lootNames.join(", ")}.`
-      : `Opened ${label}: empty.`;
+  const label = prop.label ?? (prop.isOwned ? "Owned Chest" : "Supply Chest");
+  const witnesses = prop.isOwned
+    ? findTheftWitnesses(session, prop.position)
+    : [];
+  const theftDetected = Boolean(prop.isOwned && witnesses.length > 0);
+  const stolenUnseen = Boolean(
+    prop.isOwned &&
+      witnesses.length === 0 &&
+      !isTownHostile(session, session.zoneId)
+  );
+
+  const lootSummary =
+    lootNames.length > 0 ? `found ${lootNames.join(", ")}.` : "empty.";
+  const logLine = stolenUnseen
+    ? `Quietly pilfered ${label} unseen: ${lootSummary}`
+    : `Opened ${label}: ${lootSummary}`;
 
   let nextSession: GameSessionState = {
     ...session,
@@ -192,6 +216,16 @@ export function openLootChest(
     inventory,
     log: appendLog(session.log, logLine),
   };
+
+  if (theftDetected) {
+    nextSession = triggerTownHostility(nextSession, {
+      ownerFaction: prop.ownerFaction,
+      factionCatalog,
+      witnesses,
+      chestLabel: label,
+    });
+  }
+
   if (questCatalog) {
     nextSession = evaluateQuests(nextSession, questCatalog, itemCatalog).session;
   }
@@ -200,6 +234,9 @@ export function openLootChest(
     ok: true,
     itemsLooted,
     goldLooted,
+    theftDetected,
+    stolenUnseen,
+    witnessIds: witnesses.map((w) => w.id),
     session: nextSession,
   };
 }

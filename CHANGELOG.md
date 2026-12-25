@@ -2,6 +2,23 @@
 
 All notable changes to **Ashen Covenant** are documented in this file.
 
+## [0.23.0] — Hub Towns, Multi-Exit World Graph & Chapter 3 Daylight Outlands
+### Pure Core Town Systems, Crime/Theft, Skill Trainers & Multi-Exit Graph
+- Extended `src/core/zoneSchema.ts` (100% backward compatible) with `isTown`, `lighting` (`"dungeon" | "daylight" | "twilight"`), named `spawns`, multi-`exits` (`targetZoneId`/`targetSpawnId`/`requiresFlag`), owned chest flags (`isOwned`/`ownerFaction`), NPC `trainer` skill catalogs, and outdoor/town tile/prop schemas (`grass`, `dirt_road`, `ruined_wall`, `timber_wall`, `ash_tree`, `boulder`, `market_stall`).
+- Created pure headless `src/core/towns.ts` (re-exported via `session.ts` & `index.ts`): friendly Hub Town auto-rest (`applyTownAutoRest`), Line-of-Sight witness theft checks respecting walls and closed doors (`findTheftWitnesses` + `triggerTownHostility` converting town NPCs to hostiles, applying faction standing penalties, engaging Combat Mode, and persisting `hostileTowns`), atomic Skill Trainers (`trainSkill`, `getTrainerSkillOffers`) boosting Mechanics, Combat Mastery, and Shaping Focus, plus plain-English tooltip helpers.
+- Upgraded `src/core/travel.ts`, `src/core/worldMap.ts`, and `src/core/persistence.ts` with `travelViaExit` (`targetSpawnId` arrival with `playerStart` fallback), per-zone `isZoneCleared` status (excluding Hub Towns), World Map `"town"` node status, and backward-compatible Zod save defaults for pre-`0.23.0` saves.
+
+### Daylight Tiled Importer & 3 New Chapter 3 Outlands Zones
+- Extended `scripts/import-tiled.mjs`, `scripts/import-tiled.d.mts`, and `maps/README.md` with daylight/town terrain & prop GIDs (local IDs 9–15), map-level `isTown`/`lighting`, named `spawns`, `exits` layer, owned chest properties, and `trainerSkills` JSON metadata.
+- Authored `maps/ashfall_outpost.tmj` (Hub Town with Skill Trainer **Master Torin**, **Smith Brann** + Forge, **Quartermaster Elara**, **Envoy Kaelen**, 1 guarded + 1 stealth-stealable owned chest, and 3 named exits), `maps/ashen_causeway.tmj` (daylight border road with patrolling sentries, lever-latched checkpoint gate, and road traps), and `maps/cinderwood_ruins.tmj` (ruined daylight outpost with Acid/Snare hazards, field Forge, contraband caches, and elite outdoor raiders), imported all 3 into `data/zones/`, wired them into `data/worldMap.json` and `data/zones/index.json`, and added Chapter 3 reagents (*Sunstone Slag*, *Outlands Marrow Crystal*), 4 town NPC dialogues, and 3 top-tier Forge recipes (*Sunforged Halberd*, *Cinderwood War-Plate*, *Outlands Binding Prism*).
+
+### Daylight Renderer, Skill Trainer Modal, World Map Badges & SFX
+- Upgraded `src/render/canvasRenderer.ts` and `src/render/assetLoader.ts` with `daylight`/`twilight`/`dungeon` lighting palettes, crisp procedural outdoor/town floor tiles and props (structured for drop-in PNG overrides), owned-chest visual crests, and multi-exit gate labels.
+- Built the plain-English **Skill Trainer modal** in `src/ui/hud.ts` (zero `innerHTML`, zero raw dice notation), added **Town** and **Zone Cleared** badges & Amber Town wax seals to `src/ui/worldMap.ts`, wired owned-chest, exit, and trainer hover tooltips and multi-exit travel in `src/main.ts`, and added 3 procedural Web Audio SFX (`town_rest`, `train_skill`, `crime_alert`) in `src/audio/soundEngine.ts`.
+
+### Tests & Verification
+- Added `tests/townsAndMultiExit.test.ts` covering town auto-rest, unseen vs. witnessed owned-chest theft, closed/open door LoS checks, atomic Skill Trainers, multi-exit `targetSpawnId` travel, Zone Cleared tracking, and pre-`0.23.0` save migration; extended `tests/zoneIntegrity.test.ts` (multi-exit target/spawn parity and BFS reachability across all 9 zones) and `tests/tiledImporter.test.ts` (daylight/town tiles, `isTown`/`lighting`, named spawns, exits, owned chests, trainers, and byte-for-byte sync for all 4 `.tmj` maps).
+
 ## [0.22.0] — Forge Crafting, Deeper Tactical Statuses & Enemy Patrols
 ### Pure Core Crafting, Tactical Statuses & Patrol Engine
 - Extended `src/core/zoneSchema.ts` with optional `forges` (`{ id, name, x, y }`), enemy `aggroRadius`, `patrolRoute`, and `attack.statusEffect` schemas (all optional/defaulting cleanly for 100% backward compatibility) and validated forge/patrol walkability & ID uniqueness in `createZoneCatalog`.

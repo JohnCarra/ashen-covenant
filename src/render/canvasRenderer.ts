@@ -6,14 +6,17 @@ import {
   type ReachableTile,
   type SurfaceType,
   type ZoneDoor,
+  type ZoneExit,
   type ZoneForge,
   type ZoneLever,
+  type ZoneLighting,
   type ZoneNpc,
   type ZoneTrap,
 } from "../core/session";
 import type { SkillDefinition, SkillRangeTile, SkillVfx } from "../core/skills";
 import {
   FIRE_BURST_VFX_KEY,
+  OPTIONAL_PROP_TILE_KEYS,
   WALL_TILE_KEYS,
   getAsset,
   getFloorAssetVersion,
@@ -114,6 +117,34 @@ const TILE_IMG_SCALE = HALF_TILE_W / 32; // 72 / 64 = 1.125
 const WALL_IMG_SCALE = HALF_TILE_W / 48; // 36 / 48 = 0.75
 const VOID_BG_COLOR = "#07080c";
 
+interface LightingPalette {
+  readonly voidBg: string;
+  readonly fogExploredFill: string;
+  readonly atmosphereGlaze: string | null;
+  readonly vignetteAlpha: number;
+}
+
+const LIGHTING_PALETTES: Readonly<Record<ZoneLighting, LightingPalette>> = {
+  dungeon: {
+    voidBg: VOID_BG_COLOR,
+    fogExploredFill: "rgba(6, 7, 10, 0.56)",
+    atmosphereGlaze: null,
+    vignetteAlpha: 1.0,
+  },
+  twilight: {
+    voidBg: "#151926",
+    fogExploredFill: "rgba(18, 22, 34, 0.48)",
+    atmosphereGlaze: "rgba(146, 132, 210, 0.08)",
+    vignetteAlpha: 0.72,
+  },
+  daylight: {
+    voidBg: "#2c3638",
+    fogExploredFill: "rgba(38, 44, 42, 0.42)",
+    atmosphereGlaze: "rgba(255, 228, 170, 0.09)",
+    vignetteAlpha: 0.32,
+  },
+};
+
 export interface OccluderActorPos {
   readonly x: number;
   readonly y: number;
@@ -142,6 +173,7 @@ export function isWallOccludingActor(
 
 interface ZoneStaticCache {
   zoneId: string;
+  zoneLighting: ZoneLighting;
   gridWidth: number;
   gridHeight: number;
   floorAssetVersion: number;
@@ -153,6 +185,7 @@ interface ZoneStaticCache {
   originY: number;
   floorCanvas: HTMLCanvasElement;
   wallMask: Uint8Array;
+  wallStyleMask: Uint8Array; // 0 = standard, 1 = ruined_wall, 2 = timber_wall
   pillarMask: Uint8Array;
   doorwayMask: Uint8Array;
   wallSpecs: (readonly WallDrawSpec[] | null)[];
@@ -294,6 +327,12 @@ function traceDiamond(
   appendDiamond(ctx, cx, cy, hw, hh);
 }
 
+function tileHash(gx: number, gy: number, salt: number): number {
+  let n = Math.imul(gx * 374761393 + gy * 668265263 + salt * 1442695041, 1274126177);
+  n = (n ^ (n >>> 16)) >>> 0;
+  return (n & 0xffff) / 0xffff;
+}
+
 function drawStaticFloorTile(
   ctx: CanvasRenderingContext2D,
   cx: number,
@@ -301,7 +340,8 @@ function drawStaticFloorTile(
   gx: number,
   gy: number,
   surface: SurfaceType,
-  isDoorway: boolean
+  isDoorway: boolean,
+  lighting: ZoneLighting
 ): void {
   const hw = HALF_TILE_W;
   const hh = HALF_TILE_H;
@@ -316,23 +356,103 @@ function drawStaticFloorTile(
       drawW,
       drawH
     );
+    if (lighting === "daylight" && (surface === "cobblestone" || surface === "flagstone")) {
+      ctx.fillStyle = "rgba(255, 232, 184, 0.14)";
+      traceDiamond(ctx, cx, cy, hw, hh);
+      ctx.fill();
+    }
     return;
   }
 
-  // Minimal flat-diamond fallback while tile PNGs are loading
+  // Crisp procedural isometric outdoor & fallback floor tiles (drop-in PNGs auto-replace above)
+  if (surface === "grass") {
+    const h0 = tileHash(gx, gy, 1);
+    const isLight = (gx + gy) % 2 === 0;
+    ctx.fillStyle = isLight ? "#5b7346" : "#51693e";
+    traceDiamond(ctx, cx, cy, hw, hh);
+    ctx.fill();
+    // Sunlit olive moss patch
+    ctx.fillStyle = h0 > 0.5 ? "rgba(134, 158, 92, 0.28)" : "rgba(74, 92, 54, 0.24)";
+    traceDiamond(ctx, cx + (h0 - 0.5) * 8, cy + (tileHash(gx, gy, 2) - 0.5) * 4, hw * 0.52, hh * 0.52);
+    ctx.fill();
+    // Subtle grass tuft strokes
+    ctx.strokeStyle = "rgba(156, 182, 108, 0.45)";
+    ctx.lineWidth = 1;
+    for (let t = 0; t < 3; t++) {
+      const tx = cx + (tileHash(gx, gy, 10 + t) - 0.5) * hw * 0.9;
+      const ty = cy + (tileHash(gx, gy, 20 + t) - 0.5) * hh * 0.8;
+      ctx.beginPath();
+      ctx.moveTo(tx, ty + 2);
+      ctx.lineTo(tx - 1.5, ty - 2);
+      ctx.moveTo(tx, ty + 2);
+      ctx.lineTo(tx + 2, ty - 1.5);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = "rgba(38, 52, 28, 0.34)";
+    ctx.lineWidth = 1;
+    traceDiamond(ctx, cx, cy, hw, hh);
+    ctx.stroke();
+    return;
+  }
+
+  if (surface === "dirt_road") {
+    const isLight = (gx + gy) % 2 === 0;
+    ctx.fillStyle = isLight ? "#8d7452" : "#826a4a";
+    traceDiamond(ctx, cx, cy, hw, hh);
+    ctx.fill();
+    // Packed earth & warm sunlight grain
+    ctx.fillStyle = "rgba(176, 146, 102, 0.26)";
+    traceDiamond(ctx, cx, cy, hw * 0.72, hh * 0.72);
+    ctx.fill();
+    // Scattered road pebbles
+    ctx.fillStyle = "rgba(74, 56, 36, 0.45)";
+    for (let p = 0; p < 4; p++) {
+      const px = cx + (tileHash(gx, gy, 30 + p) - 0.5) * hw * 0.95;
+      const py = cy + (tileHash(gx, gy, 40 + p) - 0.5) * hh * 0.85;
+      ctx.fillRect(Math.round(px), Math.round(py), 2, 1.5);
+    }
+    ctx.strokeStyle = "rgba(68, 50, 30, 0.36)";
+    ctx.lineWidth = 1;
+    traceDiamond(ctx, cx, cy, hw, hh);
+    ctx.stroke();
+    return;
+  }
+
+  // Minimal flat-diamond fallback while dungeon tile PNGs are loading
   if (surface === "water") {
-    ctx.fillStyle = "#1a3442";
+    ctx.fillStyle = lighting === "daylight" ? "#2e6478" : "#1a3442";
   } else if (surface === "ash") {
-    ctx.fillStyle = (gx + gy) % 2 === 0 ? "#2c2927" : "#252220";
+    ctx.fillStyle =
+      lighting === "daylight"
+        ? (gx + gy) % 2 === 0
+          ? "#5a554f"
+          : "#504b46"
+        : (gx + gy) % 2 === 0
+          ? "#2c2927"
+          : "#252220";
   } else if (surface === "flagstone") {
-    ctx.fillStyle = (gx + gy) % 2 === 0 ? "#3c3b3a" : "#363533";
+    ctx.fillStyle =
+      lighting === "daylight"
+        ? (gx + gy) % 2 === 0
+          ? "#8b8578"
+          : "#7f796d"
+        : (gx + gy) % 2 === 0
+          ? "#3c3b3a"
+          : "#363533";
   } else {
-    ctx.fillStyle = (gx + gy) % 2 === 0 ? "#302e2d" : "#2b2928";
+    ctx.fillStyle =
+      lighting === "daylight"
+        ? (gx + gy) % 2 === 0
+          ? "#7c7568"
+          : "#706a5e"
+        : (gx + gy) % 2 === 0
+          ? "#302e2d"
+          : "#2b2928";
   }
   traceDiamond(ctx, cx, cy, hw, hh);
   ctx.fill();
   ctx.strokeStyle =
-    surface === "water" ? "rgba(110, 185, 200, 0.22)" : "rgba(14, 12, 10, 0.35)";
+    surface === "water" ? "rgba(110, 185, 200, 0.28)" : "rgba(14, 12, 10, 0.35)";
   ctx.lineWidth = 1;
   ctx.stroke();
 
@@ -352,6 +472,7 @@ function getOrBuildZoneCache(session: GameSessionState): ZoneStaticCache {
   if (
     zoneCache &&
     zoneCache.zoneId === session.zoneId &&
+    zoneCache.zoneLighting === session.zoneLighting &&
     zoneCache.gridWidth === w &&
     zoneCache.gridHeight === h &&
     zoneCache.floorAssetVersion === floorVer &&
@@ -366,6 +487,7 @@ function getOrBuildZoneCache(session: GameSessionState): ZoneStaticCache {
   const total = w * h;
   const pillarMask = new Uint8Array(total);
   const doorwayMask = new Uint8Array(total);
+  const wallStyleMask = new Uint8Array(total);
   for (let i = 0; i < session.props.length; i++) {
     const prop = session.props[i];
     const px = prop.position.x;
@@ -376,6 +498,10 @@ function getOrBuildZoneCache(session: GameSessionState): ZoneStaticCache {
       pillarMask[idx] = 1;
     } else if (prop.type === "doorway") {
       doorwayMask[idx] = 1;
+    } else if (prop.type === "ruined_wall") {
+      wallStyleMask[idx] = 1;
+    } else if (prop.type === "timber_wall") {
+      wallStyleMask[idx] = 2;
     }
   }
 
@@ -444,7 +570,8 @@ function getOrBuildZoneCache(session: GameSessionState): ZoneStaticCache {
           x,
           y,
           floorSurface,
-          doorwayMask[idx] === 1
+          doorwayMask[idx] === 1,
+          session.zoneLighting
         );
       }
     }
@@ -461,6 +588,7 @@ function getOrBuildZoneCache(session: GameSessionState): ZoneStaticCache {
 
   zoneCache = {
     zoneId: session.zoneId,
+    zoneLighting: session.zoneLighting,
     gridWidth: w,
     gridHeight: h,
     floorAssetVersion: floorVer,
@@ -472,6 +600,7 @@ function getOrBuildZoneCache(session: GameSessionState): ZoneStaticCache {
     originY,
     floorCanvas,
     wallMask,
+    wallStyleMask,
     pillarMask,
     doorwayMask,
     wallSpecs,
@@ -543,9 +672,124 @@ function drawWallBlock(
   isPillar: boolean,
   dimmed: boolean,
   occluded: boolean,
-  specs: readonly WallDrawSpec[] | null
+  specs: readonly WallDrawSpec[] | null,
+  wallStyle = 0
 ): void {
   const wallAlpha = occluded ? WALL_OCCLUDED_ALPHA : dimmed ? 0.45 : 1;
+
+  if (!isPillar && (wallStyle === 1 || wallStyle === 2)) {
+    const optKey =
+      wallStyle === 1
+        ? OPTIONAL_PROP_TILE_KEYS.ruined_wall
+        : OPTIONAL_PROP_TILE_KEYS.timber_wall;
+    const optImg = optKey ? getAsset(optKey) : null;
+    if (optImg) {
+      const s = TILE_IMG_SCALE * zoom;
+      const drawW = Math.max(1, Math.ceil(optImg.width * s));
+      const drawH = Math.max(1, Math.ceil(optImg.height * s));
+      if (wallAlpha !== 1) ctx.globalAlpha = wallAlpha;
+      ctx.drawImage(
+        optImg,
+        Math.floor(cx - drawW / 2),
+        Math.floor(cy - 54 * s),
+        drawW,
+        drawH
+      );
+      if (wallAlpha !== 1) ctx.globalAlpha = 1;
+      return;
+    }
+
+    // Crisp procedural daylight ruined_wall (1) and timber_wall (2)
+    const h = (wallStyle === 1 ? WALL_HEIGHT * 1.15 : WALL_HEIGHT * 1.38) * zoom;
+    const w = hw;
+    const d = hh;
+    if (wallAlpha !== 1) ctx.globalAlpha = wallAlpha;
+
+    const leftFill =
+      wallStyle === 2
+        ? dimmed
+          ? "#3b2c20"
+          : "#7c5838"
+        : dimmed
+          ? "#34322e"
+          : "#787266";
+    const rightFill =
+      wallStyle === 2
+        ? dimmed
+          ? "#2c2017"
+          : "#614228"
+        : dimmed
+          ? "#282623"
+          : "#5c574d";
+    const topFill =
+      wallStyle === 2
+        ? dimmed
+          ? "#4b3827"
+          : "#99704b"
+        : dimmed
+          ? "#46423c"
+          : "#968f80";
+
+    // Left face
+    ctx.fillStyle = leftFill;
+    ctx.beginPath();
+    ctx.moveTo(cx - w, cy);
+    ctx.lineTo(cx, cy + d);
+    ctx.lineTo(cx, cy + d - h);
+    ctx.lineTo(cx - w, cy - h);
+    ctx.closePath();
+    ctx.fill();
+
+    // Right face
+    ctx.fillStyle = rightFill;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy + d);
+    ctx.lineTo(cx + w, cy);
+    ctx.lineTo(cx + w, cy - h);
+    ctx.lineTo(cx, cy + d - h);
+    ctx.closePath();
+    ctx.fill();
+
+    // Top face
+    ctx.fillStyle = topFill;
+    traceDiamond(ctx, cx, cy - h, w, d);
+    ctx.fill();
+
+    if (wallStyle === 2) {
+      // Timber beams & dark cross-brace accents
+      ctx.strokeStyle = dimmed ? "#1f150d" : "#3a2515";
+      ctx.lineWidth = Math.max(1.2, 2.2 * zoom);
+      ctx.beginPath();
+      ctx.moveTo(cx - w * 0.5, cy + d * 0.5);
+      ctx.lineTo(cx - w * 0.5, cy + d * 0.5 - h);
+      ctx.moveTo(cx + w * 0.5, cy + d * 0.5);
+      ctx.lineTo(cx + w * 0.5, cy + d * 0.5 - h);
+      ctx.moveTo(cx - w, cy - h * 0.45);
+      ctx.lineTo(cx, cy + d - h * 0.45);
+      ctx.lineTo(cx + w, cy - h * 0.45);
+      ctx.stroke();
+    } else {
+      // Ruined masonry course lines & moss highlight
+      ctx.strokeStyle = dimmed ? "#1d1b18" : "#403c35";
+      ctx.lineWidth = Math.max(1, 1.4 * zoom);
+      ctx.beginPath();
+      ctx.moveTo(cx - w, cy - h * 0.35);
+      ctx.lineTo(cx, cy + d - h * 0.35);
+      ctx.lineTo(cx + w, cy - h * 0.35);
+      ctx.moveTo(cx - w, cy - h * 0.7);
+      ctx.lineTo(cx, cy + d - h * 0.7);
+      ctx.lineTo(cx + w, cy - h * 0.7);
+      ctx.stroke();
+      if (!dimmed) {
+        ctx.fillStyle = "rgba(104, 128, 72, 0.42)";
+        traceDiamond(ctx, cx - w * 0.15, cy - h, w * 0.45, d * 0.45);
+        ctx.fill();
+      }
+    }
+
+    if (wallAlpha !== 1) ctx.globalAlpha = 1;
+    return;
+  }
 
   if (isPillar) {
     const pillarImg = getAsset(getPropAssetKey("pillar"));
@@ -763,7 +1007,8 @@ function drawExitArch(
   cy: number,
   zoom: number,
   time: number,
-  flipX: boolean
+  flipX: boolean,
+  label = "GATE"
 ): void {
   const img = getAsset(getPropAssetKey("exit_archway"));
   if (img) {
@@ -797,7 +1042,7 @@ function drawExitArch(
     ctx.fillStyle = "#d9ffe3";
     ctx.font = "bold 9px Georgia, serif";
     ctx.textAlign = "center";
-    ctx.fillText("GATE", Math.floor(cx), Math.floor(cy - 58 * s));
+    ctx.fillText(label.toUpperCase(), Math.floor(cx), Math.floor(cy - 58 * s));
     return;
   }
 
@@ -822,7 +1067,7 @@ function drawExitArch(
   ctx.fillStyle = "#d9ffe3";
   ctx.font = "bold 9px Georgia, serif";
   ctx.textAlign = "center";
-  ctx.fillText("GATE", 0, -42);
+  ctx.fillText(label.toUpperCase(), 0, -42);
   ctx.restore();
 }
 
@@ -833,7 +1078,8 @@ function drawLootChest(
   zoom: number,
   time: number,
   opened: boolean,
-  visible: boolean
+  visible: boolean,
+  isOwned = false
 ): void {
   ctx.save();
   ctx.translate(Math.floor(cx), Math.floor(cy));
@@ -846,10 +1092,12 @@ function drawLootChest(
   ctx.ellipse(0, 3, 18, 8, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // Soft gold shimmer when closed and visible
+  // Soft gold shimmer (or subtle crimson ownership ring for owned chests)
   if (!opened && visible) {
     const pulse = 0.22 + Math.sin(time * 4.2) * 0.12;
-    ctx.fillStyle = `rgba(244, 198, 92, ${pulse})`;
+    ctx.fillStyle = isOwned
+      ? `rgba(232, 92, 74, ${pulse + 0.08})`
+      : `rgba(244, 198, 92, ${pulse})`;
     ctx.beginPath();
     ctx.ellipse(0, -10, 22, 14, 0, 0, Math.PI * 2);
     ctx.fill();
@@ -920,9 +1168,258 @@ function drawLootChest(
     ctx.lineTo(14, -18);
     ctx.stroke();
 
-    ctx.fillStyle = "#f2cf74";
+    ctx.fillStyle = isOwned ? "#f06e58" : "#f2cf74";
     ctx.fillRect(4, -13, 5, 5);
   }
+
+  ctx.restore();
+}
+
+function drawAshTree(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  zoom: number,
+  time: number,
+  phase: number,
+  visible: boolean
+): void {
+  const optImg = getAsset(OPTIONAL_PROP_TILE_KEYS.ash_tree);
+  if (optImg) {
+    const s = TILE_IMG_SCALE * zoom;
+    const drawW = Math.max(1, Math.ceil(optImg.width * s));
+    const drawH = Math.max(1, Math.ceil(optImg.height * s));
+    if (!visible) ctx.globalAlpha = 0.5;
+    ctx.drawImage(
+      optImg,
+      Math.floor(cx - drawW / 2),
+      Math.floor(cy - drawH + 14 * zoom),
+      drawW,
+      drawH
+    );
+    if (!visible) ctx.globalAlpha = 1;
+    return;
+  }
+
+  const sway = visible ? Math.sin(time * 1.7 + phase) * 1.6 : 0;
+  ctx.save();
+  ctx.translate(Math.floor(cx), Math.floor(cy));
+  ctx.scale(zoom, zoom);
+  if (!visible) ctx.globalAlpha = 0.5;
+
+  // Ground shadow
+  ctx.fillStyle = "rgba(12, 16, 10, 0.38)";
+  ctx.beginPath();
+  ctx.ellipse(2, 4, 22, 10, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Gnarled bark trunk
+  ctx.fillStyle = "#4d3a2b";
+  ctx.beginPath();
+  ctx.moveTo(-6, 3);
+  ctx.lineTo(-4, -28);
+  ctx.lineTo(4, -28);
+  ctx.lineTo(7, 3);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = "#2b1f16";
+  ctx.lineWidth = 1.2;
+  ctx.stroke();
+
+  // Layered sunlit ashen-olive & russet canopy clusters
+  ctx.fillStyle = "#3f5334";
+  ctx.beginPath();
+  ctx.ellipse(-9 + sway * 0.6, -34, 15, 11, 0, 0, Math.PI * 2);
+  ctx.ellipse(10 + sway * 0.6, -33, 14, 10, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = "#5b7346";
+  ctx.beginPath();
+  ctx.ellipse(sway, -44, 19, 13, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = "#8a9a62";
+  ctx.beginPath();
+  ctx.ellipse(-3 + sway * 1.1, -48, 12, 7, -0.15, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
+}
+
+function drawBoulder(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  zoom: number,
+  visible: boolean
+): void {
+  const optImg = getAsset(OPTIONAL_PROP_TILE_KEYS.boulder);
+  if (optImg) {
+    const s = TILE_IMG_SCALE * zoom;
+    const drawW = Math.max(1, Math.ceil(optImg.width * s));
+    const drawH = Math.max(1, Math.ceil(optImg.height * s));
+    if (!visible) ctx.globalAlpha = 0.5;
+    ctx.drawImage(
+      optImg,
+      Math.floor(cx - drawW / 2),
+      Math.floor(cy - drawH + 10 * zoom),
+      drawW,
+      drawH
+    );
+    if (!visible) ctx.globalAlpha = 1;
+    return;
+  }
+
+  ctx.save();
+  ctx.translate(Math.floor(cx), Math.floor(cy));
+  ctx.scale(zoom, zoom);
+  if (!visible) ctx.globalAlpha = 0.5;
+
+  ctx.fillStyle = "rgba(0, 0, 0, 0.36)";
+  ctx.beginPath();
+  ctx.ellipse(0, 4, 20, 9, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Main faceted granite boulder
+  ctx.fillStyle = "#6f6c64";
+  ctx.beginPath();
+  ctx.moveTo(-17, 1);
+  ctx.lineTo(-14, -14);
+  ctx.lineTo(-2, -22);
+  ctx.lineTo(13, -15);
+  ctx.lineTo(18, 0);
+  ctx.lineTo(4, 6);
+  ctx.closePath();
+  ctx.fill();
+
+  // Shaded right facet
+  ctx.fillStyle = "#52504a";
+  ctx.beginPath();
+  ctx.moveTo(-2, -22);
+  ctx.lineTo(13, -15);
+  ctx.lineTo(18, 0);
+  ctx.lineTo(4, 6);
+  ctx.lineTo(1, -9);
+  ctx.closePath();
+  ctx.fill();
+
+  // Sunlit top bevel
+  ctx.fillStyle = "#979286";
+  ctx.beginPath();
+  ctx.moveTo(-14, -14);
+  ctx.lineTo(-2, -22);
+  ctx.lineTo(10, -15);
+  ctx.lineTo(-1, -10);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.strokeStyle = "#312f2b";
+  ctx.lineWidth = 1.2;
+  ctx.stroke();
+
+  ctx.restore();
+}
+
+function drawMarketStall(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  zoom: number,
+  visible: boolean
+): void {
+  const optImg = getAsset(OPTIONAL_PROP_TILE_KEYS.market_stall);
+  if (optImg) {
+    const s = TILE_IMG_SCALE * zoom;
+    const drawW = Math.max(1, Math.ceil(optImg.width * s));
+    const drawH = Math.max(1, Math.ceil(optImg.height * s));
+    if (!visible) ctx.globalAlpha = 0.5;
+    ctx.drawImage(
+      optImg,
+      Math.floor(cx - drawW / 2),
+      Math.floor(cy - drawH + 12 * zoom),
+      drawW,
+      drawH
+    );
+    if (!visible) ctx.globalAlpha = 1;
+    return;
+  }
+
+  ctx.save();
+  ctx.translate(Math.floor(cx), Math.floor(cy));
+  ctx.scale(zoom, zoom);
+  if (!visible) ctx.globalAlpha = 0.5;
+
+  // Shadow
+  ctx.fillStyle = "rgba(0, 0, 0, 0.36)";
+  ctx.beginPath();
+  ctx.ellipse(0, 5, 25, 11, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Wooden counter base
+  ctx.fillStyle = "#7a5332";
+  ctx.beginPath();
+  ctx.moveTo(-18, -1);
+  ctx.lineTo(0, 8);
+  ctx.lineTo(0, -6);
+  ctx.lineTo(-18, -15);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = "#5c3d22";
+  ctx.beginPath();
+  ctx.moveTo(0, 8);
+  ctx.lineTo(18, -1);
+  ctx.lineTo(18, -15);
+  ctx.lineTo(0, -6);
+  ctx.closePath();
+  ctx.fill();
+
+  // Goods crates/jars on counter
+  ctx.fillStyle = "#d9a95c";
+  ctx.fillRect(-10, -14, 7, 6);
+  ctx.fillStyle = "#8aa5ad";
+  ctx.fillRect(3, -13, 6, 5);
+
+  // Corner timber posts
+  ctx.strokeStyle = "#462e19";
+  ctx.lineWidth = 2.6;
+  ctx.beginPath();
+  ctx.moveTo(-17, -14);
+  ctx.lineTo(-17, -36);
+  ctx.moveTo(17, -14);
+  ctx.lineTo(17, -36);
+  ctx.moveTo(0, -5);
+  ctx.lineTo(0, -28);
+  ctx.stroke();
+
+  // Striped burgundy & cream awning canopy
+  ctx.fillStyle = "#8c2f27";
+  ctx.beginPath();
+  ctx.moveTo(0, -47);
+  ctx.lineTo(22, -36);
+  ctx.lineTo(0, -25);
+  ctx.lineTo(-22, -36);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = "#e8dcc2";
+  ctx.beginPath();
+  ctx.moveTo(-7, -43.5);
+  ctx.lineTo(15, -32.5);
+  ctx.lineTo(8, -29);
+  ctx.lineTo(-14, -40);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.strokeStyle = "#4a1b16";
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.moveTo(0, -47);
+  ctx.lineTo(22, -36);
+  ctx.lineTo(0, -25);
+  ctx.lineTo(-22, -36);
+  ctx.closePath();
+  ctx.stroke();
 
   ctx.restore();
 }
@@ -1330,6 +1827,9 @@ const enum DrawableKind {
   Door = 9,
   Lever = 10,
   Forge = 11,
+  AshTree = 12,
+  Boulder = 13,
+  MarketStall = 14,
 }
 
 interface DrawableEntry {
@@ -1340,8 +1840,8 @@ interface DrawableEntry {
   gx: number;
   gy: number;
   vis: number;
-  flag: number; // isPillar / drained / isSelected / doorSpanAlongY
-  extra: number; // phase / bitmask (1=attackable, 2=healable, 4=inAoe, 8=acting)
+  flag: number; // isPillar / drained / isSelected / doorSpanAlongY / exitFlipX
+  extra: number; // phase / bitmask (1=attackable, 2=healable, 4=inAoe, 8=acting) / wallStyle / isOwned
   specs: readonly WallDrawSpec[] | null;
   unit: Combatant | null;
   npc: ZoneNpc | null;
@@ -1349,6 +1849,7 @@ interface DrawableEntry {
   door: ZoneDoor | null;
   lever: ZoneLever | null;
   forge: ZoneForge | null;
+  exit: ZoneExit | null;
 }
 
 const drawablePool: DrawableEntry[] = [];
@@ -1370,7 +1871,8 @@ function pushDrawable(
   deathFade: DeathFadeEffect | null = null,
   door: ZoneDoor | null = null,
   lever: ZoneLever | null = null,
-  forge: ZoneForge | null = null
+  forge: ZoneForge | null = null,
+  exit: ZoneExit | null = null
 ): void {
   let entry = drawablePool[drawableCount];
   if (!entry) {
@@ -1391,6 +1893,7 @@ function pushDrawable(
       door,
       lever,
       forge,
+      exit,
     };
     drawablePool.push(entry);
   } else {
@@ -1410,6 +1913,7 @@ function pushDrawable(
     entry.door = door;
     entry.lever = lever;
     entry.forge = forge;
+    entry.exit = exit;
   }
   drawableCount++;
 }
@@ -1474,7 +1978,8 @@ export function renderIsometricCanvas(
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.imageSmoothingEnabled = false;
 
-  ctx.fillStyle = VOID_BG_COLOR;
+  const palette = LIGHTING_PALETTES[session.zoneLighting ?? "dungeon"];
+  ctx.fillStyle = palette.voidBg;
   ctx.fillRect(0, 0, vw, vh);
 
   const { grid } = session.combat;
@@ -1567,7 +2072,7 @@ export function renderIsometricCanvas(
       appendDiamond(ctx, sx, sy, hw + 0.85, hh + 0.85);
     }
   }
-  ctx.fillStyle = VOID_BG_COLOR;
+  ctx.fillStyle = palette.voidBg;
   ctx.fill();
 
   ctx.beginPath();
@@ -1583,7 +2088,7 @@ export function renderIsometricCanvas(
       appendDiamond(ctx, sx, sy, hw + 0.5, hh + 0.5);
     }
   }
-  ctx.fillStyle = "rgba(6, 7, 10, 0.56)";
+  ctx.fillStyle = palette.fogExploredFill;
   ctx.fill();
 
   // Layer 1.75: Detected floor traps (rendered beneath actors & walls)
@@ -1600,25 +2105,45 @@ export function renderIsometricCanvas(
     drawDetectedTrap(ctx, sx, sy, hw, hh, zoom, timeSeconds, trap, vis === 2);
   }
 
-  // Animated exit floor pulse (only when visible and in viewport)
-  const exitVis = session.fog[session.exitTile.y]?.[session.exitTile.x] ?? 0;
-  const exitSx =
-    (session.exitTile.x - session.exitTile.y) * hw - camera.x * zoom + vw / 2;
-  const exitSy =
-    (session.exitTile.x + session.exitTile.y) * hh - camera.y * zoom + vh / 2;
-  const exitInView =
-    exitSx >= cullLeft &&
-    exitSx <= cullRight &&
-    exitSy >= cullTop &&
-    exitSy <= cullBottom;
-  if (exitVis > 0 && exitInView) {
-    const pulse = 0.22 + Math.sin(timeSeconds * 3.5) * 0.1;
-    traceDiamond(ctx, exitSx, exitSy, hw * 0.9, hh * 0.9);
-    ctx.fillStyle = `rgba(88, 196, 122, ${pulse})`;
-    ctx.fill();
-    ctx.strokeStyle = "#8ce8a5";
-    ctx.lineWidth = 2;
-    ctx.stroke();
+  // Animated exit floor pulse (supports named multi-exits or legacy exitTile)
+  const namedExits = session.exits;
+  if (namedExits.length > 0) {
+    const pulse = 0.24 + Math.sin(timeSeconds * 3.5) * 0.1;
+    for (let i = 0; i < namedExits.length; i++) {
+      const ex = namedExits[i];
+      if ((session.fog[ex.y]?.[ex.x] ?? 0) === 0) continue;
+      const exSx = (ex.x - ex.y) * hw - camera.x * zoom + vw / 2;
+      const exSy = (ex.x + ex.y) * hh - camera.y * zoom + vh / 2;
+      if (exSx < cullLeft || exSx > cullRight || exSy < cullTop || exSy > cullBottom) {
+        continue;
+      }
+      traceDiamond(ctx, exSx, exSy, hw * 0.9, hh * 0.9);
+      ctx.fillStyle = `rgba(88, 196, 122, ${pulse})`;
+      ctx.fill();
+      ctx.strokeStyle = "#8ce8a5";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+  } else {
+    const exitVis = session.fog[session.exitTile.y]?.[session.exitTile.x] ?? 0;
+    const exitSx =
+      (session.exitTile.x - session.exitTile.y) * hw - camera.x * zoom + vw / 2;
+    const exitSy =
+      (session.exitTile.x + session.exitTile.y) * hh - camera.y * zoom + vh / 2;
+    const exitInView =
+      exitSx >= cullLeft &&
+      exitSx <= cullRight &&
+      exitSy >= cullTop &&
+      exitSy <= cullBottom;
+    if (exitVis > 0 && exitInView) {
+      const pulse = 0.22 + Math.sin(timeSeconds * 3.5) * 0.1;
+      traceDiamond(ctx, exitSx, exitSy, hw * 0.9, hh * 0.9);
+      ctx.fillStyle = `rgba(88, 196, 122, ${pulse})`;
+      ctx.fill();
+      ctx.strokeStyle = "#8ce8a5";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
   }
 
   // Layer 2: Tile highlights (summon placement OR move tiles OR armed/hovered skill range grid + AoE preview)
@@ -1901,7 +2426,7 @@ export function renderIsometricCanvas(
         sy,
         vis,
         cache.pillarMask[idx],
-        0,
+        cache.wallStyleMask[idx],
         cache.wallSpecs[idx],
         null,
         null,
@@ -1913,7 +2438,14 @@ export function renderIsometricCanvas(
 
   for (let i = 0; i < session.props.length; i++) {
     const prop = session.props[i];
-    if (prop.type === "pillar" || prop.type === "doorway") continue;
+    if (
+      prop.type === "pillar" ||
+      prop.type === "doorway" ||
+      prop.type === "ruined_wall" ||
+      prop.type === "timber_wall"
+    ) {
+      continue;
+    }
     const vis = session.fog[prop.position.y]?.[prop.position.x] ?? 0;
     if (vis === 0) continue;
 
@@ -1962,6 +2494,45 @@ export function renderIsometricCanvas(
         sy,
         vis,
         opened ? 1 : 0,
+        prop.isOwned ? 1 : 0,
+        null,
+        null,
+        null
+      );
+    } else if (prop.type === "ash_tree") {
+      pushDrawable(
+        DrawableKind.AshTree,
+        prop.position.x + prop.position.y + 0.34,
+        sx,
+        sy,
+        vis,
+        0,
+        prop.position.x * 1.3 + prop.position.y * 0.9,
+        null,
+        null,
+        null
+      );
+    } else if (prop.type === "boulder") {
+      pushDrawable(
+        DrawableKind.Boulder,
+        prop.position.x + prop.position.y + 0.27,
+        sx,
+        sy,
+        vis,
+        0,
+        0,
+        null,
+        null,
+        null
+      );
+    } else if (prop.type === "market_stall") {
+      pushDrawable(
+        DrawableKind.MarketStall,
+        prop.position.x + prop.position.y + 0.32,
+        sx,
+        sy,
+        vis,
+        0,
         0,
         null,
         null,
@@ -2063,19 +2634,67 @@ export function renderIsometricCanvas(
     );
   }
 
-  if (exitVis > 0 && exitInView) {
-    pushDrawable(
-      DrawableKind.ExitArch,
-      session.exitTile.x + session.exitTile.y + 0.2,
-      exitSx,
-      exitSy,
-      exitVis,
-      0,
-      0,
-      null,
-      null,
-      null
-    );
+  if (namedExits.length > 0) {
+    for (let i = 0; i < namedExits.length; i++) {
+      const ex = namedExits[i];
+      const vis = session.fog[ex.y]?.[ex.x] ?? 0;
+      if (vis === 0) continue;
+      const exSx = (ex.x - ex.y) * hw - camera.x * zoom + vw / 2;
+      const exSy = (ex.x + ex.y) * hh - camera.y * zoom + vh / 2;
+      if (exSx < cullLeft || exSx > cullRight || exSy < cullTop || exSy > cullBottom) {
+        continue;
+      }
+      const flip = shouldFlipExitArchway({
+        n: ex.y > 0 && cache.wallMask[(ex.y - 1) * w + ex.x] === 1,
+        s: ex.y + 1 < h && cache.wallMask[(ex.y + 1) * w + ex.x] === 1,
+        w: ex.x > 0 && cache.wallMask[ex.y * w + (ex.x - 1)] === 1,
+        e: ex.x + 1 < w && cache.wallMask[ex.y * w + (ex.x + 1)] === 1,
+      });
+      pushDrawable(
+        DrawableKind.ExitArch,
+        ex.x + ex.y + 0.2,
+        exSx,
+        exSy,
+        vis,
+        flip ? 1 : 0,
+        0,
+        null,
+        null,
+        null,
+        ex.x,
+        ex.y,
+        null,
+        null,
+        null,
+        null,
+        ex
+      );
+    }
+  } else {
+    const exitVis = session.fog[session.exitTile.y]?.[session.exitTile.x] ?? 0;
+    const exitSx =
+      (session.exitTile.x - session.exitTile.y) * hw - camera.x * zoom + vw / 2;
+    const exitSy =
+      (session.exitTile.x + session.exitTile.y) * hh - camera.y * zoom + vh / 2;
+    const exitInView =
+      exitSx >= cullLeft &&
+      exitSx <= cullRight &&
+      exitSy >= cullTop &&
+      exitSy <= cullBottom;
+    if (exitVis > 0 && exitInView) {
+      pushDrawable(
+        DrawableKind.ExitArch,
+        session.exitTile.x + session.exitTile.y + 0.2,
+        exitSx,
+        exitSy,
+        exitVis,
+        cache.exitFlipX ? 1 : 0,
+        0,
+        null,
+        null,
+        null
+      );
+    }
   }
 
   for (let i = 0; i < session.npcs.length; i++) {
@@ -2252,7 +2871,8 @@ export function renderIsometricCanvas(
           entry.flag === 1,
           entry.vis === 1,
           occluded,
-          entry.specs
+          entry.specs,
+          entry.extra
         );
         break;
       }
@@ -2286,8 +2906,26 @@ export function renderIsometricCanvas(
           zoom,
           timeSeconds,
           entry.flag === 1,
+          entry.vis === 2,
+          entry.extra === 1
+        );
+        break;
+      case DrawableKind.AshTree:
+        drawAshTree(
+          ctx,
+          entry.sx,
+          entry.sy,
+          zoom,
+          timeSeconds,
+          entry.extra,
           entry.vis === 2
         );
+        break;
+      case DrawableKind.Boulder:
+        drawBoulder(ctx, entry.sx, entry.sy, zoom, entry.vis === 2);
+        break;
+      case DrawableKind.MarketStall:
+        drawMarketStall(ctx, entry.sx, entry.sy, zoom, entry.vis === 2);
         break;
       case DrawableKind.Door:
         if (entry.door) {
@@ -2338,7 +2976,8 @@ export function renderIsometricCanvas(
           entry.sy,
           zoom,
           timeSeconds,
-          cache.exitFlipX
+          entry.flag === 1,
+          entry.exit?.name ?? "GATE"
         );
         break;
       case DrawableKind.Npc:
@@ -2885,8 +3524,17 @@ export function renderIsometricCanvas(
     ctx.restore();
   }
 
-  // Subtle cached edge vignette (rebuilt only on viewport resize)
-  ctx.drawImage(getVignetteCanvas(vw, vh), 0, 0, vw, vh);
+  // Ambient daylight/twilight glaze & lighting-tuned edge vignette
+  if (palette.atmosphereGlaze) {
+    ctx.fillStyle = palette.atmosphereGlaze;
+    ctx.fillRect(0, 0, vw, vh);
+  }
+  if (palette.vignetteAlpha > 0) {
+    ctx.save();
+    ctx.globalAlpha = palette.vignetteAlpha;
+    ctx.drawImage(getVignetteCanvas(vw, vh), 0, 0, vw, vh);
+    ctx.restore();
+  }
 }
 
 function drawCombatProjectile(

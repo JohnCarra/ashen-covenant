@@ -24,7 +24,10 @@ export type SoundId =
   | "status_acid"
   | "status_stun"
   | "status_snare"
-  | "enemy_alert";
+  | "enemy_alert"
+  | "town_rest"
+  | "train_skill"
+  | "crime_alert";
 
 const MUTE_STORAGE_KEY = "ashen_covenant_sfx_muted_v1";
 
@@ -226,6 +229,15 @@ export class SoundEngine {
           break;
         case "enemy_alert":
           this.synthEnemyAlert(ctx, out, now);
+          break;
+        case "town_rest":
+          this.synthTownRest(ctx, out, now);
+          break;
+        case "train_skill":
+          this.synthTrainSkill(ctx, out, now);
+          break;
+        case "crime_alert":
+          this.synthCrimeAlert(ctx, out, now);
           break;
       }
     } catch {
@@ -498,6 +510,31 @@ export class SoundEngine {
     // Crisp two-tone patrol warning sting
     this.tone(ctx, out, "triangle", 523.25, 523.25, now, 0.09, 0.2);
     this.tone(ctx, out, "sawtooth", 783.99, 740, now + 0.085, 0.16, 0.18);
+  }
+
+  private synthTownRest(ctx: AudioContext, out: AudioNode, now: number): void {
+    // Warm sunlit hearth chord (gentle harp-like ascending fifth + octave)
+    const notes = [261.63, 329.63, 392.0, 523.25];
+    notes.forEach((freq, i) => {
+      this.tone(ctx, out, "sine", freq, freq, now + i * 0.075, 0.34, 0.13);
+      this.tone(ctx, out, "triangle", freq * 2, freq * 2, now + i * 0.075, 0.22, 0.045);
+    });
+  }
+
+  private synthTrainSkill(ctx: AudioContext, out: AudioNode, now: number): void {
+    // Crisp martial-scholarly mastery chime
+    this.tone(ctx, out, "triangle", 440.0, 440.0, now, 0.12, 0.16);
+    this.tone(ctx, out, "triangle", 554.37, 554.37, now + 0.08, 0.14, 0.16);
+    this.tone(ctx, out, "sine", 659.25, 880.0, now + 0.16, 0.28, 0.18);
+    this.tone(ctx, out, "sine", 1318.51, 1318.51, now + 0.2, 0.22, 0.08);
+  }
+
+  private synthCrimeAlert(ctx: AudioContext, out: AudioNode, now: number): void {
+    // Urgent town-watch alarm horn double-blast
+    this.tone(ctx, out, "sawtooth", 311.13, 293.66, now, 0.18, 0.22);
+    this.tone(ctx, out, "square", 622.25, 587.33, now, 0.16, 0.11);
+    this.tone(ctx, out, "sawtooth", 277.18, 233.08, now + 0.2, 0.26, 0.24);
+    this.noiseBurst(ctx, out, "bandpass", 1200, 480, 2.0, now + 0.18, 0.18, 0.14);
   }
 }
 
