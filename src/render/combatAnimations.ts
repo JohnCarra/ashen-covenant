@@ -496,6 +496,52 @@ export const ARCHETYPE_COMBAT_CUES: Readonly<Record<FigureKind, ArchetypeCombatC
     particleCount: 18,
     shakeTrauma: 0.48,
   },
+  obsidian_sentinel: {
+    archetype: "obsidian_sentinel",
+    label: "Obsidian Sentinel Seismic Slam",
+    windupMs: 135,
+    actionMs: 120,
+    impactMs: 90,
+    recoverMs: 170,
+    pullbackPx: 10,
+    windupLiftPx: -6,
+    lungePx: 24,
+    lungeLiftPx: 4,
+    telegraphColor: "#6bf4ff",
+    telegraphGlow: true,
+    projectileStyle: null,
+    projectileSpriteKey: null,
+    impactStyle: "ash_shockwave",
+    impactSpriteKey: VFX_SHATTER_HEX_KEY,
+    accentSpriteKey: VFX_WARD_KEY,
+    particleColor: "#6bf4ff",
+    particleSecondaryColor: "#9aa8ff",
+    particleCount: 20,
+    shakeTrauma: 0.54,
+  },
+  cinder_weaver: {
+    archetype: "cinder_weaver",
+    label: "Cinder Weaver Caustic Bolt",
+    windupMs: 95,
+    actionMs: 165,
+    impactMs: 70,
+    recoverMs: 135,
+    pullbackPx: 5,
+    windupLiftPx: -5,
+    lungePx: -7,
+    lungeLiftPx: -3,
+    telegraphColor: "#a6f26b",
+    telegraphGlow: true,
+    projectileStyle: "blight_dart",
+    projectileSpriteKey: VFX_BLIGHT_KEY,
+    impactStyle: "blight_burst",
+    impactSpriteKey: VFX_BLIGHT_KEY,
+    accentSpriteKey: FIRE_BURST_VFX_KEY,
+    particleColor: "#a6f26b",
+    particleSecondaryColor: "#ff8c42",
+    particleCount: 16,
+    shakeTrauma: 0.24,
+  },
   gate_captain_varek: {
     archetype: "gate_captain_varek",
     label: "Gate-Captain Varek Sweeping Cleave",
@@ -880,6 +926,76 @@ export function enqueueFloatingPopup(
   };
   timeline.popups.push(popup);
   return popup;
+}
+
+/**
+ * Spawns a clean non-blocking burst + radial particle shower + floating label
+ * for construct level-up celebrations or dissolve/re-absorb feedback.
+ */
+export function enqueueConstructBurst(
+  timeline: CombatAnimationTimeline,
+  input: {
+    readonly kind: "level_up" | "dismiss";
+    readonly gx: number;
+    readonly gy: number;
+    readonly label: string;
+    readonly nowMs: number;
+  }
+): void {
+  const isLevelUp = input.kind === "level_up";
+  const color = isLevelUp ? "#ffd966" : "#78ece4";
+  const secondaryColor = isLevelUp ? "#78ece4" : "#c79aff";
+
+  timeline.vfxBursts.push({
+    id: timeline.nextId++,
+    style: isLevelUp ? "heal_shimmer" : "summon_ring",
+    spriteKey: isLevelUp ? VFX_MEND_KEY : VFX_SHATTER_HEX_KEY,
+    accentSpriteKey: null,
+    gx: input.gx,
+    gy: input.gy,
+    fromGx: input.gx,
+    fromGy: input.gy,
+    aoeRadius: 0,
+    color,
+    secondaryColor,
+    startedAtMs: input.nowMs,
+    durationMs: isLevelUp ? 620 : 480,
+    progress: 0,
+  });
+
+  const particleCount = isLevelUp ? 16 : 14;
+  for (let i = 0; i < particleCount; i++) {
+    const angle = (Math.PI * 2 * i) / particleCount;
+    const speed = isLevelUp ? 28 + (i % 3) * 14 : 22 + (i % 3) * 10;
+    timeline.particles.push({
+      id: timeline.nextId++,
+      gx: input.gx,
+      gy: input.gy,
+      ox: Math.cos(angle) * 6,
+      oy: -18 + Math.sin(angle) * 4,
+      vx: Math.cos(angle) * speed,
+      vy: isLevelUp ? -42 - (i % 4) * 12 : -24 - (i % 3) * 10,
+      gravity: isLevelUp ? 35 : -10,
+      size: isLevelUp ? 3.4 : 2.8,
+      color: i % 2 === 0 ? color : secondaryColor,
+      ageMs: 0,
+      lifetimeMs: isLevelUp ? 640 : 500,
+      alpha: 1,
+    });
+  }
+
+  enqueueFloatingPopup(
+    timeline,
+    {
+      kind: isLevelUp ? "crit" : "system",
+      text: input.label,
+      gx: input.gx,
+      gy: input.gy - 0.35,
+      color,
+      durationMs: isLevelUp ? 1900 : 1400,
+    },
+    input.nowMs
+  );
 }
 
 function recordPendingTargetHp(

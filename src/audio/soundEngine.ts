@@ -27,7 +27,10 @@ export type SoundId =
   | "enemy_alert"
   | "town_rest"
   | "train_skill"
-  | "crime_alert";
+  | "crime_alert"
+  | "construct_level_up"
+  | "construct_dismiss"
+  | "leadership_success";
 
 const MUTE_STORAGE_KEY = "ashen_covenant_sfx_muted_v1";
 
@@ -238,6 +241,15 @@ export class SoundEngine {
           break;
         case "crime_alert":
           this.synthCrimeAlert(ctx, out, now);
+          break;
+        case "construct_level_up":
+          this.synthConstructLevelUp(ctx, out, now);
+          break;
+        case "construct_dismiss":
+          this.synthConstructDismiss(ctx, out, now);
+          break;
+        case "leadership_success":
+          this.synthLeadershipSuccess(ctx, out, now);
           break;
       }
     } catch {
@@ -535,6 +547,42 @@ export class SoundEngine {
     this.tone(ctx, out, "square", 622.25, 587.33, now, 0.16, 0.11);
     this.tone(ctx, out, "sawtooth", 277.18, 233.08, now + 0.2, 0.26, 0.24);
     this.noiseBurst(ctx, out, "bandpass", 1200, 480, 2.0, now + 0.18, 0.18, 0.14);
+  }
+
+  private synthConstructLevelUp(
+    ctx: AudioContext,
+    out: AudioNode,
+    now: number
+  ): void {
+    // Crystalline forge resonance + ascending arcane chime
+    const notes = [329.63, 440.0, 554.37, 659.25];
+    notes.forEach((freq, i) => {
+      this.tone(ctx, out, "triangle", freq, freq * 1.01, now + i * 0.075, 0.24, 0.15);
+      this.tone(ctx, out, "sine", freq * 2, freq * 2, now + i * 0.075, 0.2, 0.065);
+    });
+  }
+
+  private synthConstructDismiss(
+    ctx: AudioContext,
+    out: AudioNode,
+    now: number
+  ): void {
+    // Descending ethereal dissolution chime + soft Soul-Breath reclaim whoosh
+    this.tone(ctx, out, "sine", 587.33, 293.66, now, 0.26, 0.15);
+    this.tone(ctx, out, "triangle", 440.0, 220.0, now + 0.05, 0.24, 0.11);
+    this.noiseBurst(ctx, out, "bandpass", 1400, 380, 1.8, now + 0.02, 0.22, 0.13);
+  }
+
+  private synthLeadershipSuccess(
+    ctx: AudioContext,
+    out: AudioNode,
+    now: number
+  ): void {
+    // Commanding noble brass-bell triad (confident authority chord)
+    this.tone(ctx, out, "triangle", 261.63, 261.63, now, 0.22, 0.18);
+    this.tone(ctx, out, "triangle", 392.0, 392.0, now + 0.07, 0.24, 0.18);
+    this.tone(ctx, out, "sine", 523.25, 523.25, now + 0.15, 0.34, 0.19);
+    this.tone(ctx, out, "sine", 783.99, 783.99, now + 0.15, 0.28, 0.08);
   }
 }
 

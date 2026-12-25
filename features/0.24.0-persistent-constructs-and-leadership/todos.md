@@ -11,7 +11,7 @@
   - Validation: `npm run check:hygiene`, `npx tsc --noEmit`, and `npm test`
 
 ## Phase 3: Roster UI, Leadership HUD/Dialogue Tags, VFX & Procedural SFX (`src/ui/`, `src/render/`, `src/main.ts`, `src/styles.css`)
-- [ ] Upgrade the construct roster UI with Level/XP display and a plain-English **Re-absorb** button, render the 2 new construct archetypes + construct level-up/re-absorb visual feedback, display `Leadership` on the Character sheet & Skill Trainer modal, style plain-English `[Leadership X]` dialogue choices (zero `innerHTML`, zero raw dice notation), and add procedural Web Audio SFX (`construct_level_up`, `construct_dismiss`, `leadership_success`)
+- [x] Upgrade the construct roster UI with Level/XP display and a plain-English **Re-absorb** button, render the 2 new construct archetypes + construct level-up/re-absorb visual feedback, display `Leadership` on the Character sheet & Skill Trainer modal, style plain-English `[Leadership X]` dialogue choices (zero `innerHTML`, zero raw dice notation), and add procedural Web Audio SFX (`construct_level_up`, `construct_dismiss`, `leadership_success`)
   - Validation: `npm run check:hygiene`, `npx tsc --noEmit`, and `npm run build`
 
 ## Phase 4: Unit Tests, Docs Sync & Agent-Authored PR (`tests/`, `package.json`, `CHANGELOG.md`, `README.md`, `docs/GDD.md`)

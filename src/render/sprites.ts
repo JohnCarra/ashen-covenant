@@ -9,6 +9,8 @@ export type FigureKind =
   | "lantern_wisp"
   | "ironback_boar"
   | "ash_golem"
+  | "obsidian_sentinel"
+  | "cinder_weaver"
   | "veylan"
   | "gate_captain_varek"
   | "arch_warden_malakor"
@@ -73,6 +75,12 @@ export function inferFigureKind(
     return "gate_captain_varek";
   }
   if (options.isNpc || lower.includes("veylan")) return "veylan";
+  if (lower.includes("obsidian sentinel") || lower.includes("obsidian_sentinel")) {
+    return "obsidian_sentinel";
+  }
+  if (lower.includes("cinder weaver") || lower.includes("cinder_weaver")) {
+    return "cinder_weaver";
+  }
   if (lower.includes("hound")) return "clay_hound";
   if (lower.includes("wisp")) return "lantern_wisp";
   if (lower.includes("boar")) return "ironback_boar";
@@ -271,6 +279,26 @@ export function resolveEntitySprite(
         barHeight: 70,
       };
 
+    case "obsidian_sentinel":
+      return {
+        key: BOSS_SPRITE_KEYS.ashGolem,
+        flipX: facesRight,
+        hasBakedShadow: false,
+        drawHeight: GOLEM_DRAW_HEIGHT + 4,
+        feetOffsetY: 2,
+        barHeight: 74,
+      };
+
+    case "cinder_weaver":
+      return {
+        key: "sprites/lantern_wisp.png",
+        flipX: false,
+        hasBakedShadow: false,
+        drawHeight: HUMANOID_DRAW_HEIGHT + 2,
+        feetOffsetY: 2,
+        barHeight: 64,
+      };
+
     case "veylan":
       return {
         key: "sprites/magister_veylan.png",
@@ -379,6 +407,20 @@ const PORTRAIT_CROP_SPECS: Readonly<Record<FigureKind, PortraitCropSpec>> = {
     sw: 88,
     sh: 80,
   },
+  obsidian_sentinel: {
+    key: BOSS_SPRITE_KEYS.ashGolem,
+    sx: 18,
+    sy: 12,
+    sw: 88,
+    sh: 80,
+  },
+  cinder_weaver: {
+    key: "sprites/lantern_wisp.png",
+    sx: 34,
+    sy: 16,
+    sw: 60,
+    sh: 62,
+  },
   veylan: {
     key: "sprites/magister_veylan.png",
     sx: 34,
@@ -424,6 +466,8 @@ const FALLBACK_COLORS: Readonly<Record<FigureKind, { body: string; accent: strin
   lantern_wisp: { body: "#e3b856", accent: "#6cf7ef", tall: true },
   ironback_boar: { body: "#6b7382", accent: "#f2e6cc", tall: false },
   ash_golem: { body: "#504a46", accent: "#ff7e29", tall: true },
+  obsidian_sentinel: { body: "#262838", accent: "#6bf4ff", tall: true },
+  cinder_weaver: { body: "#5e2b38", accent: "#8ef26b", tall: true },
   veylan: { body: "#7d2c3c", accent: "#e3bc5b", tall: true },
   gate_captain_varek: { body: "#5b6270", accent: "#c93838", tall: true },
   arch_warden_malakor: { body: "#353138", accent: "#ff7226", tall: true },
@@ -656,18 +700,18 @@ export function drawIsometricFigure(
   let bobPx = 0;
   let shadowAlpha = 0.44;
   let shadowRx = 15 * zoom;
-  if (kind === "lantern_wisp") {
+  if (kind === "lantern_wisp" || kind === "cinder_weaver") {
     bobPx = Math.floor((Math.sin(time * 4.0) * 3 - 4) * zoom);
     shadowAlpha = 0.28;
-    shadowRx = 11 * zoom;
+    shadowRx = 12 * zoom;
   } else if (actingActive || anim?.pose === "dead" || anim?.pose === "hit") {
     bobPx = 0;
   } else if (kind === "ironback_boar") {
     bobPx = Math.floor(Math.sin(time * 2.6) * 0.7 * zoom);
     shadowRx = 20 * zoom;
-  } else if (kind === "ash_golem") {
+  } else if (kind === "ash_golem" || kind === "obsidian_sentinel") {
     bobPx = Math.floor(Math.sin(time * 2.1) * 0.6 * zoom);
-    shadowRx = 23 * zoom;
+    shadowRx = kind === "obsidian_sentinel" ? 25 * zoom : 23 * zoom;
   } else if (kind === "clay_hound") {
     bobPx = Math.floor(Math.sin(time * 3.2) * 0.7 * zoom);
     shadowRx = 18 * zoom;
@@ -710,18 +754,55 @@ export function drawIsometricFigure(
       ctx.restore();
     }
 
-    if (kind === "lantern_wisp") {
+    if (kind === "lantern_wisp" || kind === "cinder_weaver") {
       const haloSize = Math.floor(60 * zoom);
       const haloHalf = Math.floor(haloSize / 2);
       const haloY = Math.floor(anchorY - drawH * 0.36 + bobPx);
-      ctx.drawImage(
-        getWispGlowCanvas(),
-        Math.floor(anchorX - haloHalf),
-        Math.floor(haloY - haloHalf),
-        haloSize,
-        haloSize
-      );
+      if (kind === "cinder_weaver") {
+        ctx.save();
+        const r = Math.max(8, haloSize * 0.48);
+        const grad = ctx.createRadialGradient(anchorX, haloY, 2, anchorX, haloY, r);
+        grad.addColorStop(0, "rgba(164, 245, 118, 0.56)");
+        grad.addColorStop(0.55, "rgba(255, 118, 62, 0.28)");
+        grad.addColorStop(1, "rgba(255, 118, 62, 0)");
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(anchorX, haloY, r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      } else {
+        ctx.drawImage(
+          getWispGlowCanvas(),
+          Math.floor(anchorX - haloHalf),
+          Math.floor(haloY - haloHalf),
+          haloSize,
+          haloSize
+        );
+      }
+    } else if (kind === "obsidian_sentinel") {
+      ctx.save();
+      ctx.strokeStyle = "rgba(107, 244, 255, 0.48)";
+      ctx.lineWidth = Math.max(1.2, 2 * zoom);
+      ctx.beginPath();
+      ctx.ellipse(anchorX, baseAnchorY, 22 * zoom, 10 * zoom, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
     }
+
+    const baseTintColor =
+      kind === "obsidian_sentinel"
+        ? "#1f2a4a"
+        : kind === "cinder_weaver"
+          ? "#c7482c"
+          : null;
+    const baseTintAlpha =
+      kind === "obsidian_sentinel"
+        ? 0.46
+        : kind === "cinder_weaver"
+          ? 0.42
+          : 0;
+    const activeTintColor = hitFlashAlpha > 0.02 ? hitFlashColor : baseTintColor;
+    const activeTintAlpha = hitFlashAlpha > 0.02 ? hitFlashAlpha : baseTintAlpha;
 
     const needsTransform =
       spec.flipX ||
@@ -733,17 +814,31 @@ export function drawIsometricFigure(
       ctx.save();
       ctx.translate(anchorX, Math.floor(anchorY + footLift + bobPx));
       ctx.scale(spec.flipX ? -scaleX : scaleX, scaleY);
-      if (hitFlashAlpha > 0.02) {
+      if (activeTintColor && activeTintAlpha > 0.02) {
         ctx.translate(Math.floor(-drawW / 2), -drawH);
-        drawTintedSprite(ctx, customImg, drawW, drawH, hitFlashColor, hitFlashAlpha);
+        drawTintedSprite(
+          ctx,
+          customImg,
+          drawW,
+          drawH,
+          activeTintColor,
+          activeTintAlpha
+        );
       } else {
         ctx.drawImage(customImg, Math.floor(-drawW / 2), -drawH, drawW, drawH);
       }
       ctx.restore();
-    } else if (hitFlashAlpha > 0.02) {
+    } else if (activeTintColor && activeTintAlpha > 0.02) {
       ctx.save();
       ctx.translate(Math.floor(anchorX - drawW / 2), drawY);
-      drawTintedSprite(ctx, customImg, drawW, drawH, hitFlashColor, hitFlashAlpha);
+      drawTintedSprite(
+        ctx,
+        customImg,
+        drawW,
+        drawH,
+        activeTintColor,
+        activeTintAlpha
+      );
       ctx.restore();
     } else {
       ctx.drawImage(
@@ -861,6 +956,14 @@ export function renderPortraitCanvas(
     case "ash_golem":
       bg.addColorStop(0, "#4f3729");
       bg.addColorStop(1, "#17110e");
+      break;
+    case "obsidian_sentinel":
+      bg.addColorStop(0, "#1c2c4a");
+      bg.addColorStop(1, "#0b0e18");
+      break;
+    case "cinder_weaver":
+      bg.addColorStop(0, "#4f2720");
+      bg.addColorStop(1, "#171e12");
       break;
     case "veylan":
       bg.addColorStop(0, "#4f2b22");

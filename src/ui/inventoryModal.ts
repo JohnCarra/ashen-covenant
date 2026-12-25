@@ -13,7 +13,11 @@ import {
   type EquipmentSlot,
   type ItemCatalog,
 } from "../core/items";
-import { getPlayerMechanics, type GameSessionState } from "../core/session";
+import {
+  getPlayerLeadership,
+  getPlayerMechanics,
+  type GameSessionState,
+} from "../core/session";
 
 export interface InventoryModalCallbacks {
   readonly onClose: () => void;
@@ -258,7 +262,7 @@ const ATTRIBUTE_ROWS: readonly {
   {
     key: "guile",
     label: "Guile",
-    effect: "+2 Persuasion & Lore · +1 Mechanics",
+    effect: "+2 Persuasion & Lore · +1 Mechanics & Leadership",
   },
 ];
 
@@ -353,6 +357,7 @@ export function renderInventoryModal(
     ["Persuasion", String(session.skills.persuasion ?? 0)],
     ["Lore", String(session.skills.lore ?? 0)],
     ["Mechanics", String(getPlayerMechanics(session))],
+    ["Leadership", String(getPlayerLeadership(session))],
   ];
   for (const [label, value] of stats) {
     const chip = el("div", "gear-stat-chip");
