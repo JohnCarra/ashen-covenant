@@ -187,10 +187,21 @@ import {
   DEFAULT_NPC_BARK_COOLDOWN,
   DEFAULT_NPC_PAUSE_TURNS,
   DEFAULT_NPC_TALK_PAUSE_TURNS,
+  MAX_ACTIVE_NPC_BARKS,
+  MAX_NPC_BARK_COOLDOWN_MS,
+  MIN_NPC_BARK_COOLDOWN_MS,
+  NPC_BARK_DURATION_MS,
+  NPC_BARK_GLOBAL_GAP_MS,
   NPC_BARK_HEAR_RADIUS,
   advanceTownNpcs,
+  createEmptyBarkThrottleState,
   createInitialNpcRoutineStates,
+  filterThrottledNpcBarks,
+  getNpcBarkCooldownMs,
   pauseNpcRoutineForDialogue,
+  type ActiveNpcBarkSnapshot,
+  type FilterNpcBarksOptions,
+  type NpcBarkThrottleState,
 } from "./townAI";
 import {
   canTravelToZone,
@@ -306,6 +317,11 @@ export {
   DEFAULT_NPC_BARK_COOLDOWN,
   DEFAULT_NPC_PAUSE_TURNS,
   DEFAULT_NPC_TALK_PAUSE_TURNS,
+  MAX_ACTIVE_NPC_BARKS,
+  MAX_NPC_BARK_COOLDOWN_MS,
+  MIN_NPC_BARK_COOLDOWN_MS,
+  NPC_BARK_DURATION_MS,
+  NPC_BARK_GLOBAL_GAP_MS,
   NPC_BARK_HEAR_RADIUS,
   NpcRoleSchema,
   NpcTownRoutineSchema,
@@ -348,6 +364,9 @@ export {
   GameSessionSchema,
   advanceEnemyPatrols,
   advanceTownNpcs,
+  createEmptyBarkThrottleState,
+  filterThrottledNpcBarks,
+  getNpcBarkCooldownMs,
   applyTownAutoRest,
   buildEffectiveGrid,
   buyMerchantItem,
@@ -446,7 +465,10 @@ export {
   type GameSessionState,
   type MerchantPriceModifier,
   type MerchantStockEntry,
+  type ActiveNpcBarkSnapshot,
+  type FilterNpcBarksOptions,
   type NpcBarkEvent,
+  type NpcBarkThrottleState,
   type NpcQuestMarker,
   type NpcRole,
   type NpcRoutineState,
@@ -1191,7 +1213,8 @@ export function findExplorationPath(
 export function stepUnitInExploration(
   session: GameSessionState,
   unitId: string,
-  nextTile: Position
+  nextTile: Position,
+  options: { readonly advanceTown?: boolean } = {}
 ): SessionResult<{
   readonly session: GameSessionState;
   readonly detectedTraps: readonly ZoneTrap[];
@@ -1380,7 +1403,7 @@ export function stepUnitInExploration(
       }
     }
 
-    if (nextSession.mode === "exploration") {
+    if (nextSession.mode === "exploration" && options.advanceTown !== false) {
       const townStep = advanceTownNpcs(nextSession);
       nextSession = townStep.session;
       movedNpcIds = townStep.movedNpcIds;

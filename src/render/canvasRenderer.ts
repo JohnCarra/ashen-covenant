@@ -173,77 +173,102 @@ const LIGHTING_PALETTES: Readonly<Record<ZoneLighting, LightingPalette>> = {
   },
 };
 
+interface BackdropCache {
+  vw: number;
+  vh: number;
+  lighting: ZoneLighting;
+  canvas: HTMLCanvasElement;
+}
+
+let backdropCache: BackdropCache | null = null;
+
+function getOrBuildBackdropCanvas(
+  vw: number,
+  vh: number,
+  lighting: ZoneLighting,
+  palette: LightingPalette
+): HTMLCanvasElement {
+  if (
+    backdropCache &&
+    backdropCache.vw === vw &&
+    backdropCache.vh === vh &&
+    backdropCache.lighting === lighting
+  ) {
+    return backdropCache.canvas;
+  }
+  const c =
+    backdropCache && backdropCache.canvas.width === vw && backdropCache.canvas.height === vh
+      ? backdropCache.canvas
+      : document.createElement("canvas");
+  if (c.width !== vw) c.width = vw;
+  if (c.height !== vh) c.height = vh;
+  const bctx = c.getContext("2d");
+  if (bctx && palette.horizonTop && palette.horizonMid && palette.horizonBottom) {
+    const grad = bctx.createLinearGradient(0, 0, 0, vh);
+    grad.addColorStop(0, palette.horizonTop);
+    grad.addColorStop(0.45, palette.horizonMid);
+    grad.addColorStop(1, palette.horizonBottom);
+    bctx.fillStyle = grad;
+    bctx.fillRect(0, 0, vw, vh);
+
+    if (lighting === "daylight") {
+      const sunGrad = bctx.createRadialGradient(
+        vw * 0.22,
+        vh * 0.12,
+        10,
+        vw * 0.22,
+        vh * 0.12,
+        Math.max(vw, vh) * 0.65
+      );
+      sunGrad.addColorStop(0, "rgba(255, 246, 206, 0.34)");
+      sunGrad.addColorStop(0.5, "rgba(255, 232, 174, 0.1)");
+      sunGrad.addColorStop(1, "rgba(255, 232, 174, 0)");
+      bctx.fillStyle = sunGrad;
+      bctx.fillRect(0, 0, vw, vh);
+
+      bctx.fillStyle = "rgba(86, 106, 62, 0.14)";
+      for (let y = 0; y < vh + 90; y += 90) {
+        bctx.beginPath();
+        bctx.moveTo(0, y + 36);
+        bctx.bezierCurveTo(vw * 0.3, y + 12, vw * 0.7, y + 58, vw, y + 28);
+        bctx.lineTo(vw, y + 90);
+        bctx.lineTo(0, y + 90);
+        bctx.closePath();
+        bctx.fill();
+      }
+    } else if (lighting === "twilight") {
+      const duskGrad = bctx.createRadialGradient(
+        vw * 0.5,
+        vh * 0.15,
+        10,
+        vw * 0.5,
+        vh * 0.15,
+        Math.max(vw, vh) * 0.7
+      );
+      duskGrad.addColorStop(0, "rgba(224, 152, 108, 0.16)");
+      duskGrad.addColorStop(1, "rgba(224, 152, 108, 0)");
+      bctx.fillStyle = duskGrad;
+      bctx.fillRect(0, 0, vw, vh);
+    }
+  }
+  backdropCache = { vw, vh, lighting, canvas: c };
+  return c;
+}
+
 function drawZoneBackdrop(
   ctx: CanvasRenderingContext2D,
   vw: number,
   vh: number,
   lighting: ZoneLighting,
   palette: LightingPalette,
-  camera: CameraState
+  _camera: CameraState
 ): void {
   if (!palette.horizonTop || !palette.horizonMid || !palette.horizonBottom) {
     ctx.fillStyle = palette.voidBg;
     ctx.fillRect(0, 0, vw, vh);
     return;
   }
-
-  const grad = ctx.createLinearGradient(0, 0, 0, vh);
-  grad.addColorStop(0, palette.horizonTop);
-  grad.addColorStop(0.45, palette.horizonMid);
-  grad.addColorStop(1, palette.horizonBottom);
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, vw, vh);
-
-  if (lighting === "daylight") {
-    // Warm sunlit upper-left glow + subtle distant meadow/hill contour lines
-    const sunGrad = ctx.createRadialGradient(
-      vw * 0.22,
-      vh * 0.12,
-      10,
-      vw * 0.22,
-      vh * 0.12,
-      Math.max(vw, vh) * 0.65
-    );
-    sunGrad.addColorStop(0, "rgba(255, 246, 206, 0.34)");
-    sunGrad.addColorStop(0.5, "rgba(255, 232, 174, 0.1)");
-    sunGrad.addColorStop(1, "rgba(255, 232, 174, 0)");
-    ctx.fillStyle = sunGrad;
-    ctx.fillRect(0, 0, vw, vh);
-
-    // Soft parallax sunlit terrain bands so edges read as open countryside
-    const px = -((camera.x * 0.15) % 160);
-    const py = -((camera.y * 0.15) % 90);
-    ctx.fillStyle = "rgba(86, 106, 62, 0.16)";
-    for (let y = py - 90; y < vh + 90; y += 90) {
-      ctx.beginPath();
-      ctx.moveTo(0, y + 36);
-      ctx.bezierCurveTo(
-        vw * 0.3 + px * 0.4,
-        y + 12,
-        vw * 0.7 - px * 0.4,
-        y + 58,
-        vw,
-        y + 28
-      );
-      ctx.lineTo(vw, y + 90);
-      ctx.lineTo(0, y + 90);
-      ctx.closePath();
-      ctx.fill();
-    }
-  } else if (lighting === "twilight") {
-    const duskGrad = ctx.createRadialGradient(
-      vw * 0.5,
-      vh * 0.15,
-      10,
-      vw * 0.5,
-      vh * 0.15,
-      Math.max(vw, vh) * 0.7
-    );
-    duskGrad.addColorStop(0, "rgba(224, 152, 108, 0.16)");
-    duskGrad.addColorStop(1, "rgba(224, 152, 108, 0)");
-    ctx.fillStyle = duskGrad;
-    ctx.fillRect(0, 0, vw, vh);
-  }
+  ctx.drawImage(getOrBuildBackdropCanvas(vw, vh, lighting, palette), 0, 0, vw, vh);
 }
 
 /**
@@ -323,6 +348,14 @@ let vialGlowCache: HTMLCanvasElement | null = null;
 let exitGlowCache: HTMLCanvasElement | null = null;
 let wallScratchCanvas: HTMLCanvasElement | null = null;
 const cachedAttackableSet = new Set<string>();
+const activeDeathFadeIdsPool = new Set<string>();
+interface BarkTextLayout {
+  readonly lines: readonly string[];
+  readonly boxW: number;
+  readonly boxH: number;
+  readonly lineHeight: number;
+}
+const barkTextLayoutCache = new Map<string, BarkTextLayout>();
 const visibleActorPool: { x: number; y: number }[] = [];
 let visibleActorCount = 0;
 
@@ -2460,8 +2493,13 @@ export function renderIsometricCanvas(
     drawDetectedTrap(ctx, sx, sy, hw, hh, zoom, timeSeconds, trap, vis === 2);
   }
 
-  // Animated exit floor pulse (supports named multi-exits or legacy exitTile)
+  // Animated exit floor pulse (supports named multi-exits + any distinct primary exitTile)
   const namedExits = session.exits;
+  const exitTileCoveredByNamed = namedExits.some(
+    (ex) => ex.x === session.exitTile.x && ex.y === session.exitTile.y
+  );
+  const showLegacyExitTile =
+    namedExits.length === 0 || (!session.isTown && !exitTileCoveredByNamed);
   if (namedExits.length > 0) {
     const pulse = 0.24 + Math.sin(timeSeconds * 3.5) * 0.1;
     for (let i = 0; i < namedExits.length; i++) {
@@ -2479,7 +2517,8 @@ export function renderIsometricCanvas(
       ctx.lineWidth = 2;
       ctx.stroke();
     }
-  } else {
+  }
+  if (showLegacyExitTile) {
     const exitVis = session.fog[session.exitTile.y]?.[session.exitTile.x] ?? 0;
     const exitSx =
       (session.exitTile.x - session.exitTile.y) * hw - camera.x * zoom + vw / 2;
@@ -3072,7 +3111,8 @@ export function renderIsometricCanvas(
         ex
       );
     }
-  } else {
+  }
+  if (showLegacyExitTile) {
     const exitVis = session.fog[session.exitTile.y]?.[session.exitTile.x] ?? 0;
     const exitSx =
       (session.exitTile.x - session.exitTile.y) * hw - camera.x * zoom + vw / 2;
@@ -3133,7 +3173,10 @@ export function renderIsometricCanvas(
       `${options.hoveredTile.x},${options.hoveredTile.y}`
     );
 
-  const activeDeathFadeIds = new Set<string>();
+  if (activeDeathFadeIdsPool.size > 0) {
+    activeDeathFadeIdsPool.clear();
+  }
+  const activeDeathFadeIds = activeDeathFadeIdsPool;
   const combatAnim = options.combatAnim;
   if (combatAnim && combatAnim.deathFades.length > 0) {
     for (let i = 0; i < combatAnim.deathFades.length; i++) {
@@ -3985,29 +4028,41 @@ export function renderIsometricCanvas(
       const maxTextW = Math.round(210 * Math.max(0.9, zoom));
       const padX = 10;
       const padY = 6;
-      const lineHeight = Math.round(fontSize * 1.28);
-
-      // Simple word wrap (at most 2 lines)
-      const words = bark.text.split(/\s+/);
-      const lines: string[] = [];
-      let current = "";
-      for (const word of words) {
-        const candidate = current ? `${current} ${word}` : word;
-        if (ctx.measureText(candidate).width <= maxTextW || !current) {
-          current = candidate;
-        } else {
-          lines.push(current);
-          current = word;
+      const cacheKey = `${bark.text}|${fontSize}|${maxTextW}`;
+      let layout = barkTextLayoutCache.get(cacheKey);
+      if (!layout) {
+        const lineHeight = Math.round(fontSize * 1.28);
+        const words = bark.text.split(/\s+/);
+        const lines: string[] = [];
+        let current = "";
+        for (const word of words) {
+          const candidate = current ? `${current} ${word}` : word;
+          if (ctx.measureText(candidate).width <= maxTextW || !current) {
+            current = candidate;
+          } else {
+            lines.push(current);
+            current = word;
+          }
         }
-      }
-      if (current) lines.push(current);
+        if (current) lines.push(current);
 
-      let widest = 0;
-      for (const line of lines) {
-        widest = Math.max(widest, ctx.measureText(line).width);
+        let widest = 0;
+        for (const line of lines) {
+          widest = Math.max(widest, ctx.measureText(line).width);
+        }
+        layout = {
+          lines,
+          boxW: Math.ceil(widest + padX * 2),
+          boxH: Math.ceil(lines.length * lineHeight + padY * 2),
+          lineHeight,
+        };
+        if (barkTextLayoutCache.size >= 64) {
+          barkTextLayoutCache.clear();
+        }
+        barkTextLayoutCache.set(cacheKey, layout);
       }
-      const boxW = Math.ceil(widest + padX * 2);
-      const boxH = Math.ceil(lines.length * lineHeight + padY * 2);
+
+      const { lines, boxW, boxH, lineHeight } = layout;
       const bx = Math.round(sx - boxW / 2);
       const by = Math.round(sy - 78 * zoom - boxH - t * 6);
       const radius = 6;

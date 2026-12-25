@@ -3,7 +3,7 @@
 *Agent: Full end-to-end autonomous execution is pre-approved. Execute all phases in order, validate after every phase (`npm run check:hygiene`, `npx tsc --noEmit`, `npm test`, `npm run build`), check off `[x]`, commit per phase, push, and open/update the GitHub PR via `gh` CLI. Keep all copy, comments, docs, and PR text 100% original with zero third-party game/studio references. Do NOT merge to `main`.*
 
 ## Phase 1: Cellar Exit Gate Fix & Camp Chatter/Performance Optimization (`maps/`, `src/core/`, `src/render/`, `src/ui/`)
-- [ ] Restore the visible, clickable Exit Gate in `foundry_cellar` (re-importing `.tmj` via `npm run import:tiled` without reading `data/zones.json` in full) and optimize camp/town NPC ambient chatter & frame performance (18–30s per-NPC bark cooldown, max 1–2 active bubbles, proximity gating, no log spam, and eliminate per-frame DOM/pathfinding churn in `ash_gate_camp` and `ashfall_outpost`)
+- [x] Restore the visible, clickable Exit Gate in `foundry_cellar` (re-importing `.tmj` via `npm run import:tiled` without reading `data/zones.json` in full) and optimize camp/town NPC ambient chatter & frame performance (18–30s per-NPC bark cooldown, max 1–2 active bubbles, proximity gating, no log spam, and eliminate per-frame DOM/pathfinding churn in `ash_gate_camp` and `ashfall_outpost`)
   - Validation: `npm run check:hygiene`, `npx tsc --noEmit`, `npm test`, and `npm run build`
 
 ## Phase 2: Unstable Ash Relics & Corruption Dialogue Reactivity (`data/relics.json`, `data/dialogue.json`, `src/core/`, `maps/`)

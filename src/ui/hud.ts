@@ -256,8 +256,14 @@ export function updateTacticalPill(
   if (y + estH + pad > state.viewportHeight) {
     y = Math.max(pad, state.viewportHeight - estH - pad);
   }
-  pill.style.left = `${Math.round(x)}px`;
-  pill.style.top = `${Math.round(y)}px`;
+  const nextLeft = `${Math.round(x)}px`;
+  const nextTop = `${Math.round(y)}px`;
+  if (pill.style.left !== nextLeft) {
+    pill.style.left = nextLeft;
+  }
+  if (pill.style.top !== nextTop) {
+    pill.style.top = nextTop;
+  }
 }
 
 export interface MinimapZoomControls {

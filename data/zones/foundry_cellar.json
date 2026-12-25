@@ -2904,6 +2904,13 @@
       "y": 18,
       "targetZoneId": "foundry_quarters",
       "targetSpawnId": "from_cellar"
+    },
+    {
+      "id": "cellar_exit_gate",
+      "name": "Exit Gate to Foundry Courtyard",
+      "x": 29,
+      "y": 15,
+      "targetZoneId": "foundry_courtyard"
     }
   ],
   "npcs": [

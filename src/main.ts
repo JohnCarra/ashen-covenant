@@ -15,6 +15,8 @@ import {
   STARTING_ATTRIBUTE_POINTS,
   STARTING_SKILL_COUNT,
   MERCHANT_FACTION_ID,
+  MAX_ACTIVE_NPC_BARKS,
+  NPC_BARK_DURATION_MS,
   advanceTownNpcs,
   buyMerchantItem,
   canTriggerCampaignEnding,
@@ -27,6 +29,7 @@ import {
   createClassCatalog,
   createConstructCatalog,
   createDialogueCatalog,
+  createEmptyBarkThrottleState,
   createFactionCatalog,
   createGameSession,
   createItemCatalog,
@@ -49,6 +52,7 @@ import {
   dismissConstruct,
   drinkVialPedestalInSession,
   equipItem,
+  filterThrottledNpcBarks,
   findExplorationPath,
   getAttributePointsSpent,
   getAttackableTargets,
@@ -288,10 +292,13 @@ for (const npc of session.npcs) {
 
 let floatingTexts: FloatingText[] = [];
 let npcBarks: FloatingNpcBark[] = [];
+let npcBarkThrottle = createEmptyBarkThrottleState();
 let spellVfx: SpellVfxEvent[] = [];
 let nextBarkBubbleId = 1;
 let townIdleAccumMs = 0;
-const TOWN_IDLE_TICK_MS = 2800;
+let townWalkAccumMs = 0;
+const TOWN_IDLE_TICK_MS = 3000;
+const TOWN_WALK_TICK_MS = 1100;
 const cachedNpcQuestMarkers = new Map<string, NpcQuestMarker>();
 let lastQuestMarkerSession: GameSessionState | null = null;
 const actionAnimByUnitId = new Map<string, ActionAnimState>();
@@ -628,13 +635,19 @@ function maybeTriggerExplicitCampaignEnding(): void {
 function pushNpcBarks(events: readonly NpcBarkEvent[]): void {
   if (events.length === 0) return;
   const now = performance.now();
-  for (const ev of events) {
-    // Keep at most one active bubble per NPC so text never stacks
-    for (let i = npcBarks.length - 1; i >= 0; i--) {
-      if (npcBarks[i].npcId === ev.npcId) {
-        npcBarks.splice(i, 1);
-      }
-    }
+  pruneExpiredInPlace(npcBarks, now);
+  const player = session.combat.units.find(
+    (u) => u.isPlayer === true && u.hp > 0
+  );
+  const filtered = filterThrottledNpcBarks(events, npcBarkThrottle, {
+    nowMs: now,
+    playerPosition: player ? player.position : null,
+    activeBarks: npcBarks,
+    maxActiveBarks: MAX_ACTIVE_NPC_BARKS,
+    tick: session.townTick,
+  });
+  npcBarkThrottle = filtered.state;
+  for (const ev of filtered.accepted) {
     npcBarks.push({
       id: nextBarkBubbleId++,
       npcId: ev.npcId,
@@ -642,9 +655,40 @@ function pushNpcBarks(events: readonly NpcBarkEvent[]): void {
       gx: ev.x,
       gy: ev.y,
       startedAt: now,
-      durationMs: 3600,
+      durationMs: NPC_BARK_DURATION_MS,
     });
   }
+}
+
+function didExplorationStepChangeHud(
+  prev: GameSessionState,
+  next: GameSessionState
+): boolean {
+  if (
+    prev.mode !== next.mode ||
+    prev.zoneCleared !== next.zoneCleared ||
+    prev.zoneClearReason !== next.zoneClearReason ||
+    prev.log !== next.log ||
+    prev.gold !== next.gold ||
+    prev.xp !== next.xp ||
+    prev.level !== next.level ||
+    prev.completedQuestIds !== next.completedQuestIds ||
+    prev.combat.bindingState.currentSoulBreath !==
+      next.combat.bindingState.currentSoulBreath
+  ) {
+    return true;
+  }
+  if (prev.combat.units.length !== next.combat.units.length) {
+    return true;
+  }
+  for (let i = 0; i < next.combat.units.length; i++) {
+    const a = prev.combat.units[i];
+    const b = next.combat.units[i];
+    if (a.hp !== b.hp || a.currentAp !== b.currentAp) {
+      return true;
+    }
+  }
+  return false;
 }
 
 function syncNpcRenderPositionsImmediate(): void {
@@ -653,7 +697,9 @@ function syncNpcRenderPositionsImmediate(): void {
     npcRenderPos.set(npc.id, { x: npc.position.x, y: npc.position.y });
   }
   npcBarks = [];
+  npcBarkThrottle = createEmptyBarkThrottleState();
   townIdleAccumMs = 0;
+  townWalkAccumMs = 0;
 }
 
 function refreshNpcQuestMarkers(): ReadonlyMap<string, NpcQuestMarker> {
@@ -2878,6 +2924,46 @@ canvas.addEventListener("click", (event) => {
     return;
   }
 
+  // 2.95. Exit Gate click → walk directly onto exit (or trigger immediately if already standing on it)
+  const clickedNamedExit = getExitAt(session, tile);
+  const clickedLegacyExit =
+    !clickedNamedExit &&
+    !session.isTown &&
+    positionsEqual(session.exitTile, tile);
+  if (clickedNamedExit || clickedLegacyExit) {
+    const player = session.combat.units.find(
+      (u) => u.isPlayer === true && u.hp > 0
+    );
+    if (session.mode === "exploration" && player) {
+      if (positionsEqual(player.position, tile)) {
+        walkPath = [];
+        pendingInteraction = null;
+        keysHeld.clear();
+        if (clickedNamedExit) {
+          handleTravelViaExit(clickedNamedExit.id);
+        } else {
+          worldMapSelectedZoneId = session.zoneId;
+          worldMapOpen = true;
+          syncHud();
+          syncWorldMapOverlay();
+        }
+        return;
+      }
+      clearEndTurnConfirm(false);
+      pendingInteraction = null;
+      const path = findExplorationPath(session, "player", tile);
+      if (path && path.length > 0) {
+        walkPath = [...path];
+        stepAccumMs = EXPLORATION_STEP_MS;
+        cameraFollow = true;
+        cameraFocusUnitId = null;
+        return;
+      }
+      showToast("Cannot reach the Exit Gate from here.");
+      return;
+    }
+  }
+
   // 3. Clicking a living player unit selects it
   if (clickedUnit && clickedUnit.faction === "player") {
     const res = selectUnitInSession(session, clickedUnit.id);
@@ -3245,15 +3331,23 @@ function frame(nowMs: number): void {
   // Real-time exploration path stepping
   if (session.mode === "exploration" && walkPath.length > 0 && !modalIsOpen()) {
     stepAccumMs += dtSec * 1000;
+    townWalkAccumMs += dtSec * 1000;
     if (stepAccumMs >= EXPLORATION_STEP_MS) {
       stepAccumMs -= EXPLORATION_STEP_MS;
       const nextStep = walkPath.shift()!;
+      const prevSession = session;
       const prevMode = session.mode;
       const prevPlayer = session.combat.units.find((u) => u.isPlayer === true);
       const wasOnExit = Boolean(
         prevPlayer && positionsEqual(prevPlayer.position, session.exitTile)
       );
-      const res = stepUnitInExploration(session, "player", nextStep);
+      const shouldAdvanceTown = townWalkAccumMs >= TOWN_WALK_TICK_MS;
+      if (shouldAdvanceTown) {
+        townWalkAccumMs -= TOWN_WALK_TICK_MS;
+      }
+      const res = stepUnitInExploration(session, "player", nextStep, {
+        advanceTown: shouldAdvanceTown,
+      });
       if (!res.ok) {
         walkPath = [];
         pendingInteraction = null;
@@ -3268,9 +3362,14 @@ function frame(nowMs: number): void {
           player && session.exits.length > 0
             ? getExitAt(session, player.position)
             : undefined;
+        const exitTileHasNamed = session.exits.some(
+          (ex) => ex.x === session.exitTile.x && ex.y === session.exitTile.y
+        );
         const nowOnExit = Boolean(
           player &&
-            session.exits.length === 0 &&
+            !steppedExit &&
+            !session.isTown &&
+            !exitTileHasNamed &&
             positionsEqual(player.position, session.exitTile)
         );
         if (prevMode === "exploration" && session.mode === "combat") {
@@ -3324,10 +3423,13 @@ function frame(nowMs: number): void {
           syncHud();
           syncWorldMapOverlay();
         } else if (walkPath.length === 0) {
-          if (!tryOpenPendingInteraction()) {
+          if (
+            !tryOpenPendingInteraction() &&
+            didExplorationStepChangeHud(prevSession, session)
+          ) {
             syncHud();
           }
-        } else {
+        } else if (didExplorationStepChangeHud(prevSession, session)) {
           syncHud();
         }
       }
@@ -3689,6 +3791,18 @@ function frame(nowMs: number): void {
             hoveredExit,
             zoneCatalog[hoveredExit.targetZoneId]?.name
           ),
+          tone: "support",
+          clientX: lastMouseClientX,
+          clientY: lastMouseClientY,
+          viewportWidth: viewportW,
+          viewportHeight: viewportH,
+        });
+      } else if (
+        !session.isTown &&
+        positionsEqual(session.exitTile, hoveredTile)
+      ) {
+        updateTacticalPill(hudRoots, {
+          text: "Exit Gate → Overworld Map",
           tone: "support",
           clientX: lastMouseClientX,
           clientY: lastMouseClientY,

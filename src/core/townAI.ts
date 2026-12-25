@@ -17,8 +17,158 @@ import { isTownHostile } from "./towns";
 
 export const DEFAULT_NPC_PAUSE_TURNS = 1;
 export const DEFAULT_NPC_TALK_PAUSE_TURNS = 3;
-export const DEFAULT_NPC_BARK_COOLDOWN = 6;
-export const NPC_BARK_HEAR_RADIUS = 8;
+export const DEFAULT_NPC_BARK_COOLDOWN = 8;
+export const NPC_BARK_HEAR_RADIUS = 6;
+export const MIN_NPC_BARK_COOLDOWN_MS = 18_000;
+export const MAX_NPC_BARK_COOLDOWN_MS = 30_000;
+export const MAX_ACTIVE_NPC_BARKS = 2;
+export const NPC_BARK_DURATION_MS = 3_600;
+export const NPC_BARK_GLOBAL_GAP_MS = 4_500;
+
+export interface ActiveNpcBarkSnapshot {
+  readonly npcId: string;
+  readonly startedAt: number;
+  readonly durationMs: number;
+}
+
+export interface NpcBarkThrottleState {
+  readonly lastBarkAtByNpcId: Readonly<Record<string, number>>;
+  readonly nextCooldownMsByNpcId: Readonly<Record<string, number>>;
+  readonly lastGlobalBarkAt: number;
+}
+
+export interface FilterNpcBarksOptions {
+  readonly nowMs: number;
+  readonly playerPosition: Position | null;
+  readonly activeBarks: readonly ActiveNpcBarkSnapshot[];
+  readonly maxActiveBarks?: number;
+  readonly hearRadius?: number;
+  readonly globalGapMs?: number;
+  readonly tick?: number;
+}
+
+export function createEmptyBarkThrottleState(): NpcBarkThrottleState {
+  return {
+    lastBarkAtByNpcId: {},
+    nextCooldownMsByNpcId: {},
+    lastGlobalBarkAt: Number.NEGATIVE_INFINITY,
+  };
+}
+
+/**
+ * Deterministically computes a per-NPC ambient bark cooldown in the 18–30s band.
+ */
+export function getNpcBarkCooldownMs(npcId: string, tick = 0): number {
+  const span = MAX_NPC_BARK_COOLDOWN_MS - MIN_NPC_BARK_COOLDOWN_MS;
+  const h = hashDeterministic(npcId, tick + 17);
+  return MIN_NPC_BARK_COOLDOWN_MS + (h % (span + 1));
+}
+
+/**
+ * Pure real-time throttle & global cap filter for ambient NPC speech barks:
+ * - Enforces proximity gating relative to `playerPosition` (`hearRadius`, default 6 tiles).
+ * - Enforces a strict 18–30s per-NPC cooldown (`MIN_NPC_BARK_COOLDOWN_MS..MAX_NPC_BARK_COOLDOWN_MS`).
+ * - Caps simultaneous active ambient bubbles globally (`maxActiveBarks`, default 2).
+ * - Prevents simultaneous bursts via `globalGapMs` and suppresses duplicate bubbles per NPC.
+ */
+export function filterThrottledNpcBarks(
+  events: readonly NpcBarkEvent[],
+  state: NpcBarkThrottleState,
+  options: FilterNpcBarksOptions
+): {
+  readonly accepted: readonly NpcBarkEvent[];
+  readonly state: NpcBarkThrottleState;
+} {
+  if (events.length === 0) {
+    return { accepted: [], state };
+  }
+
+  const nowMs = options.nowMs;
+  const maxActive = Math.max(
+    1,
+    Math.min(MAX_ACTIVE_NPC_BARKS, Math.floor(options.maxActiveBarks ?? MAX_ACTIVE_NPC_BARKS))
+  );
+  const hearRadius = Math.max(1, Math.floor(options.hearRadius ?? NPC_BARK_HEAR_RADIUS));
+  const globalGapMs = Math.max(0, options.globalGapMs ?? NPC_BARK_GLOBAL_GAP_MS);
+  const tick = options.tick ?? 0;
+
+  const activeNpcIds = new Set<string>();
+  let activeCount = 0;
+  for (let i = 0; i < options.activeBarks.length; i++) {
+    const b = options.activeBarks[i];
+    if (nowMs - b.startedAt <= b.durationMs) {
+      activeCount++;
+      activeNpcIds.add(b.npcId);
+    }
+  }
+
+  if (activeCount >= maxActive) {
+    return { accepted: [], state };
+  }
+
+  let lastGlobalBarkAt = state.lastGlobalBarkAt;
+  const lastBarkAtByNpcId: Record<string, number> = { ...state.lastBarkAtByNpcId };
+  const nextCooldownMsByNpcId: Record<string, number> = {
+    ...state.nextCooldownMsByNpcId,
+  };
+  const accepted: NpcBarkEvent[] = [];
+
+  for (let i = 0; i < events.length; i++) {
+    if (activeCount >= maxActive) {
+      break;
+    }
+    const ev = events[i];
+    if (activeNpcIds.has(ev.npcId)) {
+      continue;
+    }
+    if (
+      options.playerPosition &&
+      manhattanDistance(options.playerPosition, { x: ev.x, y: ev.y }) > hearRadius
+    ) {
+      continue;
+    }
+    if (
+      Number.isFinite(lastGlobalBarkAt) &&
+      nowMs - lastGlobalBarkAt < globalGapMs
+    ) {
+      continue;
+    }
+
+    const lastAt = lastBarkAtByNpcId[ev.npcId];
+    const requiredCooldown =
+      nextCooldownMsByNpcId[ev.npcId] ?? getNpcBarkCooldownMs(ev.npcId, tick);
+    if (
+      typeof lastAt === "number" &&
+      Number.isFinite(lastAt) &&
+      nowMs - lastAt < requiredCooldown
+    ) {
+      continue;
+    }
+
+    accepted.push(ev);
+    activeNpcIds.add(ev.npcId);
+    activeCount++;
+    lastGlobalBarkAt = nowMs;
+    lastBarkAtByNpcId[ev.npcId] = nowMs;
+    nextCooldownMsByNpcId[ev.npcId] = getNpcBarkCooldownMs(
+      ev.npcId,
+      tick + accepted.length
+    );
+  }
+
+  if (accepted.length === 0) {
+    return { accepted: [], state };
+  }
+
+  return {
+    accepted,
+    state: {
+      lastBarkAtByNpcId,
+      nextCooldownMsByNpcId,
+      lastGlobalBarkAt,
+    },
+  };
+}
 
 const CARDINAL_DIRS: readonly Position[] = [
   { x: 1, y: 0 },
@@ -224,10 +374,34 @@ export function advanceTownNpcs(session: GameSessionState): {
   const livingUnits = session.combat.units.filter((u) => u.hp > 0);
   const player = livingUnits.find((u) => u.isPlayer === true);
 
+  // Precompute shared obstacle lookup sets once per tick to avoid per-NPC allocations
+  const baseBlockedKeys = new Set<string>();
+  const baseBlockedPositions: Position[] = [];
+  for (let i = 0; i < staticBlocked.length; i++) {
+    const pos = staticBlocked[i];
+    const key = `${pos.x},${pos.y}`;
+    if (!baseBlockedKeys.has(key)) {
+      baseBlockedKeys.add(key);
+      baseBlockedPositions.push(pos);
+    }
+  }
+  for (let i = 0; i < livingUnits.length; i++) {
+    const pos = livingUnits[i].position;
+    const key = `${pos.x},${pos.y}`;
+    if (!baseBlockedKeys.has(key)) {
+      baseBlockedKeys.add(key);
+      baseBlockedPositions.push(pos);
+    }
+  }
+
   const nextNpcs: ZoneNpc[] = session.npcs.map((npc) => ({
     ...npc,
     position: { x: npc.position.x, y: npc.position.y },
   }));
+  const npcOccupiedKeys = new Set<string>();
+  for (let i = 0; i < nextNpcs.length; i++) {
+    npcOccupiedKeys.add(`${nextNpcs[i].position.x},${nextNpcs[i].position.y}`);
+  }
   const nextStates: Record<string, NpcRoutineState> = {
     ...session.npcRoutineStatesByNpcId,
   };
@@ -300,44 +474,101 @@ export function advanceTownNpcs(session: GameSessionState): {
           direction = advanced.direction;
         }
 
-        const dynamicBlocked: Position[] = [
-          ...staticBlocked,
-          ...livingUnits.map((u) => u.position),
-          ...nextNpcs
-            .filter((other) => other.id !== npc.id)
-            .map((other) => other.position),
-        ];
+        const selfKey = `${npc.position.x},${npc.position.y}`;
+        const isTileFreeForSelf = (pos: Position): boolean => {
+          if (!isWalkable(effectiveGrid, pos)) return false;
+          const k = `${pos.x},${pos.y}`;
+          if (baseBlockedKeys.has(k)) return false;
+          return k === selfKey || !npcOccupiedKeys.has(k);
+        };
 
-        const tryPathTo = (idx: number): readonly Position[] | null => {
+        // Fast-path O(1) direct step along straight corridors before falling back to BFS
+        const tryDirectStepTo = (idx: number): Position | null => {
           const target = waypoints[idx];
           if (!isWalkable(effectiveGrid, target)) {
             return null;
           }
-          return findShortestPath(
+          const dx = target.x - npc.position.x;
+          const dy = target.y - npc.position.y;
+          if (dx === 0 && dy === 0) return null;
+          if (dx === 0 || dy === 0) {
+            const candidate: Position = {
+              x: npc.position.x + Math.sign(dx),
+              y: npc.position.y + Math.sign(dy),
+            };
+            if (isTileFreeForSelf(candidate)) {
+              // Confirm target itself is not isolated behind a wall along this straight line
+              const dist = Math.abs(dx) + Math.abs(dy);
+              if (dist === 1) {
+                return candidate;
+              }
+              let clearLine = true;
+              const sx = Math.sign(dx);
+              const sy = Math.sign(dy);
+              for (let s = 1; s <= dist; s++) {
+                const probe = {
+                  x: npc.position.x + sx * s,
+                  y: npc.position.y + sy * s,
+                };
+                if (!isWalkable(effectiveGrid, probe)) {
+                  clearLine = false;
+                  break;
+                }
+              }
+              if (clearLine) {
+                return candidate;
+              }
+            }
+          }
+          return null;
+        };
+
+        let cachedDynamicBlocked: Position[] | null = null;
+        const getDynamicBlocked = (): Position[] => {
+          if (cachedDynamicBlocked) return cachedDynamicBlocked;
+          cachedDynamicBlocked = [...baseBlockedPositions];
+          for (let j = 0; j < nextNpcs.length; j++) {
+            if (j !== i) {
+              cachedDynamicBlocked.push(nextNpcs[j].position);
+            }
+          }
+          return cachedDynamicBlocked;
+        };
+
+        const tryNextStepTo = (idx: number): Position | null => {
+          const direct = tryDirectStepTo(idx);
+          if (direct) return direct;
+          const target = waypoints[idx];
+          if (!isWalkable(effectiveGrid, target)) {
+            return null;
+          }
+          const path = findShortestPath(
             effectiveGrid,
             npc.position,
             target,
-            dynamicBlocked
+            getDynamicBlocked()
           );
+          return path && path.length > 0 ? path[0] : null;
         };
 
-        let path = tryPathTo(waypointIndex);
-        if (!path || path.length === 0) {
+        let step = tryNextStepTo(waypointIndex);
+        if (!step) {
           const reversed = advancePingPongWaypoint(
             waypoints.length,
             waypointIndex,
             (direction * -1) as 1 | -1
           );
-          const altPath = tryPathTo(reversed.waypointIndex);
-          if (altPath && altPath.length > 0) {
+          const altStep = tryNextStepTo(reversed.waypointIndex);
+          if (altStep) {
             waypointIndex = reversed.waypointIndex;
             direction = reversed.direction;
-            path = altPath;
+            step = altStep;
           }
         }
 
-        if (path && path.length > 0) {
-          const step = path[0];
+        if (step) {
+          npcOccupiedKeys.delete(selfKey);
+          npcOccupiedKeys.add(`${step.x},${step.y}`);
           nextFacing[npc.id] = computeNpcStepFacing(npc.position, step);
           nextNpcs[i] = {
             ...npc,
@@ -361,19 +592,7 @@ export function advanceTownNpcs(session: GameSessionState): {
       if (pauseRemaining > 0) {
         pauseRemaining -= 1;
       } else {
-        const blockedKeys = new Set<string>();
-        for (const pos of staticBlocked) {
-          blockedKeys.add(`${pos.x},${pos.y}`);
-        }
-        for (const u of livingUnits) {
-          blockedKeys.add(`${u.position.x},${u.position.y}`);
-        }
-        for (const other of nextNpcs) {
-          if (other.id !== npc.id) {
-            blockedKeys.add(`${other.position.x},${other.position.y}`);
-          }
-        }
-
+        const selfKey = `${npc.position.x},${npc.position.y}`;
         const candidates: Position[] = [];
         for (const dir of CARDINAL_DIRS) {
           const candidate = {
@@ -383,7 +602,11 @@ export function advanceTownNpcs(session: GameSessionState): {
           if (!isWalkable(effectiveGrid, candidate)) {
             continue;
           }
-          if (blockedKeys.has(`${candidate.x},${candidate.y}`)) {
+          const candKey = `${candidate.x},${candidate.y}`;
+          if (
+            baseBlockedKeys.has(candKey) ||
+            (candKey !== selfKey && npcOccupiedKeys.has(candKey))
+          ) {
             continue;
           }
           if (manhattanDistance(candidate, homePosition) > wanderRadius) {
@@ -395,6 +618,8 @@ export function advanceTownNpcs(session: GameSessionState): {
         if (candidates.length > 0) {
           const h = hashDeterministic(npc.id, nextTick);
           const chosen = candidates[h % candidates.length];
+          npcOccupiedKeys.delete(selfKey);
+          npcOccupiedKeys.add(`${chosen.x},${chosen.y}`);
           nextFacing[npc.id] = computeNpcStepFacing(npc.position, chosen);
           nextNpcs[i] = {
             ...npc,
@@ -433,8 +658,8 @@ export function advanceTownNpcs(session: GameSessionState): {
           barkCooldown = DEFAULT_NPC_BARK_COOLDOWN;
         }
       } else {
-        // Stagger other ready NPCs by 1 tick so bubbles never pile up simultaneously
-        barkCooldown = 1;
+        // Stagger other ready NPCs by 2 ticks so bubbles never cascade on back-to-back ticks
+        barkCooldown = 2;
       }
     }
 
