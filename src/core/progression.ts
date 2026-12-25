@@ -259,6 +259,7 @@ export function openLootChest(
   readonly session: GameSessionState;
   readonly itemsLooted: readonly InventoryEntry[];
   readonly goldLooted: number;
+  readonly loreNote: string | null;
   readonly theftDetected: boolean;
   readonly stolenUnseen: boolean;
   readonly witnessIds: readonly string[];
@@ -314,12 +315,16 @@ export function openLootChest(
     ? `Quietly pilfered ${label} unseen: ${lootSummary}`
     : `Opened ${label}: ${lootSummary}`;
 
+  const logEntries = prop.loreNote
+    ? [logLine, `Ledger Note: ${prop.loreNote}`]
+    : [logLine];
+
   let nextSession: GameSessionState = {
     ...session,
     factions: flagged.state,
     gold: session.gold + goldLooted,
     inventory,
-    log: appendLog(session.log, logLine),
+    log: appendLog(session.log, ...logEntries),
   };
 
   if (theftDetected) {
@@ -339,6 +344,7 @@ export function openLootChest(
     ok: true,
     itemsLooted,
     goldLooted,
+    loreNote: prop.loreNote ?? null,
     theftDetected,
     stolenUnseen,
     witnessIds: witnesses.map((w) => w.id),

@@ -1507,6 +1507,7 @@ export function renderHud(
           factionState: session.factions,
           skills: getSessionDialogueSkills(session),
           rngState: session.combat.rngState,
+          playerClassId: session.playerClassId,
         },
         factionCatalog
       );

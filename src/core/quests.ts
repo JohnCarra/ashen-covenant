@@ -46,6 +46,38 @@ export const QuestRewardsSchema = z.object({
   orderDelta: z.number().int().default(0),
 });
 
+export const QuestStageConditionSchema = z.discriminatedUnion("type", [
+  z.object({
+    type: z.literal("flag"),
+    flag: NonBlankStringSchema,
+  }),
+  z.object({
+    type: z.literal("any_flag"),
+    flags: z.array(NonBlankStringSchema).min(1),
+  }),
+  z.object({
+    type: z.literal("clear_zone"),
+    zoneId: NonBlankStringSchema,
+  }),
+  z.object({
+    type: z.literal("visit_zone"),
+    zoneId: NonBlankStringSchema,
+  }),
+  z.object({
+    type: z.literal("any_zone_visited"),
+    zoneIds: z.array(NonBlankStringSchema).min(1),
+  }),
+  z.object({
+    type: z.literal("any_allegiance"),
+  }),
+]);
+
+export const QuestStageSchema = z.object({
+  id: NonBlankStringSchema,
+  label: NonBlankStringSchema,
+  condition: QuestStageConditionSchema,
+});
+
 export const QuestObjectiveSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("clear_zone"),
@@ -71,12 +103,24 @@ export const QuestObjectiveSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("loot_and_equip"),
   }),
+  z.object({
+    type: z.literal("visit_zone"),
+    zoneId: NonBlankStringSchema,
+  }),
+  z.object({
+    type: z.literal("stages"),
+    stages: z.array(QuestStageSchema).min(1),
+  }),
 ]);
+
+export const QuestCategorySchema = z.enum(["main", "side", "faction"]);
 
 export const QuestDefinitionSchema = z.object({
   id: NonBlankStringSchema,
   title: NonBlankStringSchema,
   description: NonBlankStringSchema,
+  category: QuestCategorySchema.optional(),
+  act: z.number().int().min(1).max(3).optional(),
   factionId: NonBlankStringSchema.optional(),
   forbidAllegianceOtherThan: NonBlankStringSchema.optional(),
   lockoutFlags: z.array(NonBlankStringSchema).default([]),
@@ -92,10 +136,19 @@ export type QuestRewardFactionDelta = z.infer<
   typeof QuestRewardFactionDeltaSchema
 >;
 export type QuestRewards = z.infer<typeof QuestRewardsSchema>;
+export type QuestStageCondition = z.infer<typeof QuestStageConditionSchema>;
+export type QuestStage = z.infer<typeof QuestStageSchema>;
 export type QuestObjective = z.infer<typeof QuestObjectiveSchema>;
+export type QuestCategory = z.infer<typeof QuestCategorySchema>;
 export type QuestDefinition = z.infer<typeof QuestDefinitionSchema>;
 export type QuestStatus = "active" | "completed" | "failed";
 export type NpcQuestMarker = "available" | "turn_in" | null;
+
+export interface QuestStageView {
+  readonly id: string;
+  readonly label: string;
+  readonly completed: boolean;
+}
 
 export interface QuestCatalog {
   readonly list: readonly QuestDefinition[];
@@ -112,6 +165,7 @@ export interface QuestProgressView {
   readonly target: number;
   readonly progressLabel: string;
   readonly rewardLabel: string;
+  readonly stages?: readonly QuestStageView[];
 }
 
 export function isQuestLockedOut(
@@ -267,17 +321,54 @@ function hasEquippedAnyItem(session: GameSessionState): boolean {
   return EQUIPMENT_SLOTS.some((slot) => Boolean(session.equippedItemIds[slot]));
 }
 
+function hasVisitedZone(session: GameSessionState, zoneId: string): boolean {
+  return (
+    session.zoneId === zoneId ||
+    session.visitedZones.includes(zoneId) ||
+    Object.hasOwn(session.zoneStatesById, zoneId)
+  );
+}
+
+function isZoneClearedForQuest(
+  session: GameSessionState,
+  zoneId: string,
+  zoneCatalog?: ZoneCatalog
+): boolean {
+  if (session.clearedBonusZones.includes(zoneId)) {
+    return true;
+  }
+  const counts = getZoneEnemyCounts(session, zoneId, zoneCatalog);
+  return counts.visited && counts.living === 0;
+}
+
+function isQuestStageMet(
+  session: GameSessionState,
+  condition: QuestStageCondition,
+  zoneCatalog?: ZoneCatalog
+): boolean {
+  switch (condition.type) {
+    case "flag":
+      return session.factions.flags[condition.flag] === true;
+    case "any_flag":
+      return condition.flags.some((flag) => session.factions.flags[flag] === true);
+    case "clear_zone":
+      return isZoneClearedForQuest(session, condition.zoneId, zoneCatalog);
+    case "visit_zone":
+      return hasVisitedZone(session, condition.zoneId);
+    case "any_zone_visited":
+      return condition.zoneIds.some((zoneId) => hasVisitedZone(session, zoneId));
+    case "any_allegiance":
+      return session.factions.allegiance !== null;
+  }
+}
+
 function isQuestObjectiveMet(
   session: GameSessionState,
   objective: QuestObjective,
   zoneCatalog?: ZoneCatalog
 ): boolean {
   if (objective.type === "clear_zone") {
-    if (session.clearedBonusZones.includes(objective.zoneId)) {
-      return true;
-    }
-    const counts = getZoneEnemyCounts(session, objective.zoneId, zoneCatalog);
-    return counts.visited && counts.living === 0;
+    return isZoneClearedForQuest(session, objective.zoneId, zoneCatalog);
   }
   if (objective.type === "any_flag") {
     return objective.flags.some((flag) => session.factions.flags[flag] === true);
@@ -290,6 +381,14 @@ function isQuestObjectiveMet(
   }
   if (objective.type === "loot_and_equip") {
     return hasOpenedAnyChest(session) && hasEquippedAnyItem(session);
+  }
+  if (objective.type === "visit_zone") {
+    return hasVisitedZone(session, objective.zoneId);
+  }
+  if (objective.type === "stages") {
+    return objective.stages.every((stage) =>
+      isQuestStageMet(session, stage.condition, zoneCatalog)
+    );
   }
   return isZoneEnemyDefeated(session, objective.zoneId, objective.enemyId);
 }
@@ -427,6 +526,53 @@ export function getQuestStates(
             ? "Locked Out"
             : `${current} / 2 Steps`,
         rewardLabel,
+      };
+    }
+
+    if (obj.type === "visit_zone") {
+      const visited = completed || (!failed && hasVisitedZone(session, obj.zoneId));
+      const current = visited ? 1 : 0;
+      return {
+        quest,
+        status,
+        completed,
+        failed,
+        lockoutReason,
+        current,
+        target: 1,
+        progressLabel: completed
+          ? "Completed ✓"
+          : failed
+            ? "Locked Out"
+            : `${current} / 1 Reached`,
+        rewardLabel,
+      };
+    }
+
+    if (obj.type === "stages") {
+      const stages: QuestStageView[] = obj.stages.map((stage) => ({
+        id: stage.id,
+        label: stage.label,
+        completed:
+          completed || (!failed && isQuestStageMet(session, stage.condition, zoneCatalog)),
+      }));
+      const current = stages.filter((stage) => stage.completed).length;
+      const target = stages.length;
+      return {
+        quest,
+        status,
+        completed,
+        failed,
+        lockoutReason,
+        current,
+        target,
+        progressLabel: completed
+          ? "Completed ✓"
+          : failed
+            ? "Locked Out"
+            : `${current} / ${target} Stages`,
+        rewardLabel,
+        stages,
       };
     }
 
@@ -635,6 +781,19 @@ export function getNpcQuestMarker(
       quest.objective.flags.some((flag) => dialogueSetFlags.has(flag))
     ) {
       return "available";
+    }
+    if (quest.objective.type === "stages") {
+      for (const stage of quest.objective.stages) {
+        if (isQuestStageMet(session, stage.condition)) {
+          continue;
+        }
+        if (
+          stage.condition.type === "flag" &&
+          dialogueSetFlags.has(stage.condition.flag)
+        ) {
+          return "available";
+        }
+      }
     }
   }
 

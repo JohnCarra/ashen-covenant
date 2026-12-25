@@ -689,7 +689,7 @@ export function convertTiledMapToZone(tiledJson, options) {
     const record = propertiesToRecord(object.properties, context);
     assertKnownProperties(
       record,
-      ["id", "label", "gold", "loot", "flagId", "isOwned", "ownerFaction"],
+      ["id", "label", "loreNote", "gold", "loot", "flagId", "isOwned", "ownerFaction"],
       context
     );
     const position = objectToTile(object, map, context);
@@ -703,6 +703,8 @@ export function convertTiledMapToZone(tiledJson, options) {
       flagId: typeof record.flagId === "string" && record.flagId.trim() ? record.flagId.trim() : `chest_opened_${id}`,
     };
     if (label) chest.label = label;
+    const loreNote = optionalString(record, "loreNote", context);
+    if (loreNote !== undefined) chest.loreNote = loreNote;
     const gold = optionalNumber(record, "gold", context);
     if (gold !== undefined) chest.gold = gold;
     const loot = parseLoot(record.loot, context);

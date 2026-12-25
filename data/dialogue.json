@@ -326,11 +326,30 @@
             ]
           },
           {
+            "id": "veylan_ask_seal",
+            "text": "Ask what truly shattered the Master Binding Seal in the lower kilns.",
+            "nextNodeId": "veylan_seal_truth",
+            "effects": [
+              {
+                "type": "setFlag",
+                "flag": "seal_sabotage_uncovered",
+                "value": true
+              }
+            ]
+          },
+          {
             "id": "leave_veylan",
             "text": "Save your breath. I will handle the doorway myself.",
             "nextNodeId": "veylan_farewell"
           }
         ]
+      },
+      {
+        "id": "veylan_seal_truth",
+        "speaker": "Magister Veylan",
+        "text": "Do not swallow the Taskmaster's tale of an accident. Someone inside the Crucible cracked the Master Binding Seal deliberately — cutting the pressure vents to bury witnesses and seize the Marrow-ash conduits. Reach the courtyard and you will see the lockdown runs far deeper than a faulty kiln.",
+        "isTerminal": true,
+        "choices": []
       },
       {
         "id": "cipher_given",
@@ -616,11 +635,35 @@
             ]
           },
           {
+            "id": "brenna_ask_indenture",
+            "text": "Ask what the Iron Covenant offers for an indentured apprentice who survived the shattered Seal.",
+            "nextNodeId": "brenna_indenture_terms",
+            "effects": [
+              {
+                "type": "setFlag",
+                "flag": "seal_sabotage_uncovered",
+                "value": true
+              },
+              {
+                "type": "setFlag",
+                "flag": "indenture_offer_heard",
+                "value": true
+              }
+            ]
+          },
+          {
             "id": "brenna_leave",
             "text": "I walk my own path for now.",
             "nextNodeId": "brenna_farewell"
           }
         ]
+      },
+      {
+        "id": "brenna_indenture_terms",
+        "speaker": "Warden-Envoy Brenna",
+        "text": "The Master Binding Seal was sabotaged from within the Sanctum, and every indentured Binder who saw the breach is marked for silencing unless they prove loyal. Stand with the Iron Covenant and enforce order past Warden's Gate, and we will strike your debt from the Foundry ledger in wax and gold.",
+        "isTerminal": true,
+        "choices": []
       },
       {
         "id": "brenna_decree_sealed",
@@ -884,11 +927,30 @@
             ]
           },
           {
+            "id": "maren_ask_indenture",
+            "text": "Ask how the Ashbound and Free-Hearth answer a Binder's Foundry indenture mark.",
+            "nextNodeId": "maren_indenture_terms",
+            "effects": [
+              {
+                "type": "setFlag",
+                "flag": "indenture_offer_heard",
+                "value": true
+              }
+            ]
+          },
+          {
             "id": "maren_leave",
             "text": "Stay hidden until the gate falls.",
             "nextNodeId": "maren_farewell"
           }
         ]
+      },
+      {
+        "id": "maren_indenture_terms",
+        "speaker": "Hearth-Keeper Maren",
+        "text": "The Covenant calls your mark a debt; the Ashbound call it a collar. Walk with the rebels beyond Warden's Gate and we will not bargain with your overseers — we will burn the Foundry ledgers to cinders so no Binder answers to iron ink again.",
+        "isTerminal": true,
+        "choices": []
       },
       {
         "id": "maren_pact_sealed",
@@ -1851,11 +1913,30 @@
             ]
           },
           {
+            "id": "kaelen_ask_indenture",
+            "text": "How do the three major powers answer for my Foundry indenture mark?",
+            "nextNodeId": "kaelen_indenture_terms",
+            "effects": [
+              {
+                "type": "setFlag",
+                "flag": "indenture_offer_heard",
+                "value": true
+              }
+            ]
+          },
+          {
             "id": "kaelen_leave",
             "text": "I will see the Outlands with my own eyes.",
             "nextNodeId": "kaelen_end"
           }
         ]
+      },
+      {
+        "id": "kaelen_indenture_terms",
+        "speaker": "Envoy Kaelen",
+        "text": "Three banners, three exits from the ledger. The Iron Covenant will grant formal manumission if you restore their discipline; The Ashbound will burn every indenture roll to ash; and The Free Artificers will buy out your bond through open guild charter. Earn Trusted standing and swear allegiance when you are ready to lock your fate.",
+        "isTerminal": true,
+        "choices": []
       },
       {
         "id": "kaelen_allegiance_hall",
@@ -2224,11 +2305,23 @@
             ]
           },
           {
+            "id": "cora_ask_apprentices",
+            "text": "Did other indentured apprentices from the Foundry quarters reach this camp?",
+            "nextNodeId": "cora_apprentices_story"
+          },
+          {
             "id": "cora_leave",
             "text": "Thanks, Cora. I'll warm up by the fire.",
             "nextNodeId": "cora_end"
           }
         ]
+      },
+      {
+        "id": "cora_apprentices_story",
+        "speaker": "Quartermaster Cora",
+        "text": "A handful crawled out through the soot-drains before the courtyard gates dropped. Tessa and Old Bren kept them breathing by this fire — everyone out here is waiting to see which banner you carry across the Outlands threshold.",
+        "isTerminal": true,
+        "choices": []
       },
       {
         "id": "cora_ashbound_funded",
@@ -2651,7 +2744,222 @@
       {
         "id": "tbrann_greeting",
         "speaker": "Taskmaster Brann",
-        "text": "On your feet, apprentice. The Master Binding Seal cracked in the lower kilns and the watch is locking the cellar gates. Grab your supplies from the footlocker and move east.",
+        "text": "On your feet, apprentice! The Master Binding Seal cracked in the lower kilns and wardens are sealing the cellar gates. Tell me where you stand before you head through the eastern archway.",
+        "textVariants": [
+          {
+            "conditions": [
+              {
+                "type": "flag",
+                "flag": "brann_intro_stance_chosen",
+                "equals": true
+              },
+              {
+                "type": "flag",
+                "flag": "brann_chose_loyalist",
+                "equals": true
+              }
+            ],
+            "text": "Good — keep that Iron Covenant discipline sharp, apprentice. Empty your footlocker and descend through the eastern archway into the Cellar before the wardens seal it shut."
+          },
+          {
+            "conditions": [
+              {
+                "type": "flag",
+                "flag": "brann_intro_stance_chosen",
+                "equals": true
+              },
+              {
+                "type": "flag",
+                "flag": "brann_chose_defiant",
+                "equals": true
+              }
+            ],
+            "text": "Keep running that defiant tongue and the wardens below won't bother taking prisoners. Grab your supplies from the footlocker and move through the eastern archway."
+          },
+          {
+            "conditions": [
+              {
+                "type": "flag",
+                "flag": "brann_intro_stance_chosen",
+                "equals": true
+              },
+              {
+                "type": "flag",
+                "flag": "brann_chose_pragmatic",
+                "equals": true
+              }
+            ],
+            "text": "Haggling over indenture credits while the kilns bleed ash — like a guild factor in a cave-in. Take your kit from the footlocker and head east into the Cellar."
+          },
+          {
+            "conditions": [
+              {
+                "type": "playerClass",
+                "classId": "artificer"
+              }
+            ],
+            "text": "On your feet, Artificer! The Master Binding Seal just cracked in the lower kilns and your clay-work conduits are venting raw Marrow-ash. The watch is locking down the cellar — answer me straight before you step through that eastern archway."
+          },
+          {
+            "conditions": [
+              {
+                "type": "playerClass",
+                "classId": "iron_warden"
+              }
+            ],
+            "text": "Up and into your harness, Iron-Warden! Something shattered the Master Binding Seal in the lower kilns and half the cellar garrison is already cut off. Give me your stance before you march through the eastern archway."
+          },
+          {
+            "conditions": [
+              {
+                "type": "playerClass",
+                "classId": "ash_hexer"
+              }
+            ],
+            "text": "Hands where I can see them, Ash-Hexer! The Master Binding Seal blew wide open beneath the cellar and your discipline always smells spilled cinder first. Tell me where your loyalty lies before I send you down the east stairs."
+          }
+        ],
+        "isTerminal": false,
+        "choices": [
+          {
+            "id": "brann_loyalist",
+            "text": "I serve the Iron Covenant, Taskmaster. Point me toward the breach and I will help restore order.",
+            "nextNodeId": "tbrann_loyalist_reply",
+            "conditions": [
+              {
+                "type": "flag",
+                "flag": "brann_intro_stance_chosen",
+                "equals": false
+              }
+            ],
+            "effects": [
+              {
+                "type": "setFlag",
+                "flag": "brann_intro_stance_chosen",
+                "value": true
+              },
+              {
+                "type": "setFlag",
+                "flag": "brann_chose_loyalist",
+                "value": true
+              },
+              {
+                "type": "factionDelta",
+                "factionId": "iron_covenant",
+                "delta": 5
+              },
+              {
+                "type": "orderDelta",
+                "delta": 5
+              }
+            ]
+          },
+          {
+            "id": "brann_defiant",
+            "text": "Three winters under your indenture mark is enough. If the Master Seal broke, maybe the Foundry had it coming.",
+            "nextNodeId": "tbrann_defiant_reply",
+            "conditions": [
+              {
+                "type": "flag",
+                "flag": "brann_intro_stance_chosen",
+                "equals": false
+              }
+            ],
+            "effects": [
+              {
+                "type": "setFlag",
+                "flag": "brann_intro_stance_chosen",
+                "value": true
+              },
+              {
+                "type": "setFlag",
+                "flag": "brann_chose_defiant",
+                "value": true
+              },
+              {
+                "type": "factionDelta",
+                "factionId": "ashbound",
+                "delta": 5
+              },
+              {
+                "type": "orderDelta",
+                "delta": -5
+              }
+            ]
+          },
+          {
+            "id": "brann_pragmatic",
+            "text": "Before I risk my Soul-Breath in the lower kilns, put a fair credit toward clearing my indenture contract.",
+            "nextNodeId": "tbrann_pragmatic_reply",
+            "conditions": [
+              {
+                "type": "flag",
+                "flag": "brann_intro_stance_chosen",
+                "equals": false
+              }
+            ],
+            "effects": [
+              {
+                "type": "setFlag",
+                "flag": "brann_intro_stance_chosen",
+                "value": true
+              },
+              {
+                "type": "setFlag",
+                "flag": "brann_chose_pragmatic",
+                "value": true
+              },
+              {
+                "type": "factionDelta",
+                "factionId": "free_artificers",
+                "delta": 5
+              }
+            ]
+          },
+          {
+            "id": "brann_ask_breach",
+            "text": "What happened to the Master Binding Seal — and who is waiting below?",
+            "nextNodeId": "tbrann_breach_info"
+          },
+          {
+            "id": "brann_leave",
+            "text": "I will gather my kit from the footlocker and take the eastern stairs.",
+            "nextNodeId": "tbrann_farewell"
+          }
+        ]
+      },
+      {
+        "id": "tbrann_loyalist_reply",
+        "speaker": "Taskmaster Brann",
+        "text": "That is the spine the Iron Covenant expects. I will note your compliance in the watch roll — now empty your footlocker, descend the eastern stairs, and find Magister Veylan before the cellar wardens seal every corridor.",
+        "isTerminal": true,
+        "choices": []
+      },
+      {
+        "id": "tbrann_defiant_reply",
+        "speaker": "Taskmaster Brann",
+        "text": "Watch that rebel mouth — Ashbound whispers get apprentices thrown in the slag-pit. Take whatever scraps sit in your footlocker and get down the eastern stairs; Magister Veylan and the lockdown watch can sort you out.",
+        "isTerminal": true,
+        "choices": []
+      },
+      {
+        "id": "tbrann_pragmatic_reply",
+        "speaker": "Taskmaster Brann",
+        "text": "Already bargaining like a Free Artificer factor before the dust even settles. Survive the cellar and bring word of the breach back — then we will talk contract credit. Grab your footlocker rations and head through the eastern archway.",
+        "isTerminal": true,
+        "choices": []
+      },
+      {
+        "id": "tbrann_breach_info",
+        "speaker": "Taskmaster Brann",
+        "text": "Half an hour ago the Master Binding Seal beneath the Crucible cracked like a split anvil. Magister Veylan is down in the Ash-Foundry Cellar trying to contain the conduits while Iron Wardens lock down the hall. Check your apprentice footlocker by the bunks before you descend.",
+        "isTerminal": true,
+        "choices": []
+      },
+      {
+        "id": "tbrann_farewell",
+        "speaker": "Taskmaster Brann",
+        "text": "Keep your Soul-Breath steady and step through the eastern archway when you are ready.",
         "isTerminal": true,
         "choices": []
       }

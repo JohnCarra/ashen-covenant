@@ -321,6 +321,11 @@
        "value": "Apprentice Footlocker (Indenture Ledger & Supplies)"
       },
       {
+       "name": "loreNote",
+       "type": "string",
+       "value": "Inside lies your stamped Indenture Ledger — 'Three winters served toward the Ash-Tithe; balance remains under Iron Covenant seal' — tucked beside an unsigned chalk scrap: 'The Master Seal did not fail. Ask Veylan in the cellar.'"
+      },
+      {
        "name": "flagId",
        "type": "string",
        "value": "chest_opened_quarters_footlocker"

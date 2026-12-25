@@ -1190,7 +1190,12 @@ function handleTravelToZone(targetZoneId: string): void {
     session,
     targetZoneId,
     worldMapCatalog,
-    zoneCatalog
+    zoneCatalog,
+    {
+      questCatalog,
+      itemCatalog,
+      factionCatalog,
+    }
   );
   if (!res.ok) {
     showToast(res.error.message);
@@ -1204,7 +1209,12 @@ function handleTravelViaExit(exitId: string): void {
     session,
     exitId,
     worldMapCatalog,
-    zoneCatalog
+    zoneCatalog,
+    {
+      questCatalog,
+      itemCatalog,
+      factionCatalog,
+    }
   );
   if (!res.ok) {
     showToast(res.error.message);

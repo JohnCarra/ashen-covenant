@@ -1,11 +1,14 @@
 import { syncBoundConstructsHp } from "./binding";
 import { getCombatOutcome, type CombatState, type Combatant } from "./combat";
+import type { FactionCatalog } from "./factions";
 import { createGridMap, isWalkable, type Position } from "./grid";
 import { detectNearbyTraps } from "./interactivity";
+import type { ItemCatalog } from "./items";
 import {
   createInitialAggroRadii,
   createInitialPatrolStates,
 } from "./patrol";
+import { evaluateQuests, type QuestCatalog } from "./quests";
 import {
   appendLog,
   buildEffectiveGrid,
@@ -38,6 +41,9 @@ import {
 export interface TravelOptions {
   readonly targetSpawnId?: string;
   readonly viaExit?: boolean;
+  readonly questCatalog?: QuestCatalog;
+  readonly itemCatalog?: ItemCatalog;
+  readonly factionCatalog?: FactionCatalog;
 }
 
 function findOpenSpawnTile(
@@ -674,11 +680,22 @@ export function travelToZone(
     townRested = restResult.rested;
   }
 
+  let finalSession = detectNearbyTraps(recomputeFogOfWar(arrivedSession)).session;
+  if (options.questCatalog) {
+    finalSession = evaluateQuests(
+      finalSession,
+      options.questCatalog,
+      options.itemCatalog,
+      zoneCatalog,
+      options.factionCatalog
+    ).session;
+  }
+
   return {
     ok: true,
     townRested,
     isFirstVisit,
-    session: detectNearbyTraps(recomputeFogOfWar(arrivedSession)).session,
+    session: finalSession,
   };
 }
 
@@ -690,7 +707,8 @@ export function travelViaExit(
   session: GameSessionState,
   exitId: string,
   worldMap: WorldMapCatalog,
-  zoneCatalog: ZoneCatalog
+  zoneCatalog: ZoneCatalog,
+  options: Pick<TravelOptions, "questCatalog" | "itemCatalog" | "factionCatalog"> = {}
 ): SessionResult<{
   readonly session: GameSessionState;
   readonly townRested: boolean;
@@ -709,5 +727,8 @@ export function travelViaExit(
   return travelToZone(session, exit.targetZoneId, worldMap, zoneCatalog, {
     targetSpawnId: exit.targetSpawnId,
     viaExit: true,
+    questCatalog: options.questCatalog,
+    itemCatalog: options.itemCatalog,
+    factionCatalog: options.factionCatalog,
   });
 }

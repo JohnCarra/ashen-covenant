@@ -7,7 +7,7 @@
   - Validation: `npm run check:hygiene`, `npx tsc --noEmit`, and `npm test`
 
 ## Phase 2: Intro Encounter & 3-Act Main Quest Spine (`data/dialogue.json`, `data/quests.json`, `src/core/`)
-- [ ] Wire **Taskmaster Brann** in `foundry_quarters` (class-reactive opening lines + first 3-way faction/order choice) and the apprentice footlocker; connect the 3-Act main quest **"The Indenture & The Fractured Seal"** across `foundry_quarters`, `foundry_cellar`, `foundry_courtyard`, `ashfall_outpost`, `wardens_gate`, and `ash_gate_camp` tied into `0.27.0` faction envoys and allegiance
+- [x] Wire **Taskmaster Brann** in `foundry_quarters` (class-reactive opening lines + first 3-way faction/order choice) and the apprentice footlocker; connect the 3-Act main quest **"The Indenture & The Fractured Seal"** across `foundry_quarters`, `foundry_cellar`, `foundry_courtyard`, `ashfall_outpost`, `wardens_gate`, and `ash_gate_camp` tied into `0.27.0` faction envoys and allegiance
   - Validation: `npm run check:hygiene`, `npx tsc --noEmit`, `npm test`, and `npm run build`
 
 ## Phase 3: Prologue & Transition UI, Tests, Docs & Automated PR (`src/ui/`, `tests/`, `package.json`, `CHANGELOG.md`, `README.md`, `docs/GDD.md`)

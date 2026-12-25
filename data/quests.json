@@ -1,5 +1,147 @@
 [
   {
+    "id": "main_act1_broken_kilns",
+    "title": "The Indenture & The Fractured Seal — Act I: The Broken Kilns",
+    "description": "Answer Taskmaster Brann in Apprentice Quarters, fight out of The Ash-Foundry Cellar and Foundry Courtyard, and uncover that the Master Binding Seal was deliberately shattered.",
+    "category": "main",
+    "act": 1,
+    "objective": {
+      "type": "stages",
+      "stages": [
+        {
+          "id": "act1_answer_brann",
+          "label": "Answer Taskmaster Brann in Apprentice Quarters",
+          "condition": {
+            "type": "flag",
+            "flag": "brann_intro_stance_chosen"
+          }
+        },
+        {
+          "id": "act1_survive_cellar",
+          "label": "Survive The Ash-Foundry Cellar lockdown",
+          "condition": {
+            "type": "clear_zone",
+            "zoneId": "foundry_cellar"
+          }
+        },
+        {
+          "id": "act1_survive_courtyard",
+          "label": "Fight through Foundry Courtyard",
+          "condition": {
+            "type": "clear_zone",
+            "zoneId": "foundry_courtyard"
+          }
+        },
+        {
+          "id": "act1_uncover_seal",
+          "label": "Uncover the truth behind the shattered Master Binding Seal (Magister Veylan or Warden-Envoy Brenna)",
+          "condition": {
+            "type": "any_flag",
+            "flags": [
+              "seal_sabotage_uncovered",
+              "decreed_vigil_order"
+            ]
+          }
+        }
+      ]
+    },
+    "rewards": {
+      "xp": 90,
+      "gold": 60,
+      "items": []
+    }
+  },
+  {
+    "id": "main_act2_price_of_freedom",
+    "title": "The Indenture & The Fractured Seal — Act II: The Price of Freedom",
+    "description": "Reach Warden's Gate and Ashfall Outpost, and weigh how the Iron Covenant, Ashbound, and Free Artificers envoys offer to clear or burn your indenture mark.",
+    "category": "main",
+    "act": 2,
+    "objective": {
+      "type": "stages",
+      "stages": [
+        {
+          "id": "act2_reach_gate",
+          "label": "Reach Warden's Gate",
+          "condition": {
+            "type": "visit_zone",
+            "zoneId": "wardens_gate"
+          }
+        },
+        {
+          "id": "act2_reach_outpost",
+          "label": "Reach Ashfall Outpost",
+          "condition": {
+            "type": "visit_zone",
+            "zoneId": "ashfall_outpost"
+          }
+        },
+        {
+          "id": "act2_weigh_envoys",
+          "label": "Hear the faction envoys' terms on your indenture mark (Brenna, Maren, or Envoy Kaelen)",
+          "condition": {
+            "type": "any_flag",
+            "flags": [
+              "indenture_offer_heard",
+              "decreed_vigil_order",
+              "decreed_hearth_rebellion",
+              "brann_charter_decided",
+              "elara_caravan_decided"
+            ]
+          }
+        }
+      ]
+    },
+    "rewards": {
+      "xp": 140,
+      "gold": 100,
+      "items": []
+    }
+  },
+  {
+    "id": "main_act3_outlands_threshold",
+    "title": "The Indenture & The Fractured Seal — Act III: The Outlands Threshold",
+    "description": "Visit the survivors at Ash-Gate Camp, cross the Outlands threshold, and swear formal allegiance to lock your path in The Ashen Marches.",
+    "category": "main",
+    "act": 3,
+    "objective": {
+      "type": "stages",
+      "stages": [
+        {
+          "id": "act3_reach_camp",
+          "label": "Visit Ash-Gate Camp",
+          "condition": {
+            "type": "visit_zone",
+            "zoneId": "ash_gate_camp"
+          }
+        },
+        {
+          "id": "act3_cross_outlands",
+          "label": "Cross the Outlands threshold (The Ashen Causeway or Cinderwood Ruins)",
+          "condition": {
+            "type": "any_zone_visited",
+            "zoneIds": [
+              "ashen_causeway",
+              "cinderwood_ruins"
+            ]
+          }
+        },
+        {
+          "id": "act3_swear_allegiance",
+          "label": "Swear formal allegiance to a major faction before Envoy Kaelen",
+          "condition": {
+            "type": "any_allegiance"
+          }
+        }
+      ]
+    },
+    "rewards": {
+      "xp": 200,
+      "gold": 150,
+      "items": []
+    }
+  },
+  {
     "id": "first_shaping",
     "title": "Awaken the Clay",
     "description": "Shape your first construct in The Ash-Foundry Cellar.",

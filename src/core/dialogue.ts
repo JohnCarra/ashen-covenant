@@ -111,6 +111,10 @@ export const DialogueConditionSchema = z.discriminatedUnion("type", [
     type: z.literal("maxOrder"),
     value: z.number().int().min(-100).max(100),
   }),
+  z.object({
+    type: z.literal("playerClass"),
+    classId: NonBlankStringSchema,
+  }),
 ]);
 
 export const DialogueEffectSchema = z.discriminatedUnion("type", [
@@ -238,6 +242,7 @@ export interface DialogueContext {
   readonly factionState: FactionState;
   readonly skills: Readonly<Record<string, number>>;
   readonly rngState: number;
+  readonly playerClassId?: string;
 }
 
 export interface EvaluatedSkillCheck {
@@ -714,6 +719,15 @@ export function evaluateCondition(
         : {
             passed: false,
             reason: `Requires Rebel alignment <= ${condition.value} (current: ${orderAxis})`,
+          };
+    }
+    case "playerClass": {
+      const actualClass = context.playerClassId ?? "artificer";
+      return actualClass === condition.classId
+        ? { passed: true, reason: null }
+        : {
+            passed: false,
+            reason: `Requires class "${condition.classId}" (current: ${actualClass})`,
           };
     }
   }
