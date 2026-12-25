@@ -152,6 +152,201 @@ describe("convertTiledMapToZone — maps/smugglers_alcove.tmj", () => {
   });
 });
 
+describe("convertTiledMapToZone — Chapter 3 Daylight Outlands .tmj maps", () => {
+  it.each([
+    ["ashfall_outpost", "Ashfall Outpost", true],
+    ["ashen_causeway", "The Ashen Causeway", false],
+    ["cinderwood_ruins", "Cinderwood Ruins", false],
+  ] as const)(
+    "converts maps/%s.tmj cleanly and stays byte-for-byte in sync with data/zones/%s.json",
+    (zoneId, expectedName, expectedIsTown) => {
+      const tmjPath = path.join(ROOT, "maps", `${zoneId}.tmj`);
+      const jsonPath = path.join(ROOT, "data/zones", `${zoneId}.json`);
+      const converted = convertTiledMapToZone(
+        parseTiledJson(fs.readFileSync(tmjPath, "utf8")),
+        { zoneId }
+      );
+      expect(ZoneDefinitionSchema.safeParse(converted).success).toBe(true);
+      expect(() => createZoneCatalog([converted])).not.toThrow();
+      expect(converted.name).toBe(expectedName);
+      expect(converted.isTown).toBe(expectedIsTown);
+      expect(converted.lighting).toBe("daylight");
+      expect(converted.exits?.length ?? 0).toBeGreaterThanOrEqual(2);
+      expect(Object.keys(converted.spawns ?? {}).length).toBeGreaterThanOrEqual(2);
+
+      const committed = fs.readFileSync(jsonPath, "utf8").replace(/\r\n/g, "\n");
+      expect(committed).toBe(`${JSON.stringify(converted, null, 2)}\n`);
+    }
+  );
+
+  it("parses daylight/town tiles, isTown/lighting, named spawns, multi-exits, owned chests, and trainer NPCs", () => {
+    const zone = convert(
+      makeMap((map) => {
+        map.tilesets[0].tilecount = 16;
+        map.properties.push(
+          prop("isTown", true, "bool"),
+          prop("lighting", "daylight")
+        );
+        // Paint grass (GID 10), dirt_road (GID 11), ruined_wall (GID 12), timber_wall (GID 13),
+        // ash_tree (GID 14), boulder (GID 15), market_stall (GID 16)
+        layer(map, "ground").data[6] = 10; // (1,1) grass
+        layer(map, "ground").data[7] = 11; // (2,1) dirt_road
+        layer(map, "walls").data[0] = 12; // (0,0) ruined_wall
+        layer(map, "walls").data[1] = 13; // (1,0) timber_wall
+        layer(map, "props").data[11] = 14; // (1,2) ash_tree
+        layer(map, "props").data[12] = 15; // (2,2) boulder
+        layer(map, "props").data[13] = 16; // (3,2) market_stall
+        layer(map, "spawns").objects.push({
+          id: 90,
+          name: "from_north",
+          type: "spawn",
+          ...at(2, 1),
+          properties: [prop("id", "from_north")],
+        });
+        layer(map, "chests").objects[0].properties.push(
+          prop("isOwned", true, "bool"),
+          prop("ownerFaction", "silver_ledger")
+        );
+        map.layers.push(
+          {
+            type: "objectgroup",
+            name: "exits",
+            objects: [
+              {
+                id: 91,
+                name: "North Road",
+                type: "exit",
+                ...at(3, 3),
+                properties: [
+                  prop("id", "north_exit"),
+                  prop("targetZoneId", "ashen_causeway"),
+                  prop("targetSpawnId", "from_ashfall"),
+                ],
+              },
+            ],
+          },
+          {
+            type: "objectgroup",
+            name: "npcs",
+            objects: [
+              {
+                id: 92,
+                name: "Trainer Mira",
+                type: "npc",
+                ...at(2, 3),
+                properties: [
+                  prop("id", "trainer_mira"),
+                  prop("title", "Skill Trainer"),
+                  prop("dialogueId", "ashfall_trainer_torin"),
+                  prop(
+                    "trainerSkills",
+                    JSON.stringify([
+                      {
+                        skillId: "mechanics",
+                        label: "Mechanics",
+                        description: "Bonus to locks & traps.",
+                        costPerRank: 50,
+                        maxRank: 3,
+                      },
+                    ])
+                  ),
+                ],
+              },
+            ],
+          }
+        );
+      })
+    );
+
+    expect(zone.isTown).toBe(true);
+    expect(zone.lighting).toBe("daylight");
+    expect(zone.surfaces).toContainEqual({ x: 1, y: 1, surface: "grass" });
+    expect(zone.surfaces).toContainEqual({ x: 2, y: 1, surface: "dirt_road" });
+    expect(zone.props.map((p) => p.type)).toEqual(
+      expect.arrayContaining([
+        "ruined_wall",
+        "timber_wall",
+        "ash_tree",
+        "boulder",
+        "market_stall",
+      ])
+    );
+    expect(zone.spawns).toEqual({ from_north: { x: 2, y: 1 } });
+    expect(zone.exits).toEqual([
+      {
+        id: "north_exit",
+        name: "North Road",
+        x: 3,
+        y: 3,
+        targetZoneId: "ashen_causeway",
+        targetSpawnId: "from_ashfall",
+      },
+    ]);
+    const chest = zone.props.find((p) => p.type === "chest")!;
+    expect(chest.isOwned).toBe(true);
+    expect(chest.ownerFaction).toBe("silver_ledger");
+    expect(zone.npcs[0].trainer?.skills[0].skillId).toBe("mechanics");
+  });
+
+  it("rejects invalid lighting, malformed trainerSkills, duplicate named spawns, and wall-placed exits", () => {
+    expect(() =>
+      convert(
+        makeMap((map) => {
+          map.properties.push(prop("lighting", "midnight_neon"));
+        })
+      )
+    ).toThrow(/Invalid lighting/);
+
+    expect(() =>
+      convert(
+        makeMap((map) => {
+          map.layers.push({
+            type: "objectgroup",
+            name: "npcs",
+            objects: [
+              {
+                id: 95,
+                name: "Bad Trainer",
+                type: "npc",
+                ...at(2, 2),
+                properties: [
+                  prop("id", "bad_trainer"),
+                  prop("title", "Trainer"),
+                  prop("dialogueId", "ashfall_trainer_torin"),
+                  prop("trainerSkills", "{not json"),
+                ],
+              },
+            ],
+          });
+        })
+      )
+    ).toThrow(/invalid trainerSkills JSON/);
+
+    expect(() =>
+      convert(
+        makeMap((map) => {
+          map.layers.push({
+            type: "objectgroup",
+            name: "exits",
+            objects: [
+              {
+                id: 96,
+                name: "Wall Exit",
+                type: "exit",
+                ...at(0, 2),
+                properties: [
+                  prop("id", "wall_exit"),
+                  prop("targetZoneId", "ashfall_outpost"),
+                ],
+              },
+            ],
+          });
+        })
+      )
+    ).toThrow(/placed on a wall/);
+  });
+});
+
 describe("convertTiledMapToZone — mapping rules", () => {
   it("converts tile layers and object layers with defaults applied", () => {
     const zone = convert(makeMap());

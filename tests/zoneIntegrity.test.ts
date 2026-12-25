@@ -136,7 +136,41 @@ describe("data/zones/ manifest & loader parity", () => {
   it("builds a catalog containing every registered zone", () => {
     const catalog = createZoneCatalog(rawZones);
     expect(Object.keys(catalog)).toEqual(diskIndex.zones);
-    expect(Object.keys(catalog).length).toBeGreaterThanOrEqual(6);
+    expect(Object.keys(catalog).length).toBeGreaterThanOrEqual(9);
+  });
+
+  it("every multi-exit targetZoneId and targetSpawnId exists and is walkable across all zones", () => {
+    const byId = new Map(diskZones.map((zone) => [zone.id, zone]));
+    for (const zone of diskZones) {
+      const seenExitIds = new Set<string>();
+      for (const exit of zone.exits ?? []) {
+        expect(seenExitIds.has(exit.id), `duplicate exit id ${exit.id} in ${zone.id}`).toBe(false);
+        seenExitIds.add(exit.id);
+
+        const targetZone = byId.get(exit.targetZoneId);
+        expect(
+          targetZone,
+          `exit "${exit.id}" in ${zone.id} targets missing zone "${exit.targetZoneId}"`
+        ).toBeDefined();
+        if (!targetZone) continue;
+
+        const targetWalls = new Set(targetZone.walls.map(key));
+        const arrivalPos = exit.targetSpawnId
+          ? targetZone.spawns?.[exit.targetSpawnId]
+          : targetZone.playerStart;
+        expect(
+          arrivalPos,
+          `exit "${exit.id}" in ${zone.id} references missing targetSpawnId "${exit.targetSpawnId}" in ${targetZone.id}`
+        ).toBeDefined();
+        if (arrivalPos) {
+          expect(inBounds(targetZone, arrivalPos)).toBe(true);
+          expect(
+            targetWalls.has(key(arrivalPos)),
+            `arrival spawn for exit "${exit.id}" in ${targetZone.id} is on a wall`
+          ).toBe(false);
+        }
+      }
+    }
   });
 
   it("every zone is a world-map node and every world-map node has a zone", () => {
@@ -274,8 +308,18 @@ describe.each(diskZones.map((zone) => [zone.id, zone] as const))("zone %s", (_id
     expect(new Set(occupied).size).toBe(occupied.length);
   });
 
-  it("BFS flood-fill from spawn reaches the exit, every NPC, and every enemy", () => {
+  it("BFS flood-fill from spawn reaches the exit, every named exit, every named spawn, every NPC, and every enemy", () => {
     expect(reached.has(key(zone.exitTile)), "exit unreachable").toBe(true);
+    for (const exit of zone.exits ?? []) {
+      expect(inBounds(zone, exit), `exit ${exit.id} out of bounds`).toBe(true);
+      expect(walls.has(key(exit)), `exit ${exit.id} placed on wall`).toBe(false);
+      expect(reached.has(key(exit)), `exit ${exit.id} is unreachable`).toBe(true);
+    }
+    for (const [spawnId, spawnPos] of Object.entries(zone.spawns ?? {})) {
+      expect(inBounds(zone, spawnPos), `spawn ${spawnId} out of bounds`).toBe(true);
+      expect(walls.has(key(spawnPos)), `spawn ${spawnId} placed on wall`).toBe(false);
+      expect(reached.has(key(spawnPos)), `spawn ${spawnId} is unreachable`).toBe(true);
+    }
     for (const npc of zone.npcs) {
       expect(reached.has(key(npc.position)), `NPC ${npc.id} is trapped`).toBe(true);
     }
