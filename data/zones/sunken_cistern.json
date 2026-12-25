@@ -2282,7 +2282,9 @@
         "x": 7,
         "y": 19
       },
-      "dialogueId": "envoy_ledger_cassian"
+      "dialogueId": "envoy_ledger_cassian",
+      "role": "envoy",
+      "spriteId": "merchant"
     }
   ],
   "enemies": [
