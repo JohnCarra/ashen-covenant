@@ -228,7 +228,9 @@ function isTileOccupiedByActorOrProp(
           prop.type === "chest" ||
           prop.type === "ash_tree" ||
           prop.type === "boulder" ||
-          prop.type === "market_stall") &&
+          prop.type === "market_stall" ||
+          prop.type === "bonfire" ||
+          prop.type === "supply_crates") &&
         positionsEqual(prop.position, pos)
     )
   ) {

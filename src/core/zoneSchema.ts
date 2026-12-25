@@ -42,6 +42,9 @@ export const PropTypeSchema = z.enum([
   "ash_tree",
   "boulder",
   "market_stall",
+  "bonfire",
+  "supply_crates",
+  "town_gate",
 ]);
 
 export const ChestLootEntrySchema = z.object({

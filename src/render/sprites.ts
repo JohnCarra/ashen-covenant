@@ -6,6 +6,7 @@ import type {
 } from "../core/session";
 import {
   BOSS_SPRITE_KEYS,
+  CREATURE_SPRITE_KEYS,
   getAsset,
   requestNpcSpriteOverride,
 } from "./assetLoader";
@@ -20,6 +21,9 @@ export type FigureKind =
   | "ash_golem"
   | "obsidian_sentinel"
   | "cinder_weaver"
+  | "ash_stalker"
+  | "outlands_raider"
+  | "bile_crawler"
   | "veylan"
   | "gate_captain_varek"
   | "arch_warden_malakor"
@@ -27,7 +31,11 @@ export type FigureKind =
   | "vigil_arbalest";
 
 export const HUMANOID_DRAW_HEIGHT = 68;
+export const NPC_SPRITE_DRAW_HEIGHT = 60;
 export const QUADRUPED_DRAW_HEIGHT = 48;
+export const CREATURE_BEAST_DRAW_HEIGHT = 64;
+export const CREATURE_HUMANOID_DRAW_HEIGHT = 60;
+export const CREATURE_CASTER_DRAW_HEIGHT = 64;
 export const GOLEM_DRAW_HEIGHT = 72;
 export const BOSS_DRAW_HEIGHT = 74;
 
@@ -84,11 +92,41 @@ export function inferFigureKind(
     return "gate_captain_varek";
   }
   if (options.isNpc || lower.includes("veylan")) return "veylan";
-  if (lower.includes("obsidian sentinel") || lower.includes("obsidian_sentinel")) {
+  if (
+    lower.includes("obsidian sentinel") ||
+    lower.includes("obsidian_sentinel") ||
+    lower.includes("siege-warden") ||
+    lower.includes("siege warden")
+  ) {
     return "obsidian_sentinel";
   }
   if (lower.includes("cinder weaver") || lower.includes("cinder_weaver")) {
     return "cinder_weaver";
+  }
+  if (
+    lower.includes("ash stalker") ||
+    lower.includes("ash_stalker") ||
+    lower.includes("ravager") ||
+    lower.includes("outrider")
+  ) {
+    return "ash_stalker";
+  }
+  if (
+    lower.includes("bile crawler") ||
+    lower.includes("bile_crawler") ||
+    lower.includes("crawler") ||
+    lower.includes("ashen alchemist")
+  ) {
+    return "bile_crawler";
+  }
+  if (
+    lower.includes("outlands raider") ||
+    lower.includes("outlands_raider") ||
+    lower.includes("raider") ||
+    lower.includes("border vanguard") ||
+    lower.includes("cutthroat")
+  ) {
+    return "outlands_raider";
   }
   if (lower.includes("hound")) return "clay_hound";
   if (lower.includes("wisp")) return "lantern_wisp";
@@ -290,22 +328,52 @@ export function resolveEntitySprite(
 
     case "obsidian_sentinel":
       return {
-        key: BOSS_SPRITE_KEYS.ashGolem,
-        flipX: facesRight,
+        key: CREATURE_SPRITE_KEYS.obsidian_sentinel,
+        flipX: facesLeft,
         hasBakedShadow: false,
-        drawHeight: GOLEM_DRAW_HEIGHT + 4,
-        feetOffsetY: 2,
+        drawHeight: GOLEM_DRAW_HEIGHT,
+        feetOffsetY: 3,
         barHeight: 74,
       };
 
     case "cinder_weaver":
       return {
-        key: "sprites/lantern_wisp.png",
-        flipX: false,
+        key: CREATURE_SPRITE_KEYS.cinder_weaver,
+        flipX: facesLeft,
         hasBakedShadow: false,
-        drawHeight: HUMANOID_DRAW_HEIGHT + 2,
+        drawHeight: CREATURE_CASTER_DRAW_HEIGHT,
         feetOffsetY: 2,
-        barHeight: 64,
+        barHeight: 68,
+      };
+
+    case "ash_stalker":
+      return {
+        key: CREATURE_SPRITE_KEYS.ash_stalker,
+        flipX: facesLeft,
+        hasBakedShadow: false,
+        drawHeight: CREATURE_BEAST_DRAW_HEIGHT,
+        feetOffsetY: 3,
+        barHeight: 50,
+      };
+
+    case "outlands_raider":
+      return {
+        key: CREATURE_SPRITE_KEYS.outlands_raider,
+        flipX: facesLeft,
+        hasBakedShadow: false,
+        drawHeight: CREATURE_HUMANOID_DRAW_HEIGHT,
+        feetOffsetY: 2,
+        barHeight: 62,
+      };
+
+    case "bile_crawler":
+      return {
+        key: CREATURE_SPRITE_KEYS.bile_crawler,
+        flipX: facesLeft,
+        hasBakedShadow: false,
+        drawHeight: CREATURE_BEAST_DRAW_HEIGHT,
+        feetOffsetY: 3,
+        barHeight: 50,
       };
 
     case "veylan":
@@ -417,18 +485,39 @@ const PORTRAIT_CROP_SPECS: Readonly<Record<FigureKind, PortraitCropSpec>> = {
     sh: 80,
   },
   obsidian_sentinel: {
-    key: BOSS_SPRITE_KEYS.ashGolem,
-    sx: 18,
-    sy: 12,
-    sw: 88,
-    sh: 80,
+    key: CREATURE_SPRITE_KEYS.obsidian_sentinel,
+    sx: 12,
+    sy: 2,
+    sw: 72,
+    sh: 68,
   },
   cinder_weaver: {
-    key: "sprites/lantern_wisp.png",
-    sx: 34,
-    sy: 16,
-    sw: 60,
+    key: CREATURE_SPRITE_KEYS.cinder_weaver,
+    sx: 14,
+    sy: 2,
+    sw: 68,
+    sh: 68,
+  },
+  ash_stalker: {
+    key: CREATURE_SPRITE_KEYS.ash_stalker,
+    sx: 24,
+    sy: 30,
+    sw: 70,
     sh: 62,
+  },
+  outlands_raider: {
+    key: CREATURE_SPRITE_KEYS.outlands_raider,
+    sx: 16,
+    sy: 2,
+    sw: 64,
+    sh: 62,
+  },
+  bile_crawler: {
+    key: CREATURE_SPRITE_KEYS.bile_crawler,
+    sx: 18,
+    sy: 28,
+    sw: 74,
+    sh: 64,
   },
   veylan: {
     key: "sprites/magister_veylan.png",
@@ -477,6 +566,9 @@ const FALLBACK_COLORS: Readonly<Record<FigureKind, { body: string; accent: strin
   ash_golem: { body: "#504a46", accent: "#ff7e29", tall: true },
   obsidian_sentinel: { body: "#262838", accent: "#6bf4ff", tall: true },
   cinder_weaver: { body: "#5e2b38", accent: "#8ef26b", tall: true },
+  ash_stalker: { body: "#4b4a4d", accent: "#ff7e29", tall: false },
+  outlands_raider: { body: "#694a36", accent: "#c99b52", tall: true },
+  bile_crawler: { body: "#3f4d36", accent: "#8ef264", tall: false },
   veylan: { body: "#7d2c3c", accent: "#e3bc5b", tall: true },
   gate_captain_varek: { body: "#5b6270", accent: "#c93838", tall: true },
   arch_warden_malakor: { body: "#353138", accent: "#ff7226", tall: true },
@@ -759,16 +851,16 @@ export function drawNpcSprite(
   const facesLeft = facing === "nw" || facing === "sw";
   const bobPx = Math.floor(Math.sin(time * 2.9 + (hashNpcVariant(npc.id) % 7)) * 0.8 * zoom);
 
-  // 1. Optional custom PNG override: public/assets/npcs/<spriteId>.png
+  // 1. Preloaded or custom PNG override: public/assets/npcs/<spriteId>.png
   const overrideImg = requestNpcSpriteOverride(npc.spriteId);
   if (overrideImg) {
-    const targetH = HUMANOID_DRAW_HEIGHT * zoom;
+    const targetH = NPC_SPRITE_DRAW_HEIGHT * zoom;
     const scale = targetH / overrideImg.height;
     const drawW = Math.max(1, Math.round(overrideImg.width * scale));
     const drawH = Math.max(1, Math.round(targetH));
     ctx.save();
     ctx.translate(anchorX, anchorY);
-    drawDropShadow(ctx, 15 * zoom, 6.5 * zoom, 0.42);
+    drawDropShadow(ctx, 14 * zoom, 6 * zoom, 0.42);
     ctx.restore();
 
     ctx.save();
@@ -778,7 +870,7 @@ export function drawNpcSprite(
     ctx.restore();
 
     if (questMarker) {
-      drawNpcQuestMarker(ctx, anchorX, anchorY - 67 * zoom, questMarker, zoom, time);
+      drawNpcQuestMarker(ctx, anchorX, anchorY - 64 * zoom, questMarker, zoom, time);
     }
     return;
   }
@@ -1147,9 +1239,12 @@ export function drawIsometricFigure(
   } else if (kind === "ironback_boar") {
     bobPx = Math.floor(Math.sin(time * 2.6) * 0.7 * zoom);
     shadowRx = 20 * zoom;
+  } else if (kind === "ash_stalker" || kind === "bile_crawler") {
+    bobPx = Math.floor(Math.sin(time * 3.0) * 0.7 * zoom);
+    shadowRx = 19 * zoom;
   } else if (kind === "ash_golem" || kind === "obsidian_sentinel") {
     bobPx = Math.floor(Math.sin(time * 2.1) * 0.6 * zoom);
-    shadowRx = kind === "obsidian_sentinel" ? 25 * zoom : 23 * zoom;
+    shadowRx = kind === "obsidian_sentinel" ? 24 * zoom : 23 * zoom;
   } else if (kind === "clay_hound") {
     bobPx = Math.floor(Math.sin(time * 3.2) * 0.7 * zoom);
     shadowRx = 18 * zoom;
@@ -1227,20 +1322,8 @@ export function drawIsometricFigure(
       ctx.restore();
     }
 
-    const baseTintColor =
-      kind === "obsidian_sentinel"
-        ? "#1f2a4a"
-        : kind === "cinder_weaver"
-          ? "#c7482c"
-          : null;
-    const baseTintAlpha =
-      kind === "obsidian_sentinel"
-        ? 0.46
-        : kind === "cinder_weaver"
-          ? 0.42
-          : 0;
-    const activeTintColor = hitFlashAlpha > 0.02 ? hitFlashColor : baseTintColor;
-    const activeTintAlpha = hitFlashAlpha > 0.02 ? hitFlashAlpha : baseTintAlpha;
+    const activeTintColor = hitFlashAlpha > 0.02 ? hitFlashColor : null;
+    const activeTintAlpha = hitFlashAlpha > 0.02 ? hitFlashAlpha : 0;
 
     const needsTransform =
       spec.flipX ||
@@ -1388,6 +1471,18 @@ export function renderPortraitCanvas(
     case "cinder_weaver":
       bg.addColorStop(0, "#4f2720");
       bg.addColorStop(1, "#171e12");
+      break;
+    case "ash_stalker":
+      bg.addColorStop(0, "#3b3532");
+      bg.addColorStop(1, "#121010");
+      break;
+    case "outlands_raider":
+      bg.addColorStop(0, "#4c3824");
+      bg.addColorStop(1, "#16110b");
+      break;
+    case "bile_crawler":
+      bg.addColorStop(0, "#244022");
+      bg.addColorStop(1, "#0d160c");
       break;
     case "veylan":
       bg.addColorStop(0, "#4f2b22");

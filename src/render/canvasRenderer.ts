@@ -18,6 +18,7 @@ import type { SkillDefinition, SkillRangeTile, SkillVfx } from "../core/skills";
 import {
   FIRE_BURST_VFX_KEY,
   OPTIONAL_PROP_TILE_KEYS,
+  TOWN_PROP_KEYS,
   WALL_TILE_KEYS,
   getAsset,
   getFloorAssetVersion,
@@ -1116,8 +1117,45 @@ function drawExitArch(
   zoom: number,
   time: number,
   flipX: boolean,
-  label = "GATE"
+  label = "GATE",
+  useTownGate = false
 ): void {
+  const townGateImg = useTownGate ? getAsset(TOWN_PROP_KEYS.town_gate) : null;
+  if (townGateImg) {
+    const pulse = 0.55 + Math.sin(time * 3.0) * 0.22;
+    const glowSize = Math.floor(96 * zoom);
+    const half = Math.floor(glowSize / 2);
+    ctx.globalAlpha = pulse;
+    ctx.drawImage(
+      getExitGlowCanvas(),
+      Math.floor(cx - half),
+      Math.floor(cy - 28 * zoom - half),
+      glowSize,
+      glowSize
+    );
+    ctx.globalAlpha = 1;
+
+    // 96x96 town_gate PNG calibrated to ~82px tall (matches prop_exit_archway proportions)
+    const drawH = Math.max(1, Math.round(82 * zoom));
+    const drawW = Math.max(1, Math.round((townGateImg.width * drawH) / townGateImg.height));
+    const drawY = Math.floor(cy - drawH + 13 * zoom);
+    if (flipX) {
+      ctx.save();
+      ctx.translate(Math.floor(cx), drawY);
+      ctx.scale(-1, 1);
+      ctx.drawImage(townGateImg, Math.floor(-drawW / 2), 0, drawW, drawH);
+      ctx.restore();
+    } else {
+      ctx.drawImage(townGateImg, Math.floor(cx - drawW / 2), drawY, drawW, drawH);
+    }
+
+    ctx.fillStyle = "#f2ffe8";
+    ctx.font = "bold 9px Georgia, serif";
+    ctx.textAlign = "center";
+    ctx.fillText(label.toUpperCase(), Math.floor(cx), Math.floor(drawY - 4 * zoom));
+    return;
+  }
+
   const img = getAsset(getPropAssetKey("exit_archway"));
   if (img) {
     const pulse = 0.65 + Math.sin(time * 3.0) * 0.28;
@@ -1292,14 +1330,14 @@ function drawAshTree(
   phase: number,
   visible: boolean
 ): void {
-  const optImg = getAsset(OPTIONAL_PROP_TILE_KEYS.ash_tree);
-  if (optImg) {
-    const s = TILE_IMG_SCALE * zoom;
-    const drawW = Math.max(1, Math.ceil(optImg.width * s));
-    const drawH = Math.max(1, Math.ceil(optImg.height * s));
+  const propImg = getAsset(TOWN_PROP_KEYS.ash_tree);
+  if (propImg) {
+    // 96x96 ash_tree PNG calibrated to ~86px tall, bottom-center anchored on tile diamond
+    const drawH = Math.max(1, Math.round(86 * zoom));
+    const drawW = Math.max(1, Math.round((propImg.width * drawH) / propImg.height));
     if (!visible) ctx.globalAlpha = 0.5;
     ctx.drawImage(
-      optImg,
+      propImg,
       Math.floor(cx - drawW / 2),
       Math.floor(cy - drawH + 14 * zoom),
       drawW,
@@ -1361,16 +1399,16 @@ function drawBoulder(
   zoom: number,
   visible: boolean
 ): void {
-  const optImg = getAsset(OPTIONAL_PROP_TILE_KEYS.boulder);
-  if (optImg) {
-    const s = TILE_IMG_SCALE * zoom;
-    const drawW = Math.max(1, Math.ceil(optImg.width * s));
-    const drawH = Math.max(1, Math.ceil(optImg.height * s));
+  const propImg = getAsset(TOWN_PROP_KEYS.boulder);
+  if (propImg) {
+    // 96x96 boulder PNG calibrated to ~58px tall, bottom-center anchored on tile diamond
+    const drawH = Math.max(1, Math.round(58 * zoom));
+    const drawW = Math.max(1, Math.round((propImg.width * drawH) / propImg.height));
     if (!visible) ctx.globalAlpha = 0.5;
     ctx.drawImage(
-      optImg,
+      propImg,
       Math.floor(cx - drawW / 2),
-      Math.floor(cy - drawH + 10 * zoom),
+      Math.floor(cy - drawH + 11 * zoom),
       drawW,
       drawH
     );
@@ -1435,14 +1473,14 @@ function drawMarketStall(
   zoom: number,
   visible: boolean
 ): void {
-  const optImg = getAsset(OPTIONAL_PROP_TILE_KEYS.market_stall);
-  if (optImg) {
-    const s = TILE_IMG_SCALE * zoom;
-    const drawW = Math.max(1, Math.ceil(optImg.width * s));
-    const drawH = Math.max(1, Math.ceil(optImg.height * s));
+  const propImg = getAsset(TOWN_PROP_KEYS.market_stall);
+  if (propImg) {
+    // 96x96 market_stall PNG calibrated to ~78px tall, bottom-center anchored on tile diamond
+    const drawH = Math.max(1, Math.round(78 * zoom));
+    const drawW = Math.max(1, Math.round((propImg.width * drawH) / propImg.height));
     if (!visible) ctx.globalAlpha = 0.5;
     ctx.drawImage(
-      optImg,
+      propImg,
       Math.floor(cx - drawW / 2),
       Math.floor(cy - drawH + 12 * zoom),
       drawW,
@@ -1529,6 +1567,165 @@ function drawMarketStall(
   ctx.closePath();
   ctx.stroke();
 
+  ctx.restore();
+}
+
+function drawBonfire(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  zoom: number,
+  time: number,
+  phase: number,
+  visible: boolean
+): void {
+  const propImg = getAsset(TOWN_PROP_KEYS.bonfire);
+  if (propImg) {
+    if (visible) {
+      const flick = 0.78 + Math.sin(time * 7.5 + phase) * 0.2;
+      const glowSize = Math.floor(118 * zoom);
+      const half = Math.floor(glowSize / 2);
+      ctx.globalAlpha = flick;
+      ctx.drawImage(
+        getBrazierGlowCanvas(),
+        Math.floor(cx - half),
+        Math.floor(cy - 26 * zoom - half),
+        glowSize,
+        glowSize
+      );
+      ctx.globalAlpha = 1;
+    }
+    const drawH = Math.max(1, Math.round(66 * zoom));
+    const drawW = Math.max(1, Math.round((propImg.width * drawH) / propImg.height));
+    if (!visible) ctx.globalAlpha = 0.5;
+    ctx.drawImage(
+      propImg,
+      Math.floor(cx - drawW / 2),
+      Math.floor(cy - drawH + 12 * zoom),
+      drawW,
+      drawH
+    );
+    if (!visible) ctx.globalAlpha = 1;
+    return;
+  }
+
+  // Procedural campfire fallback while bonfire PNG is loading
+  ctx.save();
+  ctx.translate(Math.floor(cx), Math.floor(cy));
+  ctx.scale(zoom, zoom);
+  if (!visible) ctx.globalAlpha = 0.5;
+  if (visible) {
+    ctx.drawImage(getBrazierGlowCanvas(), -52, -62, 104, 104);
+  }
+  ctx.fillStyle = "#5c5750";
+  ctx.beginPath();
+  ctx.ellipse(0, 2, 18, 9, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = "#4d321c";
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(-10, 4);
+  ctx.lineTo(10, -4);
+  ctx.moveTo(-10, -4);
+  ctx.lineTo(10, 4);
+  ctx.stroke();
+  if (visible) {
+    const flick = Math.sin(time * 8 + phase) * 2;
+    ctx.fillStyle = "#ff8c2b";
+    ctx.beginPath();
+    ctx.arc(0, -10 + flick, 8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#ffe082";
+    ctx.beginPath();
+    ctx.arc(0, -12 + flick, 4, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawSupplyCrates(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  zoom: number,
+  visible: boolean
+): void {
+  const propImg = getAsset(TOWN_PROP_KEYS.supply_crates);
+  if (propImg) {
+    const drawH = Math.max(1, Math.round(58 * zoom));
+    const drawW = Math.max(1, Math.round((propImg.width * drawH) / propImg.height));
+    if (!visible) ctx.globalAlpha = 0.5;
+    ctx.drawImage(
+      propImg,
+      Math.floor(cx - drawW / 2),
+      Math.floor(cy - drawH + 11 * zoom),
+      drawW,
+      drawH
+    );
+    if (!visible) ctx.globalAlpha = 1;
+    return;
+  }
+
+  // Procedural stacked wooden crate & barrel fallback
+  ctx.save();
+  ctx.translate(Math.floor(cx), Math.floor(cy));
+  ctx.scale(zoom, zoom);
+  if (!visible) ctx.globalAlpha = 0.5;
+  ctx.fillStyle = "rgba(0, 0, 0, 0.36)";
+  ctx.beginPath();
+  ctx.ellipse(0, 4, 20, 9, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#7a5332";
+  ctx.fillRect(-14, -20, 18, 18);
+  ctx.strokeStyle = "#3f2814";
+  ctx.lineWidth = 1.4;
+  ctx.strokeRect(-14, -20, 18, 18);
+  ctx.fillStyle = "#664326";
+  ctx.beginPath();
+  ctx.ellipse(9, -9, 7, 11, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawTownGateProp(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  zoom: number,
+  flipX: boolean,
+  visible: boolean
+): void {
+  const propImg = getAsset(TOWN_PROP_KEYS.town_gate);
+  if (propImg) {
+    const drawH = Math.max(1, Math.round(82 * zoom));
+    const drawW = Math.max(1, Math.round((propImg.width * drawH) / propImg.height));
+    const drawY = Math.floor(cy - drawH + 13 * zoom);
+    if (!visible) ctx.globalAlpha = 0.5;
+    if (flipX) {
+      ctx.save();
+      ctx.translate(Math.floor(cx), drawY);
+      ctx.scale(-1, 1);
+      ctx.drawImage(propImg, Math.floor(-drawW / 2), 0, drawW, drawH);
+      ctx.restore();
+    } else {
+      ctx.drawImage(propImg, Math.floor(cx - drawW / 2), drawY, drawW, drawH);
+    }
+    if (!visible) ctx.globalAlpha = 1;
+    return;
+  }
+  ctx.save();
+  ctx.translate(Math.floor(cx), Math.floor(cy));
+  ctx.scale(zoom, zoom);
+  if (!visible) ctx.globalAlpha = 0.5;
+  ctx.strokeStyle = "#787266";
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.arc(0, -24, 16, Math.PI, Math.PI * 2);
+  ctx.lineTo(16, 2);
+  ctx.moveTo(-16, -24);
+  ctx.lineTo(-16, 2);
+  ctx.stroke();
   ctx.restore();
 }
 
@@ -1830,6 +2027,37 @@ function drawForge(
   _forge: ZoneForge,
   visible: boolean
 ): void {
+  const propImg = getAsset(TOWN_PROP_KEYS.forge);
+  if (propImg) {
+    if (visible) {
+      const flick = 0.72 + Math.sin(time * 6.5) * 0.2;
+      const glowSize = Math.floor(104 * zoom);
+      const half = Math.floor(glowSize / 2);
+      ctx.globalAlpha = flick;
+      ctx.drawImage(
+        getBrazierGlowCanvas(),
+        Math.floor(cx - half),
+        Math.floor(cy - 32 * zoom - half),
+        glowSize,
+        glowSize
+      );
+      ctx.globalAlpha = 1;
+    }
+    // 96x96 forge PNG calibrated to ~70px tall, bottom-center anchored on tile diamond
+    const drawH = Math.max(1, Math.round(70 * zoom));
+    const drawW = Math.max(1, Math.round((propImg.width * drawH) / propImg.height));
+    if (!visible) ctx.globalAlpha = 0.5;
+    ctx.drawImage(
+      propImg,
+      Math.floor(cx - drawW / 2),
+      Math.floor(cy - drawH + 11 * zoom),
+      drawW,
+      drawH
+    );
+    if (!visible) ctx.globalAlpha = 1;
+    return;
+  }
+
   ctx.save();
   ctx.translate(Math.floor(cx), Math.floor(cy));
   ctx.scale(zoom, zoom);
@@ -1938,6 +2166,9 @@ const enum DrawableKind {
   AshTree = 12,
   Boulder = 13,
   MarketStall = 14,
+  Bonfire = 15,
+  SupplyCrates = 16,
+  TownGate = 17,
 }
 
 interface DrawableEntry {
@@ -2646,6 +2877,53 @@ export function renderIsometricCanvas(
         null,
         null
       );
+    } else if (prop.type === "bonfire") {
+      pushDrawable(
+        DrawableKind.Bonfire,
+        prop.position.x + prop.position.y + 0.26,
+        sx,
+        sy,
+        vis,
+        0,
+        prop.position.x * 1.7 + prop.position.y,
+        null,
+        null,
+        null
+      );
+    } else if (prop.type === "supply_crates") {
+      pushDrawable(
+        DrawableKind.SupplyCrates,
+        prop.position.x + prop.position.y + 0.28,
+        sx,
+        sy,
+        vis,
+        0,
+        0,
+        null,
+        null,
+        null
+      );
+    } else if (prop.type === "town_gate") {
+      const gx = prop.position.x;
+      const gy = prop.position.y;
+      const flip = shouldFlipExitArchway({
+        n: gy > 0 && cache.wallMask[(gy - 1) * w + gx] === 1,
+        s: gy + 1 < h && cache.wallMask[(gy + 1) * w + gx] === 1,
+        w: gx > 0 && cache.wallMask[gy * w + (gx - 1)] === 1,
+        e: gx + 1 < w && cache.wallMask[gy * w + (gx + 1)] === 1,
+      });
+      pushDrawable(
+        DrawableKind.TownGate,
+        gx + gy + 0.2,
+        sx,
+        sy,
+        vis,
+        flip ? 1 : 0,
+        0,
+        null,
+        null,
+        null
+      );
     }
   }
 
@@ -3036,6 +3314,30 @@ export function renderIsometricCanvas(
       case DrawableKind.MarketStall:
         drawMarketStall(ctx, entry.sx, entry.sy, zoom, entry.vis === 2);
         break;
+      case DrawableKind.Bonfire:
+        drawBonfire(
+          ctx,
+          entry.sx,
+          entry.sy,
+          zoom,
+          timeSeconds,
+          entry.extra,
+          entry.vis === 2
+        );
+        break;
+      case DrawableKind.SupplyCrates:
+        drawSupplyCrates(ctx, entry.sx, entry.sy, zoom, entry.vis === 2);
+        break;
+      case DrawableKind.TownGate:
+        drawTownGateProp(
+          ctx,
+          entry.sx,
+          entry.sy,
+          zoom,
+          entry.flag === 1,
+          entry.vis === 2
+        );
+        break;
       case DrawableKind.Door:
         if (entry.door) {
           drawDoor(
@@ -3086,7 +3388,8 @@ export function renderIsometricCanvas(
           zoom,
           timeSeconds,
           entry.flag === 1,
-          entry.exit?.name ?? "GATE"
+          entry.exit?.name ?? "GATE",
+          Boolean(session.isTown || lighting !== "dungeon")
         );
         break;
       case DrawableKind.Npc:

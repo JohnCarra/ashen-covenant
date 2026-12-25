@@ -186,5 +186,93 @@
   "vfx/vfx_blight_dart.png": {
     "width": 64,
     "height": 64
+  },
+  "npcs/alchemist.png": {
+    "width": 64,
+    "height": 96
+  },
+  "npcs/artisan.png": {
+    "width": 64,
+    "height": 96
+  },
+  "npcs/blacksmith.png": {
+    "width": 64,
+    "height": 96
+  },
+  "npcs/envoy.png": {
+    "width": 64,
+    "height": 96
+  },
+  "npcs/guard.png": {
+    "width": 64,
+    "height": 96
+  },
+  "npcs/guard_captain.png": {
+    "width": 64,
+    "height": 96
+  },
+  "npcs/merchant.png": {
+    "width": 64,
+    "height": 96
+  },
+  "npcs/townsfolk.png": {
+    "width": 64,
+    "height": 96
+  },
+  "npcs/townsfolk_2.png": {
+    "width": 64,
+    "height": 96
+  },
+  "npcs/trainer.png": {
+    "width": 64,
+    "height": 96
+  },
+  "props/ash_tree.png": {
+    "width": 96,
+    "height": 96
+  },
+  "props/bonfire.png": {
+    "width": 96,
+    "height": 96
+  },
+  "props/boulder.png": {
+    "width": 96,
+    "height": 96
+  },
+  "props/forge.png": {
+    "width": 96,
+    "height": 96
+  },
+  "props/market_stall.png": {
+    "width": 96,
+    "height": 96
+  },
+  "props/supply_crates.png": {
+    "width": 96,
+    "height": 96
+  },
+  "props/town_gate.png": {
+    "width": 96,
+    "height": 96
+  },
+  "creatures/ash_stalker.png": {
+    "width": 96,
+    "height": 96
+  },
+  "creatures/bile_crawler.png": {
+    "width": 96,
+    "height": 96
+  },
+  "creatures/cinder_weaver.png": {
+    "width": 96,
+    "height": 96
+  },
+  "creatures/obsidian_sentinel.png": {
+    "width": 96,
+    "height": 96
+  },
+  "creatures/outlands_raider.png": {
+    "width": 96,
+    "height": 96
   }
 }

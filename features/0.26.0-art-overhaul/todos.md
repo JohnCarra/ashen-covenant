@@ -3,7 +3,7 @@
 *Agent: Full end-to-end autonomous execution is pre-approved. Execute all phases in order, validate after every item (`npm run check:hygiene`, `npx tsc --noEmit`, `npm test`, `npm run build`), check off `[x]`, commit per phase, push, and open/update the GitHub PR via `gh` CLI. Do NOT merge to `main`.*
 
 ## Phase 1: Asset Loader & Canvas Renderer Integration (`src/render/`)
-- [ ] Preload all 22 new PNGs in `src/render/assetLoader.ts` (`npcs`: 10, `props`: 7, `creatures`: 5) and wire them into `src/render/canvasRenderer.ts` with proper isometric scale, depth sorting, and bottom-center tile anchoring matching existing character/creature proportions (keeping procedural fallbacks intact)
+- [x] Preload all 22 new PNGs in `src/render/assetLoader.ts` (`npcs`: 10, `props`: 7, `creatures`: 5) and wire them into `src/render/canvasRenderer.ts` with proper isometric scale, depth sorting, and bottom-center tile anchoring matching existing character/creature proportions (keeping procedural fallbacks intact)
   - Validation: `npm run check:hygiene`, `npx tsc --noEmit`, and `npm run build`
 
 ## Phase 2: Map & Entity Sprite Wiring (`maps/`, `data/`)
