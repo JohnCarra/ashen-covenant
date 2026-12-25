@@ -23,24 +23,25 @@ A medieval fantasy turn-based isometric CRPG featuring construct binding, five-w
 
 ---
 
-## Current State (`0.27.0`)
+## Current State (`0.28.0`)
 
-`main` ships a playable **Chapters 1–3** branching campaign across **The Ashen Marches** and the **Daylight Outlands**:
+`main` ships a playable **3-Act / Chapters 1–3** branching campaign across **The Ashen Marches** and the **Daylight Outlands**, opening with a 3-slide Indentured Apprentice prologue, playable *Apprentice Quarters* intro room, lore-backed Zone/Act transitions, and the main quest spine **"The Indenture & The Fractured Seal"**:
 
 ### Repository Snapshot
 <!-- AUTO-STATS:START -->
 | Metric | Count |
 | --- | --- |
-| Release Version | `0.27.0` |
-| Playable Zones | 10 (17 NPCs) |
-| Factions / Dialogues | 8 factions · 17 dialogue trees |
-| Quests & Items | 15 quests · 32 items |
-| Pure Core Modules | 28 modules (`src/core/`) · 20 Zod JSON files |
+| Release Version | `0.28.0` |
+| Playable Zones | 11 (18 NPCs) |
+| Factions / Dialogues | 8 factions · 18 dialogue trees |
+| Quests & Items | 18 quests · 32 items |
+| Pure Core Modules | 29 modules (`src/core/`) · 23 Zod JSON files |
 | Bundled Art Assets | 69 PNGs (36 sprites) |
-| Automated Test Suites | 31 Vitest suites (`tests/`) |
+| Automated Test Suites | 32 Vitest suites (`tests/`) |
 <!-- AUTO-STATS:END -->
 
-- **10 Playable Zones (Chapters 1–2 Under-Foundry + Early Starter Camp + Optional Side Vault + Chapter 3 Daylight Outlands):**
+- **11 Playable Zones (Intro Quarters + Chapters 1–2 Under-Foundry + Early Starter Camp + Optional Side Vault + Chapter 3 Daylight Outlands):**
+  0. *Apprentice Quarters* (`12×12`, Intro Room) — Authored in Tiled (`maps/foundry_quarters.tmj`); non-combat starting dormitory featuring **Taskmaster Brann** (class-reactive opening lines and the player's first 3-way faction/order choice), an inspectable Apprentice Footlocker with starter supplies and ledger note, and an eastern descent into *The Ash-Foundry Cellar*.
   1. *The Ash-Foundry Cellar* (`30×30`) — Tutorial dungeon, Magister Veylan encounter, and Forbidden Vial pedestal.
   2. *Foundry Courtyard* (`20×20`) — Outer ash-yard with Iron Wardens, Vigil Arbalest, a second vial pedestal, and floor traps guarding the alcove and north chest.
      - *Ash-Gate Camp* (`14×14`, early twilight starter hub) — Authored in Tiled (`maps/ash_gate_camp.tmj`); unlocks right off *Foundry Courtyard* after Chapter 1 with bonfire auto-rest, Quartermaster Cora, Field Smith Hal + salvaged Forge, patrolling Sentry Dorn, wandering survivors with ambient barks, and a closed Supply Shack.
@@ -67,6 +68,7 @@ A medieval fantasy turn-based isometric CRPG featuring construct binding, five-w
 - **Interactive Dungeon Mechanics & Mechanics Skill (`src/core/interactivity.ts`):** Closed doors block movement, summon placement, Fog of War, and ranged Line of Sight until unlocked via keys, Mechanics checks, or linked levers; moving within 2 tiles passively scans for armed traps in LoS; stepping on armed traps triggers damage and status effects (`burn`, `poison`, `snare`, `blast`), while clicking adjacent detected traps disarms them for bonus XP (with plain-English hover tooltips, procedural SFX, and full save/zone-snapshot persistence).
 - **Isometric Exploration, 360° Camera & Kinetic Tactical Combat:** Full-screen 2:1 Canvas 2D viewport with pre-baked floor caching, frustum culling, pure 360° pan/zoom camera controller (`src/render/camera.ts`) with micro-screen-shake and minimap zoom controls, real-time BFS exploration with shared party Fog of War, automatic seamless transition into turn-based AP combat, Bresenham wall LoS, 2-tier stacked walls with automatic actor occlusion fade, sequenced combat animations (`src/render/combatAnimations.ts`) with class `attack`/`cast` frames, archetype telegraphs/lunges/projectiles across all enemies/constructs/bosses, silhouette hit-flashes, summon materialization rings, death collapse fades, `Q`/`E` party cycling, and a double-tap unused-AP End Turn guard.
 - **Progression, Gear, Gold & Quests:** XP leveling (+2 Attribute Points per level), **27 handcrafted items** (18 equipment items across `weapon`, `armor`, and `relic` slots—including forgeable gear, Chapter 2 rares *Crucible Edge*, *Sanctum Aegis Plate*, *Heart of the Kiln*, and 3 exclusive faction rewards *Justiciar's Oath-Halberd*, *Hearthbound Ward-Mantle*, and *Arbiter's Silver Seal*—5 consumables including **Crimson Draught**, **Aether Vial**, and throwable tactical bombs, plus 4 crafting reagents), visual **Paper-Doll Character & Gear** modal, loot chests, seeded enemy drops, Gold economy with faction-standing merchant discounts/markups (`-15%` allied to `+15%` hostile), and **12 auto-tracking quests** including 4 competing, mutually exclusive civil-war decrees.
+- **Prologue, Zone/Act Transitions & 3-Act Main Quest Spine (`0.28.0`, `src/core/story.ts`, `data/story.json`, `data/transitions.json`):** Post-character-creation 3-slide dark-ember **Prologue** with class-flavored narration, progress dots, and keyboard navigation (`Enter`/`Space`/`Escape`), lore-backed **Zone & Act Transition** overlays (first-visit readable with **Continue**, repeat-visit fast 650ms auto-fade with click-to-skip), and the 3-Act main storyline **"The Indenture & The Fractured Seal"** (*Act I: The Broken Kilns*, *Act II: The Price of Freedom*, *Act III: The Outlands Threshold*) tracked stage-by-stage in the Journal and tied directly into faction envoys and formal allegiance.
 - **Factions, Reputation & Allegiance Engine (`0.27.0`, `src/core/factions.ts`, `data/factions.json`):** Three rival political powers (**The Iron Covenant** — Order/Loyalist, **The Ashbound** — Rebel/Outlands, **The Free Artificers** — Pragmatist/Guild) alongside five regional civil-war houses, with `-100..+100` standing, five reputation tiers (*Hostile*, *Suspicious*, *Neutral*, *Trusted*, *Allied*), cross-faction rival ripples, a global **Order vs. Rebel** axis (`-100..+100`), irreversible formal allegiance locking before Envoy Kaelen in *Ashfall Outpost*, tier-based vendor/trainer price modifiers (`-15%` Allied to `+20%` Suspicious) with Hostile refusal and faction-gated stock/training, three mutually exclusive allegiance quests, subtle faction tags on gated dialogue choices, a DOM-only **Factions & Allegiance** Journal tab, and **5 corruption-aware campaign endings** (`src/core/endings.ts`) rendered as multi-slide Victory Epilogues.
 - **Custom Art & Procedural Audio:** 69 manifest-driven PNGs (`21` core character/boss/guard sprites normalized to uniform `128×104` / `84px` standing humanoid height, `10` distinct `64×96` town NPC sprites, `7` `96×96` daylight/town props, `5` `96×96` late-game construct & Outlands creature sprites, `14` dungeon tiles/walls/props, `6` skill icons, `6` VFX sprites) with procedural fallbacks, paired with a zero-asset Web Audio SFX synthesizer and persistent mute toggle (`localStorage`).
 - **Hardened Local Saves:** Backward-compatible `localStorage` Save / Load / New Game protected by strict **Zod `safeParse`** schema validation (`src/core/persistence.ts`).
@@ -107,12 +109,13 @@ See [CHANGELOG.md](CHANGELOG.md) for detailed release notes across every version
 | `0.26.0` | Pixel-art overhaul: 22 new isometric PNG sprites preloaded via `manifest.json` & `src/render/assetLoader.ts` (`10` distinct `64×96` town NPCs eliminating duplicate town appearances across *Ashfall Outpost* & *Ash-Gate Camp*, `7` `96×96` daylight/town props — forge, market stall, bonfire, ash tree, boulder, supply crates, town gate — and `5` `96×96` construct & Outlands creature sprites for **Obsidian Sentinel**, **Cinder Weaver**, **Ash Stalker**, **Outlands Raider**, and **Bile Crawler**), calibrated bottom-center isometric anchoring with procedural fallbacks, Tiled prop GIDs 17–19, and asset integrity tests |
 | `0.26.1` | NPC dialogue portrait resolution & top-aligned bust framing for all 17 town and frontier NPCs plus pixel-art elder fallbacks for non-town quest NPCs |
 | `0.27.0` | Factions, Reputation & Allegiance Engine (`src/core/factions.ts`, `data/factions.json`): 3 rival political factions (**The Iron Covenant**, **The Ashbound**, **The Free Artificers**), `-100..+100` standing with 5 reputation tiers (*Hostile*/*Suspicious*/*Neutral*/*Trusted*/*Allied*), cross-faction rival ripples, global **Order vs. Rebel** axis, irreversible formal allegiance locking, faction-gated dialogue/quests/vendors/trainers with tier pricing & Hostile refusal across *Ashfall Outpost* & *Ash-Gate Camp*, DOM-only **Factions & Allegiance** Journal tab, standing-shift log feedback, and backwards-compatible save migration |
+| `0.28.0` | Prologue, Intro Room, Zone Transitions & 3-Act Main Storyline (`src/core/story.ts`, `data/story.json`, `data/transitions.json`, `maps/foundry_quarters.tmj`): 3-slide Indentured Apprentice prologue with class-flavored lines, playable *Apprentice Quarters* starting room with **Taskmaster Brann** (class-reactive greeting + first 3-way faction/order choice) and Apprentice Footlocker, lore-backed Zone/Act transition overlays (first-visit Continue + repeat-visit quick fade), 3-Act main quest **"The Indenture & The Fractured Seal"** with stage checklists, and backwards-compatible `seenPrologue`/`visitedZones` save migration |
 
 ---
 
 ## Roadmap
 
-### Planned Next (`0.28.0`+)
+### Planned Next (`0.29.0`+)
 - **Custom Outdoor Terrain Tiles:** Drop-in hand-painted outdoor terrain PNG tiles (`grass`, `dirt_road`, `timber_wall`, `ruined_wall`) into `public/assets/tiles/`.
 - **Tooling & QA:** Introduce ESLint/Prettier formatting gates in CI plus expanded end-to-end save-migration fixtures.
 
@@ -127,7 +130,7 @@ See [CHANGELOG.md](CHANGELOG.md) for detailed release notes across every version
 | `Esc` / Right-Click | Cancel skill targeting, cancel summon placement, or close open menu/modal |
 | `Q` / `E` or `Tab` / `Shift+Tab` | Cycle between player and active bound constructs |
 | `F` | Toggle Peace Mode / Combat Mode |
-| `Space` | End Turn in Combat Mode *(double-tap guard if AP remains)*; skip Intro |
+| `Space` | End Turn in Combat Mode *(double-tap guard if AP remains)*; advance Prologue or dismiss Zone Transition |
 | `I` | Open/close Character & Gear modal (paper-doll) |
 | `J` | Open/close Journal (Quests, Day, Gold & Factions) |
 | `M` | Open/close Overworld Travel Map (*The Ashen Marches*) |
@@ -143,7 +146,7 @@ See [CHANGELOG.md](CHANGELOG.md) for detailed release notes across every version
 ```text
 ashen-covenant/
 ├── src/
-│   ├── core/               # Pure headless TypeScript simulation (28 modules; ZERO DOM/Canvas/Audio/Storage)
+│   ├── core/               # Pure headless TypeScript simulation (29 modules; ZERO DOM/Canvas/Audio/Storage)
 │   │   ├── binding.ts          # Soul-Breath capacity locking, bind/unbind/kill rules
 │   │   ├── classes.ts          # Playable classes, attribute allocation, stat computation
 │   │   ├── combat.ts           # Grid combat, AP, turns, LoS, AoE, Acid/Stun/Snare & hit/crit/armor math
@@ -164,6 +167,7 @@ ashen-covenant/
 │   │   ├── session.ts          # Top-level GameSession orchestration & targeted summon placement
 │   │   ├── sessionShared.ts    # Shared session types, snapshots, and pure helper utilities
 │   │   ├── skills.ts           # Skill schemas, range/LoS grid helper, plain-English formatters
+│   │   ├── story.ts            # Prologue slides, 3-Act headers, zone transition metadata & first-visit tracking
 │   │   ├── towns.ts            # Hub town auto-rest, LoS witness theft aggro, Skill Trainers & tooltips
 │   │   ├── townAI.ts           # Peace-mode NPC routines, wander strolling, talk-pause & ambient barks
 │   │   ├── trade.ts            # Gold economy, standing price modifiers & buy/sell transactions
@@ -176,14 +180,14 @@ ashen-covenant/
 │   ├── render/             # Canvas 2D isometric renderer, 360° camera, combat animations, minimap & asset loader
 │   │   ├── assetLoader.ts, camera.ts, canvasRenderer.ts, combatAnimations.ts,
 │   │   ├── isoProjection.ts, minimapRenderer.ts, sprites.ts
-│   ├── ui/                 # Safe zero-innerHTML HUD, paper-doll inventory, shop, title & world map
-│   │   ├── hud.ts, inventoryModal.ts, shopModal.ts, titleFlow.ts, worldMap.ts
+│   ├── ui/                 # Safe zero-innerHTML HUD, paper-doll inventory, shop, title, transitions & world map
+│   │   ├── hud.ts, inventoryModal.ts, shopModal.ts, titleFlow.ts, transitionOverlay.ts, worldMap.ts
 │   ├── audio/              # Procedural Web Audio SFX synthesizer (soundEngine.ts)
 │   ├── main.ts             # Application loop, input wiring, save/load integration
 │   └── styles.css          # Medieval wrought-iron & parchment UI styling
 ├── data/                   # Zod-validated UTF-8 (no BOM) JSON game data
 │   ├── classes.json, constructs.json, dialogue.json, factions.json,
-│   ├── items.json, quests.json, recipes.json, skills.json, worldMap.json
+│   ├── items.json, quests.json, recipes.json, skills.json, story.json, transitions.json, worldMap.json
 │   └── zones/              # Modular per-zone JSON files (<zoneId>.json) + ordered index.json manifest
 ├── maps/                   # Tiled isometric JSON source maps (*.tmj) & tileset mapping guide (README.md)
 ├── public/assets/          # 69 bundled PNGs + manifest.json (creatures, icons, npcs, props, sprites, tiles, vfx)

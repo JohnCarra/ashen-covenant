@@ -161,6 +161,8 @@ export interface GameSessionState {
   readonly isTown: boolean;
   readonly zoneLighting: ZoneLighting;
   readonly day: number;
+  readonly seenPrologue: boolean;
+  readonly visitedZones: readonly string[];
   readonly zoneStatesById: Readonly<Record<string, ZoneSnapshot>>;
   readonly hostileTowns: readonly string[];
   readonly trainedSkillRanks: Readonly<Record<string, number>>;

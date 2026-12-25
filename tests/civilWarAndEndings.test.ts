@@ -647,7 +647,7 @@ describe("Legacy Save Compatibility (Pre-0.18.0 Saves)", () => {
       zoneCatalog,
       itemCatalog
     );
-    expect(questStates).toHaveLength(15);
+    expect(questStates).toHaveLength(18);
     expect(questStates.every((q) => q.status === "active")).toBe(true);
     expect(getMerchantPriceModifier(loaded.session).multiplier).toBe(1);
     expect(resolveCampaignEnding(loaded.session).id).toBe("unbound_balance");

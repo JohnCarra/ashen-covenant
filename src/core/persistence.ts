@@ -338,6 +338,8 @@ export const GameSessionSchema = z
     isTown: z.boolean().default(false),
     zoneLighting: ZoneLightingSchema.default("dungeon"),
     day: z.number().int().min(1).default(1),
+    seenPrologue: z.boolean().optional(),
+    visitedZones: z.array(NonBlankStringSchema).optional(),
     zoneStatesById: z.record(z.string(), ZoneSnapshotSchema).default({}),
     hostileTowns: z.array(NonBlankStringSchema).default([]),
     trainedSkillRanks: z.record(z.string(), z.number().int().min(0)).default({}),
@@ -582,6 +584,15 @@ export function deserializeSession(rawJson: string): SessionResult {
       ? data.npcRoutineStatesByNpcId
       : createInitialNpcRoutineStates(data.npcs);
 
+  // Legacy saves (pre-0.28.0) skip the prologue and treat already-recorded zones as visited.
+  const restoredSeenPrologue = data.seenPrologue ?? true;
+  const restoredVisitedSet = new Set<string>(data.visitedZones ?? []);
+  for (const snapZoneId of Object.keys(data.zoneStatesById)) {
+    restoredVisitedSet.add(snapZoneId);
+  }
+  restoredVisitedSet.add(data.zoneId);
+  const restoredVisitedZones = [...restoredVisitedSet];
+
   const restored: GameSessionState = {
     zoneId: data.zoneId,
     zoneName: data.zoneName,
@@ -589,6 +600,8 @@ export function deserializeSession(rawJson: string): SessionResult {
     isTown: data.isTown,
     zoneLighting: data.zoneLighting,
     day: data.day,
+    seenPrologue: restoredSeenPrologue,
+    visitedZones: restoredVisitedZones,
     zoneStatesById: data.zoneStatesById,
     hostileTowns: data.hostileTowns,
     trainedSkillRanks: data.trainedSkillRanks,

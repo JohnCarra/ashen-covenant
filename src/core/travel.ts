@@ -1,11 +1,14 @@
 import { syncBoundConstructsHp } from "./binding";
 import { getCombatOutcome, type CombatState, type Combatant } from "./combat";
+import type { FactionCatalog } from "./factions";
 import { createGridMap, isWalkable, type Position } from "./grid";
 import { detectNearbyTraps } from "./interactivity";
+import type { ItemCatalog } from "./items";
 import {
   createInitialAggroRadii,
   createInitialPatrolStates,
 } from "./patrol";
+import { evaluateQuests, type QuestCatalog } from "./quests";
 import {
   appendLog,
   buildEffectiveGrid,
@@ -38,6 +41,9 @@ import {
 export interface TravelOptions {
   readonly targetSpawnId?: string;
   readonly viaExit?: boolean;
+  readonly questCatalog?: QuestCatalog;
+  readonly itemCatalog?: ItemCatalog;
+  readonly factionCatalog?: FactionCatalog;
 }
 
 function findOpenSpawnTile(
@@ -247,6 +253,7 @@ export function getWorldMapState(
   zoneCatalog: ZoneCatalog
 ): WorldMapStateView {
   const visitedZoneIds = new Set<string>([
+    ...session.visitedZones,
     ...Object.keys(session.zoneStatesById),
     session.zoneId,
   ]);
@@ -338,6 +345,7 @@ export function travelToZone(
 ): SessionResult<{
   readonly session: GameSessionState;
   readonly townRested: boolean;
+  readonly isFirstVisit: boolean;
 }> {
   if (getCombatOutcome(session.combat) === "defeat") {
     return fail("PLAYER_DEFEATED", "Cannot travel while defeated.");
@@ -611,6 +619,14 @@ export function travelToZone(
     ? `Crossed into ${targetZone.name}.`
     : `Day ${nextDay}: Arrived at ${targetZone.name}. Party rested — HP and available Soul-Breath restored.`;
 
+  const isFirstVisit =
+    !session.visitedZones.includes(targetZoneId) &&
+    !Object.hasOwn(session.zoneStatesById, targetZoneId);
+  const visitedSet = new Set<string>(session.visitedZones);
+  visitedSet.add(session.zoneId);
+  visitedSet.add(targetZoneId);
+  const nextVisitedZones = [...visitedSet];
+
   let arrivedSession: GameSessionState = {
     ...session,
     zoneId: targetZone.id,
@@ -621,6 +637,7 @@ export function travelToZone(
     isTown: targetIsTown,
     zoneLighting: targetLighting,
     day: nextDay,
+    visitedZones: nextVisitedZones,
     zoneStatesById: nextZoneStatesById,
     mode: "exploration",
     exitTile: existingSnapshot
@@ -663,10 +680,22 @@ export function travelToZone(
     townRested = restResult.rested;
   }
 
+  let finalSession = detectNearbyTraps(recomputeFogOfWar(arrivedSession)).session;
+  if (options.questCatalog) {
+    finalSession = evaluateQuests(
+      finalSession,
+      options.questCatalog,
+      options.itemCatalog,
+      zoneCatalog,
+      options.factionCatalog
+    ).session;
+  }
+
   return {
     ok: true,
     townRested,
-    session: detectNearbyTraps(recomputeFogOfWar(arrivedSession)).session,
+    isFirstVisit,
+    session: finalSession,
   };
 }
 
@@ -678,10 +707,12 @@ export function travelViaExit(
   session: GameSessionState,
   exitId: string,
   worldMap: WorldMapCatalog,
-  zoneCatalog: ZoneCatalog
+  zoneCatalog: ZoneCatalog,
+  options: Pick<TravelOptions, "questCatalog" | "itemCatalog" | "factionCatalog"> = {}
 ): SessionResult<{
   readonly session: GameSessionState;
   readonly townRested: boolean;
+  readonly isFirstVisit: boolean;
 }> {
   const exit = session.exits.find((item) => item.id === exitId);
   if (!exit) {
@@ -696,5 +727,8 @@ export function travelViaExit(
   return travelToZone(session, exit.targetZoneId, worldMap, zoneCatalog, {
     targetSpawnId: exit.targetSpawnId,
     viaExit: true,
+    questCatalog: options.questCatalog,
+    itemCatalog: options.itemCatalog,
+    factionCatalog: options.factionCatalog,
   });
 }

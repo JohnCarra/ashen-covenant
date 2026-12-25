@@ -64,6 +64,7 @@ export const ZonePropSchema = z.object({
   position: PositionSchema,
   flagId: NonBlankStringSchema.optional(),
   label: NonBlankStringSchema.optional(),
+  loreNote: NonBlankStringSchema.optional(),
   gold: z.number().int().min(0).optional(),
   loot: z.array(ChestLootEntrySchema).optional(),
   isOwned: z.boolean().optional(),

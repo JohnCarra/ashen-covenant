@@ -1,0 +1,822 @@
+{
+  "id": "foundry_quarters",
+  "name": "Apprentice Quarters",
+  "description": "A soot-warmed dormitory wing beneath the upper kilns where indentured Binders sleep beside iron footlockers. An archway along the eastern wall descends into The Ash-Foundry Cellar.",
+  "theme": "foundry_interior",
+  "isTown": true,
+  "lighting": "dungeon",
+  "width": 12,
+  "height": 12,
+  "walls": [
+    {
+      "x": 0,
+      "y": 0
+    },
+    {
+      "x": 1,
+      "y": 0
+    },
+    {
+      "x": 2,
+      "y": 0
+    },
+    {
+      "x": 3,
+      "y": 0
+    },
+    {
+      "x": 4,
+      "y": 0
+    },
+    {
+      "x": 5,
+      "y": 0
+    },
+    {
+      "x": 6,
+      "y": 0
+    },
+    {
+      "x": 7,
+      "y": 0
+    },
+    {
+      "x": 8,
+      "y": 0
+    },
+    {
+      "x": 9,
+      "y": 0
+    },
+    {
+      "x": 10,
+      "y": 0
+    },
+    {
+      "x": 11,
+      "y": 0
+    },
+    {
+      "x": 0,
+      "y": 1
+    },
+    {
+      "x": 5,
+      "y": 1
+    },
+    {
+      "x": 11,
+      "y": 1
+    },
+    {
+      "x": 0,
+      "y": 2
+    },
+    {
+      "x": 5,
+      "y": 2
+    },
+    {
+      "x": 11,
+      "y": 2
+    },
+    {
+      "x": 0,
+      "y": 3
+    },
+    {
+      "x": 5,
+      "y": 3
+    },
+    {
+      "x": 11,
+      "y": 3
+    },
+    {
+      "x": 0,
+      "y": 4
+    },
+    {
+      "x": 11,
+      "y": 4
+    },
+    {
+      "x": 0,
+      "y": 5
+    },
+    {
+      "x": 11,
+      "y": 5
+    },
+    {
+      "x": 0,
+      "y": 6
+    },
+    {
+      "x": 0,
+      "y": 7
+    },
+    {
+      "x": 11,
+      "y": 7
+    },
+    {
+      "x": 0,
+      "y": 8
+    },
+    {
+      "x": 5,
+      "y": 8
+    },
+    {
+      "x": 11,
+      "y": 8
+    },
+    {
+      "x": 0,
+      "y": 9
+    },
+    {
+      "x": 5,
+      "y": 9
+    },
+    {
+      "x": 11,
+      "y": 9
+    },
+    {
+      "x": 0,
+      "y": 10
+    },
+    {
+      "x": 5,
+      "y": 10
+    },
+    {
+      "x": 11,
+      "y": 10
+    },
+    {
+      "x": 0,
+      "y": 11
+    },
+    {
+      "x": 1,
+      "y": 11
+    },
+    {
+      "x": 2,
+      "y": 11
+    },
+    {
+      "x": 3,
+      "y": 11
+    },
+    {
+      "x": 4,
+      "y": 11
+    },
+    {
+      "x": 5,
+      "y": 11
+    },
+    {
+      "x": 6,
+      "y": 11
+    },
+    {
+      "x": 7,
+      "y": 11
+    },
+    {
+      "x": 8,
+      "y": 11
+    },
+    {
+      "x": 9,
+      "y": 11
+    },
+    {
+      "x": 10,
+      "y": 11
+    },
+    {
+      "x": 11,
+      "y": 11
+    }
+  ],
+  "surfaces": [
+    {
+      "x": 1,
+      "y": 1,
+      "surface": "cobblestone"
+    },
+    {
+      "x": 2,
+      "y": 1,
+      "surface": "cobblestone"
+    },
+    {
+      "x": 3,
+      "y": 1,
+      "surface": "cobblestone"
+    },
+    {
+      "x": 4,
+      "y": 1,
+      "surface": "cobblestone"
+    },
+    {
+      "x": 6,
+      "y": 1,
+      "surface": "cobblestone"
+    },
+    {
+      "x": 7,
+      "y": 1,
+      "surface": "cobblestone"
+    },
+    {
+      "x": 8,
+      "y": 1,
+      "surface": "cobblestone"
+    },
+    {
+      "x": 9,
+      "y": 1,
+      "surface": "cobblestone"
+    },
+    {
+      "x": 10,
+      "y": 1,
+      "surface": "cobblestone"
+    },
+    {
+      "x": 1,
+      "y": 2,
+      "surface": "cobblestone"
+    },
+    {
+      "x": 2,
+      "y": 2,
+      "surface": "ash"
+    },
+    {
+      "x": 3,
+      "y": 2,
+      "surface": "cobblestone"
+    },
+    {
+      "x": 4,
+      "y": 2,
+      "surface": "cobblestone"
+    },
+    {
+      "x": 6,
+      "y": 2,
+      "surface": "cobblestone"
+    },
+    {
+      "x": 7,
+      "y": 2,
+      "surface": "cobblestone"
+    },
+    {
+      "x": 8,
+      "y": 2,
+      "surface": "cobblestone"
+    },
+    {
+      "x": 9,
+      "y": 2,
+      "surface": "ash"
+    },
+    {
+      "x": 10,
+      "y": 2,
+      "surface": "cobblestone"
+    },
+    {
+      "x": 1,
+      "y": 3,
+      "surface": "cobblestone"
+    },
+    {
+      "x": 2,
+      "y": 3,
+      "surface": "cobblestone"
+    },
+    {
+      "x": 3,
+      "y": 3,
+      "surface": "cobblestone"
+    },
+    {
+      "x": 4,
+      "y": 3,
+      "surface": "cobblestone"
+    },
+    {
+      "x": 6,
+      "y": 3,
+      "surface": "cobblestone"
+    },
+    {
+      "x": 7,
+      "y": 3,
+      "surface": "flagstone"
+    },
+    {
+      "x": 8,
+      "y": 3,
+      "surface": "flagstone"
+    },
+    {
+      "x": 9,
+      "y": 3,
+      "surface": "cobblestone"
+    },
+    {
+      "x": 10,
+      "y": 3,
+      "surface": "cobblestone"
+    },
+    {
+      "x": 1,
+      "y": 4,
+      "surface": "cobblestone"
+    },
+    {
+      "x": 2,
+      "y": 4,
+      "surface": "cobblestone"
+    },
+    {
+      "x": 3,
+      "y": 4,
+      "surface": "cobblestone"
+    },
+    {
+      "x": 4,
+      "y": 4,
+      "surface": "flagstone"
+    },
+    {
+      "x": 5,
+      "y": 4,
+      "surface": "flagstone"
+    },
+    {
+      "x": 6,
+      "y": 4,
+      "surface": "flagstone"
+    },
+    {
+      "x": 7,
+      "y": 4,
+      "surface": "flagstone"
+    },
+    {
+      "x": 8,
+      "y": 4,
+      "surface": "flagstone"
+    },
+    {
+      "x": 9,
+      "y": 4,
+      "surface": "flagstone"
+    },
+    {
+      "x": 10,
+      "y": 4,
+      "surface": "cobblestone"
+    },
+    {
+      "x": 1,
+      "y": 5,
+      "surface": "cobblestone"
+    },
+    {
+      "x": 2,
+      "y": 5,
+      "surface": "flagstone"
+    },
+    {
+      "x": 3,
+      "y": 5,
+      "surface": "flagstone"
+    },
+    {
+      "x": 4,
+      "y": 5,
+      "surface": "flagstone"
+    },
+    {
+      "x": 5,
+      "y": 5,
+      "surface": "flagstone"
+    },
+    {
+      "x": 6,
+      "y": 5,
+      "surface": "flagstone"
+    },
+    {
+      "x": 7,
+      "y": 5,
+      "surface": "flagstone"
+    },
+    {
+      "x": 8,
+      "y": 5,
+      "surface": "flagstone"
+    },
+    {
+      "x": 9,
+      "y": 5,
+      "surface": "flagstone"
+    },
+    {
+      "x": 10,
+      "y": 5,
+      "surface": "ash"
+    },
+    {
+      "x": 1,
+      "y": 6,
+      "surface": "cobblestone"
+    },
+    {
+      "x": 2,
+      "y": 6,
+      "surface": "flagstone"
+    },
+    {
+      "x": 3,
+      "y": 6,
+      "surface": "flagstone"
+    },
+    {
+      "x": 4,
+      "y": 6,
+      "surface": "flagstone"
+    },
+    {
+      "x": 5,
+      "y": 6,
+      "surface": "flagstone"
+    },
+    {
+      "x": 6,
+      "y": 6,
+      "surface": "flagstone"
+    },
+    {
+      "x": 7,
+      "y": 6,
+      "surface": "flagstone"
+    },
+    {
+      "x": 8,
+      "y": 6,
+      "surface": "flagstone"
+    },
+    {
+      "x": 9,
+      "y": 6,
+      "surface": "flagstone"
+    },
+    {
+      "x": 10,
+      "y": 6,
+      "surface": "ash"
+    },
+    {
+      "x": 11,
+      "y": 6,
+      "surface": "flagstone"
+    },
+    {
+      "x": 1,
+      "y": 7,
+      "surface": "cobblestone"
+    },
+    {
+      "x": 2,
+      "y": 7,
+      "surface": "flagstone"
+    },
+    {
+      "x": 3,
+      "y": 7,
+      "surface": "flagstone"
+    },
+    {
+      "x": 4,
+      "y": 7,
+      "surface": "flagstone"
+    },
+    {
+      "x": 5,
+      "y": 7,
+      "surface": "flagstone"
+    },
+    {
+      "x": 6,
+      "y": 7,
+      "surface": "flagstone"
+    },
+    {
+      "x": 7,
+      "y": 7,
+      "surface": "flagstone"
+    },
+    {
+      "x": 8,
+      "y": 7,
+      "surface": "flagstone"
+    },
+    {
+      "x": 9,
+      "y": 7,
+      "surface": "flagstone"
+    },
+    {
+      "x": 10,
+      "y": 7,
+      "surface": "ash"
+    },
+    {
+      "x": 1,
+      "y": 8,
+      "surface": "cobblestone"
+    },
+    {
+      "x": 2,
+      "y": 8,
+      "surface": "cobblestone"
+    },
+    {
+      "x": 3,
+      "y": 8,
+      "surface": "cobblestone"
+    },
+    {
+      "x": 4,
+      "y": 8,
+      "surface": "cobblestone"
+    },
+    {
+      "x": 6,
+      "y": 8,
+      "surface": "cobblestone"
+    },
+    {
+      "x": 7,
+      "y": 8,
+      "surface": "flagstone"
+    },
+    {
+      "x": 8,
+      "y": 8,
+      "surface": "flagstone"
+    },
+    {
+      "x": 9,
+      "y": 8,
+      "surface": "cobblestone"
+    },
+    {
+      "x": 10,
+      "y": 8,
+      "surface": "cobblestone"
+    },
+    {
+      "x": 1,
+      "y": 9,
+      "surface": "cobblestone"
+    },
+    {
+      "x": 2,
+      "y": 9,
+      "surface": "cobblestone"
+    },
+    {
+      "x": 3,
+      "y": 9,
+      "surface": "cobblestone"
+    },
+    {
+      "x": 4,
+      "y": 9,
+      "surface": "cobblestone"
+    },
+    {
+      "x": 6,
+      "y": 9,
+      "surface": "cobblestone"
+    },
+    {
+      "x": 7,
+      "y": 9,
+      "surface": "cobblestone"
+    },
+    {
+      "x": 8,
+      "y": 9,
+      "surface": "cobblestone"
+    },
+    {
+      "x": 9,
+      "y": 9,
+      "surface": "ash"
+    },
+    {
+      "x": 10,
+      "y": 9,
+      "surface": "cobblestone"
+    },
+    {
+      "x": 1,
+      "y": 10,
+      "surface": "cobblestone"
+    },
+    {
+      "x": 2,
+      "y": 10,
+      "surface": "cobblestone"
+    },
+    {
+      "x": 3,
+      "y": 10,
+      "surface": "cobblestone"
+    },
+    {
+      "x": 4,
+      "y": 10,
+      "surface": "cobblestone"
+    },
+    {
+      "x": 6,
+      "y": 10,
+      "surface": "cobblestone"
+    },
+    {
+      "x": 7,
+      "y": 10,
+      "surface": "cobblestone"
+    },
+    {
+      "x": 8,
+      "y": 10,
+      "surface": "cobblestone"
+    },
+    {
+      "x": 9,
+      "y": 10,
+      "surface": "cobblestone"
+    },
+    {
+      "x": 10,
+      "y": 10,
+      "surface": "cobblestone"
+    }
+  ],
+  "props": [
+    {
+      "id": "foundry_quarters_brazier_2_2",
+      "type": "brazier",
+      "position": {
+        "x": 2,
+        "y": 2
+      }
+    },
+    {
+      "id": "foundry_quarters_brazier_9_2",
+      "type": "brazier",
+      "position": {
+        "x": 9,
+        "y": 2
+      }
+    },
+    {
+      "id": "foundry_quarters_pillar_6_3",
+      "type": "pillar",
+      "position": {
+        "x": 6,
+        "y": 3
+      }
+    },
+    {
+      "id": "foundry_quarters_doorway_11_6",
+      "type": "doorway",
+      "position": {
+        "x": 11,
+        "y": 6
+      }
+    },
+    {
+      "id": "foundry_quarters_pillar_6_8",
+      "type": "pillar",
+      "position": {
+        "x": 6,
+        "y": 8
+      }
+    },
+    {
+      "id": "foundry_quarters_supply_crates_1_9",
+      "type": "supply_crates",
+      "position": {
+        "x": 1,
+        "y": 9
+      }
+    },
+    {
+      "id": "foundry_quarters_supply_crates_2_9",
+      "type": "supply_crates",
+      "position": {
+        "x": 2,
+        "y": 9
+      }
+    },
+    {
+      "id": "foundry_quarters_brazier_9_9",
+      "type": "brazier",
+      "position": {
+        "x": 9,
+        "y": 9
+      }
+    },
+    {
+      "id": "quarters_apprentice_footlocker",
+      "type": "chest",
+      "position": {
+        "x": 2,
+        "y": 3
+      },
+      "flagId": "chest_opened_quarters_footlocker",
+      "label": "Apprentice Footlocker (Indenture Ledger & Supplies)",
+      "loreNote": "Inside lies your stamped Indenture Ledger — 'Three winters served toward the Ash-Tithe; balance remains under Iron Covenant seal' — tucked beside an unsigned chalk scrap: 'The Master Seal did not fail. Ask Veylan in the cellar.'",
+      "gold": 15,
+      "loot": [
+        {
+          "itemId": "crimson_draught",
+          "quantity": 1
+        },
+        {
+          "itemId": "aether_vial",
+          "quantity": 1
+        }
+      ]
+    }
+  ],
+  "playerStart": {
+    "x": 2,
+    "y": 6
+  },
+  "exitTile": {
+    "x": 11,
+    "y": 6
+  },
+  "spawns": {
+    "from_cellar": {
+      "x": 9,
+      "y": 6
+    }
+  },
+  "exits": [
+    {
+      "id": "quarters_to_cellar",
+      "name": "Descent to Ash-Foundry Cellar",
+      "x": 11,
+      "y": 6,
+      "targetZoneId": "foundry_cellar",
+      "targetSpawnId": "from_quarters"
+    }
+  ],
+  "npcs": [
+    {
+      "id": "taskmaster_brann",
+      "name": "Taskmaster Brann",
+      "title": "Iron Covenant Overseer",
+      "position": {
+        "x": 7,
+        "y": 6
+      },
+      "dialogueId": "foundry_taskmaster_brann",
+      "factionId": "iron_covenant",
+      "role": "guard",
+      "spriteId": "guard_captain",
+      "barks": [
+        "Keep your mark visible, apprentice.",
+        "The lower kilns are venting smoke — move it!",
+        "No idle hands while the Master Seal groans."
+      ]
+    }
+  ],
+  "enemies": [],
+  "doors": [],
+  "levers": [],
+  "traps": [],
+  "forges": []
+}

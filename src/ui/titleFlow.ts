@@ -22,6 +22,7 @@ import {
   type SkillCatalog,
   type SkillDefinition,
 } from "../core/skills";
+import type { ResolvedPrologueSlide } from "../core/story";
 import { getAssetPath, getSkillIconKey } from "../render/assetLoader";
 import { inferFigureKind, renderPortraitCanvas } from "../render/sprites";
 
@@ -42,6 +43,8 @@ export interface TitleFlowViewState {
   readonly draft: CreationDraftState;
   readonly selectedCharacterName: string;
   readonly selectedClassName: string;
+  readonly prologueSlides: readonly ResolvedPrologueSlide[];
+  readonly prologueSlideIndex: number;
 }
 
 export interface TitleFlowCallbacks {
@@ -53,6 +56,9 @@ export interface TitleFlowCallbacks {
   readonly onAdjustAttribute: (key: AttributeKey, delta: 1 | -1) => void;
   readonly onToggleSkill: (skillId: string) => void;
   readonly onConfirmCreate: () => void;
+  readonly onProloguePrev: () => void;
+  readonly onPrologueNext: () => void;
+  readonly onPrologueSelectSlide: (index: number) => void;
   readonly onEnterFoundry: () => void;
 }
 
@@ -533,51 +539,119 @@ export function renderTitleFlow(
     return;
   }
 
-  // Intro scroll
-  const backdrop = el("div", "flow-backdrop");
-  const scroll = el("div", "intro-scroll crpg-frame");
+  // 3-Slide Prologue Overlay (post-character creation)
+  const slides = view.prologueSlides;
+  const totalSlides = Math.max(1, slides.length);
+  const clampedIndex = Math.max(
+    0,
+    Math.min(totalSlides - 1, view.prologueSlideIndex)
+  );
+  const activeSlide = slides[clampedIndex];
+  const isFirstSlide = clampedIndex === 0;
+  const isLastSlide = clampedIndex >= totalSlides - 1;
+
+  const backdrop = el("div", "flow-backdrop flow-prologue-backdrop");
+  const scroll = el("div", "intro-scroll prologue-scroll crpg-frame");
+  scroll.setAttribute("role", "dialog");
+  scroll.setAttribute("aria-modal", "true");
+  scroll.setAttribute("aria-label", activeSlide?.title ?? "Prologue");
+
   scroll.appendChild(el("div", "title-crest", "◆  ◇  ◆"));
-  scroll.appendChild(el("h2", "intro-title", "Magister Veylan's Ash-Foundry"));
+  if (activeSlide) {
+    scroll.appendChild(el("div", "prologue-kicker", activeSlide.kicker));
+    scroll.appendChild(el("h2", "intro-title", activeSlide.title));
+  } else {
+    scroll.appendChild(el("h2", "intro-title", "The Foundry Indenture"));
+  }
+  scroll.appendChild(el("div", "title-divider"));
 
   const body = el("div", "intro-body");
-  body.appendChild(
-    el(
-      "p",
-      undefined,
-      `You awaken as ${view.selectedCharacterName}, a fledgling ${view.selectedClassName}, upon cold flagstone lit by guttering kiln-braziers.`
-    )
-  );
-  body.appendChild(
-    el(
-      "p",
-      undefined,
-      "Beneath this vault, forbidden Marrow-ash coils through iron vents — fuel for living constructs bound to your own Soul-Breath. Magister Veylan awaits near the chamber entrance, while armed wardens watch the eastern gate."
-    )
-  );
-  body.appendChild(
-    el(
-      "p",
-      "intro-tip",
-      "Tip: Click to move and talk. Press Shape to bind constructs, 1–4 for skills, F to toggle Combat, and Space to end your turn."
-    )
-  );
+  if (activeSlide) {
+    if (isFirstSlide) {
+      body.appendChild(
+        el(
+          "p",
+          "prologue-character-lead",
+          `${view.selectedCharacterName} — Indentured ${view.selectedClassName} of the Ash-Foundry`
+        )
+      );
+    }
+    for (const paragraph of activeSlide.paragraphs) {
+      body.appendChild(el("p", undefined, paragraph));
+    }
+    if (activeSlide.classLine) {
+      body.appendChild(el("p", "prologue-class-line", activeSlide.classLine));
+    }
+  }
+  if (isLastSlide) {
+    body.appendChild(
+      el(
+        "p",
+        "intro-tip",
+        "Tip: Speak with Taskmaster Brann, inspect your footlocker, and step through the eastern archway into the cellar."
+      )
+    );
+  }
   scroll.appendChild(body);
 
+  // Progress dots
+  const progressRow = el("div", "prologue-progress-row");
+  const dotsWrap = el("div", "prologue-dots");
+  for (let i = 0; i < totalSlides; i++) {
+    const dotClass =
+      i === clampedIndex
+        ? "prologue-dot prologue-dot-active"
+        : i < clampedIndex
+          ? "prologue-dot prologue-dot-done"
+          : "prologue-dot";
+    const dot = el("button", dotClass);
+    dot.type = "button";
+    dot.setAttribute("aria-label", `Prologue slide ${i + 1} of ${totalSlides}`);
+    dot.setAttribute("aria-current", i === clampedIndex ? "step" : "false");
+    const slideIdx = i;
+    dot.onclick = () => callbacks.onPrologueSelectSlide(slideIdx);
+    dotsWrap.appendChild(dot);
+  }
+  progressRow.appendChild(dotsWrap);
+  progressRow.appendChild(
+    el("span", "prologue-step-count", `${clampedIndex + 1} / ${totalSlides}`)
+  );
+  scroll.appendChild(progressRow);
+
   const actions = el("div", "intro-actions");
+  const leftActions = el("div", "prologue-actions-left");
   const skipBtn = el("button", "crpg-btn", "Skip");
   skipBtn.type = "button";
   skipBtn.onclick = callbacks.onEnterFoundry;
+  leftActions.appendChild(skipBtn);
 
-  const enterBtn = el(
+  if (!isFirstSlide) {
+    const prevBtn = el("button", "crpg-btn", "Back");
+    prevBtn.type = "button";
+    prevBtn.onclick = callbacks.onProloguePrev;
+    leftActions.appendChild(prevBtn);
+  }
+
+  const nextBtn = el(
     "button",
     "crpg-btn title-primary-btn",
-    "Enter the Foundry"
+    isLastSlide ? "Enter Apprentice Quarters" : "Next"
   );
-  enterBtn.type = "button";
-  enterBtn.onclick = callbacks.onEnterFoundry;
+  nextBtn.type = "button";
+  nextBtn.onclick = isLastSlide
+    ? callbacks.onEnterFoundry
+    : callbacks.onPrologueNext;
 
-  actions.append(skipBtn, enterBtn);
+  actions.append(leftActions, nextBtn);
   scroll.appendChild(actions);
+
+  scroll.appendChild(
+    el(
+      "div",
+      "prologue-footer-hint",
+      "Enter / Space: Next · Escape: Skip"
+    )
+  );
 
   backdrop.appendChild(scroll);
   container.appendChild(backdrop);

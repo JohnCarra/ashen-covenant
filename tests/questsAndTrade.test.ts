@@ -58,9 +58,12 @@ function startCellar(seed = 7): GameSessionState {
 }
 
 describe("Quest catalog & item Gold pricing Zod validation", () => {
-  it("validates data/quests.json with all 15 Chapter 1, Chapter 2, Civil War, and Faction Allegiance quests", () => {
-    expect(questCatalog.list).toHaveLength(15);
+  it("validates data/quests.json with all 18 Main Story, Chapter 1, Chapter 2, Civil War, and Faction Allegiance quests", () => {
+    expect(questCatalog.list).toHaveLength(18);
     expect(Object.keys(questCatalog.byId)).toEqual([
+      "main_act1_broken_kilns",
+      "main_act2_price_of_freedom",
+      "main_act3_outlands_threshold",
       "first_shaping",
       "arm_yourself",
       "escape_cellar",

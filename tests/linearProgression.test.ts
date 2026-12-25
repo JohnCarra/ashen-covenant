@@ -62,7 +62,7 @@ describe("Linear zone unlocking (0.14.0)", () => {
     const session = startCellar();
     const unlocked = getUnlockedZoneIds(session);
 
-    expect([...unlocked]).toEqual(["foundry_cellar"]);
+    expect([...unlocked]).toEqual(["foundry_quarters", "foundry_cellar"]);
     expect(canTravelToZone(session, "foundry_cellar")).toBe(false);
     expect(canTravelToZone(session, "foundry_courtyard")).toBe(false);
     expect(canTravelToZone(session, "wardens_gate")).toBe(false);

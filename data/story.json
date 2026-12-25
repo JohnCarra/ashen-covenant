@@ -1,0 +1,76 @@
+{
+  "prologue": [
+    {
+      "id": "debt_and_seal",
+      "kicker": "Prologue · I",
+      "title": "The Debt & The Seal",
+      "paragraphs": [
+        "Before your hand ever shaped a kiln-ember, your name was stamped in iron ledger ink. Under the Iron Covenant's Ash-Tithe, a family debt unpaid in silver is settled in Soul-Breath.",
+        "They pressed the Indentured Mark beneath your collarbone and lowered you past the foundry grates, promising freedom the day your craft balanced the ledger."
+      ],
+      "classLines": {
+        "artificer": "As an Artificer, you spent those seasons coaxing breath into clay and ember — listening to the subtle hum inside every foundry conduit.",
+        "iron_warden": "As an Iron-Warden, you wore bruised plate and hauled furnace shields between shifts, learning to endure blows that broke softer hands.",
+        "ash_hexer": "As an Ash-Hexer, you studied the forbidden cinders swept into the sluices, turning kiln-soot and bitter marrow into quiet, lethal craft."
+      }
+    },
+    {
+      "id": "foundry_indenture",
+      "kicker": "Prologue · II",
+      "title": "The Foundry Indenture",
+      "paragraphs": [
+        "Three winters passed in the soot-warmed quarters beneath the upper furnaces. Above, the Iron Covenant guarded its monopoly on bound constructs; beyond the walls, Ashbound exiles and Free Artificer caravans whispered of a freer frontier.",
+        "Every apprentice learned two rules: keep your Soul-Breath collared, and never question the Master Binding Seal that held the lower kilns in check."
+      ]
+    },
+    {
+      "id": "night_kilns_broke",
+      "kicker": "Prologue · III",
+      "title": "The Night the Kilns Broke",
+      "paragraphs": [
+        "Tonight, a dull thunder rolled up through the flagstones. The Master Binding Seal below did not merely crack — something struck it open from within.",
+        "Alarm bells are tolling down the stairwell, wardens are sealing the cellar gates, and Taskmaster Brann is already hammering on the Apprentice Quarters door."
+      ]
+    }
+  ],
+  "acts": [
+    {
+      "id": "act_1",
+      "number": 1,
+      "title": "Act I: The Broken Kilns",
+      "subtitle": "The Under-Foundry & Outer Yard",
+      "summary": "Survive the breach beneath the Ash-Foundry, escape the cellar lockdown, and uncover the truth behind the shattered Master Binding Seal.",
+      "zones": [
+        "foundry_quarters",
+        "foundry_cellar",
+        "foundry_courtyard",
+        "smugglers_alcove"
+      ]
+    },
+    {
+      "id": "act_2",
+      "number": 2,
+      "title": "Act II: The Price of Freedom",
+      "subtitle": "The Gatehouse, Cistern & Outpost",
+      "summary": "Break past Warden's Gate, cross the flooded cistern and inner crucible, and weigh rival faction offers to clear or burn your indenture mark.",
+      "zones": [
+        "wardens_gate",
+        "sunken_cistern",
+        "crucible_sanctum",
+        "ashfall_outpost"
+      ]
+    },
+    {
+      "id": "act_3",
+      "number": 3,
+      "title": "Act III: The Outlands Threshold",
+      "subtitle": "Ash-Gate Camp & The Daylight Frontier",
+      "summary": "Rally survivors at the frontier camps, march beyond the foundry shadow, and seal your formal allegiance to shape the fate of The Ashen Marches.",
+      "zones": [
+        "ash_gate_camp",
+        "ashen_causeway",
+        "cinderwood_ruins"
+      ]
+    }
+  ]
+}
