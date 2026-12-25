@@ -200,7 +200,7 @@
     "tier": "rare",
     "slot": "armor",
     "value": 160,
-    "description": "Woven with Free-Hearth ember-thread to shield unbound Shapers and their constructs.",
+    "description": "Woven with Free-Hearth ember-thread to shield unbound Binders and their constructs.",
     "bonuses": {
       "armor": 3,
       "maxHp": 45,

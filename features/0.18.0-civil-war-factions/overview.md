@@ -19,7 +19,7 @@ Expand *Ashen Covenant* from a linear Chapters 1–2 arc into a full branching C
 - Create pure `src/core/endings.ts` (`resolveCampaignEnding(session)`) that deterministically resolves the player's post-Malakor ending from dominant faction standing, completed faction quest flags, and Soul-Breath corruption tier into **4+ distinct endings**:
   1. **Ash Tyrant / Corrupted Ascendancy** (high corruption threshold overrides standard faction loyalty).
   2. **Loyalist Restoration** (dominant Warden/Order allegiance + low/moderate corruption).
-  3. **Construct Liberation / Rebel Covenant** (dominant Rebel/Shaper-sympathizer allegiance + low/moderate corruption).
+  3. **Construct Liberation / Rebel Covenant** (dominant Rebel/Binder-sympathizer allegiance + low/moderate corruption).
   4. **Independent Balance / Unbound Path** (neutral/balanced standing or rival paths refused).
 - Upgrade the **Victory Epilogue** modal in `src/ui/hud.ts` to render the resolved ending title, crest/accent color, multi-paragraph consequence slides (Fate of the Foundry, Fate of the Constructs, Fate of Your Covenant), and the existing run summary + **Continue Exploring** / **Start New Run** buttons (zero `innerHTML`, zero raw dice notation).
 

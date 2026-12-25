@@ -2,6 +2,12 @@ import { z } from "zod";
 import type { DialogueCatalog } from "./dialogue";
 import { FINAL_DECREE_FLAG, isFinalDecreeAvailable } from "./endings";
 import {
+  changeOrderAxis,
+  changeReputation,
+  formatReputationShiftLog,
+  type FactionCatalog,
+} from "./factions";
+import {
   EQUIPMENT_SLOTS,
   addItemToInventory,
   type ItemCatalog,
@@ -26,10 +32,18 @@ export const QuestRewardItemSchema = z.object({
   quantity: z.number().int().min(1).default(1),
 });
 
+export const QuestRewardFactionDeltaSchema = z.object({
+  factionId: NonBlankStringSchema,
+  delta: z.number().int(),
+  applyRipple: z.boolean().optional(),
+});
+
 export const QuestRewardsSchema = z.object({
   xp: z.number().int().min(0).default(0),
   gold: z.number().int().min(0).default(0),
   items: z.array(QuestRewardItemSchema).default([]),
+  factionDeltas: z.array(QuestRewardFactionDeltaSchema).default([]),
+  orderDelta: z.number().int().default(0),
 });
 
 export const QuestObjectiveSchema = z.discriminatedUnion("type", [
@@ -41,6 +55,10 @@ export const QuestObjectiveSchema = z.discriminatedUnion("type", [
     type: z.literal("any_flag"),
     flags: z.array(NonBlankStringSchema).min(1),
     unitLabel: NonBlankStringSchema.optional(),
+  }),
+  z.object({
+    type: z.literal("swear_allegiance"),
+    factionId: NonBlankStringSchema,
   }),
   z.object({
     type: z.literal("defeat_enemy"),
@@ -60,6 +78,7 @@ export const QuestDefinitionSchema = z.object({
   title: NonBlankStringSchema,
   description: NonBlankStringSchema,
   factionId: NonBlankStringSchema.optional(),
+  forbidAllegianceOtherThan: NonBlankStringSchema.optional(),
   lockoutFlags: z.array(NonBlankStringSchema).default([]),
   lockoutReason: NonBlankStringSchema.optional(),
   objective: QuestObjectiveSchema,
@@ -69,6 +88,9 @@ export const QuestDefinitionSchema = z.object({
 export const QuestListSchema = z.array(QuestDefinitionSchema);
 
 export type QuestRewardItem = z.infer<typeof QuestRewardItemSchema>;
+export type QuestRewardFactionDelta = z.infer<
+  typeof QuestRewardFactionDeltaSchema
+>;
 export type QuestRewards = z.infer<typeof QuestRewardsSchema>;
 export type QuestObjective = z.infer<typeof QuestObjectiveSchema>;
 export type QuestDefinition = z.infer<typeof QuestDefinitionSchema>;
@@ -99,6 +121,13 @@ export function isQuestLockedOut(
   if (session.completedQuestIds.includes(quest.id)) {
     return false;
   }
+  if (
+    quest.forbidAllegianceOtherThan !== undefined &&
+    session.factions.allegiance !== null &&
+    session.factions.allegiance !== quest.forbidAllegianceOtherThan
+  ) {
+    return true;
+  }
   return quest.lockoutFlags.some((flag) => session.factions.flags[flag] === true);
 }
 
@@ -121,7 +150,8 @@ export function createQuestCatalog(rawQuests: unknown): QuestCatalog {
 
 export function formatQuestRewards(
   rewards: QuestRewards,
-  itemCatalog?: ItemCatalog
+  itemCatalog?: ItemCatalog,
+  factionCatalog?: FactionCatalog
 ): string {
   const parts: string[] = [];
   if (rewards.xp > 0) {
@@ -136,6 +166,14 @@ export function formatQuestRewards(
         ? itemCatalog[entry.itemId].name
         : entry.itemId;
     parts.push(`+${entry.quantity} ${label}`);
+  }
+  for (const rep of rewards.factionDeltas ?? []) {
+    const name =
+      factionCatalog && Object.hasOwn(factionCatalog, rep.factionId)
+        ? factionCatalog[rep.factionId].name
+        : rep.factionId.replace(/_/g, " ");
+    const sign = rep.delta >= 0 ? "+" : "";
+    parts.push(`${sign}${rep.delta} ${name}`);
   }
   return parts.length > 0 ? parts.join(" · ") : "No reward";
 }
@@ -244,6 +282,9 @@ function isQuestObjectiveMet(
   if (objective.type === "any_flag") {
     return objective.flags.some((flag) => session.factions.flags[flag] === true);
   }
+  if (objective.type === "swear_allegiance") {
+    return session.factions.allegiance === objective.factionId;
+  }
   if (objective.type === "shape_construct") {
     return hasShapedConstruct(session);
   }
@@ -326,6 +367,28 @@ export function getQuestStates(
       };
     }
 
+    if (obj.type === "swear_allegiance") {
+      const done =
+        completed ||
+        (!failed && session.factions.allegiance === obj.factionId);
+      const current = done ? 1 : 0;
+      return {
+        quest,
+        status,
+        completed,
+        failed,
+        lockoutReason,
+        current,
+        target: 1,
+        progressLabel: completed
+          ? "Completed ✓"
+          : failed
+            ? "Locked Out"
+            : `${current} / 1 Allegiance`,
+        rewardLabel,
+      };
+    }
+
     if (obj.type === "shape_construct") {
       const done = completed || (!failed && hasShapedConstruct(session));
       const current = done ? 1 : 0;
@@ -392,7 +455,8 @@ export function evaluateQuests(
   session: GameSessionState,
   questCatalog: QuestCatalog,
   itemCatalog?: ItemCatalog,
-  zoneCatalog?: ZoneCatalog
+  zoneCatalog?: ZoneCatalog,
+  factionCatalog?: FactionCatalog
 ): {
   readonly session: GameSessionState;
   readonly completedNow: readonly QuestDefinition[];
@@ -404,6 +468,7 @@ export function evaluateQuests(
   let xp = session.xp;
   let gold = session.gold;
   let inventory = session.inventory;
+  let factions = session.factions;
   let completedQuestIds = session.completedQuestIds;
 
   for (const quest of questCatalog.list) {
@@ -433,8 +498,36 @@ export function evaluateQuests(
       );
     }
 
+    if (factionCatalog) {
+      for (const repReward of quest.rewards.factionDeltas ?? []) {
+        const res = changeReputation(
+          factions,
+          factionCatalog,
+          repReward.factionId,
+          repReward.delta,
+          repReward.applyRipple === undefined
+            ? undefined
+            : { applyRipple: repReward.applyRipple }
+        );
+        if (res.ok) {
+          factions = res.state;
+          const shiftText = formatReputationShiftLog(res.shifts, factionCatalog);
+          if (shiftText) {
+            logEntries.push(shiftText);
+          }
+        }
+      }
+    }
+
+    if ((quest.rewards.orderDelta ?? 0) !== 0) {
+      const orderRes = changeOrderAxis(factions, quest.rewards.orderDelta);
+      if (orderRes.ok) {
+        factions = orderRes.state;
+      }
+    }
+
     logEntries.push(
-      `Quest Complete: ${quest.title} (${formatQuestRewards(quest.rewards, itemCatalog)}).`
+      `Quest Complete: ${quest.title} (${formatQuestRewards(quest.rewards, itemCatalog, factionCatalog)}).`
     );
   }
 
@@ -451,6 +544,7 @@ export function evaluateQuests(
       level: levelResult.level,
       xp,
       gold,
+      factions,
       completedQuestIds,
       unspentAttributePoints: levelResult.unspentAttributePoints,
       inventory,

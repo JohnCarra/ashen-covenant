@@ -20,6 +20,9 @@ import {
   MAX_REPUTATION,
   MIN_REPUTATION,
   changeReputation,
+  formatReputationTier,
+  getFactionVendorTerms,
+  getReputationTier,
   type FactionCatalog,
   type FactionState,
 } from "./factions";
@@ -54,9 +57,54 @@ export interface TrainerSkillOfferView {
   readonly description: string;
   readonly currentRank: number;
   readonly maxRank: number;
+  readonly baseCostPerRank: number;
   readonly costPerRank: number;
+  readonly factionId: string | null;
+  readonly factionRequirementLabel: string | null;
   readonly canTrain: boolean;
   readonly reason: string | null;
+}
+
+function getEffectiveTrainerCost(
+  baseCost: number,
+  multiplier: number
+): number {
+  const safeBase = Number.isFinite(baseCost) ? Math.max(0, Math.floor(baseCost)) : 0;
+  if (safeBase === 0) return 0;
+  return Math.max(1, Math.round(safeBase * multiplier));
+}
+
+function checkTrainerOfferFactionGate(
+  session: GameSessionState,
+  offer: TrainerSkillOffer,
+  defaultFactionId: string | undefined
+): { readonly met: boolean; readonly requirementLabel: string | null; readonly reason: string | null } {
+  const gateFaction = offer.requiredFactionId ?? defaultFactionId;
+  if (offer.requiresAllegiance !== undefined) {
+    const factionLabel = offer.requiresAllegiance.replace(/_/g, " ");
+    const met = session.factions.allegiance === offer.requiresAllegiance;
+    return {
+      met,
+      requirementLabel: `Allegiance: ${factionLabel}`,
+      reason: met ? null : `Requires sworn allegiance to ${factionLabel}.`,
+    };
+  }
+  if (offer.minStanding !== undefined && gateFaction !== undefined) {
+    const standing = session.factions.standings[gateFaction];
+    const rep = standing?.reputation ?? 0;
+    const hostile = standing?.hostile === true;
+    const tierLabel = formatReputationTier(getReputationTier(offer.minStanding));
+    const factionLabel = gateFaction.replace(/_/g, " ");
+    const met = !hostile && rep >= offer.minStanding;
+    return {
+      met,
+      requirementLabel: `${tierLabel} (${offer.minStanding}+)`,
+      reason: met
+        ? null
+        : `Requires ${tierLabel} (${offer.minStanding}+) standing with ${factionLabel}.`,
+    };
+  }
+  return { met: true, requirementLabel: null, reason: null };
 }
 
 export function isTownHostile(
@@ -313,21 +361,33 @@ export function getTrainerSkillOffers(
   const outOfRange =
     !player ||
     manhattanDistance(player.position, npc.position) > TRAINER_INTERACT_RANGE;
+  const trainerFactionId = npc.trainer.factionId ?? npc.factionId;
+  const vendorTerms = trainerFactionId
+    ? getFactionVendorTerms(session.factions, trainerFactionId)
+    : null;
 
   return npc.trainer.skills.map((offer: TrainerSkillOffer) => {
     const currentRank = getTrainedSkillRank(session, offer.skillId);
     const maxed = currentRank >= offer.maxRank;
-    const missingGold = Math.max(0, offer.costPerRank - session.gold);
+    const effectiveCost = vendorTerms
+      ? getEffectiveTrainerCost(offer.costPerRank, vendorTerms.multiplier)
+      : offer.costPerRank;
+    const missingGold = Math.max(0, effectiveCost - session.gold);
+    const gate = checkTrainerOfferFactionGate(session, offer, trainerFactionId);
 
     let reason: string | null = null;
     if (!player) {
       reason = "Cannot train while defeated.";
     } else if (townHostile) {
       reason = `${session.zoneName} is hostile.`;
+    } else if (vendorTerms?.refusesService) {
+      reason = `${npc.name} refuses to train enemies of their faction.`;
     } else if (inCombat) {
       reason = "Skill training is only available in Peace Mode.";
     } else if (outOfRange) {
       reason = "Move closer to the trainer.";
+    } else if (!gate.met && gate.reason !== null) {
+      reason = gate.reason;
     } else if (maxed) {
       reason = "Maximum rank reached.";
     } else if (missingGold > 0) {
@@ -340,7 +400,10 @@ export function getTrainerSkillOffers(
       description: offer.description,
       currentRank,
       maxRank: offer.maxRank,
-      costPerRank: offer.costPerRank,
+      baseCostPerRank: offer.costPerRank,
+      costPerRank: effectiveCost,
+      factionId: trainerFactionId ?? null,
+      factionRequirementLabel: gate.requirementLabel,
       canTrain: reason === null,
       reason,
     };
@@ -392,6 +455,17 @@ export function trainSkill(
   if (!npc.trainer) {
     return fail("NOT_A_TRAINER", `${npc.name} is not a Skill Trainer.`);
   }
+  const trainerFactionId = npc.trainer.factionId ?? npc.factionId;
+  const vendorTerms = trainerFactionId
+    ? getFactionVendorTerms(session.factions, trainerFactionId)
+    : null;
+  if (vendorTerms?.refusesService) {
+    return fail(
+      "FACTION_HOSTILE",
+      `${npc.name} refuses to train enemies of their faction.`
+    );
+  }
+
   if (manhattanDistance(player.position, npc.position) > TRAINER_INTERACT_RANGE) {
     return fail(
       "OUT_OF_RANGE",
@@ -407,6 +481,11 @@ export function trainSkill(
     );
   }
 
+  const gate = checkTrainerOfferFactionGate(session, offer, trainerFactionId);
+  if (!gate.met && gate.reason !== null) {
+    return fail("FACTION_STANDING_REQUIRED", gate.reason);
+  }
+
   const currentRank = getTrainedSkillRank(session, skillId);
   if (currentRank >= offer.maxRank) {
     return fail(
@@ -415,10 +494,14 @@ export function trainSkill(
     );
   }
 
-  if (session.gold < offer.costPerRank) {
+  const effectiveCost = vendorTerms
+    ? getEffectiveTrainerCost(offer.costPerRank, vendorTerms.multiplier)
+    : offer.costPerRank;
+
+  if (session.gold < effectiveCost) {
     return fail(
       "INSUFFICIENT_GOLD",
-      `Need ${formatGoldLabel(offer.costPerRank)} to train ${offer.label} (carry ${formatGoldLabel(session.gold)}).`
+      `Need ${formatGoldLabel(effectiveCost)} to train ${offer.label} (carry ${formatGoldLabel(session.gold)}).`
     );
   }
 
@@ -508,10 +591,10 @@ export function trainSkill(
     ok: true,
     skillId,
     newRank,
-    goldSpent: offer.costPerRank,
+    goldSpent: effectiveCost,
     session: {
       ...session,
-      gold: session.gold - offer.costPerRank,
+      gold: session.gold - effectiveCost,
       skills: nextSkills,
       trainedSkillRanks: nextTrainedSkillRanks,
       combat: {
@@ -521,7 +604,7 @@ export function trainSkill(
       },
       log: appendLog(
         session.log,
-        `Trained ${offer.label} to Rank ${newRank}/${offer.maxRank} with ${npc.name} (${benefitText}, -${formatGoldLabel(offer.costPerRank)}).`
+        `Trained ${offer.label} to Rank ${newRank}/${offer.maxRank} with ${npc.name} (${benefitText}, -${formatGoldLabel(effectiveCost)}).`
       ),
     },
   };

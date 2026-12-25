@@ -13,6 +13,7 @@ import {
   getClassLeadershipBonus,
   getClassMechanicsBonus,
 } from "./classes";
+import { hydrateFactionState } from "./factions";
 import {
   EMPTY_EQUIPPED_ITEMS,
   STARTER_INVENTORY,
@@ -192,6 +193,8 @@ const FactionStateSchema = z.object({
   standings: z.record(z.string(), FactionStandingSchema),
   corruption: z.number().int().min(0).max(100),
   flags: z.record(z.string(), z.boolean()),
+  orderAxis: z.number().int().min(-100).max(100).default(0),
+  allegiance: NonBlankStringSchema.nullable().default(null),
 });
 
 const ActiveDialogueSchema = z.object({
@@ -611,7 +614,7 @@ export function deserializeSession(rawJson: string): SessionResult {
       round: data.combat.round,
       rngState: data.combat.rngState,
     },
-    factions: data.factions,
+    factions: hydrateFactionState(data.factions),
     surfaces,
     props: data.props,
     doors: data.doors,

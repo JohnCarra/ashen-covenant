@@ -1835,6 +1835,7 @@
         "y": 5
       },
       "dialogueId": "ash_gate_merchant_cora",
+      "factionId": "ashbound",
       "role": "merchant",
       "spriteId": "alchemist",
       "barks": [
@@ -1851,6 +1852,7 @@
         "y": 8
       },
       "dialogueId": "ash_gate_smith_hal",
+      "factionId": "free_artificers",
       "role": "blacksmith",
       "spriteId": "artisan",
       "townRoutine": {
@@ -1869,7 +1871,28 @@
       "barks": [
         "Coals are hot if you brought salvage.",
         "Even a rough anvil beats bare knuckles."
-      ]
+      ],
+      "trainer": {
+        "factionId": "free_artificers",
+        "skills": [
+          {
+            "skillId": "persuasion",
+            "label": "Persuasion",
+            "description": "Sharpens guild negotiation and parley checks (+1 Persuasion per rank).",
+            "costPerRank": 50,
+            "maxRank": 3
+          },
+          {
+            "skillId": "lore",
+            "label": "Artificer Lore",
+            "description": "Deepens knowledge of kiln-craft and binding runes (+1 Lore per rank). Requires Free Artificers Trusted standing.",
+            "costPerRank": 65,
+            "maxRank": 3,
+            "requiredFactionId": "free_artificers",
+            "minStanding": 15
+          }
+        ]
+      }
     },
     {
       "id": "camp_guard_dorn",
@@ -1880,6 +1903,7 @@
         "y": 10
       },
       "dialogueId": "ash_gate_guard_dorn",
+      "factionId": "iron_covenant",
       "role": "guard",
       "spriteId": "guard",
       "townRoutine": {
@@ -1918,6 +1942,7 @@
         "y": 5
       },
       "dialogueId": "ash_gate_survivor_tessa",
+      "factionId": "ashbound",
       "role": "townsfolk",
       "spriteId": "townsfolk",
       "wanderRadius": 2,

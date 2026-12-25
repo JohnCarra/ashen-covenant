@@ -390,7 +390,7 @@
       {
         "id": "brenna_greeting",
         "speaker": "Warden-Envoy Brenna",
-        "text": "Hold your constructs, Artificer. Civil war is tearing the Ashen Marches apart. Swear the Crown's Vigil Iron Decree to pacify the Foundry, and the realm will remember its loyal Shapers.",
+        "text": "Hold your constructs, Artificer. Civil war is tearing the Ashen Marches apart. Swear the Crown's Vigil Iron Decree to pacify the Foundry, and the realm will remember its loyal Binders.",
         "textVariants": [
           {
             "conditions": [
@@ -432,7 +432,7 @@
                 ]
               }
             ],
-            "text": "Artificer. Dispatches from the checkpoint spoke well of your discipline. The Crown's Vigil needs a trusted Shaper to enforce the Iron Decree across the Foundry."
+            "text": "Artificer. Dispatches from the checkpoint spoke well of your discipline. The Crown's Vigil needs a trusted Binder to enforce the Iron Decree across the Foundry."
           },
           {
             "conditions": [
@@ -653,7 +653,7 @@
       {
         "id": "brenna_stipend_granted",
         "speaker": "Warden-Envoy Brenna",
-        "text": "Rare to meet a Shaper who commands a room as cleanly as a formation. Take 75 Gold from the Vigil war chest — put it to good use.",
+        "text": "Rare to meet a Binder who commands a room as cleanly as a formation. Take 75 Gold from the Vigil war chest — put it to good use.",
         "isTerminal": true,
         "choices": []
       },
@@ -1217,6 +1217,36 @@
         "id": "torin_greeting",
         "speaker": "Master Torin",
         "text": "Fresh air suits a survivor of the foundry. Bring coin and patience, and I will sharpen your Mechanics, Leadership, Combat Mastery, or Shaping Focus before you march into the Outlands.",
+        "textVariants": [
+          {
+            "conditions": [
+              {
+                "type": "requiresAllegiance",
+                "factionId": "iron_covenant"
+              }
+            ],
+            "text": "Well met, sworn champion of The Iron Covenant. Your discipline sets the standard for every recruit in this yard — take your drills at Covenant rates."
+          },
+          {
+            "conditions": [
+              {
+                "type": "requiresAllegiance",
+                "factionId": "ashbound"
+              }
+            ],
+            "text": "You wear the Ashbound mark openly in my yard? Keep your distance — Iron Covenant trainers do not arm insurgents."
+          },
+          {
+            "conditions": [
+              {
+                "type": "minStanding",
+                "factionId": "iron_covenant",
+                "value": 15
+              }
+            ],
+            "text": "Your standing with The Iron Covenant speaks well of you, Artificer. Trusted hands earn reduced rates in my yard."
+          }
+        ],
         "isTerminal": false,
         "choices": [
           {
@@ -1225,11 +1255,128 @@
             "nextNodeId": "torin_outlands_info"
           },
           {
+            "id": "torin_endorse_covenant_drill",
+            "text": "Enforce strict Iron Covenant binding regs for the outpost recruits.",
+            "nextNodeId": "torin_covenant_endorsed",
+            "conditions": [
+              {
+                "type": "flag",
+                "flag": "torin_drill_decided",
+                "equals": false
+              },
+              {
+                "type": "forbidsAllegiance",
+                "factionId": "ashbound"
+              }
+            ],
+            "effects": [
+              {
+                "type": "setFlag",
+                "flag": "torin_drill_decided",
+                "value": true
+              },
+              {
+                "type": "factionDelta",
+                "factionId": "iron_covenant",
+                "delta": 15
+              },
+              {
+                "type": "orderDelta",
+                "delta": 15
+              }
+            ]
+          },
+          {
+            "id": "torin_challenge_monopoly",
+            "text": "Argue that outlands binders should train freely without Covenant oversight.",
+            "nextNodeId": "torin_monopoly_challenged",
+            "conditions": [
+              {
+                "type": "flag",
+                "flag": "torin_drill_decided",
+                "equals": false
+              },
+              {
+                "type": "forbidsAllegiance",
+                "factionId": "iron_covenant"
+              }
+            ],
+            "effects": [
+              {
+                "type": "setFlag",
+                "flag": "torin_drill_decided",
+                "value": true
+              },
+              {
+                "type": "factionDelta",
+                "factionId": "ashbound",
+                "delta": 15
+              },
+              {
+                "type": "orderDelta",
+                "delta": -15
+              }
+            ]
+          },
+          {
+            "id": "torin_covenant_tactics",
+            "text": "Request Iron Covenant officer tactical notes for the border roads.",
+            "nextNodeId": "torin_tactics_granted",
+            "conditions": [
+              {
+                "type": "minStanding",
+                "factionId": "iron_covenant",
+                "value": 15
+              },
+              {
+                "type": "flag",
+                "flag": "torin_tactics_claimed",
+                "equals": false
+              }
+            ],
+            "effects": [
+              {
+                "type": "setFlag",
+                "flag": "torin_tactics_claimed",
+                "value": true
+              },
+              {
+                "type": "xp",
+                "delta": 40
+              },
+              {
+                "type": "gold",
+                "delta": 35
+              }
+            ]
+          },
+          {
             "id": "torin_farewell",
             "text": "I will step up to the training yard when I am ready.",
             "nextNodeId": "torin_end"
           }
         ]
+      },
+      {
+        "id": "torin_covenant_endorsed",
+        "speaker": "Master Torin",
+        "text": "Sound judgment. Unchecked shaping burns towns to cinders; disciplined ranks keep the frontier standing. Word of your stance will reach the Covenant stewards.",
+        "isTerminal": true,
+        "choices": []
+      },
+      {
+        "id": "torin_monopoly_challenged",
+        "speaker": "Master Torin",
+        "text": "Spoken like an Ashbound firebrand. I will not bar you from the gatehouse yet, but mark my words — chaos along the Causeway costs lives.",
+        "isTerminal": true,
+        "choices": []
+      },
+      {
+        "id": "torin_tactics_granted",
+        "speaker": "Master Torin",
+        "text": "Take these sealed patrol sketches and a 35 Gold stipend. Watch the northern chokepoints along the Causeway.",
+        "isTerminal": true,
+        "choices": []
       },
       {
         "id": "torin_outlands_info",
@@ -1255,6 +1402,27 @@
         "id": "brann_greeting",
         "speaker": "Smith Brann",
         "text": "My anvil burns hot from dawn to dusk. Haul Sunstone Slag or Marrow Crystals back from the ruins and use the forge beside me whenever you need frontier-grade steel.",
+        "textVariants": [
+          {
+            "conditions": [
+              {
+                "type": "requiresAllegiance",
+                "factionId": "free_artificers"
+              }
+            ],
+            "text": "Sworn to The Free Artificers! Every bellows and hammer in this valley rings louder knowing the guild stays independent."
+          },
+          {
+            "conditions": [
+              {
+                "type": "minStanding",
+                "factionId": "free_artificers",
+                "value": 15
+              }
+            ],
+            "text": "A trusted friend of The Free Artificers is always welcome at my hearth. Bring your slag and I'll keep the coals bright."
+          }
+        ],
         "isTerminal": false,
         "choices": [
           {
@@ -1263,11 +1431,150 @@
             "nextNodeId": "brann_recipes_info"
           },
           {
+            "id": "brann_back_artificers",
+            "text": "Sign Brann's Open-Forge Guild Charter to keep Ashfall's smithy under Free Artificer craft law.",
+            "nextNodeId": "brann_artificers_backed",
+            "conditions": [
+              {
+                "type": "flag",
+                "flag": "brann_charter_decided",
+                "equals": false
+              }
+            ],
+            "effects": [
+              {
+                "type": "setFlag",
+                "flag": "brann_charter_decided",
+                "value": true
+              },
+              {
+                "type": "factionDelta",
+                "factionId": "free_artificers",
+                "delta": 15
+              }
+            ]
+          },
+          {
+            "id": "brann_register_covenant",
+            "text": "Place the smithy's slag ledgers under Iron Covenant inspection.",
+            "nextNodeId": "brann_covenant_registered",
+            "conditions": [
+              {
+                "type": "flag",
+                "flag": "brann_charter_decided",
+                "equals": false
+              }
+            ],
+            "effects": [
+              {
+                "type": "setFlag",
+                "flag": "brann_charter_decided",
+                "value": true
+              },
+              {
+                "type": "factionDelta",
+                "factionId": "iron_covenant",
+                "delta": 15
+              },
+              {
+                "type": "orderDelta",
+                "delta": 10
+              }
+            ]
+          },
+          {
+            "id": "brann_divert_ashbound",
+            "text": "Quietly divert spare tempered ingots to Ashbound scouts beyond the ridge.",
+            "nextNodeId": "brann_ashbound_supplied",
+            "conditions": [
+              {
+                "type": "flag",
+                "flag": "brann_charter_decided",
+                "equals": false
+              }
+            ],
+            "effects": [
+              {
+                "type": "setFlag",
+                "flag": "brann_charter_decided",
+                "value": true
+              },
+              {
+                "type": "factionDelta",
+                "factionId": "ashbound",
+                "delta": 15
+              },
+              {
+                "type": "orderDelta",
+                "delta": -10
+              }
+            ]
+          },
+          {
+            "id": "brann_artificer_stipend",
+            "text": "Claim the Free Artificer Guildmaster's salvage stipend.",
+            "nextNodeId": "brann_stipend_given",
+            "conditions": [
+              {
+                "type": "requiresAllegiance",
+                "factionId": "free_artificers"
+              },
+              {
+                "type": "flag",
+                "flag": "brann_stipend_claimed",
+                "equals": false
+              }
+            ],
+            "effects": [
+              {
+                "type": "setFlag",
+                "flag": "brann_stipend_claimed",
+                "value": true
+              },
+              {
+                "type": "gold",
+                "delta": 75
+              },
+              {
+                "type": "xp",
+                "delta": 45
+              }
+            ]
+          },
+          {
             "id": "brann_leave",
             "text": "Thank you, Brann. I will check the forge.",
             "nextNodeId": "brann_end"
           }
         ]
+      },
+      {
+        "id": "brann_artificers_backed",
+        "speaker": "Smith Brann",
+        "text": "Now that's honest ink. No Covenant inspector and no insurgent levy will tell this forge what to hammer. The Free Artificers won't forget it.",
+        "isTerminal": true,
+        "choices": []
+      },
+      {
+        "id": "brann_covenant_registered",
+        "speaker": "Smith Brann",
+        "text": "More wax seals and ledgers... fine, if it keeps the patrols off my roof. The Iron Covenant will be pleased enough.",
+        "isTerminal": true,
+        "choices": []
+      },
+      {
+        "id": "brann_ashbound_supplied",
+        "speaker": "Smith Brann",
+        "text": "Keep your voice down when you say that. I'll leave three crates behind the east timber wall — the Ashbound couriers know where to look.",
+        "isTerminal": true,
+        "choices": []
+      },
+      {
+        "id": "brann_stipend_given",
+        "speaker": "Smith Brann",
+        "text": "Seventy-five Gold straight from the guild strongbox. Spend it well, champion.",
+        "isTerminal": true,
+        "choices": []
       },
       {
         "id": "brann_recipes_info",
@@ -1292,13 +1599,87 @@
       {
         "id": "elara_greeting",
         "speaker": "Quartermaster Elara",
-        "text": "Ashfall Outpost keeps the frontier supplied under Silver Ledger seal. Open the Trade Ledger (T) if you need Sunstone Slag, Marrow Crystals, or restorative draughts — and keep clear of our strongbox.",
+        "text": "Ashfall Outpost keeps the frontier supplied under Free Artificers guild seal. Open the Trade Ledger (T) if you need Sunstone Slag, Marrow Crystals, or restorative draughts — and keep clear of our strongbox.",
+        "textVariants": [
+          {
+            "conditions": [
+              {
+                "type": "maxStanding",
+                "factionId": "free_artificers",
+                "value": -50
+              }
+            ],
+            "text": "Save your breath. You are marked Hostile by The Free Artificers — my counters are shut to you."
+          },
+          {
+            "conditions": [
+              {
+                "type": "minStanding",
+                "factionId": "free_artificers",
+                "value": 15
+              }
+            ],
+            "text": "Good to see a Trusted partner of The Free Artificers. Our guild discount is live on every shelf, and specialty stock is open to you."
+          }
+        ],
         "isTerminal": false,
         "choices": [
           {
             "id": "elara_ask_supply",
             "text": "How is the supply line holding up since the foundry fell?",
             "nextNodeId": "elara_supply_info"
+          },
+          {
+            "id": "elara_escort_pledge",
+            "text": "Sponsor a neutral Free Artificers caravan pass along the Causeway.",
+            "nextNodeId": "elara_caravan_backed",
+            "conditions": [
+              {
+                "type": "flag",
+                "flag": "elara_caravan_decided",
+                "equals": false
+              }
+            ],
+            "effects": [
+              {
+                "type": "setFlag",
+                "flag": "elara_caravan_decided",
+                "value": true
+              },
+              {
+                "type": "factionDelta",
+                "factionId": "free_artificers",
+                "delta": 15
+              }
+            ]
+          },
+          {
+            "id": "elara_levy_covenant",
+            "text": "Impose Iron Covenant road tariffs on unregistered outlands wagons.",
+            "nextNodeId": "elara_tariff_set",
+            "conditions": [
+              {
+                "type": "flag",
+                "flag": "elara_caravan_decided",
+                "equals": false
+              }
+            ],
+            "effects": [
+              {
+                "type": "setFlag",
+                "flag": "elara_caravan_decided",
+                "value": true
+              },
+              {
+                "type": "factionDelta",
+                "factionId": "iron_covenant",
+                "delta": 15
+              },
+              {
+                "type": "orderDelta",
+                "delta": 10
+              }
+            ]
           },
           {
             "id": "elara_leave",
@@ -1308,9 +1689,23 @@
         ]
       },
       {
+        "id": "elara_caravan_backed",
+        "speaker": "Quartermaster Elara",
+        "text": "Open roads keep everyone fed. The Free Artificers will note your backing in every ledger from here to the ridge.",
+        "isTerminal": true,
+        "choices": []
+      },
+      {
+        "id": "elara_tariff_set",
+        "speaker": "Quartermaster Elara",
+        "text": "Covenant tariffs always squeeze the smallest wagons hardest, though I suppose the garrison commanders will thank you for the coin.",
+        "isTerminal": true,
+        "choices": []
+      },
+      {
         "id": "elara_supply_info",
         "speaker": "Quartermaster Elara",
-        "text": "Caravans still crawl down from the north, though Cinderwood scavengers have doubled our reagent prices. Good standing with the Ledger still earns you a fair discount.",
+        "text": "Caravans still crawl down from the north, though Cinderwood scavengers have doubled our reagent prices. Trusted standing with The Free Artificers earns you a fair discount and guild stock.",
         "isTerminal": true,
         "choices": []
       },
@@ -1330,31 +1725,68 @@
       {
         "id": "kaelen_greeting",
         "speaker": "Envoy Kaelen",
-        "text": "Word of your climb out of the Crucible reached Ashfall before noon. The Outlands are watching which banner you carry across the border.",
-        "conditionalText": [
+        "text": "Word of your climb out of the Crucible reached Ashfall before noon. The Iron Covenant, The Ashbound, and The Free Artificers are all watching which banner you carry across the border.",
+        "textVariants": [
           {
-            "text": "The Crown's Vigil heralds already know your name, Artificer. Maintain order along the Causeway and Ashfall will hold firm.",
+            "conditions": [
+              {
+                "type": "requiresAllegiance",
+                "factionId": "iron_covenant"
+              }
+            ],
+            "text": "Your oath to The Iron Covenant is sealed in iron and wax. Ashbound cells along the frontier now hunt your name, while Covenant garrisons await your command."
+          },
+          {
+            "conditions": [
+              {
+                "type": "requiresAllegiance",
+                "factionId": "ashbound"
+              }
+            ],
+            "text": "You have sworn the Ashbound Pact. Signal fires burn across the ridge, and the Iron Covenant has struck your name from every safe-conduct roll."
+          },
+          {
+            "conditions": [
+              {
+                "type": "requiresAllegiance",
+                "factionId": "free_artificers"
+              }
+            ],
+            "text": "The Free Artificers Compact bears your signature. Both Covenant stewards and Ashbound commanders fume at our neutrality, yet the trade roads endure."
+          },
+          {
             "conditions": [
               {
                 "type": "flag",
                 "flag": "decreed_vigil_order",
                 "equals": true
               }
-            ]
+            ],
+            "text": "The Crown's Vigil heralds already know your name, Artificer. Maintain order along the Causeway and Ashfall will hold firm."
           },
           {
-            "text": "Free-Hearth messengers lit signal fires along the ridge when they heard of your defiance. The Causeway sentries will not greet you warmly.",
             "conditions": [
               {
                 "type": "flag",
                 "flag": "decreed_hearth_rebellion",
                 "equals": true
               }
-            ]
+            ],
+            "text": "Free-Hearth messengers lit signal fires along the ridge when they heard of your defiance. The Causeway sentries will not greet you warmly."
           }
         ],
         "isTerminal": false,
         "choices": [
+          {
+            "id": "kaelen_open_allegiance_hall",
+            "text": "I wish to discuss formal faction allegiance across The Ashen Marches.",
+            "nextNodeId": "kaelen_allegiance_hall",
+            "conditions": [
+              {
+                "type": "forbidsAllegiance"
+              }
+            ]
+          },
           {
             "id": "kaelen_report_outlands",
             "text": "Give me a briefing on the border zones.",
@@ -1424,6 +1856,111 @@
             "nextNodeId": "kaelen_end"
           }
         ]
+      },
+      {
+        "id": "kaelen_allegiance_hall",
+        "speaker": "Envoy Kaelen",
+        "text": "A formal oath is irreversible. Once you swear allegiance to one of the three major powers, their sworn rivals will brand you Hostile and close every rival allegiance path. Earn Trusted standing first, then choose with care.",
+        "isTerminal": false,
+        "choices": [
+          {
+            "id": "swear_iron_covenant",
+            "text": "Swear formal allegiance to The Iron Covenant — restore Foundry order and discipline.",
+            "nextNodeId": "kaelen_sworn_covenant",
+            "conditions": [
+              {
+                "type": "forbidsAllegiance"
+              },
+              {
+                "type": "minStanding",
+                "factionId": "iron_covenant",
+                "value": 15
+              }
+            ],
+            "effects": [
+              {
+                "type": "setAllegiance",
+                "factionId": "iron_covenant"
+              },
+              {
+                "type": "orderDelta",
+                "delta": 25
+              }
+            ]
+          },
+          {
+            "id": "swear_ashbound",
+            "text": "Swear formal allegiance to The Ashbound — shatter the Covenant's monopoly over Soul-Breath.",
+            "nextNodeId": "kaelen_sworn_ashbound",
+            "conditions": [
+              {
+                "type": "forbidsAllegiance"
+              },
+              {
+                "type": "minStanding",
+                "factionId": "ashbound",
+                "value": 15
+              }
+            ],
+            "effects": [
+              {
+                "type": "setAllegiance",
+                "factionId": "ashbound"
+              },
+              {
+                "type": "orderDelta",
+                "delta": -25
+              }
+            ]
+          },
+          {
+            "id": "swear_free_artificers",
+            "text": "Swear formal allegiance to The Free Artificers — defend open craft and guild independence.",
+            "nextNodeId": "kaelen_sworn_artificers",
+            "conditions": [
+              {
+                "type": "forbidsAllegiance"
+              },
+              {
+                "type": "minStanding",
+                "factionId": "free_artificers",
+                "value": 15
+              }
+            ],
+            "effects": [
+              {
+                "type": "setAllegiance",
+                "factionId": "free_artificers"
+              }
+            ]
+          },
+          {
+            "id": "kaelen_allegiance_defer",
+            "text": "I will remain unaligned for now.",
+            "nextNodeId": "kaelen_end"
+          }
+        ]
+      },
+      {
+        "id": "kaelen_sworn_covenant",
+        "speaker": "Envoy Kaelen",
+        "text": "The iron ring is stamped. You stand sworn to The Iron Covenant — The Ashbound now count you as an avowed enemy across every border camp.",
+        "isTerminal": true,
+        "choices": []
+      },
+      {
+        "id": "kaelen_sworn_ashbound",
+        "speaker": "Envoy Kaelen",
+        "text": "The cinder ribbon is tied. You stand sworn to The Ashbound — The Iron Covenant has struck your name from every garrison roll and turned Hostile.",
+        "isTerminal": true,
+        "choices": []
+      },
+      {
+        "id": "kaelen_sworn_artificers",
+        "speaker": "Envoy Kaelen",
+        "text": "The brass seal is set. You stand sworn to The Free Artificers — both Covenant enforcers and Ashbound firebrands now view you as a hostile rival.",
+        "isTerminal": true,
+        "choices": []
       },
       {
         "id": "kaelen_decree_confirm",
@@ -1577,12 +2114,114 @@
         "id": "cora_greeting",
         "speaker": "Quartermaster Cora",
         "text": "Welcome to Ash-Gate Camp, Artificer. We're only a stone's throw from the Foundry Courtyard, so rest by the bonfire whenever you need your strength back — and open the Trade Ledger (T) if you need draughts or field gear.",
+        "textVariants": [
+          {
+            "conditions": [
+              {
+                "type": "maxStanding",
+                "factionId": "ashbound",
+                "value": -50
+              }
+            ],
+            "text": "Covenant hounds aren't welcome at my supply crate. Move along — I refuse to trade with enemies of The Ashbound."
+          },
+          {
+            "conditions": [
+              {
+                "type": "minStanding",
+                "factionId": "ashbound",
+                "value": 15
+              }
+            ],
+            "text": "Good to see a Trusted friend of The Ashbound by the fire. I've knocked down my rates and set aside our best camp stock for you."
+          }
+        ],
         "isTerminal": false,
         "choices": [
           {
             "id": "cora_ask_camp",
             "text": "How did this camp stay hidden from the Foundry wardens?",
             "nextNodeId": "cora_camp_story"
+          },
+          {
+            "id": "cora_fund_ashbound",
+            "text": "Share salvage rations with The Ashbound signal runners hiding in the scrub.",
+            "nextNodeId": "cora_ashbound_funded",
+            "conditions": [
+              {
+                "type": "flag",
+                "flag": "cora_ration_decided",
+                "equals": false
+              }
+            ],
+            "effects": [
+              {
+                "type": "setFlag",
+                "flag": "cora_ration_decided",
+                "value": true
+              },
+              {
+                "type": "factionDelta",
+                "factionId": "ashbound",
+                "delta": 15
+              },
+              {
+                "type": "orderDelta",
+                "delta": -15
+              }
+            ]
+          },
+          {
+            "id": "cora_covenant_tithe",
+            "text": "Insist the camp file an Iron Covenant requisition ledger for every crate.",
+            "nextNodeId": "cora_tithe_demanded",
+            "conditions": [
+              {
+                "type": "flag",
+                "flag": "cora_ration_decided",
+                "equals": false
+              }
+            ],
+            "effects": [
+              {
+                "type": "setFlag",
+                "flag": "cora_ration_decided",
+                "value": true
+              },
+              {
+                "type": "factionDelta",
+                "factionId": "iron_covenant",
+                "delta": 15
+              },
+              {
+                "type": "orderDelta",
+                "delta": 15
+              }
+            ]
+          },
+          {
+            "id": "cora_broker_artificers",
+            "text": "Broker a Free Artificers courier lane so camp smiths can trade without taking sides.",
+            "nextNodeId": "cora_artificers_brokered",
+            "conditions": [
+              {
+                "type": "flag",
+                "flag": "cora_ration_decided",
+                "equals": false
+              }
+            ],
+            "effects": [
+              {
+                "type": "setFlag",
+                "flag": "cora_ration_decided",
+                "value": true
+              },
+              {
+                "type": "factionDelta",
+                "factionId": "free_artificers",
+                "delta": 15
+              }
+            ]
           },
           {
             "id": "cora_leave",
@@ -1592,9 +2231,30 @@
         ]
       },
       {
+        "id": "cora_ashbound_funded",
+        "speaker": "Quartermaster Cora",
+        "text": "Every runner on the ridge will hear your name tonight. The Ashbound remember who kept their lanterns burning.",
+        "isTerminal": true,
+        "choices": []
+      },
+      {
+        "id": "cora_tithe_demanded",
+        "speaker": "Quartermaster Cora",
+        "text": "Iron Covenant ink out here in the dusk? Bold of you, Artificer — the wardens will love that report, even if our runners won't.",
+        "isTerminal": true,
+        "choices": []
+      },
+      {
+        "id": "cora_artificers_brokered",
+        "speaker": "Quartermaster Cora",
+        "text": "Pragmatic as ever. Free Artificer pack-mules keep the camp fed without drawing banners down on our heads.",
+        "isTerminal": true,
+        "choices": []
+      },
+      {
         "id": "cora_camp_story",
         "speaker": "Quartermaster Cora",
-        "text": "Low scrub, cinder mist, and Sentry Dorn watching the southern trail. The wardens are too busy locking down Warden's Gate to chase runaway shapers into the dusk.",
+        "text": "Low scrub, cinder mist, and Sentry Dorn watching the southern trail. The wardens are too busy locking down Warden's Gate to chase runaway binders into the dusk.",
         "isTerminal": true,
         "choices": []
       },
@@ -1614,7 +2274,102 @@
       {
         "id": "hal_greeting",
         "speaker": "Field Smith Hal",
-        "text": "It isn't a royal foundry, just a bellows and a salvaged anvil, but the coals stay white-hot. Step up to the field forge whenever you've scavenged reagents and want to craft gear.",
+        "text": "It isn't a royal foundry, just a bellows and a salvaged anvil, but the coals stay white-hot. Step up to the field forge whenever you've scavenged reagents, or ask me for guild instruction.",
+        "textVariants": [
+          {
+            "conditions": [
+              {
+                "type": "minStanding",
+                "factionId": "free_artificers",
+                "value": 15
+              }
+            ],
+            "text": "A Trusted Free Artificer! Step right up — my Artificer Lore lessons and guild discount are open to you."
+          }
+        ],
+        "isTerminal": false,
+        "choices": [
+          {
+            "id": "hal_back_guild_craft",
+            "text": "Endorse Free Artificers salvage rights for every independent camp forge.",
+            "nextNodeId": "hal_guild_endorsed",
+            "conditions": [
+              {
+                "type": "flag",
+                "flag": "hal_guild_endorsed",
+                "equals": false
+              }
+            ],
+            "effects": [
+              {
+                "type": "setFlag",
+                "flag": "hal_guild_endorsed",
+                "value": true
+              },
+              {
+                "type": "factionDelta",
+                "factionId": "free_artificers",
+                "delta": 20
+              }
+            ]
+          },
+          {
+            "id": "hal_trusted_salvage",
+            "text": "Collect a Free Artificer field salvage share.",
+            "nextNodeId": "hal_salvage_collected",
+            "conditions": [
+              {
+                "type": "minStanding",
+                "factionId": "free_artificers",
+                "value": 15
+              },
+              {
+                "type": "flag",
+                "flag": "hal_salvage_claimed",
+                "equals": false
+              }
+            ],
+            "effects": [
+              {
+                "type": "setFlag",
+                "flag": "hal_salvage_claimed",
+                "value": true
+              },
+              {
+                "type": "gold",
+                "delta": 40
+              },
+              {
+                "type": "xp",
+                "delta": 30
+              }
+            ]
+          },
+          {
+            "id": "hal_leave",
+            "text": "Keep the coals hot, Hal.",
+            "nextNodeId": "hal_end"
+          }
+        ]
+      },
+      {
+        "id": "hal_guild_endorsed",
+        "speaker": "Field Smith Hal",
+        "text": "That's the spirit! Open craft belongs to the smiths who swing the hammer, not whichever banner marches past. The Free Artificers owe you one.",
+        "isTerminal": true,
+        "choices": []
+      },
+      {
+        "id": "hal_salvage_collected",
+        "speaker": "Field Smith Hal",
+        "text": "Here's forty Gold from the guild melt-pot. Put it toward stronger steel.",
+        "isTerminal": true,
+        "choices": []
+      },
+      {
+        "id": "hal_end",
+        "speaker": "Field Smith Hal",
+        "text": "Even a rough anvil beats bare knuckles.",
         "isTerminal": true,
         "choices": []
       }
@@ -1628,6 +2383,121 @@
         "id": "dorn_greeting",
         "speaker": "Sentry Dorn",
         "text": "Trail back to Foundry Courtyard is clear for now. Rest up by the camp bonfire — you'll want every drop of Soul-Breath before pushing north to Warden's Gate.",
+        "textVariants": [
+          {
+            "conditions": [
+              {
+                "type": "requiresAllegiance",
+                "factionId": "ashbound"
+              }
+            ],
+            "text": "I know you swore yourself to The Ashbound. Keep moving past my watch-post before trouble starts."
+          },
+          {
+            "conditions": [
+              {
+                "type": "minOrder",
+                "value": 15
+              }
+            ],
+            "text": "Good to see a binder who still respects Iron Covenant order. Keep the perimeter steady and the road stays passable."
+          }
+        ],
+        "isTerminal": false,
+        "choices": [
+          {
+            "id": "dorn_covenant_report",
+            "text": "Pass Foundry patrol dispatches up the Iron Covenant chain of command.",
+            "nextNodeId": "dorn_report_filed",
+            "conditions": [
+              {
+                "type": "flag",
+                "flag": "dorn_report_decided",
+                "equals": false
+              },
+              {
+                "type": "forbidsAllegiance",
+                "factionId": "ashbound"
+              }
+            ],
+            "effects": [
+              {
+                "type": "setFlag",
+                "flag": "dorn_report_decided",
+                "value": true
+              },
+              {
+                "type": "factionDelta",
+                "factionId": "iron_covenant",
+                "delta": 20
+              },
+              {
+                "type": "orderDelta",
+                "delta": 20
+              }
+            ]
+          },
+          {
+            "id": "dorn_order_commendation",
+            "text": "Draw an Iron Covenant Order commendation from Dorn's watch satchel.",
+            "nextNodeId": "dorn_commendation_given",
+            "conditions": [
+              {
+                "type": "minStanding",
+                "factionId": "iron_covenant",
+                "value": 15
+              },
+              {
+                "type": "minOrder",
+                "value": 15
+              },
+              {
+                "type": "flag",
+                "flag": "dorn_commendation_claimed",
+                "equals": false
+              }
+            ],
+            "effects": [
+              {
+                "type": "setFlag",
+                "flag": "dorn_commendation_claimed",
+                "value": true
+              },
+              {
+                "type": "gold",
+                "delta": 45
+              },
+              {
+                "type": "xp",
+                "delta": 35
+              }
+            ]
+          },
+          {
+            "id": "dorn_leave",
+            "text": "Stay sharp on watch, Dorn.",
+            "nextNodeId": "dorn_end"
+          }
+        ]
+      },
+      {
+        "id": "dorn_report_filed",
+        "speaker": "Sentry Dorn",
+        "text": "Clean work. I'll send the seal straight to the Iron Covenant stewards at Ashfall Outpost — they value order above all.",
+        "isTerminal": true,
+        "choices": []
+      },
+      {
+        "id": "dorn_commendation_given",
+        "speaker": "Sentry Dorn",
+        "text": "Forty-five Gold in Covenant watch pay. You've earned the trust of the order.",
+        "isTerminal": true,
+        "choices": []
+      },
+      {
+        "id": "dorn_end",
+        "speaker": "Sentry Dorn",
+        "text": "Keep your lantern low along the Foundry Trail.",
         "isTerminal": true,
         "choices": []
       }
@@ -1641,6 +2511,121 @@
         "id": "tessa_greeting",
         "speaker": "Tessa",
         "text": "I slipped out of the foundry kiln two nights ago with nothing but a lantern. If you're heading back toward the gatehouse, watch out for Captain Varek's crossbowmen.",
+        "textVariants": [
+          {
+            "conditions": [
+              {
+                "type": "requiresAllegiance",
+                "factionId": "iron_covenant"
+              }
+            ],
+            "text": "You took the Iron Covenant's collar? Don't expect another word from The Ashbound — we remember every kiln-door they bolted shut."
+          },
+          {
+            "conditions": [
+              {
+                "type": "maxOrder",
+                "value": -15
+              }
+            ],
+            "text": "Word travels fast among the exiles. You've defied the Covenant more than once — The Ashbound consider you one of our own."
+          }
+        ],
+        "isTerminal": false,
+        "choices": [
+          {
+            "id": "tessa_ashbound_pledge",
+            "text": "Carry Tessa's coded cinder-mark to the Ashbound insurgents beyond the Foundry.",
+            "nextNodeId": "tessa_pledge_accepted",
+            "conditions": [
+              {
+                "type": "flag",
+                "flag": "tessa_mark_decided",
+                "equals": false
+              },
+              {
+                "type": "forbidsAllegiance",
+                "factionId": "iron_covenant"
+              }
+            ],
+            "effects": [
+              {
+                "type": "setFlag",
+                "flag": "tessa_mark_decided",
+                "value": true
+              },
+              {
+                "type": "factionDelta",
+                "factionId": "ashbound",
+                "delta": 20
+              },
+              {
+                "type": "orderDelta",
+                "delta": -20
+              }
+            ]
+          },
+          {
+            "id": "tessa_rebel_cache",
+            "text": "Claim an Ashbound exile stash from behind the camp scrub.",
+            "nextNodeId": "tessa_cache_given",
+            "conditions": [
+              {
+                "type": "minStanding",
+                "factionId": "ashbound",
+                "value": 15
+              },
+              {
+                "type": "maxOrder",
+                "value": -15
+              },
+              {
+                "type": "flag",
+                "flag": "tessa_cache_claimed",
+                "equals": false
+              }
+            ],
+            "effects": [
+              {
+                "type": "setFlag",
+                "flag": "tessa_cache_claimed",
+                "value": true
+              },
+              {
+                "type": "gold",
+                "delta": 45
+              },
+              {
+                "type": "xp",
+                "delta": 35
+              }
+            ]
+          },
+          {
+            "id": "tessa_leave",
+            "text": "Stay safe by the bonfire, Tessa.",
+            "nextNodeId": "tessa_end"
+          }
+        ]
+      },
+      {
+        "id": "tessa_pledge_accepted",
+        "speaker": "Tessa",
+        "text": "Thank you. Hide that cinder-mark inside your cuff — once the Ashbound see it, every exiled binder in the Outlands will open their door to you.",
+        "isTerminal": true,
+        "choices": []
+      },
+      {
+        "id": "tessa_cache_given",
+        "speaker": "Tessa",
+        "text": "Forty-five Gold we smuggled past the checkpoint. Use it to break the Covenant's hold.",
+        "isTerminal": true,
+        "choices": []
+      },
+      {
+        "id": "tessa_end",
+        "speaker": "Tessa",
+        "text": "Breathe free while the night holds.",
         "isTerminal": true,
         "choices": []
       }
@@ -1653,7 +2638,7 @@
       {
         "id": "bren_greeting",
         "speaker": "Old Bren",
-        "text": "Thirty years I shoveled marrow-ash for the Crown, and never saw a shaper walk out of the cellar alive. Good to have a warm fire and a friendly face at dusk.",
+        "text": "Thirty years I shoveled marrow-ash for the Crown, and never saw a binder walk out of the cellar alive. Good to have a warm fire and a friendly face at dusk.",
         "isTerminal": true,
         "choices": []
       }

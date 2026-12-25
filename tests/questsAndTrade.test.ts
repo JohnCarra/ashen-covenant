@@ -58,8 +58,8 @@ function startCellar(seed = 7): GameSessionState {
 }
 
 describe("Quest catalog & item Gold pricing Zod validation", () => {
-  it("validates data/quests.json with all 12 Chapter 1, Chapter 2, and Civil War faction quests", () => {
-    expect(questCatalog.list).toHaveLength(12);
+  it("validates data/quests.json with all 15 Chapter 1, Chapter 2, Civil War, and Faction Allegiance quests", () => {
+    expect(questCatalog.list).toHaveLength(15);
     expect(Object.keys(questCatalog.byId)).toEqual([
       "first_shaping",
       "arm_yourself",
@@ -73,6 +73,9 @@ describe("Quest catalog & item Gold pricing Zod validation", () => {
       "hearth_liberation_pact",
       "ledger_silver_charter",
       "covenant_of_ash",
+      "oath_iron_covenant",
+      "oath_ashbound",
+      "oath_free_artificers",
     ]);
     expect(questCatalog.byId.first_shaping.rewards.xp).toBe(35);
     expect(questCatalog.byId.first_shaping.rewards.gold).toBe(25);

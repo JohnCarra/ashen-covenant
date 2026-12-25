@@ -23,7 +23,7 @@ A medieval fantasy turn-based isometric CRPG featuring construct binding, five-w
 
 ---
 
-## Current State (`0.26.0`)
+## Current State (`0.27.0`)
 
 `main` ships a playable **Chapters 1–3** branching campaign across **The Ashen Marches** and the **Daylight Outlands**:
 
@@ -31,10 +31,10 @@ A medieval fantasy turn-based isometric CRPG featuring construct binding, five-w
 <!-- AUTO-STATS:START -->
 | Metric | Count |
 | --- | --- |
-| Release Version | `0.26.1` |
+| Release Version | `0.27.0` |
 | Playable Zones | 10 (17 NPCs) |
-| Factions / Dialogues | 5 factions · 17 dialogue trees |
-| Quests & Items | 12 quests · 32 items |
+| Factions / Dialogues | 8 factions · 17 dialogue trees |
+| Quests & Items | 15 quests · 32 items |
 | Pure Core Modules | 28 modules (`src/core/`) · 20 Zod JSON files |
 | Bundled Art Assets | 69 PNGs (36 sprites) |
 | Automated Test Suites | 31 Vitest suites (`tests/`) |
@@ -56,7 +56,7 @@ A medieval fantasy turn-based isometric CRPG featuring construct binding, five-w
 
 | Class | Archetype | Base HP | Max Soul-Breath | AP / Turn | Combat Regen | Specialty |
 | --- | --- | --- | --- | --- | --- | --- |
-| **Artificer** | Shaper | 75 | 150 | 7 | +12 | Deepest Soul-Breath reserves for construct armies |
+| **Artificer** | Binder | 75 | 150 | 7 | +12 | Deepest Soul-Breath reserves for construct armies |
 | **Iron-Warden** | Guardian | 110 | 80 | 7 | +8 | +2 natural armor, heavy melee, protective wards |
 | **Ash-Hexer** | Agent | 85 | 130 | 6 | +10 | +3 bonus spell damage, +2 Persuasion & Lore |
 
@@ -67,7 +67,7 @@ A medieval fantasy turn-based isometric CRPG featuring construct binding, five-w
 - **Interactive Dungeon Mechanics & Mechanics Skill (`src/core/interactivity.ts`):** Closed doors block movement, summon placement, Fog of War, and ranged Line of Sight until unlocked via keys, Mechanics checks, or linked levers; moving within 2 tiles passively scans for armed traps in LoS; stepping on armed traps triggers damage and status effects (`burn`, `poison`, `snare`, `blast`), while clicking adjacent detected traps disarms them for bonus XP (with plain-English hover tooltips, procedural SFX, and full save/zone-snapshot persistence).
 - **Isometric Exploration, 360° Camera & Kinetic Tactical Combat:** Full-screen 2:1 Canvas 2D viewport with pre-baked floor caching, frustum culling, pure 360° pan/zoom camera controller (`src/render/camera.ts`) with micro-screen-shake and minimap zoom controls, real-time BFS exploration with shared party Fog of War, automatic seamless transition into turn-based AP combat, Bresenham wall LoS, 2-tier stacked walls with automatic actor occlusion fade, sequenced combat animations (`src/render/combatAnimations.ts`) with class `attack`/`cast` frames, archetype telegraphs/lunges/projectiles across all enemies/constructs/bosses, silhouette hit-flashes, summon materialization rings, death collapse fades, `Q`/`E` party cycling, and a double-tap unused-AP End Turn guard.
 - **Progression, Gear, Gold & Quests:** XP leveling (+2 Attribute Points per level), **27 handcrafted items** (18 equipment items across `weapon`, `armor`, and `relic` slots—including forgeable gear, Chapter 2 rares *Crucible Edge*, *Sanctum Aegis Plate*, *Heart of the Kiln*, and 3 exclusive faction rewards *Justiciar's Oath-Halberd*, *Hearthbound Ward-Mantle*, and *Arbiter's Silver Seal*—5 consumables including **Crimson Draught**, **Aether Vial**, and throwable tactical bombs, plus 4 crafting reagents), visual **Paper-Doll Character & Gear** modal, loot chests, seeded enemy drops, Gold economy with faction-standing merchant discounts/markups (`-15%` allied to `+15%` hostile), and **12 auto-tracking quests** including 4 competing, mutually exclusive civil-war decrees.
-- **Civil War Factions, Envoys & Branching Endings:** 5 branching dialogue trees (`vigil_checkpoint`, `foundry_veylan`, plus 3 Faction Envoys: **Warden-Envoy Brenna**, **Hearth-Keeper Maren**, and **Factor Cassian**) with standing- and corruption-aware conditional greetings, split speaker portraits, plain-English faction-shift consequence tags, probabilistic skill checks, Forbidden Vial corruption (`0..100`), 5 rival factions (**Crown's Vigil**, **Silver Ledger**, **Free-Hearth**, **Red Tithe**, **Crow's Toll**) with single-hop rival spillover and hostility hysteresis, and **5 corruption-aware campaign endings** (`src/core/endings.ts`) rendered as multi-slide Victory Epilogues.
+- **Factions, Reputation & Allegiance Engine (`0.27.0`, `src/core/factions.ts`, `data/factions.json`):** Three rival political powers (**The Iron Covenant** — Order/Loyalist, **The Ashbound** — Rebel/Outlands, **The Free Artificers** — Pragmatist/Guild) alongside five regional civil-war houses, with `-100..+100` standing, five reputation tiers (*Hostile*, *Suspicious*, *Neutral*, *Trusted*, *Allied*), cross-faction rival ripples, a global **Order vs. Rebel** axis (`-100..+100`), irreversible formal allegiance locking before Envoy Kaelen in *Ashfall Outpost*, tier-based vendor/trainer price modifiers (`-15%` Allied to `+20%` Suspicious) with Hostile refusal and faction-gated stock/training, three mutually exclusive allegiance quests, subtle faction tags on gated dialogue choices, a DOM-only **Factions & Allegiance** Journal tab, and **5 corruption-aware campaign endings** (`src/core/endings.ts`) rendered as multi-slide Victory Epilogues.
 - **Custom Art & Procedural Audio:** 69 manifest-driven PNGs (`21` core character/boss/guard sprites normalized to uniform `128×104` / `84px` standing humanoid height, `10` distinct `64×96` town NPC sprites, `7` `96×96` daylight/town props, `5` `96×96` late-game construct & Outlands creature sprites, `14` dungeon tiles/walls/props, `6` skill icons, `6` VFX sprites) with procedural fallbacks, paired with a zero-asset Web Audio SFX synthesizer and persistent mute toggle (`localStorage`).
 - **Hardened Local Saves:** Backward-compatible `localStorage` Save / Load / New Game protected by strict **Zod `safeParse`** schema validation (`src/core/persistence.ts`).
 
@@ -105,13 +105,15 @@ See [CHANGELOG.md](CHANGELOG.md) for detailed release notes across every version
 | `0.24.0` | Persistent leveling constructs (`src/core/binding.ts`: Level/XP sharing, stat scaling, `dismissConstruct` Re-absorb refund, closed-door-safe BFS arrival placement, friendly town construct auto-heal, Level-3 **Obsidian Sentinel** & **Cinder Weaver**), **Leadership** skill rating + Ashfall Skill Trainer + 6 `[Leadership X]` Chapters 1–3 dialogue checks, roster Level/XP UI, level-up/re-absorb bursts, procedural SFX, and legacy pre-`0.24.0` save migration |
 | `0.25.0` | Living frontier towns & campaign pacing (`src/core/townAI.ts`: Peace-mode NPC routines, wander radius, talk-pause, hostility suspension & cooldown-gated ambient barks; friendly outdoor town auto-reveal keeping closed interiors hidden; rebuilt 4-building *Ashfall Outpost* & early twilight *Ash-Gate Camp* off *Foundry Courtyard*; sunlit daylight backdrop, role-distinct NPC sprites with PNG override hooks, strict quest-marker gating, floating speech-bark bubbles, decoupled Chapter 2→3 transition, explicit Final Decree trigger & persisted **Continue Exploring** mode) |
 | `0.26.0` | Pixel-art overhaul: 22 new isometric PNG sprites preloaded via `manifest.json` & `src/render/assetLoader.ts` (`10` distinct `64×96` town NPCs eliminating duplicate town appearances across *Ashfall Outpost* & *Ash-Gate Camp*, `7` `96×96` daylight/town props — forge, market stall, bonfire, ash tree, boulder, supply crates, town gate — and `5` `96×96` construct & Outlands creature sprites for **Obsidian Sentinel**, **Cinder Weaver**, **Ash Stalker**, **Outlands Raider**, and **Bile Crawler**), calibrated bottom-center isometric anchoring with procedural fallbacks, Tiled prop GIDs 17–19, and asset integrity tests |
+| `0.26.1` | NPC dialogue portrait resolution & top-aligned bust framing for all 17 town and frontier NPCs plus pixel-art elder fallbacks for non-town quest NPCs |
+| `0.27.0` | Factions, Reputation & Allegiance Engine (`src/core/factions.ts`, `data/factions.json`): 3 rival political factions (**The Iron Covenant**, **The Ashbound**, **The Free Artificers**), `-100..+100` standing with 5 reputation tiers (*Hostile*/*Suspicious*/*Neutral*/*Trusted*/*Allied*), cross-faction rival ripples, global **Order vs. Rebel** axis, irreversible formal allegiance locking, faction-gated dialogue/quests/vendors/trainers with tier pricing & Hostile refusal across *Ashfall Outpost* & *Ash-Gate Camp*, DOM-only **Factions & Allegiance** Journal tab, standing-shift log feedback, and backwards-compatible save migration |
 
 ---
 
 ## Roadmap
 
-### Planned Next (`0.27.0`+)
-- **Chapter 3 Faction Questlines & Custom Outdoor Terrain Tiles:** Add dedicated Chapter 3 Outlands faction quests and drop-in hand-painted outdoor terrain PNG tiles (`grass`, `dirt_road`, `timber_wall`, `ruined_wall`) into `public/assets/tiles/`.
+### Planned Next (`0.28.0`+)
+- **Custom Outdoor Terrain Tiles:** Drop-in hand-painted outdoor terrain PNG tiles (`grass`, `dirt_road`, `timber_wall`, `ruined_wall`) into `public/assets/tiles/`.
 - **Tooling & QA:** Introduce ESLint/Prettier formatting gates in CI plus expanded end-to-end save-migration fixtures.
 
 ---
@@ -150,7 +152,7 @@ ashen-covenant/
 │   │   ├── dialogue.ts         # Branching graph evaluator, conditional greetings, consequence tags, skill checks
 │   │   ├── dice.ts             # Dice formula parser & deterministic roller
 │   │   ├── endings.ts          # Deterministic corruption- & faction-aware campaign ending resolver
-│   │   ├── factions.ts         # Reputation tiers, rival spillover, hysteresis, corruption
+│   │   ├── factions.ts         # Reputation tiers, rival ripples, Order-vs-Rebel axis, allegiance lock & vendor terms
 │   │   ├── grid.ts             # Coordinates, Manhattan distance, BFS pathing, Bresenham LoS
 │   │   ├── interactivity.ts    # Doors, levers, traps, Mechanics skill checks, LoS/movement blocking & tooltips
 │   │   ├── items.ts            # Equipment/consumable/reagent schemas, XP/level curve, gold & drops

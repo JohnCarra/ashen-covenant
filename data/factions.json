@@ -1,52 +1,137 @@
 [
   {
+    "id": "iron_covenant",
+    "name": "The Iron Covenant",
+    "category": "major",
+    "alignment": "order",
+    "crest": "⚔",
+    "color": "#d9b45b",
+    "philosophy": "Strict discipline, regulated Soul-Breath shaping, and Foundry authority.",
+    "description": "Order and Loyalist hierarchy enforcing strict discipline, regulated Soul-Breath shaping, and Foundry authority across the marches.",
+    "initialReputation": 0,
+    "rivals": {
+      "ashbound": 0.5,
+      "free_artificers": 0.2
+    },
+    "allegianceRivals": [
+      "ashbound"
+    ]
+  },
+  {
+    "id": "ashbound",
+    "name": "The Ashbound",
+    "category": "major",
+    "alignment": "rebel",
+    "crest": "✹",
+    "color": "#e06d53",
+    "philosophy": "Exiled binders and outlands insurgents breaking the Covenant monopoly.",
+    "description": "Exiled binders and outlands insurgents fighting to shatter the Iron Covenant's monopoly over Soul-Breath and bound constructs.",
+    "initialReputation": 0,
+    "rivals": {
+      "iron_covenant": 0.5,
+      "free_artificers": 0.2
+    },
+    "allegianceRivals": [
+      "iron_covenant"
+    ]
+  },
+  {
+    "id": "free_artificers",
+    "name": "The Free Artificers",
+    "category": "major",
+    "alignment": "pragmatist",
+    "crest": "⚙",
+    "color": "#68b8d8",
+    "philosophy": "Smiths, traders, and engineers favoring open craft, fair coin, and survival.",
+    "description": "Pragmatic guild of smiths, caravan traders, and field engineers favoring open craft, fair coin, and frontier survival.",
+    "initialReputation": 0,
+    "rivals": {
+      "iron_covenant": 0.25,
+      "ashbound": 0.25
+    },
+    "allegianceRivals": [
+      "iron_covenant",
+      "ashbound"
+    ]
+  },
+  {
     "id": "crowns_vigil",
     "name": "Crown's Vigil",
+    "category": "regional",
+    "alignment": "regional",
+    "crest": "◈",
+    "color": "#c9a65b",
+    "philosophy": "Royal wardens enforcing iron law across the broken marches.",
     "description": "Royal wardens enforcing iron law across the broken marches.",
     "initialReputation": 0,
     "rivals": {
       "free_hearth": 0.5,
       "red_tithe": 0.5
-    }
+    },
+    "allegianceRivals": []
   },
   {
     "id": "silver_ledger",
     "name": "Silver Ledger",
+    "category": "regional",
+    "alignment": "regional",
+    "crest": "⚖",
+    "color": "#76b8e8",
+    "philosophy": "Merchant guild financing bridges, tollgates, and hired blades.",
     "description": "Merchant guild financing bridges, tollgates, and hired blades.",
     "initialReputation": 0,
     "rivals": {
       "free_hearth": 0.25,
       "crows_toll": 0.5
-    }
+    },
+    "allegianceRivals": []
   },
   {
     "id": "free_hearth",
     "name": "Free-Hearth",
+    "category": "regional",
+    "alignment": "regional",
+    "crest": "❧",
+    "color": "#62c486",
+    "philosophy": "Village pact defending homesteads from noble levies and war-constructs.",
     "description": "Village pact defending homesteads from noble levies and war-constructs.",
     "initialReputation": 0,
     "rivals": {
       "crowns_vigil": 0.5,
       "red_tithe": 0.5
-    }
+    },
+    "allegianceRivals": []
   },
   {
     "id": "red_tithe",
     "name": "Red Tithe",
+    "category": "regional",
+    "alignment": "regional",
+    "crest": "❖",
+    "color": "#c44dff",
+    "philosophy": "Zealots demanding blood-tax in exchange for ash-wrought protection.",
     "description": "Zealots demanding blood-tax in exchange for ash-wrought protection.",
     "initialReputation": 0,
     "rivals": {
       "crowns_vigil": 0.5,
       "free_hearth": 0.5
-    }
+    },
+    "allegianceRivals": []
   },
   {
     "id": "crows_toll",
     "name": "Crow's Toll",
+    "category": "regional",
+    "alignment": "regional",
+    "crest": "✦",
+    "color": "#9aa4b2",
+    "philosophy": "Smugglers and scavengers who tax every caravan crossing the hollow.",
     "description": "Smugglers and scavengers who tax every caravan crossing the hollow.",
     "initialReputation": 0,
     "rivals": {
       "silver_ledger": 0.5,
       "crowns_vigil": 0.25
-    }
+    },
+    "allegianceRivals": []
   }
 ]

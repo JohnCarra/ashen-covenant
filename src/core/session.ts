@@ -46,6 +46,8 @@ import {
   changeCorruption,
   changeReputation,
   createFactionState,
+  formatReputationShiftLog,
+  getOrderAxisLabel,
   setWorldFlag,
   type FactionCatalog,
   type ReputationShift,
@@ -3003,7 +3005,13 @@ export function drinkVialPedestalInSession(
   };
 
   if (questCatalog) {
-    nextSession = evaluateQuests(nextSession, questCatalog, itemCatalog).session;
+    nextSession = evaluateQuests(
+      nextSession,
+      questCatalog,
+      itemCatalog,
+      undefined,
+      factionCatalog
+    ).session;
   }
 
   return {
@@ -3075,6 +3083,8 @@ export function chooseDialogueOptionInSession(
   readonly shifts: readonly ReputationShift[];
   readonly goldDelta: number;
   readonly xpDelta: number;
+  readonly orderDelta: number;
+  readonly swornAllegiance: string | null;
   readonly leadershipSucceeded: boolean;
   readonly skillCheckResult: SkillCheckOutcome | null;
 }> {
@@ -3125,11 +3135,29 @@ export function chooseDialogueOptionInSession(
     );
   }
 
-  for (const shift of choiceRes.shifts) {
-    const sign = shift.delta >= 0 ? "+" : "";
-    const tag = shift.spillover ? " (rival spillover)" : "";
+  const shiftSummary = formatReputationShiftLog(
+    choiceRes.shifts,
+    factionCatalog
+  );
+  if (shiftSummary) {
+    entries.push(shiftSummary);
+  }
+
+  if (choiceRes.orderDelta !== 0) {
+    const toward = choiceRes.orderDelta > 0 ? "Order" : "Rebel";
+    const sign = choiceRes.orderDelta > 0 ? "+" : "";
+    const label = getOrderAxisLabel(choiceRes.factionState.orderAxis);
     entries.push(
-      `${factionCatalog[shift.factionId]?.name ?? shift.factionId}: ${sign}${shift.delta}${tag}`
+      `Alignment ${sign}${choiceRes.orderDelta} toward ${toward} (${label}).`
+    );
+  }
+
+  if (choiceRes.swornAllegiance !== null) {
+    const swornName =
+      factionCatalog[choiceRes.swornAllegiance]?.name ??
+      choiceRes.swornAllegiance;
+    entries.push(
+      `ALLEGIANCE SWORN: You are now bound to ${swornName}! Rival factions have turned Hostile.`
     );
   }
 
@@ -3246,7 +3274,13 @@ export function chooseDialogueOptionInSession(
   };
 
   if (questCatalog) {
-    nextSession = evaluateQuests(nextSession, questCatalog, itemCatalog).session;
+    nextSession = evaluateQuests(
+      nextSession,
+      questCatalog,
+      itemCatalog,
+      undefined,
+      factionCatalog
+    ).session;
   }
 
   return {
@@ -3254,6 +3288,8 @@ export function chooseDialogueOptionInSession(
     shifts: choiceRes.shifts,
     goldDelta: choiceRes.goldDelta,
     xpDelta: choiceRes.xpDelta,
+    orderDelta: choiceRes.orderDelta,
+    swornAllegiance: choiceRes.swornAllegiance,
     leadershipSucceeded: choiceRes.leadershipSucceeded,
     skillCheckResult: choiceRes.skillCheckResult,
     session: nextSession,

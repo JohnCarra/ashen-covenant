@@ -10,7 +10,15 @@ import {
   type DialogueCatalog,
 } from "../core/dialogue";
 import { resolveCampaignEnding } from "../core/endings";
-import { getStandingTier, type FactionCatalog } from "../core/factions";
+import {
+  formatReputationTier,
+  getFactionVendorTerms,
+  getMajorFactions,
+  getOrderAxisLabel,
+  getReputationTier,
+  getStandingTier,
+  type FactionCatalog,
+} from "../core/factions";
 import {
   formatItemBonusSummary,
   getItemQuantity,
@@ -63,6 +71,8 @@ import {
 import { renderInventoryModal } from "./inventoryModal";
 import { renderShopModal, type ShopTab } from "./shopModal";
 
+export type JournalTab = "quests" | "factions";
+
 export interface HudCallbacks {
   readonly onSelectUnit: (unitId: string) => void;
   readonly onSelectSkill: (skillId: string) => void;
@@ -73,8 +83,9 @@ export interface HudCallbacks {
   readonly onToggleShapeMenu: () => void;
   readonly onCloseShapeMenu: () => void;
   readonly onToggleJournal: () => void;
+  readonly onSwitchJournalTab: (tab: JournalTab) => void;
   readonly onToggleInventory: () => void;
-  readonly onOpenShop: () => void;
+  readonly onOpenShop: (factionId?: string) => void;
   readonly onCloseShop: () => void;
   readonly onSwitchShopTab: (tab: ShopTab) => void;
   readonly onBuyItem: (itemId: string) => void;
@@ -123,9 +134,11 @@ export interface HudViewState {
   readonly hasSave: boolean;
   readonly shapeMenuOpen: boolean;
   readonly journalOpen: boolean;
+  readonly journalTab: JournalTab;
   readonly inventoryOpen: boolean;
   readonly shopOpen: boolean;
   readonly shopTab: ShopTab;
+  readonly shopFactionId: string;
   readonly activeForge: ZoneForge | null;
   readonly activeTrainer: ZoneNpc | null;
   readonly campaignVictoryOpen: boolean;
@@ -1303,7 +1316,7 @@ export function renderHud(
   goldBtn.type = "button";
   goldBtn.disabled = session.mode !== "exploration" || outcome === "defeat";
   goldBtn.title = "Gold carried — click to open Supply Exchange (Peace Mode only)";
-  goldBtn.onclick = callbacks.onOpenShop;
+  goldBtn.onclick = () => callbacks.onOpenShop();
 
   const unlockedZoneIds = getUnlockedZoneIds(session);
   const courtyardLocked = !unlockedZoneIds.has("foundry_courtyard");
@@ -1552,6 +1565,17 @@ export function renderHud(
                 : `Requires Leadership ${req.required} (current: ${req.current})`;
               btn.appendChild(badge);
             }
+            if (item.requirementTags.length > 0) {
+              for (const reqTag of item.requirementTags) {
+                btn.appendChild(
+                  el(
+                    "span",
+                    `choice-faction-req ${reqTag.met ? "choice-faction-req-met" : "choice-faction-req-unmet"}`,
+                    `[${reqTag.label}]`
+                  )
+                );
+              }
+            }
             if (item.skillCheckPreview) {
               const sc = item.skillCheckPreview;
               btn.appendChild(
@@ -1573,9 +1597,13 @@ export function renderHud(
                       ? "choice-shift-tag choice-shift-gold"
                       : tag.kind === "xp"
                         ? "choice-shift-tag choice-shift-xp"
-                        : tag.positive
-                          ? "choice-shift-tag choice-shift-pos"
-                          : "choice-shift-tag choice-shift-neg";
+                        : tag.kind === "order"
+                          ? "choice-shift-tag choice-shift-order"
+                          : tag.kind === "allegiance"
+                            ? "choice-shift-tag choice-shift-allegiance"
+                            : tag.positive
+                              ? "choice-shift-tag choice-shift-pos"
+                              : "choice-shift-tag choice-shift-neg";
                 shiftRow.appendChild(el("span", tagClass, tag.label));
               }
               btn.appendChild(shiftRow);
@@ -1591,7 +1619,9 @@ export function renderHud(
           }
           if (
             session.activeDialogue.dialogueId === "foundry_veylan" ||
-            session.activeDialogue.dialogueId === "envoy_ledger_cassian"
+            session.activeDialogue.dialogueId === "envoy_ledger_cassian" ||
+            session.activeDialogue.dialogueId === "ashfall_quartermaster_elara" ||
+            session.activeDialogue.dialogueId === "ash_gate_merchant_cora"
           ) {
             const tradeBtn = el("button", "crpg-btn choice-btn trade-choice-btn");
             tradeBtn.type = "button";
@@ -1607,7 +1637,7 @@ export function renderHud(
               )
             );
             wireChoiceSpeakerFocus(tradeBtn, portraitStage);
-            tradeBtn.onclick = callbacks.onOpenShop;
+            tradeBtn.onclick = () => callbacks.onOpenShop(activeNpc?.factionId);
             list.appendChild(tradeBtn);
           }
           const back = el("button", "crpg-btn crpg-btn-sm", "Step Away");
@@ -1853,6 +1883,26 @@ export function renderHud(
       );
     }
 
+    const trainerFactionId = trainer.trainer?.factionId ?? trainer.factionId;
+    if (trainerFactionId && Object.hasOwn(factionCatalog, trainerFactionId)) {
+      const terms = getFactionVendorTerms(session.factions, trainerFactionId);
+      const factionName = factionCatalog[trainerFactionId].name;
+      const tone = terms.refusesService
+        ? "shop-standing-hostile"
+        : terms.percentDelta < 0
+          ? "shop-standing-discount"
+          : terms.percentDelta > 0
+            ? "shop-standing-markup"
+            : "shop-standing-neutral";
+      modal.appendChild(
+        el(
+          "div",
+          `shop-standing-banner ${tone}`,
+          `${factionName} Standing: ${terms.label}`
+        )
+      );
+    }
+
     const trainerStatsStrip = el("div", "trainer-stats-strip");
     trainerStatsStrip.appendChild(
       el("span", "trainer-stat-pill", `Mechanics: ${getPlayerMechanics(session)}`)
@@ -1886,6 +1936,11 @@ export function renderHud(
             : `Rank ${offer.currentRank}/${offer.maxRank}`
         )
       );
+      if (offer.factionRequirementLabel) {
+        nameRow.appendChild(
+          el("span", "shop-faction-tag", offer.factionRequirementLabel)
+        );
+      }
       info.appendChild(nameRow);
       info.appendChild(el("div", "forge-recipe-desc", offer.description));
 
@@ -1897,6 +1952,11 @@ export function renderHud(
           maxed ? "Mastered" : `${offer.costPerRank} Gold`
         )
       );
+      if (!maxed && offer.costPerRank !== offer.baseCostPerRank) {
+        actionCol.appendChild(
+          el("span", "shop-price-base", `Base ${offer.baseCostPerRank}g`)
+        );
+      }
       const trainBtn = el(
         "button",
         "crpg-btn crpg-btn-sm",
@@ -1921,18 +1981,25 @@ export function renderHud(
     roots.modalSlot.appendChild(backdrop);
   } else if (view.shopOpen) {
     roots.modalSlot.appendChild(
-      renderShopModal(session, view.itemCatalog, view.shopTab, {
-        onSwitchTab: callbacks.onSwitchShopTab,
-        onBuy: callbacks.onBuyItem,
-        onSell: callbacks.onSellItem,
-        onClose: callbacks.onCloseShop,
-      })
+      renderShopModal(
+        session,
+        view.itemCatalog,
+        view.shopTab,
+        {
+          onSwitchTab: callbacks.onSwitchShopTab,
+          onBuy: callbacks.onBuyItem,
+          onSell: callbacks.onSellItem,
+          onClose: callbacks.onCloseShop,
+        },
+        view.shopFactionId,
+        factionCatalog
+      )
     );
   } else if (view.inventoryOpen) {
     roots.modalSlot.appendChild(
       renderInventoryModal(session, view.itemCatalog, {
         onClose: callbacks.onToggleInventory,
-        onOpenShop: callbacks.onOpenShop,
+        onOpenShop: () => callbacks.onOpenShop(),
         onSpendAttribute: callbacks.onSpendAttribute,
         onEquipItem: callbacks.onEquipItem,
         onUnequipSlot: callbacks.onUnequipSlot,
@@ -1946,7 +2013,18 @@ export function renderHud(
       if (event.target === backdrop) callbacks.onToggleJournal();
     };
     const modal = el("div", "modal journal-modal crpg-frame");
-    modal.appendChild(el("h3", "modal-title", "Journal, Quests & Factions"));
+    modal.setAttribute("role", "dialog");
+    modal.setAttribute("aria-modal", "true");
+    modal.setAttribute("aria-label", "Journal, Quests and Factions");
+
+    const jHeader = el("div", "gear-header");
+    jHeader.appendChild(el("h3", "modal-title", "Journal, Quests & Factions"));
+    const headerCloseBtn = el("button", "crpg-btn crpg-btn-sm", "Close [Esc]");
+    headerCloseBtn.type = "button";
+    headerCloseBtn.onclick = callbacks.onToggleJournal;
+    jHeader.appendChild(headerCloseBtn);
+    modal.appendChild(jHeader);
+
     const breathSummary =
       reserved > 0
         ? `${binding.currentSoulBreath}/${effectiveMax} (${reserved} Locked of ${binding.maxSoulBreath} Max)`
@@ -1966,90 +2044,277 @@ export function renderHud(
       )
     );
 
-    const questStates = getQuestStates(
-      session,
-      view.questCatalog,
-      view.zoneCatalog,
-      view.itemCatalog
+    const journalTabs = el("div", "shop-tabs journal-tabs");
+    const questsTabBtn = el(
+      "button",
+      `crpg-btn crpg-btn-sm shop-tab-btn${view.journalTab === "quests" ? " btn-active" : ""}`,
+      "Quests"
     );
-    const questSection = el("div", "journal-section");
-    questSection.appendChild(
-      el("div", "gear-section-title", "Quests & Faction Decrees")
-    );
-    for (const qs of questStates) {
-      const rowStateClass = qs.completed
-        ? " quest-row-done"
-        : qs.failed
-          ? " quest-row-failed"
-          : "";
-      const progressStateClass = qs.completed
-        ? " quest-progress-done"
-        : qs.failed
-          ? " quest-progress-failed"
-          : "";
-      const card = el("div", `quest-row${rowStateClass}`);
-      const top = el("div", "quest-row-top");
-      const titleGroup = el("span", "quest-title-group");
-      titleGroup.appendChild(el("span", "quest-title", qs.quest.title));
-      if (qs.quest.factionId && Object.hasOwn(factionCatalog, qs.quest.factionId)) {
-        titleGroup.appendChild(
-          el(
-            "span",
-            "quest-faction-pill",
-            factionCatalog[qs.quest.factionId].name
-          )
-        );
-      }
-      top.appendChild(titleGroup);
-      top.appendChild(
-        el("span", `quest-progress${progressStateClass}`, qs.progressLabel)
-      );
-      card.appendChild(top);
-      card.appendChild(el("div", "quest-desc", qs.quest.description));
-      if (qs.failed && qs.lockoutReason) {
-        card.appendChild(el("div", "quest-lockout-reason", qs.lockoutReason));
-      } else {
-        card.appendChild(
-          el("div", "quest-reward", `Reward: ${qs.rewardLabel}`)
-        );
-      }
-      questSection.appendChild(card);
-    }
-    modal.appendChild(questSection);
+    questsTabBtn.type = "button";
+    questsTabBtn.onclick = () => callbacks.onSwitchJournalTab("quests");
 
-    const list = el("div", "modal-list");
-    list.appendChild(
-      el("div", "gear-section-title", "Five-Way Faction Standings")
+    const factionsTabBtn = el(
+      "button",
+      `crpg-btn crpg-btn-sm shop-tab-btn${view.journalTab === "factions" ? " btn-active" : ""}`,
+      "Factions & Allegiance"
     );
-    for (const faction of Object.values(factionCatalog)) {
-      const standing = session.factions.standings[faction.id];
-      const tier = getStandingTier(standing.reputation);
-      const row = el("div", "faction-row");
-      row.appendChild(el("span", undefined, faction.name));
-      row.appendChild(
+    factionsTabBtn.type = "button";
+    factionsTabBtn.onclick = () => callbacks.onSwitchJournalTab("factions");
+
+    journalTabs.append(questsTabBtn, factionsTabBtn);
+    modal.appendChild(journalTabs);
+
+    if (view.journalTab === "quests") {
+      const questStates = getQuestStates(
+        session,
+        view.questCatalog,
+        view.zoneCatalog,
+        view.itemCatalog
+      );
+      const questSection = el("div", "journal-section");
+      questSection.appendChild(
+        el("div", "gear-section-title", "Quests & Faction Decrees")
+      );
+      for (const qs of questStates) {
+        const rowStateClass = qs.completed
+          ? " quest-row-done"
+          : qs.failed
+            ? " quest-row-failed"
+            : "";
+        const progressStateClass = qs.completed
+          ? " quest-progress-done"
+          : qs.failed
+            ? " quest-progress-failed"
+            : "";
+        const card = el("div", `quest-row${rowStateClass}`);
+        const top = el("div", "quest-row-top");
+        const titleGroup = el("span", "quest-title-group");
+        titleGroup.appendChild(el("span", "quest-title", qs.quest.title));
+        if (qs.quest.factionId && Object.hasOwn(factionCatalog, qs.quest.factionId)) {
+          titleGroup.appendChild(
+            el(
+              "span",
+              "quest-faction-pill",
+              factionCatalog[qs.quest.factionId].name
+            )
+          );
+        }
+        top.appendChild(titleGroup);
+        top.appendChild(
+          el("span", `quest-progress${progressStateClass}`, qs.progressLabel)
+        );
+        card.appendChild(top);
+        card.appendChild(el("div", "quest-desc", qs.quest.description));
+        if (qs.failed && qs.lockoutReason) {
+          card.appendChild(el("div", "quest-lockout-reason", qs.lockoutReason));
+        } else {
+          card.appendChild(
+            el("div", "quest-reward", `Reward: ${qs.rewardLabel}`)
+          );
+        }
+        questSection.appendChild(card);
+      }
+      modal.appendChild(questSection);
+    } else {
+      const factionsPanel = el("div", "factions-panel");
+
+      // 1. Sworn Allegiance Badge Card
+      const allegianceId = session.factions.allegiance;
+      const allegianceFaction =
+        allegianceId && Object.hasOwn(factionCatalog, allegianceId)
+          ? factionCatalog[allegianceId]
+          : null;
+      const allegianceCard = el(
+        "div",
+        `allegiance-banner${allegianceFaction ? " allegiance-banner-sworn" : ""}`
+      );
+      if (allegianceFaction) {
+        allegianceCard.style.setProperty(
+          "--allegiance-color",
+          allegianceFaction.color
+        );
+      }
+      const allegianceLeft = el("div", "allegiance-banner-info");
+      allegianceLeft.appendChild(
+        el("div", "allegiance-banner-kicker", "Formal Allegiance")
+      );
+      allegianceLeft.appendChild(
         el(
-          "span",
-          `tier-${standing.hostile ? "hostile" : tier}`,
-          `${standing.reputation >= 0 ? "+" : ""}${standing.reputation} (${standing.hostile ? "HOSTILE" : tier})`
+          "div",
+          "allegiance-banner-title",
+          allegianceFaction
+            ? `${allegianceFaction.crest} ${allegianceFaction.name}`
+            : "Unaligned"
         )
       );
-      list.appendChild(row);
-    }
-
-    const activeFlags = Object.entries(session.factions.flags)
-      .filter(([, val]) => val)
-      .map(([key]) => key);
-    if (activeFlags.length > 0) {
-      list.appendChild(
-        el("div", "shape-meta", `World Flags: ${activeFlags.join(", ")}`)
+      allegianceLeft.appendChild(
+        el(
+          "div",
+          "allegiance-banner-sub",
+          allegianceFaction
+            ? "Formal oath locked — rival factions are permanently Hostile."
+            : "Earn Trusted standing (15+) and speak with Envoy Kaelen in Ashfall Outpost to swear a binding oath."
+        )
       );
+      allegianceCard.appendChild(allegianceLeft);
+      allegianceCard.appendChild(
+        el(
+          "span",
+          `allegiance-pill${allegianceFaction ? " allegiance-pill-locked" : ""}`,
+          allegianceFaction ? "Sworn" : "Unaligned"
+        )
+      );
+      factionsPanel.appendChild(allegianceCard);
+
+      // 2. Order vs Rebel Alignment Meter
+      const orderAxis = session.factions.orderAxis ?? 0;
+      const orderLabel = getOrderAxisLabel(orderAxis);
+      const orderCard = el("div", "order-axis-card");
+      const orderHead = el("div", "order-axis-head");
+      orderHead.appendChild(
+        el("span", "gear-section-title", "Order vs. Rebel Alignment")
+      );
+      orderHead.appendChild(
+        el(
+          "span",
+          "order-axis-value",
+          `${orderLabel} (${orderAxis >= 0 ? "+" : ""}${orderAxis})`
+        )
+      );
+      orderCard.appendChild(orderHead);
+
+      const orderTrack = el("div", "standing-bar-track order-axis-track");
+      orderTrack.appendChild(el("div", "standing-bar-zero"));
+      const orderFill = el(
+        "div",
+        `standing-bar-fill ${orderAxis >= 0 ? "order-fill-positive" : "order-fill-negative"}`
+      );
+      const orderHalfWidth = Math.min(50, Math.abs(orderAxis) / 2);
+      orderFill.style.width = `${orderHalfWidth}%`;
+      orderFill.style.left = orderAxis >= 0 ? "50%" : `${50 - orderHalfWidth}%`;
+      orderTrack.appendChild(orderFill);
+      orderCard.appendChild(orderTrack);
+
+      const orderScale = el("div", "order-axis-scale");
+      orderScale.appendChild(el("span", undefined, "Rebel (-100)"));
+      orderScale.appendChild(el("span", undefined, "Balanced (0)"));
+      orderScale.appendChild(el("span", undefined, "Order (+100)"));
+      orderCard.appendChild(orderScale);
+      factionsPanel.appendChild(orderCard);
+
+      // 3. Three Major Faction Cards
+      const majorList = el("div", "major-factions-list");
+      majorList.appendChild(
+        el("div", "gear-section-title", "Major Powers of The Ashen Marches")
+      );
+      for (const faction of getMajorFactions(factionCatalog)) {
+        const standing = session.factions.standings[faction.id] ?? {
+          reputation: 0,
+          hostile: false,
+          hostileLocked: false,
+        };
+        const tier = getReputationTier(standing.reputation, standing.hostile);
+        const tierLabel = formatReputationTier(tier);
+        const vendorTerms = getFactionVendorTerms(session.factions, faction.id);
+        const isSworn = session.factions.allegiance === faction.id;
+
+        const card = el(
+          "div",
+          `faction-card${isSworn ? " faction-card-sworn" : ""}`
+        );
+        card.style.setProperty("--faction-accent", faction.color);
+
+        const cardTop = el("div", "faction-card-top");
+        const nameWrap = el("div", "faction-card-identity");
+        const crestBadge = el("span", "faction-crest-badge", faction.crest);
+        crestBadge.style.borderColor = faction.color;
+        crestBadge.style.color = faction.color;
+        nameWrap.appendChild(crestBadge);
+        nameWrap.appendChild(el("span", "faction-card-name", faction.name));
+        if (isSworn) {
+          nameWrap.appendChild(
+            el("span", "allegiance-pill allegiance-pill-locked", "Sworn")
+          );
+        }
+        cardTop.appendChild(nameWrap);
+
+        const scoreWrap = el("div", "faction-card-score");
+        scoreWrap.appendChild(
+          el("span", `faction-tier-pill tier-${tier}`, tierLabel)
+        );
+        scoreWrap.appendChild(
+          el(
+            "span",
+            "faction-rep-num",
+            `${standing.reputation >= 0 ? "+" : ""}${standing.reputation}`
+          )
+        );
+        cardTop.appendChild(scoreWrap);
+        card.appendChild(cardTop);
+
+        const track = el("div", "standing-bar-track");
+        track.appendChild(el("div", "standing-bar-zero"));
+        const fill = el("div", `standing-bar-fill standing-fill-${tier}`);
+        const halfPct = Math.min(50, Math.abs(standing.reputation) / 2);
+        fill.style.width = `${halfPct}%`;
+        fill.style.left =
+          standing.reputation >= 0 ? "50%" : `${50 - halfPct}%`;
+        track.appendChild(fill);
+        card.appendChild(track);
+
+        card.appendChild(
+          el("div", "faction-philosophy", faction.philosophy || faction.description)
+        );
+        card.appendChild(
+          el("div", "faction-terms-note", `Trade & Training: ${vendorTerms.label}`)
+        );
+        majorList.appendChild(card);
+      }
+      factionsPanel.appendChild(majorList);
+
+      // 4. Compact Regional Houses Summary
+      const regionalFactions = Object.values(factionCatalog).filter(
+        (f) => f.category !== "major"
+      );
+      if (regionalFactions.length > 0) {
+        const regionalBox = el("div", "regional-factions-box");
+        regionalBox.appendChild(
+          el("div", "gear-section-title", "Regional Civil-War Houses")
+        );
+        for (const faction of regionalFactions) {
+          const standing = session.factions.standings[faction.id];
+          if (!standing) continue;
+          const tier = getStandingTier(standing.reputation);
+          const row = el("div", "faction-row");
+          row.appendChild(el("span", undefined, faction.name));
+          row.appendChild(
+            el(
+              "span",
+              `tier-${standing.hostile ? "hostile" : tier}`,
+              `${standing.reputation >= 0 ? "+" : ""}${standing.reputation} (${standing.hostile ? "Hostile" : tier.charAt(0).toUpperCase() + tier.slice(1)})`
+            )
+          );
+          regionalBox.appendChild(row);
+        }
+        factionsPanel.appendChild(regionalBox);
+      }
+
+      const activeFlags = Object.entries(session.factions.flags)
+        .filter(([, val]) => val)
+        .map(([key]) => key);
+      if (activeFlags.length > 0) {
+        factionsPanel.appendChild(
+          el("div", "shape-meta", `World Flags: ${activeFlags.join(", ")}`)
+        );
+      }
+
+      modal.appendChild(factionsPanel);
     }
 
     const closeBtn = el("button", "crpg-btn", "Close Journal");
     closeBtn.type = "button";
     closeBtn.onclick = callbacks.onToggleJournal;
-    list.appendChild(closeBtn);
-    modal.appendChild(list);
+    modal.appendChild(closeBtn);
     backdrop.appendChild(modal);
     roots.modalSlot.appendChild(backdrop);
   }

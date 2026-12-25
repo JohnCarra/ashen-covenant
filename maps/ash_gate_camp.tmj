@@ -987,6 +987,11 @@
               "value": "ash_gate_merchant_cora"
             },
             {
+              "name": "factionId",
+              "type": "string",
+              "value": "ashbound"
+            },
+            {
               "name": "role",
               "type": "string",
               "value": "merchant"
@@ -1029,6 +1034,11 @@
               "value": "ash_gate_smith_hal"
             },
             {
+              "name": "factionId",
+              "type": "string",
+              "value": "free_artificers"
+            },
+            {
               "name": "role",
               "type": "string",
               "value": "blacksmith"
@@ -1052,6 +1062,11 @@
               "name": "barks",
               "type": "string",
               "value": "Coals are hot if you brought salvage.|Even a rough anvil beats bare knuckles."
+            },
+            {
+              "name": "trainerSkills",
+              "type": "string",
+              "value": "{\"factionId\":\"free_artificers\",\"skills\":[{\"skillId\":\"persuasion\",\"label\":\"Persuasion\",\"description\":\"Sharpens guild negotiation and parley checks (+1 Persuasion per rank).\",\"costPerRank\":50,\"maxRank\":3},{\"skillId\":\"lore\",\"label\":\"Artificer Lore\",\"description\":\"Deepens knowledge of kiln-craft and binding runes (+1 Lore per rank). Requires Free Artificers Trusted standing.\",\"costPerRank\":65,\"maxRank\":3,\"requiredFactionId\":\"free_artificers\",\"minStanding\":15}]}"
             }
           ]
         },
@@ -1079,6 +1094,11 @@
               "name": "dialogueId",
               "type": "string",
               "value": "ash_gate_guard_dorn"
+            },
+            {
+              "name": "factionId",
+              "type": "string",
+              "value": "iron_covenant"
             },
             {
               "name": "role",
@@ -1131,6 +1151,11 @@
               "name": "dialogueId",
               "type": "string",
               "value": "ash_gate_survivor_tessa"
+            },
+            {
+              "name": "factionId",
+              "type": "string",
+              "value": "ashbound"
             },
             {
               "name": "role",

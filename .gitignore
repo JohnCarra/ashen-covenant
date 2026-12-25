@@ -11,3 +11,5 @@ __pycache__/
 Thumbs.db
 raw_assets/
 scrape_repo.py
+
+repo_context.txt

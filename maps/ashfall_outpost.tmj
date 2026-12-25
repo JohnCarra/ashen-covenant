@@ -1687,6 +1687,11 @@
               "value": "ashfall_trainer_torin"
             },
             {
+              "name": "factionId",
+              "type": "string",
+              "value": "iron_covenant"
+            },
+            {
               "name": "role",
               "type": "string",
               "value": "trainer"
@@ -1732,6 +1737,11 @@
               "name": "dialogueId",
               "type": "string",
               "value": "ashfall_smith_brann"
+            },
+            {
+              "name": "factionId",
+              "type": "string",
+              "value": "free_artificers"
             },
             {
               "name": "role",
@@ -1784,6 +1794,11 @@
               "name": "dialogueId",
               "type": "string",
               "value": "ashfall_quartermaster_elara"
+            },
+            {
+              "name": "factionId",
+              "type": "string",
+              "value": "free_artificers"
             },
             {
               "name": "role",

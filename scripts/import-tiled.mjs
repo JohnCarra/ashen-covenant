@@ -592,6 +592,7 @@ export function convertTiledMapToZone(tiledJson, options) {
     "id",
     "title",
     "dialogueId",
+    "factionId",
     "role",
     "spriteId",
     "townRoutine",
@@ -615,6 +616,8 @@ export function convertTiledMapToZone(tiledJson, options) {
       position,
       dialogueId: requireString(record, "dialogueId", context),
     };
+    const factionId = optionalString(record, "factionId", context);
+    if (factionId !== undefined) npc.factionId = factionId;
     const roleRaw = optionalString(record, "role", context);
     if (roleRaw !== undefined) {
       const roleCheck = NpcRoleSchema.safeParse(roleRaw);

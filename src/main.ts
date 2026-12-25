@@ -12,6 +12,7 @@ import { soundEngine } from "./audio/soundEngine";
 import {
   STARTING_ATTRIBUTE_POINTS,
   STARTING_SKILL_COUNT,
+  MERCHANT_FACTION_ID,
   advanceTownNpcs,
   buyMerchantItem,
   canTriggerCampaignEnding,
@@ -161,6 +162,7 @@ import {
   formatSkillPreviewPill,
   renderHud,
   updateTacticalPill,
+  type JournalTab,
 } from "./ui/hud";
 import type { ShopTab } from "./ui/shopModal";
 import {
@@ -207,9 +209,11 @@ let hoveredSkillId: string | null = null;
 let pendingSummonTemplateId: string | null = null;
 let shapeMenuOpen = false;
 let journalOpen = false;
+let journalTab: JournalTab = "factions";
 let inventoryOpen = false;
 let shopOpen = false;
 let shopTab: ShopTab = "buy";
+let shopFactionId: string = MERCHANT_FACTION_ID;
 let activeForge: ZoneForge | null = null;
 let activeTrainer: ZoneNpc | null = null;
 let worldMapOpen = false;
@@ -1015,7 +1019,31 @@ function syncWorldMapOverlay(): void {
   });
 }
 
-function openShop(tab: ShopTab = "buy"): void {
+function resolveDefaultShopFactionId(explicitFactionId?: string): string {
+  if (explicitFactionId && Object.hasOwn(factionCatalog, explicitFactionId)) {
+    return explicitFactionId;
+  }
+  if (session.activeDialogue) {
+    const activeNpc = session.npcs.find(
+      (npc) => npc.id === session.activeDialogue?.npcId
+    );
+    if (
+      activeNpc?.factionId &&
+      Object.hasOwn(factionCatalog, activeNpc.factionId)
+    ) {
+      return activeNpc.factionId;
+    }
+  }
+  const zoneMerchant = session.npcs.find(
+    (npc) =>
+      npc.role === "merchant" &&
+      npc.factionId &&
+      Object.hasOwn(factionCatalog, npc.factionId)
+  );
+  return zoneMerchant?.factionId ?? MERCHANT_FACTION_ID;
+}
+
+function openShop(tab: ShopTab = "buy", explicitFactionId?: string): void {
   if (appScreen !== "playing") return;
   if (getCombatOutcome(session.combat) === "defeat") {
     showToast("Cannot trade while defeated.");
@@ -1025,6 +1053,7 @@ function openShop(tab: ShopTab = "buy"): void {
     showToast("Return to Peace Mode to trade supplies.");
     return;
   }
+  shopFactionId = resolveDefaultShopFactionId(explicitFactionId);
   clearEndTurnConfirm(false);
   if (session.activeDialogue) {
     session = closeDialogueInSession(session);
@@ -1432,9 +1461,11 @@ function syncHud(): void {
       hasSave: hasSavedGame(),
       shapeMenuOpen,
       journalOpen,
+      journalTab,
       inventoryOpen,
       shopOpen,
       shopTab,
+      shopFactionId,
       activeForge,
       activeTrainer,
       campaignVictoryOpen,
@@ -1572,6 +1603,11 @@ function syncHud(): void {
         soundEngine.play("ui_click");
         syncHud();
       },
+      onSwitchJournalTab(tab) {
+        journalTab = tab;
+        soundEngine.play("ui_click");
+        syncHud();
+      },
       onToggleInventory() {
         inventoryOpen = !inventoryOpen;
         if (inventoryOpen) {
@@ -1583,8 +1619,8 @@ function syncHud(): void {
         soundEngine.play("ui_click");
         syncHud();
       },
-      onOpenShop() {
-        openShop();
+      onOpenShop(factionId) {
+        openShop("buy", factionId);
       },
       onCloseShop() {
         shopOpen = false;
@@ -1597,7 +1633,12 @@ function syncHud(): void {
         syncHud();
       },
       onBuyItem(itemId) {
-        const res = buyMerchantItem(session, itemId, itemCatalog);
+        const res = buyMerchantItem(
+          session,
+          itemId,
+          itemCatalog,
+          shopFactionId
+        );
         if (!res.ok) {
           showToast(res.error.message);
           return;
@@ -1609,7 +1650,12 @@ function syncHud(): void {
         syncHud();
       },
       onSellItem(itemId) {
-        const res = sellInventoryItem(session, itemId, itemCatalog);
+        const res = sellInventoryItem(
+          session,
+          itemId,
+          itemCatalog,
+          shopFactionId
+        );
         if (!res.ok) {
           showToast(res.error.message);
           return;
