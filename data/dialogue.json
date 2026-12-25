@@ -101,6 +101,40 @@
             ]
           },
           {
+            "id": "aldric_leadership_command",
+            "text": "Invoke Crown Artificer protocol and command Aldric to waive the bridge toll.",
+            "minLeadership": 2,
+            "nextNodeId": "aldric_command_accepted",
+            "conditions": [
+              {
+                "type": "flag",
+                "flag": "checkpoint_commanded",
+                "equals": false
+              }
+            ],
+            "effects": [
+              {
+                "type": "setFlag",
+                "flag": "checkpoint_commanded",
+                "value": true
+              },
+              {
+                "type": "reputation",
+                "factionId": "crowns_vigil",
+                "delta": 15,
+                "applySpillover": false
+              },
+              {
+                "type": "gold",
+                "delta": 35
+              },
+              {
+                "type": "xp",
+                "delta": 30
+              }
+            ]
+          },
+          {
             "id": "walk_away",
             "text": "Step back from the bridge.",
             "nextNodeId": "farewell"
@@ -139,6 +173,13 @@
         "id": "checkpoint_hostile",
         "speaker": "Captain Aldric",
         "text": "Heretic! Draw steel — take the Artificer alive or ash!",
+        "isTerminal": true,
+        "choices": []
+      },
+      {
+        "id": "aldric_command_accepted",
+        "speaker": "Captain Aldric",
+        "text": "Your bearing speaks louder than stamped parchment, Artificer. Pass freely, and take this travel stipend from the bridge chest.",
         "isTerminal": true,
         "choices": []
       },
@@ -255,6 +296,36 @@
             ]
           },
           {
+            "id": "veylan_leadership_standdown",
+            "text": "Draft a Crown stand-down order with Veylan's seal to pacify the cellar patrol peacefully.",
+            "minLeadership": 2,
+            "nextNodeId": "veylan_guards_pacified",
+            "conditions": [
+              {
+                "type": "flag",
+                "flag": "foundry_guards_pacified",
+                "equals": false
+              }
+            ],
+            "effects": [
+              {
+                "type": "setFlag",
+                "flag": "foundry_guards_pacified",
+                "value": true
+              },
+              {
+                "type": "reputation",
+                "factionId": "crowns_vigil",
+                "delta": 10,
+                "applySpillover": false
+              },
+              {
+                "type": "xp",
+                "delta": 90
+              }
+            ]
+          },
+          {
             "id": "leave_veylan",
             "text": "Save your breath. I will handle the doorway myself.",
             "nextNodeId": "veylan_farewell"
@@ -293,6 +364,13 @@
         "id": "pledge_hearth_done",
         "speaker": "Magister Veylan",
         "text": "Soft heart, heavy price. Keep your constructs ready when the wardens come knocking.",
+        "isTerminal": true,
+        "choices": []
+      },
+      {
+        "id": "veylan_guards_pacified",
+        "speaker": "Magister Veylan",
+        "text": "Steady hands and a magistrate's cadence — the wardens bought the rotation order without drawing steel. The eastern corridor is yours.",
         "isTerminal": true,
         "choices": []
       },
@@ -499,6 +577,45 @@
             ]
           },
           {
+            "id": "brenna_leadership_stipend",
+            "text": "Negotiate war-chest stipends and field authority for your bound constructs.",
+            "minLeadership": 3,
+            "nextNodeId": "brenna_stipend_granted",
+            "conditions": [
+              {
+                "type": "flag",
+                "flag": "brenna_stipend_claimed",
+                "equals": false
+              },
+              {
+                "type": "hostile",
+                "factionId": "crowns_vigil",
+                "equals": false
+              }
+            ],
+            "effects": [
+              {
+                "type": "setFlag",
+                "flag": "brenna_stipend_claimed",
+                "value": true
+              },
+              {
+                "type": "reputation",
+                "factionId": "crowns_vigil",
+                "delta": 15,
+                "applySpillover": false
+              },
+              {
+                "type": "gold",
+                "delta": 75
+              },
+              {
+                "type": "xp",
+                "delta": 45
+              }
+            ]
+          },
+          {
             "id": "brenna_leave",
             "text": "I walk my own path for now.",
             "nextNodeId": "brenna_farewell"
@@ -530,6 +647,13 @@
         "id": "brenna_horrified",
         "speaker": "Warden-Envoy Brenna",
         "text": "Ashen heresy! Every Vigil banner from here to the Crucible will hunt you down!",
+        "isTerminal": true,
+        "choices": []
+      },
+      {
+        "id": "brenna_stipend_granted",
+        "speaker": "Warden-Envoy Brenna",
+        "text": "Rare to meet a Shaper who commands a room as cleanly as a formation. Take 75 Gold from the Vigil war chest — put it to good use.",
         "isTerminal": true,
         "choices": []
       },
@@ -721,6 +845,45 @@
             ]
           },
           {
+            "id": "maren_leadership_calm_constructs",
+            "text": "Rally the panicked unbound constructs behind Maren, calming them before Varek's sentries spot them.",
+            "minLeadership": 3,
+            "nextNodeId": "maren_constructs_calmed",
+            "conditions": [
+              {
+                "type": "flag",
+                "flag": "hearth_rogues_calmed",
+                "equals": false
+              },
+              {
+                "type": "hostile",
+                "factionId": "free_hearth",
+                "equals": false
+              }
+            ],
+            "effects": [
+              {
+                "type": "setFlag",
+                "flag": "hearth_rogues_calmed",
+                "value": true
+              },
+              {
+                "type": "reputation",
+                "factionId": "free_hearth",
+                "delta": 15,
+                "applySpillover": false
+              },
+              {
+                "type": "gold",
+                "delta": 60
+              },
+              {
+                "type": "xp",
+                "delta": 50
+              }
+            ]
+          },
+          {
             "id": "maren_leave",
             "text": "Stay hidden until the gate falls.",
             "nextNodeId": "maren_farewell"
@@ -752,6 +915,13 @@
         "id": "maren_dismayed",
         "speaker": "Hearth-Keeper Maren",
         "text": "The Vials have hollowed you out completely. May the embers judge what you unleash in the Sanctum.",
+        "isTerminal": true,
+        "choices": []
+      },
+      {
+        "id": "maren_constructs_calmed",
+        "speaker": "Hearth-Keeper Maren",
+        "text": "They listened to your voice without a single binding lash! They are already drawing Varek's gate sentries out of formation — take this 60 Gold from our camp fund.",
         "isTerminal": true,
         "choices": []
       },
@@ -951,6 +1121,51 @@
             ]
           },
           {
+            "id": "cassian_leadership_truce",
+            "text": "Broker a three-way supply truce across the Cistern and claim an Arbiter's brokerage fee.",
+            "minLeadership": 4,
+            "nextNodeId": "cassian_truce_brokered",
+            "conditions": [
+              {
+                "type": "flag",
+                "flag": "cistern_broker_bonus",
+                "equals": false
+              },
+              {
+                "type": "hostile",
+                "factionId": "silver_ledger",
+                "equals": false
+              }
+            ],
+            "effects": [
+              {
+                "type": "setFlag",
+                "flag": "cistern_broker_bonus",
+                "value": true
+              },
+              {
+                "type": "reputation",
+                "factionId": "silver_ledger",
+                "delta": 20,
+                "applySpillover": false
+              },
+              {
+                "type": "reputation",
+                "factionId": "free_hearth",
+                "delta": 10,
+                "applySpillover": false
+              },
+              {
+                "type": "gold",
+                "delta": 110
+              },
+              {
+                "type": "xp",
+                "delta": 65
+              }
+            ]
+          },
+          {
             "id": "cassian_leave",
             "text": "Save your ink until Malakor falls.",
             "nextNodeId": "cassian_farewell"
@@ -979,6 +1194,13 @@
         "choices": []
       },
       {
+        "id": "cassian_truce_brokered",
+        "speaker": "Factor Cassian",
+        "text": "Masterful diplomacy, Artificer. Even bitter rivals listen when you speak. Here is 110 Gold — the Ledger's finest brokerage fee.",
+        "isTerminal": true,
+        "choices": []
+      },
+      {
         "id": "cassian_farewell",
         "speaker": "Factor Cassian",
         "text": "Keep your powder dry in the aqueduct, Artificer.",
@@ -994,7 +1216,7 @@
       {
         "id": "torin_greeting",
         "speaker": "Master Torin",
-        "text": "Fresh air suits a survivor of the foundry. Bring coin and patience, and I will sharpen your Mechanics, Combat Mastery, or Shaping Focus before you march into the Outlands.",
+        "text": "Fresh air suits a survivor of the foundry. Bring coin and patience, and I will sharpen your Mechanics, Leadership, Combat Mastery, or Shaping Focus before you march into the Outlands.",
         "isTerminal": false,
         "choices": [
           {
@@ -1139,6 +1361,52 @@
             "nextNodeId": "kaelen_briefing"
           },
           {
+            "id": "kaelen_leadership_outlands_writ",
+            "text": "Issue a Frontier Parley Charter to calm Ashfall's nervous border patrols and secure outlands funding.",
+            "minLeadership": 4,
+            "nextNodeId": "kaelen_parley_granted",
+            "conditions": [
+              {
+                "type": "flag",
+                "flag": "outlands_parley_writ",
+                "equals": false
+              }
+            ],
+            "effects": [
+              {
+                "type": "setFlag",
+                "flag": "outlands_parley_writ",
+                "value": true
+              },
+              {
+                "type": "reputation",
+                "factionId": "crowns_vigil",
+                "delta": 10,
+                "applySpillover": false
+              },
+              {
+                "type": "reputation",
+                "factionId": "free_hearth",
+                "delta": 10,
+                "applySpillover": false
+              },
+              {
+                "type": "reputation",
+                "factionId": "silver_ledger",
+                "delta": 10,
+                "applySpillover": false
+              },
+              {
+                "type": "gold",
+                "delta": 120
+              },
+              {
+                "type": "xp",
+                "delta": 80
+              }
+            ]
+          },
+          {
             "id": "kaelen_leave",
             "text": "I will see the Outlands with my own eyes.",
             "nextNodeId": "kaelen_end"
@@ -1149,6 +1417,13 @@
         "id": "kaelen_briefing",
         "speaker": "Envoy Kaelen",
         "text": "Take the North Road to reach The Ashen Causeway, or follow the East Trail into Cinderwood Ruins. Return here whenever you need rest — Ashfall's gates welcome any Artificer who keeps the peace.",
+        "isTerminal": true,
+        "choices": []
+      },
+      {
+        "id": "kaelen_parley_granted",
+        "speaker": "Envoy Kaelen",
+        "text": "Few Artificers can bring Vigil, Hearth, and Ledger heralds to the same table. Take this 120 Gold frontier grant — the Outlands will remember your voice.",
         "isTerminal": true,
         "choices": []
       },

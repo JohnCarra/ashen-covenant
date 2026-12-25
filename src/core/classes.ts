@@ -9,13 +9,23 @@ export const SOUL_BREATH_PER_POINT = 20;
 export const POWER_DAMAGE_PER_POINT = 2;
 export const GUILE_CHECK_BONUS_PER_POINT = 2;
 export const GUILE_MECHANICS_BONUS_PER_POINT = 1;
+export const GUILE_LEADERSHIP_BONUS_PER_POINT = 1;
 export const BASE_PERSUASION_SKILL = 4;
 export const BASE_LORE_SKILL = 3;
 export const BASE_MECHANICS_SKILL = 1;
+export const BASE_LEADERSHIP_SKILL = 1;
+export const LEVEL_LEADERSHIP_STEP = 2;
 export const MAX_CHARACTER_NAME_LENGTH = 28;
 
 export function getClassMechanicsBonus(classId: string): number {
   if (classId === "artificer" || classId === "ash_hexer") {
+    return 1;
+  }
+  return 0;
+}
+
+export function getClassLeadershipBonus(classId: string): number {
+  if (classId === "iron_warden" || classId === "ash_hexer") {
     return 1;
   }
   return 0;
@@ -66,6 +76,7 @@ export const PlayableClassDefinitionSchema = z
     persuasionBonus: z.number().int().min(0).default(0),
     loreBonus: z.number().int().min(0).default(0),
     mechanicsBonus: z.number().int().min(0).default(0),
+    leadershipBonus: z.number().int().min(0).default(0),
     meleeDamage: NonBlankStringSchema,
     defaultSkills: z.array(NonBlankStringSchema).length(STARTING_SKILL_COUNT),
     tagline: NonBlankStringSchema,
@@ -116,6 +127,7 @@ export interface ComputedCharacterStats {
   readonly persuasion: number;
   readonly lore: number;
   readonly mechanics: number;
+  readonly leadership: number;
   readonly pointsSpent: number;
   readonly pointsRemaining: number;
 }
@@ -199,6 +211,10 @@ export function computeCharacterStats(
       BASE_MECHANICS_SKILL +
       classDef.mechanicsBonus +
       valid.guile * GUILE_MECHANICS_BONUS_PER_POINT,
+    leadership:
+      BASE_LEADERSHIP_SKILL +
+      classDef.leadershipBonus +
+      valid.guile * GUILE_LEADERSHIP_BONUS_PER_POINT,
     pointsSpent,
     pointsRemaining: STARTING_ATTRIBUTE_POINTS - pointsSpent,
   };

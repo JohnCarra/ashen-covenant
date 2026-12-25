@@ -11,14 +11,17 @@ import {
   type ConstructLevelUpEvent,
 } from "./binding";
 import {
+  BASE_LEADERSHIP_SKILL,
   BASE_LORE_SKILL,
   BASE_MECHANICS_SKILL,
   BASE_PERSUASION_SKILL,
   GUILE_CHECK_BONUS_PER_POINT,
+  GUILE_LEADERSHIP_BONUS_PER_POINT,
   GUILE_MECHANICS_BONUS_PER_POINT,
   POWER_DAMAGE_PER_POINT,
   SOUL_BREATH_PER_POINT,
   VITALITY_HP_PER_POINT,
+  getClassLeadershipBonus,
   getClassMechanicsBonus,
   type AttributeAllocation,
   type AttributeKey,
@@ -400,6 +403,11 @@ export function spendAttributePoint(
       BASE_MECHANICS_SKILL +
         getClassMechanicsBonus(session.playerClassId) +
         session.attributes.guile * GUILE_MECHANICS_BONUS_PER_POINT;
+    const baseLeadership =
+      nextSkills.leadership ??
+      BASE_LEADERSHIP_SKILL +
+        getClassLeadershipBonus(session.playerClassId) +
+        session.attributes.guile * GUILE_LEADERSHIP_BONUS_PER_POINT;
     nextSkills = {
       ...nextSkills,
       persuasion:
@@ -407,8 +415,9 @@ export function spendAttributePoint(
         GUILE_CHECK_BONUS_PER_POINT,
       lore: (nextSkills.lore ?? BASE_LORE_SKILL) + GUILE_CHECK_BONUS_PER_POINT,
       mechanics: baseMechanics + GUILE_MECHANICS_BONUS_PER_POINT,
+      leadership: baseLeadership + GUILE_LEADERSHIP_BONUS_PER_POINT,
     };
-    message = `Guile increased (+${GUILE_CHECK_BONUS_PER_POINT} Persuasion & Lore, +${GUILE_MECHANICS_BONUS_PER_POINT} Mechanics).`;
+    message = `Guile increased (+${GUILE_CHECK_BONUS_PER_POINT} Persuasion & Lore, +${GUILE_MECHANICS_BONUS_PER_POINT} Mechanics, +${GUILE_LEADERSHIP_BONUS_PER_POINT} Leadership).`;
   } else {
     return fail("INVALID_ATTRIBUTE", `Unknown attribute: "${String(attrKey)}"`);
   }
@@ -479,6 +488,11 @@ function applyEquipmentDelta(
     BASE_MECHANICS_SKILL +
       getClassMechanicsBonus(session.playerClassId) +
       session.attributes.guile * GUILE_MECHANICS_BONUS_PER_POINT;
+  const baseLeadership =
+    session.skills.leadership ??
+    BASE_LEADERSHIP_SKILL +
+      getClassLeadershipBonus(session.playerClassId) +
+      session.attributes.guile * GUILE_LEADERSHIP_BONUS_PER_POINT;
   const nextSkills =
     guileDelta !== 0 || mechanicsDelta !== 0
       ? {
@@ -489,6 +503,7 @@ function applyEquipmentDelta(
           ),
           lore: Math.max(0, (session.skills.lore ?? BASE_LORE_SKILL) + guileDelta),
           mechanics: Math.max(0, baseMechanics + mechanicsDelta),
+          leadership: Math.max(0, baseLeadership + mechanicsDelta),
         }
       : session.skills;
 

@@ -4,10 +4,13 @@ import {
   type BoundConstruct,
 } from "./binding";
 import {
+  BASE_LEADERSHIP_SKILL,
   BASE_MECHANICS_SKILL,
   DEFAULT_EQUIPPED_SKILL_IDS,
   EMPTY_ATTRIBUTE_ALLOCATION,
+  GUILE_LEADERSHIP_BONUS_PER_POINT,
   GUILE_MECHANICS_BONUS_PER_POINT,
+  getClassLeadershipBonus,
   getClassMechanicsBonus,
 } from "./classes";
 import {
@@ -528,10 +531,24 @@ export function deserializeSession(rawJson: string): SessionResult {
     BASE_MECHANICS_SKILL +
     getClassMechanicsBonus(data.playerClassId) +
     data.attributes.guile * GUILE_MECHANICS_BONUS_PER_POINT;
-  const restoredSkills =
-    data.skills.mechanics === undefined
-      ? { ...data.skills, mechanics: defaultMechanics }
-      : data.skills;
+  const trainedLeadership =
+    typeof data.trainedSkillRanks.leadership === "number" &&
+    Number.isFinite(data.trainedSkillRanks.leadership) &&
+    data.trainedSkillRanks.leadership > 0
+      ? Math.floor(data.trainedSkillRanks.leadership)
+      : 0;
+  const defaultLeadership =
+    BASE_LEADERSHIP_SKILL +
+    getClassLeadershipBonus(data.playerClassId) +
+    data.attributes.guile * GUILE_LEADERSHIP_BONUS_PER_POINT +
+    trainedLeadership;
+  const restoredSkills: Record<string, number> = { ...data.skills };
+  if (restoredSkills.mechanics === undefined) {
+    restoredSkills.mechanics = defaultMechanics;
+  }
+  if (restoredSkills.leadership === undefined) {
+    restoredSkills.leadership = defaultLeadership;
+  }
 
   const restored: GameSessionState = {
     zoneId: data.zoneId,

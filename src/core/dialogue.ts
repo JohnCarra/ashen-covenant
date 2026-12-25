@@ -102,6 +102,14 @@ export const DialogueEffectSchema = z.discriminatedUnion("type", [
     hostile: z.boolean(),
     locked: z.boolean().optional(),
   }),
+  z.object({
+    type: z.literal("gold"),
+    delta: z.number().int(),
+  }),
+  z.object({
+    type: z.literal("xp"),
+    delta: z.number().int().min(0),
+  }),
 ]);
 
 export const SkillCheckSchema = z.object({
@@ -118,6 +126,7 @@ export const DialogueChoiceSchema = z
     id: NonBlankStringSchema,
     text: NonBlankStringSchema,
     nextNodeId: NonBlankStringSchema.optional(),
+    minLeadership: z.number().int().min(1).optional(),
     conditions: z.array(DialogueConditionSchema).default([]),
     hideWhenLocked: z.boolean().default(false),
     effects: z.array(DialogueEffectSchema).default([]),
@@ -192,16 +201,23 @@ export interface EvaluatedSkillCheck {
 }
 
 export interface ChoiceConsequenceTag {
-  readonly kind: "reputation" | "corruption" | "hostile";
+  readonly kind: "reputation" | "corruption" | "hostile" | "gold" | "xp";
   readonly label: string;
   readonly positive: boolean;
   readonly spillover?: boolean;
+}
+
+export interface LeadershipRequirementView {
+  readonly required: number;
+  readonly current: number;
+  readonly met: boolean;
 }
 
 export interface EvaluatedChoice {
   readonly choice: DialogueChoice;
   readonly available: boolean;
   readonly failedReasons: readonly string[];
+  readonly leadershipRequirement: LeadershipRequirementView | null;
   readonly skillCheckPreview: EvaluatedSkillCheck | null;
   readonly consequenceTags: readonly ChoiceConsequenceTag[];
 }
@@ -570,6 +586,19 @@ export function getChoiceConsequenceTags(
         label: effect.hostile ? `${name} Hostile` : `${name} Truce`,
         positive: !effect.hostile,
       });
+    } else if (effect.type === "gold" && effect.delta !== 0) {
+      const sign = effect.delta >= 0 ? "+" : "";
+      tags.push({
+        kind: "gold",
+        label: `${sign}${effect.delta} Gold`,
+        positive: effect.delta >= 0,
+      });
+    } else if (effect.type === "xp" && effect.delta > 0) {
+      tags.push({
+        kind: "xp",
+        label: `+${effect.delta} XP`,
+        positive: true,
+      });
     }
   }
 
@@ -599,6 +628,25 @@ export function evaluateDialogueChoices(
 
   for (const choice of node.choices) {
     const failedReasons: string[] = [];
+    let leadershipRequirement: LeadershipRequirementView | null = null;
+
+    if (choice.minLeadership !== undefined) {
+      const currentLeadership = Object.hasOwn(context.skills, "leadership")
+        ? Math.floor(context.skills.leadership)
+        : 0;
+      const met = currentLeadership >= choice.minLeadership;
+      leadershipRequirement = {
+        required: choice.minLeadership,
+        current: currentLeadership,
+        met,
+      };
+      if (!met) {
+        failedReasons.push(
+          `Requires Leadership ${choice.minLeadership} (current: ${currentLeadership})`
+        );
+      }
+    }
+
     for (const condition of choice.conditions) {
       const evaluated = evaluateCondition(condition, context, factionCatalog);
       if (!evaluated.passed && evaluated.reason !== null) {
@@ -632,6 +680,7 @@ export function evaluateDialogueChoices(
       choice,
       available,
       failedReasons,
+      leadershipRequirement,
       skillCheckPreview,
       consequenceTags: getChoiceConsequenceTags(choice, factionCatalog),
     });
@@ -647,9 +696,13 @@ function applyEffects(
 ): DialogueResult<{
   readonly factionState: FactionState;
   readonly shifts: readonly ReputationShift[];
+  readonly goldDelta: number;
+  readonly xpDelta: number;
 }> {
   let factionState = initialState;
   const shifts: ReputationShift[] = [];
+  let goldDelta = 0;
+  let xpDelta = 0;
 
   for (const effect of effects) {
     switch (effect.type) {
@@ -700,10 +753,18 @@ function applyEffects(
         factionState = res.state;
         break;
       }
+      case "gold": {
+        goldDelta += effect.delta;
+        break;
+      }
+      case "xp": {
+        xpDelta += effect.delta;
+        break;
+      }
     }
   }
 
-  return { ok: true, factionState, shifts };
+  return { ok: true, factionState, shifts, goldDelta, xpDelta };
 }
 
 export function selectDialogueChoice(
@@ -719,6 +780,9 @@ export function selectDialogueChoice(
   readonly factionState: FactionState;
   readonly rngState: number;
   readonly shifts: readonly ReputationShift[];
+  readonly goldDelta: number;
+  readonly xpDelta: number;
+  readonly leadershipSucceeded: boolean;
   readonly skillCheckResult: SkillCheckOutcome | null;
 }> {
   if (!Object.hasOwn(tree.nodes, nodeId)) {
@@ -745,6 +809,16 @@ export function selectDialogueChoice(
   }
 
   const failedReasons: string[] = [];
+  if (choice.minLeadership !== undefined) {
+    const currentLeadership = Object.hasOwn(context.skills, "leadership")
+      ? Math.floor(context.skills.leadership)
+      : 0;
+    if (currentLeadership < choice.minLeadership) {
+      failedReasons.push(
+        `Requires Leadership ${choice.minLeadership} (current: ${currentLeadership})`
+      );
+    }
+  }
   for (const condition of choice.conditions) {
     const evaluated = evaluateCondition(condition, context, factionCatalog);
     if (!evaluated.passed && evaluated.reason !== null) {
@@ -769,6 +843,8 @@ export function selectDialogueChoice(
 
   let factionState = baseApplied.factionState;
   const shifts: ReputationShift[] = [...baseApplied.shifts];
+  let goldDelta = baseApplied.goldDelta;
+  let xpDelta = baseApplied.xpDelta;
   let rngState = context.rngState;
   let nextNodeId: string;
   let skillCheckResult: SkillCheckOutcome | null = null;
@@ -803,6 +879,8 @@ export function selectDialogueChoice(
     }
     factionState = branchApplied.factionState;
     shifts.push(...branchApplied.shifts);
+    goldDelta += branchApplied.goldDelta;
+    xpDelta += branchApplied.xpDelta;
 
     skillCheckResult = {
       skill: choice.skillCheck.skill,
@@ -824,6 +902,11 @@ export function selectDialogueChoice(
   }
 
   const nextNode = tree.nodes[nextNodeId];
+  const leadershipSucceeded =
+    choice.minLeadership !== undefined ||
+    (skillCheckResult?.skill === "leadership" &&
+      skillCheckResult.outcome === "success");
+
   return {
     ok: true,
     nextNodeId,
@@ -832,6 +915,9 @@ export function selectDialogueChoice(
     factionState,
     rngState,
     shifts,
+    goldDelta,
+    xpDelta,
+    leadershipSucceeded,
     skillCheckResult,
   };
 }

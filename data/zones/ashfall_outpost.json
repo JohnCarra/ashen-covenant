@@ -3226,6 +3226,13 @@
             "maxRank": 3
           },
           {
+            "skillId": "leadership",
+            "label": "Leadership",
+            "description": "Commands authority in tense parleys, unlocking diplomatic rewards and peaceful resolutions (+1 Leadership per rank).",
+            "costPerRank": 60,
+            "maxRank": 3
+          },
+          {
             "skillId": "combat_mastery",
             "label": "Combat Mastery",
             "description": "Sharpens martial precision and weapon strikes (+2 Attack Damage, +3% Accuracy per rank).",

@@ -266,7 +266,7 @@ describe("Skill Trainers: validation, gold cost, rank cap, and atomicity", () =>
   it("trains Mechanics, Combat Mastery, and Shaping Focus atomically and enforces proximity/gold/cap/hostility", () => {
     let session = createGameSession(zoneCatalog.ashfall_outpost, factionCatalog);
     const torin = session.npcs.find((n) => n.id === "outpost_trainer_torin")!;
-    expect(torin.trainer?.skills).toHaveLength(3);
+    expect(torin.trainer?.skills).toHaveLength(4);
 
     // Out of range from default spawn (10,17) to Torin (8,12)
     const tooFar = trainSkill(session, torin.id, "mechanics");

@@ -5,10 +5,13 @@ import {
   setMaxSoulBreath,
 } from "./binding";
 import {
+  BASE_LEADERSHIP_SKILL,
   BASE_LORE_SKILL,
   BASE_MECHANICS_SKILL,
   BASE_PERSUASION_SKILL,
+  GUILE_LEADERSHIP_BONUS_PER_POINT,
   GUILE_MECHANICS_BONUS_PER_POINT,
+  getClassLeadershipBonus,
   getClassMechanicsBonus,
 } from "./classes";
 import { getCombatOutcome, type Combatant } from "./combat";
@@ -423,6 +426,16 @@ export function trainSkill(
           session.attributes.guile * GUILE_MECHANICS_BONUS_PER_POINT;
     nextSkills.mechanics = baseMechanics + 1;
     benefitText = "+1 Mechanics";
+  } else if (skillId === "leadership") {
+    const baseLeadership =
+      typeof nextSkills.leadership === "number" &&
+      Number.isFinite(nextSkills.leadership)
+        ? Math.floor(nextSkills.leadership)
+        : BASE_LEADERSHIP_SKILL +
+          getClassLeadershipBonus(session.playerClassId) +
+          session.attributes.guile * GUILE_LEADERSHIP_BONUS_PER_POINT;
+    nextSkills.leadership = baseLeadership + 1;
+    benefitText = "+1 Leadership";
   } else if (skillId === "combat_mastery") {
     nextUnits = nextUnits.map((unit) =>
       unit.isPlayer

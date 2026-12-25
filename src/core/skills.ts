@@ -1,4 +1,10 @@
 import { z } from "zod";
+import {
+  BASE_LEADERSHIP_SKILL,
+  GUILE_LEADERSHIP_BONUS_PER_POINT,
+  LEVEL_LEADERSHIP_STEP,
+  getClassLeadershipBonus,
+} from "./classes";
 import type { Combatant } from "./combat";
 import { parseDice } from "./dice";
 import {
@@ -322,6 +328,27 @@ export function getConstructPrimarySkill(unit: Combatant): SkillDefinition {
     vfx,
     description: `${unit.name}'s primary attack: ${dmgLabel} ${unit.attack.type} · ${rangeLabel}.${statusNote}`,
   };
+}
+
+export function getPlayerLeadership(session: GameSessionState): number {
+  const stored = session.skills.leadership;
+  const trainedRanks =
+    typeof session.trainedSkillRanks.leadership === "number" &&
+    Number.isFinite(session.trainedSkillRanks.leadership) &&
+    session.trainedSkillRanks.leadership > 0
+      ? Math.floor(session.trainedSkillRanks.leadership)
+      : 0;
+  const base =
+    typeof stored === "number" && Number.isFinite(stored)
+      ? Math.floor(stored)
+      : BASE_LEADERSHIP_SKILL +
+        getClassLeadershipBonus(session.playerClassId) +
+        session.attributes.guile * GUILE_LEADERSHIP_BONUS_PER_POINT +
+        trainedRanks;
+  const levelBonus = Math.floor(
+    Math.max(0, session.level - 1) / LEVEL_LEADERSHIP_STEP
+  );
+  return Math.max(0, base + levelBonus);
 }
 
 export interface SkillRangeTile {

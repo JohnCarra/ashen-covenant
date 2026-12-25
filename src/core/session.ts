@@ -61,6 +61,7 @@ import {
   type Position,
 } from "./grid";
 import {
+  BASE_LEADERSHIP_SKILL,
   BASE_LORE_SKILL,
   BASE_MECHANICS_SKILL,
   BASE_PERSUASION_SKILL,
@@ -68,6 +69,7 @@ import {
   EMPTY_ATTRIBUTE_ALLOCATION,
   STARTING_SKILL_COUNT,
   computeCharacterStats,
+  getClassLeadershipBonus,
   getClassMechanicsBonus,
   sanitizeCharacterName,
   type AttributeAllocation,
@@ -130,6 +132,7 @@ import {
   createTacticalStatusDebuff,
   formatDebuffTooltip,
   getConstructPrimarySkill,
+  getPlayerLeadership,
   getSortedPlayerSkills,
   type ActiveBuff,
   type ActiveDebuff,
@@ -210,6 +213,7 @@ import {
   ZoneTrapSchema,
   appendLog,
   applyDebuffToUnit,
+  applyLevelUp,
   buildEffectiveGrid,
   buildSurfaceGrid,
   checkAutoCombatTrigger,
@@ -356,6 +360,7 @@ export {
   getMerchantBuyPrice,
   getMerchantPriceModifier,
   getMerchantStock,
+  getPlayerLeadership,
   getPlayerMechanics,
   getQuestStates,
   getTrainedSkillRank,
@@ -861,6 +866,7 @@ export function createGameSession(
     persuasion: BASE_PERSUASION_SKILL,
     lore: BASE_LORE_SKILL,
     mechanics: BASE_MECHANICS_SKILL + getClassMechanicsBonus(playerClassId),
+    leadership: BASE_LEADERSHIP_SKILL + getClassLeadershipBonus(playerClassId),
   };
 
   if (options.creation) {
@@ -913,6 +919,7 @@ export function createGameSession(
       persuasion: stats.persuasion,
       lore: stats.lore,
       mechanics: stats.mechanics,
+      leadership: stats.leadership,
     };
   }
 
@@ -2963,6 +2970,16 @@ export function startDialogueInSession(
   };
 }
 
+export function getSessionDialogueSkills(
+  session: GameSessionState
+): Readonly<Record<string, number>> {
+  return {
+    ...session.skills,
+    mechanics: getPlayerMechanics(session),
+    leadership: getPlayerLeadership(session),
+  };
+}
+
 export function chooseDialogueOptionInSession(
   session: GameSessionState,
   choiceId: string,
@@ -2973,6 +2990,9 @@ export function chooseDialogueOptionInSession(
 ): SessionResult<{
   readonly session: GameSessionState;
   readonly shifts: readonly ReputationShift[];
+  readonly goldDelta: number;
+  readonly xpDelta: number;
+  readonly leadershipSucceeded: boolean;
   readonly skillCheckResult: SkillCheckOutcome | null;
 }> {
   if (!session.activeDialogue) {
@@ -2986,6 +3006,10 @@ export function chooseDialogueOptionInSession(
 
   const prevVial = session.factions.flags.vial_accepted === true;
   const prevKey = session.factions.flags.veylan_key === true;
+  const prevFoundryPacified =
+    session.factions.flags.foundry_guards_pacified === true;
+  const prevHearthCalmed =
+    session.factions.flags.hearth_rogues_calmed === true;
 
   const choiceRes = selectDialogueChoice(
     tree,
@@ -2993,7 +3017,7 @@ export function chooseDialogueOptionInSession(
     choiceId,
     {
       factionState: session.factions,
-      skills: session.skills,
+      skills: getSessionDialogueSkills(session),
       rngState: session.combat.rngState,
     },
     factionCatalog
@@ -3006,6 +3030,9 @@ export function chooseDialogueOptionInSession(
     ...session.combat,
     rngState: choiceRes.rngState,
   };
+  let nextMode: GameMode = session.mode;
+  let nextZoneCleared = session.zoneCleared;
+  let nextZoneClearReason = session.zoneClearReason;
   const entries: string[] = [];
 
   if (choiceRes.skillCheckResult) {
@@ -3021,6 +3048,14 @@ export function chooseDialogueOptionInSession(
     entries.push(
       `${factionCatalog[shift.factionId]?.name ?? shift.factionId}: ${sign}${shift.delta}${tag}`
     );
+  }
+
+  if (choiceRes.goldDelta !== 0) {
+    const sign = choiceRes.goldDelta >= 0 ? "+" : "";
+    entries.push(`${sign}${choiceRes.goldDelta} Gold.`);
+  }
+  if (choiceRes.xpDelta > 0) {
+    entries.push(`+${choiceRes.xpDelta} XP.`);
   }
 
   if (!prevVial && choiceRes.factionState.flags.vial_accepted === true) {
@@ -3061,9 +3096,64 @@ export function chooseDialogueOptionInSession(
     );
   }
 
+  if (
+    !prevFoundryPacified &&
+    choiceRes.factionState.flags.foundry_guards_pacified === true
+  ) {
+    const hadLivingEnemies = nextCombat.units.some(
+      (unit) => unit.faction === "enemy" && unit.hp > 0
+    );
+    if (hadLivingEnemies) {
+      nextCombat = {
+        ...nextCombat,
+        units: nextCombat.units.map((unit) =>
+          unit.faction === "enemy" && unit.hp > 0 ? { ...unit, hp: 0 } : unit
+        ),
+      };
+      nextMode = "exploration";
+      nextZoneCleared = true;
+      nextZoneClearReason = nextZoneClearReason ?? "guards_defeated";
+      entries.push(
+        `Leadership prevailed: the forged Crown stand-down order pacified the ${session.zoneName} patrol peacefully!`
+      );
+    }
+  }
+
+  if (
+    !prevHearthCalmed &&
+    choiceRes.factionState.flags.hearth_rogues_calmed === true
+  ) {
+    nextCombat = {
+      ...nextCombat,
+      units: nextCombat.units.map((unit) =>
+        unit.faction === "enemy" &&
+        unit.hp > 0 &&
+        !unit.id.includes("varek") &&
+        !unit.id.includes("malakor")
+          ? { ...unit, armor: 0 }
+          : unit
+      ),
+    };
+    entries.push(
+      "Leadership prevailed: the calmed Hearth constructs draw the gate sentries off balance (sentry armor stripped)!"
+    );
+  }
+
+  const nextGold = Math.max(0, session.gold + choiceRes.goldDelta);
+  const nextXp = session.xp + Math.max(0, choiceRes.xpDelta);
+  const levelResult = applyLevelUp(session, nextXp, nextCombat);
+  entries.push(...levelResult.logEntries);
+
   let nextSession: GameSessionState = {
     ...session,
-    combat: nextCombat,
+    mode: nextMode,
+    zoneCleared: nextZoneCleared,
+    zoneClearReason: nextZoneClearReason,
+    gold: nextGold,
+    xp: nextXp,
+    level: levelResult.level,
+    unspentAttributePoints: levelResult.unspentAttributePoints,
+    combat: levelResult.combat,
     factions: choiceRes.factionState,
     activeDialogue: {
       ...session.activeDialogue,
@@ -3079,6 +3169,9 @@ export function chooseDialogueOptionInSession(
   return {
     ok: true,
     shifts: choiceRes.shifts,
+    goldDelta: choiceRes.goldDelta,
+    xpDelta: choiceRes.xpDelta,
+    leadershipSucceeded: choiceRes.leadershipSucceeded,
     skillCheckResult: choiceRes.skillCheckResult,
     session: nextSession,
   };

@@ -7,7 +7,7 @@
   - Validation: `npm run check:hygiene`, `npx tsc --noEmit`, and `npm test`
 
 ## Phase 2: Pure Core Leadership Skill, Trainer Integration & Chapters 1–3 Dialogue Checks (`src/core/`, `data/`, `maps/`)
-- [ ] Add player `Leadership` rating (base + scaling + trained ranks) with legacy save defaults, add Leadership training to `maps/ashfall_outpost.tmj` and `data/zones/ashfall_outpost.json`, support `Leadership` skill checks in the dialogue evaluator, and add 4–6 meaningful `[Leadership X]` dialogue branches across Chapters 1–3 in `data/dialogues.json`
+- [x] Add player `Leadership` rating (base + scaling + trained ranks) with legacy save defaults, add Leadership training to `maps/ashfall_outpost.tmj` and `data/zones/ashfall_outpost.json`, support `Leadership` skill checks in the dialogue evaluator, and add 4–6 meaningful `[Leadership X]` dialogue branches across Chapters 1–3 in `data/dialogues.json`
   - Validation: `npm run check:hygiene`, `npx tsc --noEmit`, and `npm test`
 
 ## Phase 3: Roster UI, Leadership HUD/Dialogue Tags, VFX & Procedural SFX (`src/ui/`, `src/render/`, `src/main.ts`, `src/styles.css`)
