@@ -11,7 +11,7 @@
   - Validation: `npm run check:hygiene`, `npx tsc --noEmit`, and `npm run build`
 
 ## Phase 3: Daylight Canvas Renderer, Skill Trainer Modal, Crime Feedback & SFX (`src/render/`, `src/ui/`, `src/main.ts`, `src/styles.css`)
-- [ ] Render `daylight`/`twilight`/`dungeon` lighting palettes and procedural outdoor/town tiles (`grass`, `dirt_road`, `cobblestone`, `ruined_wall`, `timber_wall`, `ash_tree`, `boulder`, `market_stall`) in `canvasRenderer.ts`; add plain-English owned-chest, multi-exit, and trainer hover tooltips; build the **Skill Trainer modal** and **Town / Cleared** World Map badges in `src/ui/hud.ts` (zero `innerHTML`, zero raw dice notation); wire `town_rest`, `train_skill`, and `crime_alert` procedural Web Audio SFX
+- [x] Render `daylight`/`twilight`/`dungeon` lighting palettes and procedural outdoor/town tiles (`grass`, `dirt_road`, `cobblestone`, `ruined_wall`, `timber_wall`, `ash_tree`, `boulder`, `market_stall`) in `canvasRenderer.ts`; add plain-English owned-chest, multi-exit, and trainer hover tooltips; build the **Skill Trainer modal** and **Town / Cleared** World Map badges in `src/ui/hud.ts` (zero `innerHTML`, zero raw dice notation); wire `town_rest`, `train_skill`, and `crime_alert` procedural Web Audio SFX
   - Validation: `npm run check:hygiene`, `npx tsc --noEmit`, and `npm run build`
 
 ## Phase 4: Tests, Docs Sync & Agent-Authored PR (`tests/`, `package.json`, `CHANGELOG.md`, `README.md`, `docs/GDD.md`)
