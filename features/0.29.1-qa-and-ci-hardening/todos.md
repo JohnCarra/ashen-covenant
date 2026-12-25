@@ -3,7 +3,7 @@
 *Agent: Full end-to-end autonomous execution is pre-approved. Execute all phases in order, validate after every phase, check off `[x]`, commit per phase, push, and open the GitHub PR via `gh` CLI. Keep all copy, comments, docs, and PR text 100% original with zero third-party game/studio references. Do NOT merge to `main`.*
 
 ## Phase 1: Full-Campaign Integration, Save-Migration & Invariant Guards (`tests/integration/`, `tests/fixtures/saves/`, `scripts/check-hygiene.mjs`)
-- [ ] Add `tests/integration/campaignPaths.test.ts` (all 3 faction paths + low/high Corruption -> Modular Epilogue), `tests/fixtures/saves/` + `tests/integration/saveMigration.test.ts` (frozen legacy save compatibility), and invariant guards in `scripts/check-hygiene.mjs` / tests (zone exits, `transitions.json` coverage, sprite/portrait integrity, terminology check)
+- [x] Add `tests/integration/campaignPaths.test.ts` (all 3 faction paths + low/high Corruption -> Modular Epilogue), `tests/fixtures/saves/` + `tests/integration/saveMigration.test.ts` (frozen legacy save compatibility), and invariant guards in `scripts/check-hygiene.mjs` / tests (zone exits, `transitions.json` coverage, sprite/portrait integrity, terminology check)
   - Validation: `npm run check:hygiene`, `npx tsc --noEmit`, and `npm test`
 
 ## Phase 2: Playwright Headless Browser E2E & Vitest V8 Coverage (`playwright.config.ts`, `tests/e2e/`, `package.json`)

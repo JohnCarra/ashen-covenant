@@ -7,6 +7,19 @@ const UI_DIR = path.join(ROOT, "src", "ui");
 const DATA_DIR = path.join(ROOT, "data");
 const ZONES_DIR = path.join(DATA_DIR, "zones");
 const MAPS_DIR = path.join(ROOT, "maps");
+const ASSETS_DIR = path.join(ROOT, "public", "assets");
+const RENDER_DIR = path.join(ROOT, "src", "render");
+
+/**
+ * Retired lore vocabulary that must never return. The project standardized on "Binder" for
+ * construct-binding practitioners; any reappearance of the retired term is a regression.
+ */
+const LEGACY_TERMS = [{ pattern: /\bshapers?\b/i, retired: "Shaper", replacement: "Binder" }];
+const TERMINOLOGY_SCAN_TARGETS = ["src", "data", "docs", "maps", "tests", "README.md", "CHANGELOG.md", "index.html"];
+const TERMINOLOGY_EXTENSIONS = new Set([".ts", ".mjs", ".js", ".json", ".md", ".html", ".css", ".tmj"]);
+
+/** Asset-key string literals (e.g. "npcs/guard.png") hard-coded in render/UI code. */
+const ASSET_LITERAL_PATTERN = /["'`]((?:npcs|sprites|tiles|props|creatures|icons|vfx)\/[A-Za-z0-9_\-]+\.png)["'`]/g;
 
 const CORE_FORBIDDEN = [
   {
@@ -117,6 +130,291 @@ function checkZoneManifest(violations) {
   return zoneFiles.length;
 }
 
+function readJson(filePath) {
+  return JSON.parse(fs.readFileSync(filePath, "utf8"));
+}
+
+function relative(filePath) {
+  return path.relative(ROOT, filePath).replace(/\\/g, "/");
+}
+
+const posKey = (pos) => `${pos.x},${pos.y}`;
+const ORTHOGONAL = [
+  { x: 0, y: -1 },
+  { x: 1, y: 0 },
+  { x: 0, y: 1 },
+  { x: -1, y: 0 },
+];
+
+function isInteractable(reached, pos) {
+  return reached.has(posKey(pos)) || ORTHOGONAL.some((d) => reached.has(posKey({ x: pos.x + d.x, y: pos.y + d.y })));
+}
+
+/**
+ * Unlock-aware BFS from playerStart: closed doors block until a reachable lever opens them or,
+ * for non lever-only doors (unlocked, keyed, or pickable), the door itself is reached.
+ */
+function floodFillZone(zone) {
+  const walls = new Set((zone.walls ?? []).map(posKey));
+  const doors = zone.doors ?? [];
+  const levers = zone.levers ?? [];
+  const doorByPos = new Map(doors.map((d) => [posKey(d), d]));
+  const openDoorIds = new Set(doors.filter((d) => d.isOpen).map((d) => d.id));
+  let reached = new Set();
+  let progress = true;
+  while (progress) {
+    progress = false;
+    reached = new Set([posKey(zone.playerStart)]);
+    const queue = [zone.playerStart];
+    for (let head = 0; head < queue.length; head++) {
+      const cur = queue[head];
+      for (const d of ORTHOGONAL) {
+        const next = { x: cur.x + d.x, y: cur.y + d.y };
+        const k = posKey(next);
+        if (next.x < 0 || next.y < 0 || next.x >= zone.width || next.y >= zone.height) continue;
+        if (walls.has(k) || reached.has(k)) continue;
+        const door = doorByPos.get(k);
+        if (door && !openDoorIds.has(door.id)) continue;
+        reached.add(k);
+        queue.push(next);
+      }
+    }
+    for (const lever of levers) {
+      if (!openDoorIds.has(lever.targetDoorId) && isInteractable(reached, lever)) {
+        openDoorIds.add(lever.targetDoorId);
+        progress = true;
+      }
+    }
+    for (const door of doors) {
+      if (openDoorIds.has(door.id)) continue;
+      const leverOnly = door.locked && Boolean(door.linkedLeverId) && (door.lockDifficulty ?? 0) <= 0;
+      if (!leverOnly && isInteractable(reached, door)) {
+        openDoorIds.add(door.id);
+        progress = true;
+      }
+    }
+  }
+  return reached;
+}
+
+/** Mirrors resolveNpcSpriteKey in src/render/sprites.ts for data-level spriteId values. */
+function npcSpriteAssetKey(spriteId) {
+  const clean = spriteId.trim().replace(/^\/+/, "").replace(/\.png$/i, "");
+  if (clean === "elder" || clean === "magister_veylan") return "sprites/magister_veylan.png";
+  return `npcs/${clean}.png`;
+}
+
+function assetExists(assetKey) {
+  return fs.existsSync(path.join(ASSETS_DIR, assetKey));
+}
+
+/**
+ * Zone graph invariants: every registered zone has an in-bounds, walkable, BFS-reachable primary
+ * exit (plus every named exit), a data/transitions.json entry, a world-map node, and is reachable
+ * from the campaign start zone through world-map neighbors and in-zone exits. NPC sprites (which
+ * double as dialogue portraits) must resolve to PNGs on disk.
+ */
+function checkZoneInvariants(violations) {
+  const indexPath = path.join(ZONES_DIR, "index.json");
+  const transitionsPath = path.join(DATA_DIR, "transitions.json");
+  const worldMapPath = path.join(DATA_DIR, "worldMap.json");
+  if (![indexPath, transitionsPath, worldMapPath].every((p) => fs.existsSync(p))) {
+    violations.push("zone invariants — data/zones/index.json, data/transitions.json, or data/worldMap.json is missing");
+    return 0;
+  }
+  let zoneIds;
+  let transitions;
+  let worldMap;
+  try {
+    zoneIds = readJson(indexPath).zones ?? [];
+    transitions = readJson(transitionsPath);
+    worldMap = readJson(worldMapPath);
+  } catch (error) {
+    violations.push(`zone invariants — could not parse zone metadata: ${error.message}`);
+    return 0;
+  }
+
+  const transitionZoneIds = new Set();
+  for (const entry of Array.isArray(transitions) ? transitions : []) {
+    if (transitionZoneIds.has(entry.zoneId)) {
+      violations.push(`data/transitions.json — duplicate transition entry for zone "${entry.zoneId}"`);
+    }
+    transitionZoneIds.add(entry.zoneId);
+    if (!zoneIds.includes(entry.zoneId)) {
+      violations.push(`data/transitions.json — entry references unregistered zone "${entry.zoneId}"`);
+    }
+  }
+
+  const nodes = Array.isArray(worldMap.nodes) ? worldMap.nodes : [];
+  const nodeById = new Map(nodes.map((n) => [n.id, n]));
+  const adjacency = new Map(zoneIds.map((id) => [id, new Set()]));
+  const link = (a, b) => {
+    adjacency.get(a)?.add(b);
+    adjacency.get(b)?.add(a);
+  };
+  for (const node of nodes) {
+    for (const neighbor of node.neighbors ?? []) {
+      if (!nodeById.has(neighbor)) {
+        violations.push(`data/worldMap.json — node "${node.id}" lists unknown neighbor "${neighbor}"`);
+        continue;
+      }
+      link(node.id, neighbor);
+    }
+  }
+
+  let checked = 0;
+  for (const zoneId of zoneIds) {
+    const zonePath = path.join(ZONES_DIR, `${zoneId}.json`);
+    if (!fs.existsSync(zonePath)) continue; // reported by checkZoneManifest
+    let zone;
+    try {
+      zone = readJson(zonePath);
+    } catch (error) {
+      violations.push(`data/zones/${zoneId}.json — invalid JSON: ${error.message}`);
+      continue;
+    }
+    checked++;
+    const rel = `data/zones/${zoneId}.json`;
+    const walls = new Set((zone.walls ?? []).map(posKey));
+    const inBounds = (p) => p && p.x >= 0 && p.y >= 0 && p.x < zone.width && p.y < zone.height;
+
+    if (!transitionZoneIds.has(zoneId)) {
+      violations.push(`${rel} — zone has no data/transitions.json entry`);
+    }
+    if (!nodeById.has(zoneId)) {
+      violations.push(`${rel} — zone has no data/worldMap.json node`);
+    }
+    if (!inBounds(zone.playerStart) || walls.has(posKey(zone.playerStart))) {
+      violations.push(`${rel} — playerStart is out of bounds or on a wall`);
+      continue;
+    }
+
+    const reached = floodFillZone(zone);
+    if (!inBounds(zone.exitTile) || walls.has(posKey(zone.exitTile))) {
+      violations.push(`${rel} — exitTile is out of bounds or on a wall`);
+    } else if (!reached.has(posKey(zone.exitTile))) {
+      violations.push(`${rel} — exitTile (${zone.exitTile.x}, ${zone.exitTile.y}) is unreachable from playerStart`);
+    }
+    for (const exit of zone.exits ?? []) {
+      if (!zoneIds.includes(exit.targetZoneId)) {
+        violations.push(`${rel} — exit "${exit.id}" targets unregistered zone "${exit.targetZoneId}"`);
+      } else {
+        link(zoneId, exit.targetZoneId);
+      }
+      if (!inBounds(exit) || walls.has(posKey(exit)) || !reached.has(posKey(exit))) {
+        violations.push(`${rel} — exit "${exit.id}" at (${exit.x}, ${exit.y}) is blocked or unreachable`);
+      }
+    }
+
+    for (const npc of zone.npcs ?? []) {
+      if (typeof npc.spriteId === "string" && npc.spriteId.trim().length > 0) {
+        const assetKey = npcSpriteAssetKey(npc.spriteId);
+        if (!assetExists(assetKey)) {
+          violations.push(`${rel} — NPC "${npc.id}" sprite/portrait "${assetKey}" is missing from public/assets/`);
+        }
+      }
+    }
+  }
+
+  const start = worldMap.startZoneId;
+  if (!zoneIds.includes(start)) {
+    violations.push(`data/worldMap.json — startZoneId "${start}" is not a registered zone`);
+  } else {
+    const seen = new Set([start]);
+    const queue = [start];
+    while (queue.length > 0) {
+      for (const next of adjacency.get(queue.shift()) ?? []) {
+        if (!seen.has(next)) {
+          seen.add(next);
+          queue.push(next);
+        }
+      }
+    }
+    for (const zoneId of zoneIds) {
+      if (!seen.has(zoneId)) {
+        violations.push(`data/zones/${zoneId}.json — zone is unreachable from start zone "${start}" via world-map links or exits`);
+      }
+    }
+  }
+  return checked;
+}
+
+/** Optional drop-in tile override maps in assetLoader.ts that fall back to procedural rendering. */
+const OPTIONAL_ASSET_BLOCK_PATTERN =
+  /export\s+const\s+OPTIONAL_(?:FLOOR|PROP)_TILE_KEYS\b[^=]*=\s*\{[\s\S]*?\};/g;
+
+/** Epilogue art, manifest entries, and required render/UI asset literals must resolve to PNGs on disk. */
+function checkArtReferences(violations) {
+  let count = 0;
+  const manifestPath = path.join(ASSETS_DIR, "manifest.json");
+  if (fs.existsSync(manifestPath)) {
+    const manifest = readJson(manifestPath);
+    for (const key of Object.keys(manifest)) {
+      count++;
+      if (!assetExists(key)) {
+        violations.push(`public/assets/manifest.json — entry "${key}" is missing from public/assets/`);
+      }
+    }
+  }
+  const epiloguePath = path.join(DATA_DIR, "epilogue.json");
+  if (fs.existsSync(epiloguePath)) {
+    const epilogue = readJson(epiloguePath);
+    for (const [group, slides] of Object.entries(epilogue)) {
+      for (const [slideId, slide] of Object.entries(slides ?? {})) {
+        count++;
+        if (typeof slide?.assetKey !== "string" || !assetExists(slide.assetKey)) {
+          violations.push(`data/epilogue.json — ${group}.${slideId} assetKey "${slide?.assetKey}" is missing from public/assets/`);
+        }
+      }
+    }
+  }
+  for (const filePath of [...listFiles(UI_DIR, ".ts"), ...listFiles(RENDER_DIR, ".ts")]) {
+    const raw = fs.readFileSync(filePath, "utf8");
+    const rel = relative(filePath);
+    // Strip only explicit OPTIONAL_*_TILE_KEYS fallback blocks in assetLoader.ts; required keys stay enforced.
+    const source =
+      rel === "src/render/assetLoader.ts" ? raw.replace(OPTIONAL_ASSET_BLOCK_PATTERN, "") : raw;
+    for (const match of source.matchAll(ASSET_LITERAL_PATTERN)) {
+      count++;
+      if (!assetExists(match[1])) {
+        violations.push(`${rel} — asset reference "${match[1]}" is missing from public/assets/`);
+      }
+    }
+  }
+  return count;
+}
+
+function listTerminologyFiles() {
+  const files = [];
+  for (const target of TERMINOLOGY_SCAN_TARGETS) {
+    const full = path.join(ROOT, target);
+    if (!fs.existsSync(full)) continue;
+    if (fs.statSync(full).isDirectory()) {
+      for (const ext of TERMINOLOGY_EXTENSIONS) files.push(...listFiles(full, ext));
+    } else {
+      files.push(full);
+    }
+  }
+  return [...new Set(files)].sort();
+}
+
+function checkLegacyTerminology(violations) {
+  const files = listTerminologyFiles();
+  for (const filePath of files) {
+    const lines = fs.readFileSync(filePath, "utf8").split(/\r?\n/);
+    lines.forEach((line, index) => {
+      for (const term of LEGACY_TERMS) {
+        if (term.pattern.test(line)) {
+          violations.push(
+            `${relative(filePath)}:${index + 1} — retired term "${term.retired}" reintroduced (use "${term.replacement}")`
+          );
+        }
+      }
+    });
+  }
+  return files.length;
+}
+
 function checkChangelogVersionSync(violations) {
   const pkgPath = path.join(ROOT, "package.json");
   const changelogPath = path.join(ROOT, "CHANGELOG.md");
@@ -147,6 +445,9 @@ const uiCount = scanDirectory(UI_DIR, ".ts", UI_FORBIDDEN, violations);
 const dataCount = checkJsonNoBom(DATA_DIR, violations);
 const zoneCount = checkZoneManifest(violations);
 const mapCount = checkJsonNoBom(MAPS_DIR, violations, ".tmj");
+const invariantZoneCount = checkZoneInvariants(violations);
+const artCount = checkArtReferences(violations);
+const terminologyCount = checkLegacyTerminology(violations);
 const version = checkChangelogVersionSync(violations);
 
 if (violations.length > 0) {
@@ -159,4 +460,7 @@ if (violations.length > 0) {
 
 console.log(
   `Hygiene check passed (v${version}, ${coreCount} src/core files, ${uiCount} src/ui files, ${dataCount} data JSON files incl. ${zoneCount} data/zones/*.json zones, ${mapCount} maps/*.tmj sources).`,
+);
+console.log(
+  `Invariant guards passed (${invariantZoneCount} zones with reachable exits, transitions, world-map links & NPC art; ${artCount} art references; ${terminologyCount} files free of retired terminology).`,
 );
