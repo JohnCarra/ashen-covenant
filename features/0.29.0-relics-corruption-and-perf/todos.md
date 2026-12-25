@@ -7,7 +7,7 @@
   - Validation: `npm run check:hygiene`, `npx tsc --noEmit`, `npm test`, and `npm run build`
 
 ## Phase 2: Unstable Ash Relics & Corruption Dialogue Reactivity (`data/relics.json`, `data/dialogue.json`, `src/core/`, `maps/`)
-- [ ] Create `data/relics.json` (5–6 Unstable Ash Relics placed across zones using existing prop sprites), implement headless Corruption tiers (`unblemished`, `ashen`, `frayed`, `consumed`) and relic absorb/seal logic with legacy save compatibility, and wire `minCorruption`/`maxCorruption`/`corruptionHijack` reactivity into `src/core/dialogue.ts` and `data/dialogue.json`
+- [x] Create `data/relics.json` (5–6 Unstable Ash Relics placed across zones using existing prop sprites), implement headless Corruption tiers (`unblemished`, `ashen`, `frayed`, `consumed`) and relic absorb/seal logic with legacy save compatibility, and wire `minCorruption`/`maxCorruption`/`corruptionHijack` reactivity into `src/core/dialogue.ts` and `data/dialogue.json`
   - Validation: `npm run check:hygiene`, `npx tsc --noEmit`, and `npm test`
 
 ## Phase 3: Relic & Modular Epilogue UI, Tests, Docs & Automated PR (`data/epilogue.json`, `src/core/epilogue.ts`, `src/ui/`, `tests/`, `package.json`, `CHANGELOG.md`, `README.md`, `docs/GDD.md`)

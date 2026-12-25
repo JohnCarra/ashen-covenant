@@ -1133,6 +1133,9 @@ export function createGameSession(
     selectedUnitId: "player",
     activeDialogue: null,
     activePedestal: null,
+    activeRelicId: null,
+    consumedRelics: [],
+    sealedRelics: [],
     cooldownsByUnitId: {},
     debuffsByUnitId: {},
     buffsByUnitId: {},
@@ -3112,6 +3115,7 @@ export function chooseDialogueOptionInSession(
   readonly swornAllegiance: string | null;
   readonly leadershipSucceeded: boolean;
   readonly skillCheckResult: SkillCheckOutcome | null;
+  readonly wasCorruptionHijacked: boolean;
 }> {
   if (!session.activeDialogue) {
     return fail("NO_ACTIVE_DIALOGUE", "No dialogue is currently open");
@@ -3153,6 +3157,12 @@ export function chooseDialogueOptionInSession(
   let nextZoneCleared = session.zoneCleared;
   let nextZoneClearReason = session.zoneClearReason;
   const entries: string[] = [];
+
+  if (choiceRes.wasCorruptionHijacked) {
+    entries.push(
+      "Unstable ash surged through your lungs, warping your words into a volatile outburst!"
+    );
+  }
 
   if (choiceRes.skillCheckResult) {
     const sc = choiceRes.skillCheckResult;
@@ -3318,6 +3328,7 @@ export function chooseDialogueOptionInSession(
     swornAllegiance: choiceRes.swornAllegiance,
     leadershipSucceeded: choiceRes.leadershipSucceeded,
     skillCheckResult: choiceRes.skillCheckResult,
+    wasCorruptionHijacked: choiceRes.wasCorruptionHijacked,
     session: nextSession,
   };
 }

@@ -1,0 +1,143 @@
+[
+  {
+    "id": "relic_cellar_crucible",
+    "name": "Cracked Kiln Censer",
+    "title": "Unstable Ash Relic — Foundry Cellar",
+    "zoneId": "foundry_cellar",
+    "position": { "x": 25, "y": 4 },
+    "propSprite": "vial_pedestal",
+    "description": "A blistered iron censer half-buried in kiln slag. Violet marrow-ash pulses beneath hairline fractures, humming in sympathy with your binding breath.",
+    "whisper": "Draw the cinder into your lungs, Binder. Why ration breath when the furnace still burns?",
+    "corruptionGain": 20,
+    "absorbReward": {
+      "maxSoulBreathBonus": 15,
+      "summary": "+15 Max Soul-Breath permanently"
+    },
+    "sealReward": {
+      "orderAxisDelta": 5,
+      "xpBonus": 30,
+      "factionId": "iron_covenant",
+      "factionRepDelta": 5,
+      "summary": "+5 Order, +30 XP, +5 Iron Covenant standing (0 Corruption)"
+    }
+  },
+  {
+    "id": "relic_courtyard_brazier",
+    "name": "Smoldering Oath-Brazier",
+    "title": "Unstable Ash Relic — Foundry Courtyard",
+    "zoneId": "foundry_courtyard",
+    "position": { "x": 16, "y": 4 },
+    "propSprite": "brazier",
+    "description": "A tarnished courtyard brazier fused with melted indenture seals. Its flame burns without coal, throwing jagged sparks that sear bare steel.",
+    "whisper": "Take the heat into your grip. Let every strike land like a falling kiln-gate.",
+    "corruptionGain": 15,
+    "absorbReward": {
+      "attribute": "power",
+      "attributeBonus": 1,
+      "summary": "+1 Power (+2 Attack Damage) permanently"
+    },
+    "sealReward": {
+      "orderAxisDelta": 5,
+      "xpBonus": 35,
+      "factionId": "free_artificers",
+      "factionRepDelta": 5,
+      "summary": "+5 Order, +35 XP, +5 Free Artificers standing (0 Corruption)"
+    }
+  },
+  {
+    "id": "relic_wardens_reliquary",
+    "name": "Warden's Soot-Reliquary",
+    "title": "Unstable Ash Relic — Warden's Gate",
+    "zoneId": "wardens_gate",
+    "position": { "x": 4, "y": 4 },
+    "propSprite": "vial_pedestal",
+    "description": "A confiscated reliquary hidden behind the gatehouse parapet. Forbidden binding glyphs drift inside its cracked glass dome like trapped embers.",
+    "whisper": "Every secret the senior Magisters locked away is written in this ash. Inhale and remember.",
+    "corruptionGain": 20,
+    "absorbReward": {
+      "skillId": "lore",
+      "skillBonus": 1,
+      "maxSoulBreathBonus": 15,
+      "summary": "+1 Lore and +15 Max Soul-Breath permanently"
+    },
+    "sealReward": {
+      "orderAxisDelta": 5,
+      "xpBonus": 40,
+      "factionId": "iron_covenant",
+      "factionRepDelta": 5,
+      "summary": "+5 Order, +40 XP, +5 Iron Covenant standing (0 Corruption)"
+    }
+  },
+  {
+    "id": "relic_cistern_conduit",
+    "name": "Drowned Marrow Conduit",
+    "title": "Unstable Ash Relic — Sunken Cistern",
+    "zoneId": "sunken_cistern",
+    "position": { "x": 19, "y": 12 },
+    "propSprite": "vial_pedestal",
+    "description": "A brass siphon tube rising from the flooded aqueduct, caked in luminescent ash-salt. Even damp air crackles around its rim with commanding resonance.",
+    "whisper": "Bend voice and spell alike. Lesser Binders kneel when the conduit speaks through you.",
+    "corruptionGain": 20,
+    "absorbReward": {
+      "skillId": "leadership",
+      "skillBonus": 1,
+      "spellDamageBonus": 2,
+      "summary": "+1 Leadership and +2 Spell Damage permanently"
+    },
+    "sealReward": {
+      "orderAxisDelta": 5,
+      "xpBonus": 45,
+      "factionId": "ashbound",
+      "factionRepDelta": 5,
+      "summary": "+5 Order, +45 XP, +5 The Ashbound standing (0 Corruption)"
+    }
+  },
+  {
+    "id": "relic_causeway_pyre",
+    "name": "Wayfarer's Cinder Pyre",
+    "title": "Unstable Ash Relic — The Ashen Causeway",
+    "zoneId": "ashen_causeway",
+    "position": { "x": 4, "y": 13 },
+    "propSprite": "brazier",
+    "description": "An abandoned wayside pyre beside the border road, packed with unstable binding filings left behind by fleeing smugglers.",
+    "whisper": "Locks, gears, and wards are only metal and breath. Pull the spark inside and feel every seam yield.",
+    "corruptionGain": 15,
+    "absorbReward": {
+      "skillId": "mechanics",
+      "skillBonus": 1,
+      "maxSoulBreathBonus": 15,
+      "summary": "+1 Mechanics and +15 Max Soul-Breath permanently"
+    },
+    "sealReward": {
+      "orderAxisDelta": 5,
+      "xpBonus": 50,
+      "factionId": "free_artificers",
+      "factionRepDelta": 5,
+      "summary": "+5 Order, +50 XP, +5 Free Artificers standing (0 Corruption)"
+    }
+  },
+  {
+    "id": "relic_cinderwood_monolith",
+    "name": "Cinderwood Heart-Altar",
+    "title": "Unstable Ash Relic — Cinderwood Ruins",
+    "zoneId": "cinderwood_ruins",
+    "position": { "x": 5, "y": 5 },
+    "propSprite": "vial_pedestal",
+    "description": "A scarred stone altar at the ruin's core where raw Outlands ash condenses into a beating violet jewel. The air smells of ozone and charred parchment.",
+    "whisper": "Take the whole heart, Binder. No seal, no master, and no border will hold what you become.",
+    "corruptionGain": 25,
+    "absorbReward": {
+      "maxSoulBreathBonus": 20,
+      "attackDamageBonus": 2,
+      "spellDamageBonus": 2,
+      "summary": "+20 Max Soul-Breath, +2 Attack Damage, and +2 Spell Damage permanently"
+    },
+    "sealReward": {
+      "orderAxisDelta": 5,
+      "xpBonus": 60,
+      "factionId": "ashbound",
+      "factionRepDelta": 5,
+      "summary": "+5 Order, +60 XP, +5 The Ashbound standing (0 Corruption)"
+    }
+  }
+]

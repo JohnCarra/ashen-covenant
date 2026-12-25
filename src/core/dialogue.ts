@@ -115,6 +115,14 @@ export const DialogueConditionSchema = z.discriminatedUnion("type", [
     type: z.literal("playerClass"),
     classId: NonBlankStringSchema,
   }),
+  z.object({
+    type: z.literal("minCorruption"),
+    value: z.number().int().min(0).max(100),
+  }),
+  z.object({
+    type: z.literal("maxCorruption"),
+    value: z.number().int().min(0).max(100),
+  }),
 ]);
 
 export const DialogueEffectSchema = z.discriminatedUnion("type", [
@@ -172,6 +180,14 @@ export const SkillCheckSchema = z.object({
   failureEffects: z.array(DialogueEffectSchema).default([]),
 });
 
+export const CorruptionHijackSchema = z.object({
+  minCorruption: z.number().int().min(1).max(100),
+  text: NonBlankStringSchema,
+  nextNodeId: NonBlankStringSchema.optional(),
+  effects: z.array(DialogueEffectSchema).default([]),
+  tagLabel: NonBlankStringSchema.optional(),
+});
+
 export const DialogueChoiceSchema = z
   .object({
     id: NonBlankStringSchema,
@@ -182,6 +198,7 @@ export const DialogueChoiceSchema = z
     hideWhenLocked: z.boolean().default(false),
     effects: z.array(DialogueEffectSchema).default([]),
     skillCheck: SkillCheckSchema.optional(),
+    corruptionHijack: CorruptionHijackSchema.optional(),
   })
   .superRefine((choice, ctx) => {
     const hasNext = choice.nextNodeId !== undefined;
@@ -219,6 +236,7 @@ export const DialogueTreeListSchema = z.array(DialogueTreeInputSchema);
 export type DialogueCondition = z.infer<typeof DialogueConditionSchema>;
 export type DialogueEffect = z.infer<typeof DialogueEffectSchema>;
 export type SkillCheckDefinition = z.infer<typeof SkillCheckSchema>;
+export type CorruptionHijackDefinition = z.infer<typeof CorruptionHijackSchema>;
 export type DialogueChoice = z.infer<typeof DialogueChoiceSchema>;
 export type ConditionalText = z.infer<typeof ConditionalTextSchema>;
 export type DialogueNode = z.infer<typeof DialogueNodeInputSchema>;
@@ -267,7 +285,7 @@ export interface ChoiceConsequenceTag {
 }
 
 export interface ChoiceRequirementTag {
-  readonly kind: "standing" | "allegiance" | "order";
+  readonly kind: "standing" | "allegiance" | "order" | "corruption";
   readonly label: string;
   readonly met: boolean;
 }
@@ -286,6 +304,9 @@ export interface EvaluatedChoice {
   readonly skillCheckPreview: EvaluatedSkillCheck | null;
   readonly requirementTags: readonly ChoiceRequirementTag[];
   readonly consequenceTags: readonly ChoiceConsequenceTag[];
+  readonly hijacked: boolean;
+  readonly originalText: string | null;
+  readonly hijackTag: string | null;
 }
 
 export interface SkillCheckOutcome {
@@ -453,10 +474,17 @@ export function createDialogueCatalog(
           }
         }
 
+        if (choice.corruptionHijack?.nextNodeId !== undefined && !Object.hasOwn(nodes, choice.corruptionHijack.nextNodeId)) {
+          throw new Error(
+            `Corruption hijack in choice "${choice.id}" references missing nextNodeId "${choice.corruptionHijack.nextNodeId}"`
+          );
+        }
+
         const allEffects = [
           ...choice.effects,
           ...(choice.skillCheck?.successEffects ?? []),
           ...(choice.skillCheck?.failureEffects ?? []),
+          ...(choice.corruptionHijack?.effects ?? []),
         ];
         for (const effect of allEffects) {
           if (
@@ -730,6 +758,22 @@ export function evaluateCondition(
             reason: `Requires class "${condition.classId}" (current: ${actualClass})`,
           };
     }
+    case "minCorruption": {
+      return factionState.corruption >= condition.value
+        ? { passed: true, reason: null }
+        : {
+            passed: false,
+            reason: `Requires Corruption ${condition.value}+ (current: ${factionState.corruption})`,
+          };
+    }
+    case "maxCorruption": {
+      return factionState.corruption <= condition.value
+        ? { passed: true, reason: null }
+        : {
+            passed: false,
+            reason: `Requires Corruption <= ${condition.value} (current: ${factionState.corruption})`,
+          };
+    }
   }
 }
 
@@ -808,6 +852,18 @@ export function getChoiceRequirementTags(
       tags.push({
         kind: "order",
         label: `Rebel <= ${condition.value}`,
+        met,
+      });
+    } else if (condition.type === "minCorruption") {
+      tags.push({
+        kind: "corruption",
+        label: `Corruption ${condition.value}+`,
+        met,
+      });
+    } else if (condition.type === "maxCorruption") {
+      tags.push({
+        kind: "corruption",
+        label: `Corruption <= ${condition.value}`,
         met,
       });
     }
@@ -978,31 +1034,60 @@ export function evaluateDialogueChoices(
       continue;
     }
 
+    const hijackDef = choice.corruptionHijack;
+    const isHijacked =
+      hijackDef !== undefined &&
+      context.factionState.corruption >= hijackDef.minCorruption;
+    const effectiveChoice: DialogueChoice = isHijacked
+      ? {
+          ...choice,
+          text: hijackDef.text,
+          nextNodeId: hijackDef.nextNodeId ?? choice.nextNodeId,
+          effects:
+            hijackDef.effects.length > 0 ? hijackDef.effects : choice.effects,
+          skillCheck:
+            hijackDef.nextNodeId !== undefined ? undefined : choice.skillCheck,
+        }
+      : choice;
+
     let skillCheckPreview: EvaluatedSkillCheck | null = null;
-    if (choice.skillCheck !== undefined) {
-      const playerSkill = Object.hasOwn(context.skills, choice.skillCheck.skill)
-        ? context.skills[choice.skillCheck.skill]
+    if (effectiveChoice.skillCheck !== undefined) {
+      const playerSkill = Object.hasOwn(
+        context.skills,
+        effectiveChoice.skillCheck.skill
+      )
+        ? context.skills[effectiveChoice.skillCheck.skill]
         : 0;
       const chancePercent = getSkillCheckChance(
         playerSkill,
-        choice.skillCheck.difficulty
+        effectiveChoice.skillCheck.difficulty
       );
       skillCheckPreview = {
-        skill: choice.skillCheck.skill,
-        difficulty: choice.skillCheck.difficulty,
+        skill: effectiveChoice.skillCheck.skill,
+        difficulty: effectiveChoice.skillCheck.difficulty,
         chancePercent,
         likelihood: getLikelihoodLabel(chancePercent),
       };
     }
 
     choices.push({
-      choice,
+      choice: effectiveChoice,
       available,
       failedReasons,
       leadershipRequirement,
       skillCheckPreview,
-      requirementTags: getChoiceRequirementTags(choice, context, factionCatalog),
-      consequenceTags: getChoiceConsequenceTags(choice, factionCatalog),
+      requirementTags: getChoiceRequirementTags(
+        effectiveChoice,
+        context,
+        factionCatalog
+      ),
+      consequenceTags: getChoiceConsequenceTags(
+        effectiveChoice,
+        factionCatalog
+      ),
+      hijacked: isHijacked,
+      originalText: isHijacked ? choice.text : null,
+      hijackTag: isHijacked ? (hijackDef.tagLabel ?? "Ash-Warped") : null,
     });
   }
 
@@ -1158,6 +1243,7 @@ export function selectDialogueChoice(
   readonly swornAllegiance: string | null;
   readonly leadershipSucceeded: boolean;
   readonly skillCheckResult: SkillCheckOutcome | null;
+  readonly wasCorruptionHijacked: boolean;
 }> {
   if (!Object.hasOwn(tree.nodes, nodeId)) {
     return fail(
@@ -1174,13 +1260,29 @@ export function selectDialogueChoice(
     );
   }
 
-  const choice = node.choices.find((item) => item.id === choiceId);
-  if (!choice) {
+  const rawChoice = node.choices.find((item) => item.id === choiceId);
+  if (!rawChoice) {
     return fail(
       "UNKNOWN_CHOICE",
       `Choice "${choiceId}" not found in node "${nodeId}"`
     );
   }
+
+  const hijackDef = rawChoice.corruptionHijack;
+  const wasCorruptionHijacked =
+    hijackDef !== undefined &&
+    context.factionState.corruption >= hijackDef.minCorruption;
+  const choice: DialogueChoice = wasCorruptionHijacked
+    ? {
+        ...rawChoice,
+        text: hijackDef.text,
+        nextNodeId: hijackDef.nextNodeId ?? rawChoice.nextNodeId,
+        effects:
+          hijackDef.effects.length > 0 ? hijackDef.effects : rawChoice.effects,
+        skillCheck:
+          hijackDef.nextNodeId !== undefined ? undefined : rawChoice.skillCheck,
+      }
+    : rawChoice;
 
   const failedReasons: string[] = [];
   if (choice.minLeadership !== undefined) {
@@ -1313,5 +1415,6 @@ export function selectDialogueChoice(
     swornAllegiance,
     leadershipSucceeded,
     skillCheckResult,
+    wasCorruptionHijacked,
   };
 }

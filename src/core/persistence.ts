@@ -396,6 +396,9 @@ export const GameSessionSchema = z
     selectedUnitId: NonBlankStringSchema.nullable().optional(),
     activeDialogue: ActiveDialogueSchema.nullable().default(null),
     activePedestal: ActivePedestalSchema.nullable().default(null),
+    activeRelicId: NonBlankStringSchema.nullable().default(null),
+    consumedRelics: z.array(NonBlankStringSchema).default([]),
+    sealedRelics: z.array(NonBlankStringSchema).default([]),
     cooldownsByUnitId: z
       .record(z.string(), z.record(z.string(), z.number().int().min(0)))
       .default({}),
@@ -661,6 +664,9 @@ export function deserializeSession(rawJson: string): SessionResult {
         : data.selectedUnitId,
     activeDialogue: data.activeDialogue,
     activePedestal: data.activePedestal,
+    activeRelicId: data.activeRelicId,
+    consumedRelics: data.consumedRelics,
+    sealedRelics: data.sealedRelics,
     cooldownsByUnitId: data.cooldownsByUnitId,
     debuffsByUnitId: data.debuffsByUnitId,
     buffsByUnitId: data.buffsByUnitId,

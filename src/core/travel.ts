@@ -665,6 +665,7 @@ export function travelToZone(
     selectedUnitId: playerUnit.id,
     activeDialogue: null,
     activePedestal: null,
+    activeRelicId: null,
     cooldownsByUnitId: {},
     debuffsByUnitId: {},
     buffsByUnitId: {},

@@ -230,6 +230,29 @@
                   "delta": -10
                 }
               ]
+            },
+            "corruptionHijack": {
+              "minCorruption": 40,
+              "text": "Drop the lecture, old man. Hand over the foundry cipher before I burn the lock off your desk.",
+              "nextNodeId": "veylan_ash_intimidated",
+              "tagLabel": "Ash-Warped",
+              "effects": [
+                {
+                  "type": "setFlag",
+                  "flag": "veylan_key",
+                  "value": true
+                },
+                {
+                  "type": "factionDelta",
+                  "factionId": "iron_covenant",
+                  "delta": -10,
+                  "applyRipple": false
+                },
+                {
+                  "type": "orderDelta",
+                  "delta": -5
+                }
+              ]
             }
           },
           {
@@ -342,6 +365,26 @@
             "text": "Save your breath. I will handle the doorway myself.",
             "nextNodeId": "veylan_farewell"
           }
+        ],
+        "textVariants": [
+          {
+            "conditions": [
+              {
+                "type": "minCorruption",
+                "value": 40
+              }
+            ],
+            "text": "Your breathing rattles like cracked kiln-glass, apprentice. How many unstable ash-cores have you swallowed? Even my oldest wards tremble when you stand this close."
+          },
+          {
+            "conditions": [
+              {
+                "type": "minCorruption",
+                "value": 15
+              }
+            ],
+            "text": "There is violet soot beneath your nails, apprentice. You have been drawing from unstable ash — tread carefully before the fuel starts speaking for you."
+          }
         ]
       },
       {
@@ -399,6 +442,13 @@
         "text": "Then block the doorway well — stone walls never forgive a bad formation.",
         "isTerminal": true,
         "choices": []
+      },
+      {
+        "id": "veylan_ash_intimidated",
+        "speaker": "Magister Veylan",
+        "text": "Veylan recoils as violet sparks hiss from your collar, sliding the stamped brass cipher across the flagstones. \"Take it! If that unstable ash breaks loose inside your chest, not even the Seal will save you.\"",
+        "isTerminal": true,
+        "choices": []
       }
     ]
   },
@@ -411,6 +461,15 @@
         "speaker": "Warden-Envoy Brenna",
         "text": "Hold your constructs, Artificer. Civil war is tearing the Ashen Marches apart. Swear the Crown's Vigil Iron Decree to pacify the Foundry, and the realm will remember its loyal Binders.",
         "textVariants": [
+          {
+            "conditions": [
+              {
+                "type": "minCorruption",
+                "value": 70
+              }
+            ],
+            "text": "Hold your ground, Binder — violet ash is weeping from your collar and every torch in this yard is guttering. One spark out of place and my wardens cut you down."
+          },
           {
             "conditions": [
               {
@@ -551,6 +610,24 @@
                   "type": "reputation",
                   "factionId": "crowns_vigil",
                   "delta": -5
+                }
+              ]
+            },
+            "corruptionHijack": {
+              "minCorruption": 45,
+              "text": "Keep your parchment writ, Justiciar. My constructs answer to raw ash now — kneel or clear the yard.",
+              "nextNodeId": "brenna_horrified",
+              "tagLabel": "Ash-Warped",
+              "effects": [
+                {
+                  "type": "reputation",
+                  "factionId": "crowns_vigil",
+                  "delta": -15,
+                  "applySpillover": false
+                },
+                {
+                  "type": "orderDelta",
+                  "delta": -10
                 }
               ]
             }
@@ -721,6 +798,15 @@
           {
             "conditions": [
               {
+                "type": "minCorruption",
+                "value": 70
+              }
+            ],
+            "text": "By the Hearth, what have you poured into your lungs? The ash around you burns like a cracked crucible — even our unbound hounds shrink back from your shadow."
+          },
+          {
+            "conditions": [
+              {
                 "type": "corruption",
                 "min": 40
               }
@@ -844,6 +930,24 @@
                   "type": "reputation",
                   "factionId": "free_hearth",
                   "delta": -5
+                }
+              ]
+            },
+            "corruptionHijack": {
+              "minCorruption": 45,
+              "text": "Why hand your homesteads fragile wards when I can bend every loose construct on this road into my own retinue?",
+              "nextNodeId": "maren_dismayed",
+              "tagLabel": "Ash-Warped",
+              "effects": [
+                {
+                  "type": "reputation",
+                  "factionId": "free_hearth",
+                  "delta": -15,
+                  "applySpillover": false
+                },
+                {
+                  "type": "orderDelta",
+                  "delta": -10
                 }
               ]
             }
@@ -1307,6 +1411,15 @@
               }
             ],
             "text": "Your standing with The Iron Covenant speaks well of you, Artificer. Trusted hands earn reduced rates in my yard."
+          },
+          {
+            "conditions": [
+              {
+                "type": "minCorruption",
+                "value": 40
+              }
+            ],
+            "text": "I can hear unstable ash crackling in your lungs from across the yard, Binder. Discipline keeps a fighter alive — forbidden cores only borrow strength on steep interest."
           }
         ],
         "isTerminal": false,
@@ -1835,6 +1948,24 @@
               }
             ],
             "text": "Free-Hearth messengers lit signal fires along the ridge when they heard of your defiance. The Causeway sentries will not greet you warmly."
+          },
+          {
+            "conditions": [
+              {
+                "type": "minCorruption",
+                "value": 70
+              }
+            ],
+            "text": "The border heralds warned me, yet seeing you in daylight is worse. Consumed by unstable ash-cores, you carry a furnace in your chest — speak your decree carefully, Binder."
+          },
+          {
+            "conditions": [
+              {
+                "type": "minCorruption",
+                "value": 40
+              }
+            ],
+            "text": "Your Soul-Breath hums louder than the outpost bells, Artificer. Frayed by forbidden ash, every faction envoy in this hall watches your hands before your banner."
           }
         ],
         "isTerminal": false,
@@ -1852,7 +1983,24 @@
           {
             "id": "kaelen_report_outlands",
             "text": "Give me a briefing on the border zones.",
-            "nextNodeId": "kaelen_briefing"
+            "nextNodeId": "kaelen_briefing",
+            "corruptionHijack": {
+              "minCorruption": 50,
+              "text": "Spare me the scout reports, Envoy. Tell the frontier lords their roads belong to the ash in my lungs.",
+              "nextNodeId": "kaelen_ash_outburst",
+              "tagLabel": "Ash-Warped",
+              "effects": [
+                {
+                  "type": "orderDelta",
+                  "delta": -5
+                },
+                {
+                  "type": "setFlag",
+                  "flag": "kaelen_witnessed_outburst",
+                  "value": true
+                }
+              ]
+            }
           },
           {
             "id": "kaelen_leadership_outlands_writ",
@@ -1921,6 +2069,38 @@
                 "type": "setFlag",
                 "flag": "indenture_offer_heard",
                 "value": true
+              }
+            ]
+          },
+          {
+            "id": "kaelen_unblemished_counsel",
+            "text": "Note that your Soul-Breath remains unblemished and urge Kaelen to keep Ashfall free of unstable ash-cores.",
+            "nextNodeId": "kaelen_unblemished_praise",
+            "hideWhenLocked": true,
+            "conditions": [
+              {
+                "type": "maxCorruption",
+                "value": 14
+              },
+              {
+                "type": "flag",
+                "flag": "kaelen_restraint_noted",
+                "equals": false
+              }
+            ],
+            "effects": [
+              {
+                "type": "setFlag",
+                "flag": "kaelen_restraint_noted",
+                "value": true
+              },
+              {
+                "type": "orderDelta",
+                "delta": 5
+              },
+              {
+                "type": "xp",
+                "delta": 35
               }
             ]
           },
@@ -2095,6 +2275,20 @@
         "text": "Walk under daylight while it lasts.",
         "isTerminal": true,
         "choices": []
+      },
+      {
+        "id": "kaelen_ash_outburst",
+        "speaker": "Envoy Kaelen",
+        "text": "Kaelen stiffens as the inkwell on his desk shivers from the pulse of your voice. \"Then let the heralds record your warning. Few Binders walk back from a fire burning that hot.\"",
+        "isTerminal": true,
+        "choices": []
+      },
+      {
+        "id": "kaelen_unblemished_praise",
+        "speaker": "Envoy Kaelen",
+        "text": "Kaelen inclines his head with rare respect. \"Rare discipline, Binder. Half the survivors who crawled out of the Foundry drank whatever power lay in the dust. Ashfall remembers steady hands.\"",
+        "isTerminal": true,
+        "choices": []
       }
     ]
   },
@@ -2215,6 +2409,15 @@
               }
             ],
             "text": "Good to see a Trusted friend of The Ashbound by the fire. I've knocked down my rates and set aside our best camp stock for you."
+          },
+          {
+            "conditions": [
+              {
+                "type": "minCorruption",
+                "value": 40
+              }
+            ],
+            "text": "Easy by the supply crates, Binder... your exhale smells like scorched reliquary glass. Folks around this fire get nervous when unstable ash walks into camp."
           }
         ],
         "isTerminal": false,
@@ -2302,7 +2505,34 @@
                 "factionId": "free_artificers",
                 "delta": 15
               }
-            ]
+            ],
+            "corruptionHijack": {
+              "minCorruption": 40,
+              "text": "Forget neutral couriers, Cora. Every crate in this camp pays ash-tribute to me from tonight onward.",
+              "nextNodeId": "cora_ash_extorted",
+              "tagLabel": "Ash-Warped",
+              "effects": [
+                {
+                  "type": "setFlag",
+                  "flag": "cora_ration_decided",
+                  "value": true
+                },
+                {
+                  "type": "factionDelta",
+                  "factionId": "free_artificers",
+                  "delta": -10,
+                  "applyRipple": false
+                },
+                {
+                  "type": "gold",
+                  "delta": 30
+                },
+                {
+                  "type": "orderDelta",
+                  "delta": -10
+                }
+              ]
+            }
           },
           {
             "id": "cora_ask_apprentices",
@@ -2355,6 +2585,13 @@
         "id": "cora_end",
         "speaker": "Quartermaster Cora",
         "text": "Keep your vials full before heading back into the yard.",
+        "isTerminal": true,
+        "choices": []
+      },
+      {
+        "id": "cora_ash_extorted",
+        "speaker": "Quartermaster Cora",
+        "text": "Cora grips the edge of her ledger as violet cinders drift across the counter, then drops a pouch of coin between you. \"Take your tribute and step back from the fire. Word of what you have become will travel fast.\"",
         "isTerminal": true,
         "choices": []
       }
