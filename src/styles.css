@@ -4267,3 +4267,175 @@ canvas#minimap-canvas {
 .quest-stage-done {
   color: #8ee0ad;
 }
+
+
+/* --- 0.29.0 Unstable Ash Relics, Corruption Hijack & Modular Epilogue Deck --- */
+.choice-btn-hijacked {
+  border-color: rgba(213, 128, 255, 0.78);
+  background: linear-gradient(180deg, rgba(56, 22, 68, 0.92), rgba(30, 12, 38, 0.96));
+}
+
+.choice-btn-hijacked:hover:not(:disabled) {
+  border-color: #e6a8ff;
+  box-shadow: 0 0 12px rgba(196, 77, 255, 0.35);
+}
+
+.choice-hijack-tag {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 1px 6px;
+  border-radius: 3px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #f4d4ff;
+  background: rgba(152, 48, 206, 0.55);
+  border: 1px solid rgba(218, 138, 255, 0.75);
+}
+
+.relic-corruption-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 6px 0 10px;
+}
+
+.relic-tier-pill {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(180, 152, 110, 0.55);
+  background: rgba(18, 15, 22, 0.85);
+}
+
+.relic-tier-projected {
+  border-color: rgba(213, 128, 255, 0.65);
+  color: #e6b8ff;
+}
+
+.relic-whisper {
+  font-style: italic;
+  color: #ddb8ff;
+  border-left: 2px solid rgba(213, 128, 255, 0.65);
+  padding-left: 10px;
+  margin-top: 6px;
+}
+
+.relic-seal-btn {
+  border-color: rgba(125, 224, 168, 0.55);
+}
+
+.relic-seal-btn:hover:not(:disabled) {
+  border-color: #9ff0c2;
+}
+
+.epilogue-deck-modal {
+  max-width: 660px;
+}
+
+.epilogue-deck-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.epilogue-kicker {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ending-accent, #e6c278);
+}
+
+.epilogue-counter {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.epilogue-slide-stage {
+  display: grid;
+  grid-template-columns: 128px 1fr;
+  gap: 16px;
+  align-items: center;
+  margin: 12px 0;
+  padding: 14px;
+  border-radius: 6px;
+  border: 1px solid rgba(163, 134, 86, 0.45);
+  background: rgba(14, 12, 16, 0.78);
+}
+
+.epilogue-art-wrap {
+  width: 128px;
+  height: 128px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  border: 1px solid var(--ending-accent, rgba(163, 134, 86, 0.6));
+  background: radial-gradient(circle, rgba(72, 62, 54, 0.45), rgba(10, 9, 12, 0.94));
+  overflow: hidden;
+}
+
+.epilogue-art-img {
+  max-width: 108px;
+  max-height: 108px;
+  image-rendering: pixelated;
+  object-fit: contain;
+}
+
+.epilogue-text-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.epilogue-slide-copy {
+  margin: 0;
+  line-height: 1.55;
+  text-align: left;
+}
+
+.epilogue-detail-pill {
+  align-self: flex-start;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 4px;
+  border: 1px solid var(--ending-accent, rgba(217, 180, 91, 0.6));
+  color: #f5e6c8;
+  background: rgba(28, 24, 20, 0.88);
+}
+
+.epilogue-dots {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin: 10px 0 12px;
+}
+
+.epilogue-dot {
+  width: 10px;
+  height: 10px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid rgba(200, 174, 124, 0.65);
+  background: rgba(40, 34, 28, 0.8);
+  cursor: pointer;
+}
+
+.epilogue-dot-active {
+  background: var(--ending-accent, #e6c278);
+  border-color: #fff3d6;
+  transform: scale(1.18);
+}
+
+.epilogue-nav-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}

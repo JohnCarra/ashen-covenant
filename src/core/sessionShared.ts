@@ -208,6 +208,9 @@ export interface GameSessionState {
   readonly selectedUnitId: string | null;
   readonly activeDialogue: ActiveDialogueState | null;
   readonly activePedestal: ActivePedestalState | null;
+  readonly activeRelicId: string | null;
+  readonly consumedRelics: readonly string[];
+  readonly sealedRelics: readonly string[];
   readonly cooldownsByUnitId: Readonly<
     Record<string, Readonly<Record<string, number>>>
   >;

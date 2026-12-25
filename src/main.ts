@@ -1,10 +1,12 @@
 import rawClasses from "../data/classes.json";
 import rawConstructs from "../data/constructs.json";
 import rawDialogue from "../data/dialogue.json";
+import rawEpilogue from "../data/epilogue.json";
 import rawFactions from "../data/factions.json";
 import rawItems from "../data/items.json";
 import rawQuests from "../data/quests.json";
 import rawRecipes from "../data/recipes.json";
+import rawRelics from "../data/relics.json";
 import rawSkills from "../data/skills.json";
 import rawStory from "../data/story.json";
 import rawTransitions from "../data/transitions.json";
@@ -15,11 +17,16 @@ import {
   STARTING_ATTRIBUTE_POINTS,
   STARTING_SKILL_COUNT,
   MERCHANT_FACTION_ID,
+  MAX_ACTIVE_NPC_BARKS,
+  NPC_BARK_DURATION_MS,
+  absorbAshRelicInSession,
   advanceTownNpcs,
+  assembleModularEpilogue,
   buyMerchantItem,
   canTriggerCampaignEnding,
   canUseSkill,
   chooseDialogueOptionInSession,
+  closeAshRelicInSession,
   closeDialogueInSession,
   closePedestalInSession,
   continueExploringAfterEnding,
@@ -27,11 +34,14 @@ import {
   createClassCatalog,
   createConstructCatalog,
   createDialogueCatalog,
+  createEmptyBarkThrottleState,
+  createEpilogueCatalog,
   createFactionCatalog,
   createGameSession,
   createItemCatalog,
   createQuestCatalog,
   createRecipeCatalog,
+  createRelicCatalog,
   createSkillCatalog,
   createStoryCatalog,
   createTransitionCatalog,
@@ -42,6 +52,7 @@ import {
   describeForgeTooltip,
   describeLeverTooltip,
   describeOwnedChestTooltip,
+  describeRelicTooltip,
   describeTrainerTooltip,
   describeTrapTooltip,
   deserializeSession,
@@ -49,7 +60,9 @@ import {
   dismissConstruct,
   drinkVialPedestalInSession,
   equipItem,
+  filterThrottledNpcBarks,
   findExplorationPath,
+  formatAshCorruptionTier,
   getAttributePointsSpent,
   getAttackableTargets,
   getChestFlagId,
@@ -65,6 +78,9 @@ import {
   getPlayerMechanics,
   getPrologueSlides,
   getReachableTiles,
+  getRelicAt,
+  getRelicResolution,
+  getRelicsInZone,
   getSkillRangeTiles,
   getUnitSkills,
   getValidSkillTargets,
@@ -79,11 +95,13 @@ import {
   manhattanDistance,
   markPrologueSeen,
   moveUnitInSession,
+  openAshRelicInSession,
   openLootChest,
   openPedestalInSession,
   positionsEqual,
   runEnemyTurn,
   sanitizeCharacterName,
+  sealAshRelicInSession,
   selectUnitInSession,
   sellInventoryItem,
   serializeSession,
@@ -203,6 +221,8 @@ const recipeCatalog = createRecipeCatalog(rawRecipes, itemCatalog);
 const questCatalog = createQuestCatalog(rawQuests);
 const classCatalog = createClassCatalog(rawClasses, skillCatalog);
 const zoneCatalog = createZoneCatalog(rawZones);
+const relicCatalog = createRelicCatalog(rawRelics, zoneCatalog);
+const epilogueCatalog = createEpilogueCatalog(rawEpilogue);
 const storyCatalog = createStoryCatalog(rawStory);
 const transitionCatalog = createTransitionCatalog(
   rawTransitions,
@@ -242,10 +262,12 @@ let worldMapOpen = false;
 let worldMapSelectedZoneId: string = startingZone.id;
 let chapterVictoryOpen = false;
 let campaignVictoryOpen = false;
+let epilogueSlideIndex = 0;
 let walkPath: Position[] = [];
 let pendingInteraction:
   | { readonly type: "npc"; readonly id: string }
   | { readonly type: "pedestal"; readonly id: string }
+  | { readonly type: "relic"; readonly id: string }
   | { readonly type: "chest"; readonly id: string }
   | { readonly type: "door"; readonly id: string }
   | { readonly type: "lever"; readonly id: string }
@@ -288,10 +310,13 @@ for (const npc of session.npcs) {
 
 let floatingTexts: FloatingText[] = [];
 let npcBarks: FloatingNpcBark[] = [];
+let npcBarkThrottle = createEmptyBarkThrottleState();
 let spellVfx: SpellVfxEvent[] = [];
 let nextBarkBubbleId = 1;
 let townIdleAccumMs = 0;
-const TOWN_IDLE_TICK_MS = 2800;
+let townWalkAccumMs = 0;
+const TOWN_IDLE_TICK_MS = 3000;
+const TOWN_WALK_TICK_MS = 1100;
 const cachedNpcQuestMarkers = new Map<string, NpcQuestMarker>();
 let lastQuestMarkerSession: GameSessionState | null = null;
 const actionAnimByUnitId = new Map<string, ActionAnimState>();
@@ -621,6 +646,7 @@ function maybeTriggerExplicitCampaignEnding(): void {
   }
   const triggered = triggerCampaignEnding(session);
   session = triggered.session;
+  epilogueSlideIndex = 0;
   showToast(`Ending Unlocked: ${triggered.ending.title}`);
   campaignVictoryOpen = true;
 }
@@ -628,13 +654,19 @@ function maybeTriggerExplicitCampaignEnding(): void {
 function pushNpcBarks(events: readonly NpcBarkEvent[]): void {
   if (events.length === 0) return;
   const now = performance.now();
-  for (const ev of events) {
-    // Keep at most one active bubble per NPC so text never stacks
-    for (let i = npcBarks.length - 1; i >= 0; i--) {
-      if (npcBarks[i].npcId === ev.npcId) {
-        npcBarks.splice(i, 1);
-      }
-    }
+  pruneExpiredInPlace(npcBarks, now);
+  const player = session.combat.units.find(
+    (u) => u.isPlayer === true && u.hp > 0
+  );
+  const filtered = filterThrottledNpcBarks(events, npcBarkThrottle, {
+    nowMs: now,
+    playerPosition: player ? player.position : null,
+    activeBarks: npcBarks,
+    maxActiveBarks: MAX_ACTIVE_NPC_BARKS,
+    tick: session.townTick,
+  });
+  npcBarkThrottle = filtered.state;
+  for (const ev of filtered.accepted) {
     npcBarks.push({
       id: nextBarkBubbleId++,
       npcId: ev.npcId,
@@ -642,9 +674,40 @@ function pushNpcBarks(events: readonly NpcBarkEvent[]): void {
       gx: ev.x,
       gy: ev.y,
       startedAt: now,
-      durationMs: 3600,
+      durationMs: NPC_BARK_DURATION_MS,
     });
   }
+}
+
+function didExplorationStepChangeHud(
+  prev: GameSessionState,
+  next: GameSessionState
+): boolean {
+  if (
+    prev.mode !== next.mode ||
+    prev.zoneCleared !== next.zoneCleared ||
+    prev.zoneClearReason !== next.zoneClearReason ||
+    prev.log !== next.log ||
+    prev.gold !== next.gold ||
+    prev.xp !== next.xp ||
+    prev.level !== next.level ||
+    prev.completedQuestIds !== next.completedQuestIds ||
+    prev.combat.bindingState.currentSoulBreath !==
+      next.combat.bindingState.currentSoulBreath
+  ) {
+    return true;
+  }
+  if (prev.combat.units.length !== next.combat.units.length) {
+    return true;
+  }
+  for (let i = 0; i < next.combat.units.length; i++) {
+    const a = prev.combat.units[i];
+    const b = next.combat.units[i];
+    if (a.hp !== b.hp || a.currentAp !== b.currentAp) {
+      return true;
+    }
+  }
+  return false;
 }
 
 function syncNpcRenderPositionsImmediate(): void {
@@ -653,7 +716,9 @@ function syncNpcRenderPositionsImmediate(): void {
     npcRenderPos.set(npc.id, { x: npc.position.x, y: npc.position.y });
   }
   npcBarks = [];
+  npcBarkThrottle = createEmptyBarkThrottleState();
   townIdleAccumMs = 0;
+  townWalkAccumMs = 0;
 }
 
 function refreshNpcQuestMarkers(): ReadonlyMap<string, NpcQuestMarker> {
@@ -1575,6 +1640,9 @@ function syncHud(): void {
       recipeCatalog,
       questCatalog,
       zoneCatalog,
+      relicCatalog,
+      epilogueCatalog,
+      epilogueSlideIndex,
       armedSkillId,
       armedBombId,
       pendingSummonName: pendingSummonTemplateId
@@ -2039,9 +2107,93 @@ function syncHud(): void {
         soundEngine.play("ui_click");
         syncHud();
       },
+      onAbsorbRelic(relicId) {
+        const prev = session;
+        const res = absorbAshRelicInSession(session, relicId, relicCatalog, {
+          questCatalog,
+          itemCatalog,
+          factionCatalog,
+          zoneCatalog,
+        });
+        if (!res.ok) {
+          showToast(res.error.message);
+          return;
+        }
+        session = res.session;
+        soundEngine.play("spell_arcane");
+        const player = session.combat.units.find((u) => u.isPlayer);
+        if (player) {
+          pushFloatingText(
+            `+${res.relic.corruptionGain} CORRUPTION`,
+            player.position,
+            "#d580ff",
+            1700
+          );
+          emitProgressFeedback(prev, session, player.position);
+        }
+        const tierMsg =
+          res.tierAfter !== res.tierBefore
+            ? ` Corruption tier: ${formatAshCorruptionTier(res.tierAfter)}!`
+            : "";
+        showToast(
+          `Absorbed ${res.relic.name} (${res.relic.absorbReward.summary}).${tierMsg}`
+        );
+        syncHud();
+      },
+      onSealRelic(relicId) {
+        const prev = session;
+        const res = sealAshRelicInSession(session, relicId, relicCatalog, {
+          factionCatalog,
+          questCatalog,
+          itemCatalog,
+          zoneCatalog,
+        });
+        if (!res.ok) {
+          showToast(res.error.message);
+          return;
+        }
+        session = res.session;
+        soundEngine.play("heal");
+        const player = session.combat.units.find((u) => u.isPlayer);
+        if (player) {
+          pushFloatingText("RELIC SEALED", player.position, "#7de0a8", 1600);
+          emitProgressFeedback(prev, session, player.position);
+        }
+        showToast(`Sealed ${res.relic.name} (${res.relic.sealReward.summary}).`);
+        syncHud();
+      },
+      onCloseRelic() {
+        session = closeAshRelicInSession(session);
+        soundEngine.play("ui_click");
+        syncHud();
+      },
+      onEpiloguePrev() {
+        if (epilogueSlideIndex > 0) {
+          epilogueSlideIndex -= 1;
+          soundEngine.play("ui_click");
+          syncHud();
+        }
+      },
+      onEpilogueNext() {
+        const total = assembleModularEpilogue(session, epilogueCatalog).slides.length;
+        if (epilogueSlideIndex + 1 < total) {
+          epilogueSlideIndex += 1;
+          soundEngine.play("ui_click");
+          syncHud();
+        }
+      },
+      onEpilogueSelectSlide(index) {
+        const total = assembleModularEpilogue(session, epilogueCatalog).slides.length;
+        if (index >= 0 && index < total) {
+          epilogueSlideIndex = index;
+          soundEngine.play("ui_click");
+          syncHud();
+        }
+      },
       onCloseCampaignVictory() {
         session = continueExploringAfterEnding(session);
         campaignVictoryOpen = false;
+        epilogueSlideIndex = 0;
         soundEngine.play("ui_click");
         showToast("Continuing your journey across The Ashen Marches.");
         syncHud();
@@ -2118,6 +2270,20 @@ function tryOpenPendingInteraction(): boolean {
       walkPath = [];
       if (res.ok) {
         session = res.session;
+        syncHud();
+        return true;
+      }
+      showToast(res.error.message);
+    }
+  } else if (pendingInteraction.type === "relic") {
+    const relic = relicCatalog.byId[pendingInteraction.id];
+    if (relic && manhattanDistance(player.position, relic.position) <= 2) {
+      const res = openAshRelicInSession(session, relic.id, relicCatalog);
+      pendingInteraction = null;
+      walkPath = [];
+      if (res.ok) {
+        session = res.session;
+        soundEngine.play("ui_click");
         syncHud();
         return true;
       }
@@ -2305,6 +2471,7 @@ function walkPlayerToAdjacent(
   interaction:
     | { readonly type: "npc"; readonly id: string }
     | { readonly type: "pedestal"; readonly id: string }
+    | { readonly type: "relic"; readonly id: string }
     | { readonly type: "chest"; readonly id: string }
     | { readonly type: "door"; readonly id: string }
     | { readonly type: "lever"; readonly id: string }
@@ -2359,6 +2526,7 @@ function modalIsOpen(): boolean {
     Boolean(
       session.activeDialogue ||
         session.activePedestal ||
+        session.activeRelicId ||
         journalOpen ||
         inventoryOpen ||
         shopOpen ||
@@ -2826,6 +2994,25 @@ canvas.addEventListener("click", (event) => {
     return;
   }
 
+  // 2.25. Unstable Ash Relic click → open Ash Relic choice modal (or auto-walk)
+  const clickedRelic = getRelicAt(relicCatalog, session.zoneId, tile);
+  if (clickedRelic) {
+    const status = getRelicResolution(session, clickedRelic.id);
+    if (status === "absorbed") {
+      showToast(`${clickedRelic.name} has already been drained.`);
+      return;
+    }
+    if (status === "sealed") {
+      showToast(`${clickedRelic.name} rests quietly beneath your ward.`);
+      return;
+    }
+    walkPlayerToAdjacent(clickedRelic.position, {
+      type: "relic",
+      id: clickedRelic.id,
+    });
+    return;
+  }
+
   // 2.5. Loot chest click → open chest (or auto-walk)
   const chest = session.props.find(
     (p) => p.type === "chest" && positionsEqual(p.position, tile)
@@ -2876,6 +3063,46 @@ canvas.addEventListener("click", (event) => {
       id: forge.id,
     });
     return;
+  }
+
+  // 2.95. Exit Gate click → walk directly onto exit (or trigger immediately if already standing on it)
+  const clickedNamedExit = getExitAt(session, tile);
+  const clickedLegacyExit =
+    !clickedNamedExit &&
+    !session.isTown &&
+    positionsEqual(session.exitTile, tile);
+  if (clickedNamedExit || clickedLegacyExit) {
+    const player = session.combat.units.find(
+      (u) => u.isPlayer === true && u.hp > 0
+    );
+    if (session.mode === "exploration" && player) {
+      if (positionsEqual(player.position, tile)) {
+        walkPath = [];
+        pendingInteraction = null;
+        keysHeld.clear();
+        if (clickedNamedExit) {
+          handleTravelViaExit(clickedNamedExit.id);
+        } else {
+          worldMapSelectedZoneId = session.zoneId;
+          worldMapOpen = true;
+          syncHud();
+          syncWorldMapOverlay();
+        }
+        return;
+      }
+      clearEndTurnConfirm(false);
+      pendingInteraction = null;
+      const path = findExplorationPath(session, "player", tile);
+      if (path && path.length > 0) {
+        walkPath = [...path];
+        stepAccumMs = EXPLORATION_STEP_MS;
+        cameraFollow = true;
+        cameraFocusUnitId = null;
+        return;
+      }
+      showToast("Cannot reach the Exit Gate from here.");
+      return;
+    }
   }
 
   // 3. Clicking a living player unit selects it
@@ -3050,6 +3277,7 @@ window.addEventListener("keydown", (event) => {
     if (campaignVictoryOpen) {
       session = continueExploringAfterEnding(session);
       campaignVictoryOpen = false;
+      epilogueSlideIndex = 0;
       syncHud();
       return;
     }
@@ -3062,6 +3290,7 @@ window.addEventListener("keydown", (event) => {
       activeTrainer = null;
       if (session.activeDialogue) session = closeDialogueInSession(session);
       if (session.activePedestal) session = closePedestalInSession(session);
+      if (session.activeRelicId) session = closeAshRelicInSession(session);
       syncHud();
       return;
     }
@@ -3128,6 +3357,22 @@ window.addEventListener("keydown", (event) => {
     if (modalIsOpen()) return;
     event.preventDefault();
     handleToggleWorldMap();
+    return;
+  }
+
+  if (campaignVictoryOpen) {
+    if (key === "arrowleft" && epilogueSlideIndex > 0) {
+      event.preventDefault();
+      epilogueSlideIndex -= 1;
+      syncHud();
+    } else if (key === "arrowright") {
+      event.preventDefault();
+      const total = assembleModularEpilogue(session, epilogueCatalog).slides.length;
+      if (epilogueSlideIndex + 1 < total) {
+        epilogueSlideIndex += 1;
+        syncHud();
+      }
+    }
     return;
   }
 
@@ -3245,15 +3490,23 @@ function frame(nowMs: number): void {
   // Real-time exploration path stepping
   if (session.mode === "exploration" && walkPath.length > 0 && !modalIsOpen()) {
     stepAccumMs += dtSec * 1000;
+    townWalkAccumMs += dtSec * 1000;
     if (stepAccumMs >= EXPLORATION_STEP_MS) {
       stepAccumMs -= EXPLORATION_STEP_MS;
       const nextStep = walkPath.shift()!;
+      const prevSession = session;
       const prevMode = session.mode;
       const prevPlayer = session.combat.units.find((u) => u.isPlayer === true);
       const wasOnExit = Boolean(
         prevPlayer && positionsEqual(prevPlayer.position, session.exitTile)
       );
-      const res = stepUnitInExploration(session, "player", nextStep);
+      const shouldAdvanceTown = townWalkAccumMs >= TOWN_WALK_TICK_MS;
+      if (shouldAdvanceTown) {
+        townWalkAccumMs -= TOWN_WALK_TICK_MS;
+      }
+      const res = stepUnitInExploration(session, "player", nextStep, {
+        advanceTown: shouldAdvanceTown,
+      });
       if (!res.ok) {
         walkPath = [];
         pendingInteraction = null;
@@ -3268,9 +3521,14 @@ function frame(nowMs: number): void {
           player && session.exits.length > 0
             ? getExitAt(session, player.position)
             : undefined;
+        const exitTileHasNamed = session.exits.some(
+          (ex) => ex.x === session.exitTile.x && ex.y === session.exitTile.y
+        );
         const nowOnExit = Boolean(
           player &&
-            session.exits.length === 0 &&
+            !steppedExit &&
+            !session.isTown &&
+            !exitTileHasNamed &&
             positionsEqual(player.position, session.exitTile)
         );
         if (prevMode === "exploration" && session.mode === "combat") {
@@ -3324,10 +3582,13 @@ function frame(nowMs: number): void {
           syncHud();
           syncWorldMapOverlay();
         } else if (walkPath.length === 0) {
-          if (!tryOpenPendingInteraction()) {
+          if (
+            !tryOpenPendingInteraction() &&
+            didExplorationStepChangeHud(prevSession, session)
+          ) {
             syncHud();
           }
-        } else {
+        } else if (didExplorationStepChangeHud(prevSession, session)) {
           syncHud();
         }
       }
@@ -3663,12 +3924,23 @@ function frame(nowMs: number): void {
       const hoveredTrainer = session.npcs.find(
         (n) => Boolean(n.trainer) && positionsEqual(n.position, hoveredTile!)
       );
+      const hoveredRelic = getRelicAt(relicCatalog, session.zoneId, hoveredTile);
       const mechanics = getPlayerMechanics(session);
 
       if (hoveredTrainer) {
         updateTacticalPill(hudRoots, {
           text: describeTrainerTooltip(hoveredTrainer),
           tone: "support",
+          clientX: lastMouseClientX,
+          clientY: lastMouseClientY,
+          viewportWidth: viewportW,
+          viewportHeight: viewportH,
+        });
+      } else if (hoveredRelic) {
+        const relicStatus = getRelicResolution(session, hoveredRelic.id);
+        updateTacticalPill(hudRoots, {
+          text: describeRelicTooltip(hoveredRelic, relicStatus),
+          tone: relicStatus === "unclaimed" ? "offensive" : "inspect",
           clientX: lastMouseClientX,
           clientY: lastMouseClientY,
           viewportWidth: viewportW,
@@ -3689,6 +3961,18 @@ function frame(nowMs: number): void {
             hoveredExit,
             zoneCatalog[hoveredExit.targetZoneId]?.name
           ),
+          tone: "support",
+          clientX: lastMouseClientX,
+          clientY: lastMouseClientY,
+          viewportWidth: viewportW,
+          viewportHeight: viewportH,
+        });
+      } else if (
+        !session.isTown &&
+        positionsEqual(session.exitTile, hoveredTile)
+      ) {
+        updateTacticalPill(hudRoots, {
+          text: "Exit Gate → Overworld Map",
           tone: "support",
           clientX: lastMouseClientX,
           clientY: lastMouseClientY,
@@ -3772,6 +4056,7 @@ function frame(nowMs: number): void {
     npcRenderPos,
     npcQuestMarkers: refreshNpcQuestMarkers(),
     npcBarks,
+    relics: getRelicsInZone(relicCatalog, session.zoneId),
     actionAnimByUnitId,
     spellVfx,
     floatingTexts,
