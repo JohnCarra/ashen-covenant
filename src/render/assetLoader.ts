@@ -54,6 +54,8 @@ export const BOSS_SPRITE_KEYS = {
   archWardenMalakor: "sprites/arch_warden_malakor.png",
 } as const;
 
+export const ELDER_NPC_SPRITE_KEY = "sprites/magister_veylan.png";
+
 export const NPC_SPRITE_KEYS = {
   blacksmith: "npcs/blacksmith.png",
   merchant: "npcs/merchant.png",
@@ -68,6 +70,10 @@ export const NPC_SPRITE_KEYS = {
 } as const;
 
 export type NpcSpriteKey = keyof typeof NPC_SPRITE_KEYS;
+
+export function isKnownNpcSpriteId(spriteId: string): spriteId is NpcSpriteKey {
+  return Object.hasOwn(NPC_SPRITE_KEYS, spriteId);
+}
 
 export const TOWN_PROP_KEYS = {
   forge: "props/forge.png",

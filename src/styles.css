@@ -2863,6 +2863,11 @@ canvas#minimap-canvas {
   display: block;
 }
 
+.dialogue-portrait-img-npc {
+  object-fit: cover;
+  object-position: center top;
+}
+
 .dialogue-portrait-img-prop {
   object-fit: contain;
   object-position: center center;

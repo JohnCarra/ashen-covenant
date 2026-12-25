@@ -2,7 +2,7 @@
 
 *Agent: Full end-to-end autonomous execution is pre-approved. Execute all items in order, validate (`npm run check:hygiene`, `npx tsc --noEmit`, `npm test`, `npm run build`), check off `[x]`, commit, push, and open the GitHub PR via `gh` CLI. Do NOT merge to `main`.*
 
-- [ ] Fix dialogue portrait resolution in `src/ui/` so all new NPC `spriteId`s (`alchemist`, `artisan`, `townsfolk`, `townsfolk_2`, etc.) resolve to their `public/assets/npcs/<spriteId>.png` (with elder PNG fallback, never blank) and frame cleanly in the dialogue modal
+- [x] Fix dialogue portrait resolution in `src/ui/` so all new NPC `spriteId`s (`alchemist`, `artisan`, `townsfolk`, `townsfolk_2`, etc.) resolve to their `public/assets/npcs/<spriteId>.png` (with elder PNG fallback, never blank) and frame cleanly in the dialogue modal
   - Validation: `npm run check:hygiene`, `npx tsc --noEmit`, and `npm run build`
 - [ ] Audit every NPC across all `maps/*.tmj` and `data/zones/*.json` (including `foundry_courtyard`), assign valid pixel-art `spriteId`s, update `canvasRenderer.ts` so `"elder"` / unset `spriteId` falls back to the pixel-art elder PNG instead of the procedural silhouette, and re-import updated `.tmj` maps via `npm run import:tiled`
   - Validation: `npm run check:hygiene`, `npx tsc --noEmit`, `npm test`, and `npm run build`

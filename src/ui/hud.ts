@@ -47,8 +47,19 @@ import {
   type SkillDefinition,
 } from "../core/skills";
 import type { ZoneCatalog } from "../core/session";
-import { getAssetPath, getSkillIconKey } from "../render/assetLoader";
-import { inferFigureKind, renderPortraitCanvas } from "../render/sprites";
+import {
+  ELDER_NPC_SPRITE_KEY,
+  NPC_SPRITE_KEYS,
+  getAssetPath,
+  getNpcSpriteOverrideKey,
+  getSkillIconKey,
+  isKnownNpcSpriteId,
+} from "../render/assetLoader";
+import {
+  inferFigureKind,
+  inferNpcRole,
+  renderPortraitCanvas,
+} from "../render/sprites";
 import { renderInventoryModal } from "./inventoryModal";
 import { renderShopModal, type ShopTab } from "./shopModal";
 
@@ -330,52 +341,125 @@ export function createHudRoots(
 
 function getPlayerPortraitPath(playerClassId: string): string {
   const byClass: Readonly<Record<string, string>> = {
-    artificer: "./assets/sprites/artificer_front_left.png",
-    iron_warden: "./assets/sprites/iron_warden_front_left.png",
-    ash_hexer: "./assets/sprites/ash_hexer_front_left.png",
+    artificer: "sprites/artificer_front_left.png",
+    iron_warden: "sprites/iron_warden_front_left.png",
+    ash_hexer: "sprites/ash_hexer_front_left.png",
   };
-  return (
-    byClass[playerClassId] ?? "./assets/sprites/artificer_front_left.png"
+  return getAssetPath(
+    byClass[playerClassId] ?? "sprites/artificer_front_left.png"
   );
 }
 
-function getSpeakerPortraitPath(
-  speakerId: string,
-  speakerName: string
-): string | null {
-  const key = `${speakerId} ${speakerName}`.toLowerCase();
+export interface DialoguePortraitRequest {
+  readonly speakerId: string;
+  readonly speakerName: string;
+  readonly npc?: Pick<
+    ZoneNpc,
+    "id" | "name" | "title" | "role" | "spriteId" | "trainer"
+  >;
+  readonly customPortrait?: string;
+}
+
+function normalizeCustomPortraitKey(raw: string): string {
+  return raw
+    .trim()
+    .replace(/^\.\/assets\//, "")
+    .replace(/^\/+assets\//, "")
+    .replace(/^\.\//, "")
+    .replace(/^\/+/, "");
+}
+
+/**
+ * Resolves a dialogue speaker's portrait asset key in priority order:
+ * (a) explicit custom portrait or bespoke character/prop artwork if present,
+ * (b) the NPC's pixel-art sprite at `public/assets/npcs/<spriteId>.png` (or `<role>.png`),
+ * (c) fallback to the existing pixel-art elder PNG (`sprites/magister_veylan.png`) — never blank.
+ */
+export function resolveSpeakerPortraitKey(
+  request: DialoguePortraitRequest
+): string {
+  if (request.customPortrait && request.customPortrait.trim().length > 0) {
+    return normalizeCustomPortraitKey(request.customPortrait);
+  }
+
+  const key = `${request.speakerId} ${request.speakerName}`.toLowerCase();
   if (key.includes("veylan")) {
-    return "./assets/sprites/magister_veylan.png";
+    return ELDER_NPC_SPRITE_KEY;
   }
   if (
     key.includes("malakor") ||
     key.includes("arch-warden") ||
     key.includes("arch warden")
   ) {
-    return "./assets/sprites/arch_warden_malakor.png";
+    return "sprites/arch_warden_malakor.png";
   }
   if (key.includes("varek")) {
-    return "./assets/sprites/gate_captain_varek.png";
+    return "sprites/gate_captain_varek.png";
   }
   if (key.includes("arbalest")) {
-    return "./assets/sprites/guard_vigil_arbalest.png";
+    return "sprites/guard_vigil_arbalest.png";
   }
   if (
     key.includes("vial") ||
     key.includes("pedestal") ||
     key.includes("reliquary")
   ) {
-    return "./assets/tiles/prop_vial_glowing.png";
+    return "tiles/prop_vial_glowing.png";
   }
+
+  const npc = request.npc;
+  if (npc) {
+    const rawSpriteId = npc.spriteId?.trim();
+    if (rawSpriteId) {
+      const clean = rawSpriteId.replace(/^\/+/, "").replace(/\.png$/i, "");
+      if (clean === "elder" || clean === "magister_veylan") {
+        return ELDER_NPC_SPRITE_KEY;
+      }
+      if (isKnownNpcSpriteId(clean)) {
+        return NPC_SPRITE_KEYS[clean];
+      }
+      return getNpcSpriteOverrideKey(clean);
+    }
+
+    const role = npc.role ?? inferNpcRole(npc);
+    if (role === "elder") {
+      return ELDER_NPC_SPRITE_KEY;
+    }
+    if (isKnownNpcSpriteId(role)) {
+      return NPC_SPRITE_KEYS[role];
+    }
+    return ELDER_NPC_SPRITE_KEY;
+  }
+
   if (
     key.includes("guard") ||
     key.includes("warden") ||
     key.includes("vigil") ||
-    key.includes("sentinel")
+    key.includes("sentinel") ||
+    key.includes("captain") ||
+    key.includes("aldric")
   ) {
-    return "./assets/sprites/guard_iron_warden.png";
+    return "sprites/guard_iron_warden.png";
   }
-  return null;
+  if (key.includes("alchemist")) return NPC_SPRITE_KEYS.alchemist;
+  if (key.includes("artisan")) return NPC_SPRITE_KEYS.artisan;
+  if (key.includes("blacksmith") || key.includes("smith")) {
+    return NPC_SPRITE_KEYS.blacksmith;
+  }
+  if (key.includes("merchant") || key.includes("quartermaster")) {
+    return NPC_SPRITE_KEYS.merchant;
+  }
+  if (key.includes("trainer")) return NPC_SPRITE_KEYS.trainer;
+  if (key.includes("envoy")) return NPC_SPRITE_KEYS.envoy;
+  if (key.includes("townsfolk")) return NPC_SPRITE_KEYS.townsfolk;
+
+  return ELDER_NPC_SPRITE_KEY;
+}
+
+export function resolveSpeakerPortraitPath(
+  request: DialoguePortraitRequest
+): string {
+  return getAssetPath(resolveSpeakerPortraitKey(request));
 }
 
 function getSpeakerSubtitle(speakerId: string, speakerName: string): string {
@@ -416,10 +500,11 @@ function getSpeakerSubtitle(speakerId: string, speakerName: string): string {
 
 function createDialoguePortraitCard(options: {
   readonly side: "player" | "npc";
-  readonly src: string | null;
+  readonly src: string;
   readonly name: string;
   readonly subtitle: string;
   readonly isProp?: boolean;
+  readonly isNpcSprite?: boolean;
 }): HTMLElement {
   const card = el(
     "div",
@@ -430,31 +515,39 @@ function createDialoguePortraitCard(options: {
     `dialogue-portrait-frame${options.isProp ? " dialogue-portrait-prop" : ""}`
   );
 
-  if (options.src) {
-    const img = document.createElement("img");
-    img.className = `dialogue-portrait-img${options.isProp ? " dialogue-portrait-img-prop" : ""}`;
-    img.src = options.src;
-    img.alt = options.name;
-    img.decoding = "async";
-    img.draggable = false;
-    img.onerror = () => {
-      const emblem = el(
-        "div",
-        "dialogue-portrait-fallback",
-        options.name.slice(0, 2).toUpperCase()
-      );
-      img.replaceWith(emblem);
-    };
-    frame.appendChild(img);
-  } else {
-    frame.appendChild(
-      el(
-        "div",
-        "dialogue-portrait-fallback",
-        options.name.slice(0, 2).toUpperCase()
-      )
-    );
+  const img = document.createElement("img");
+  const imgClasses = ["dialogue-portrait-img"];
+  if (options.isProp) {
+    imgClasses.push("dialogue-portrait-img-prop");
+  } else if (options.isNpcSprite) {
+    imgClasses.push("dialogue-portrait-img-npc");
   }
+  img.className = imgClasses.join(" ");
+  img.src = options.src;
+  img.alt = options.name;
+  img.decoding = "async";
+  img.draggable = false;
+  const elderFallbackSrc = getAssetPath(ELDER_NPC_SPRITE_KEY);
+  img.onerror = () => {
+    if (
+      options.side === "npc" &&
+      !options.isProp &&
+      img.dataset.elderFallback !== "1" &&
+      img.getAttribute("src") !== elderFallbackSrc
+    ) {
+      img.dataset.elderFallback = "1";
+      img.classList.remove("dialogue-portrait-img-npc");
+      img.src = elderFallbackSrc;
+      return;
+    }
+    const emblem = el(
+      "div",
+      "dialogue-portrait-fallback",
+      options.name.slice(0, 2).toUpperCase()
+    );
+    img.replaceWith(emblem);
+  };
+  frame.appendChild(img);
 
   const meta = el("div", "dialogue-portrait-meta");
   meta.appendChild(el("div", "dialogue-portrait-name", options.name));
@@ -470,6 +563,10 @@ function createDialoguePortraitStage(options: {
   readonly speakerId: string;
   readonly speakerName: string;
   readonly speakerSubtitle: string;
+  readonly speakerNpc?: Pick<
+    ZoneNpc,
+    "id" | "name" | "title" | "role" | "spriteId" | "trainer"
+  >;
   readonly speakerIsProp?: boolean;
 }): HTMLElement {
   const stage = el("div", "dialogue-portrait-stage");
@@ -485,12 +582,18 @@ function createDialoguePortraitStage(options: {
   const divider = el("div", "dialogue-portrait-divider");
   divider.appendChild(el("span", "dialogue-portrait-glyph", "⇄"));
 
+  const speakerPortraitKey = resolveSpeakerPortraitKey({
+    speakerId: options.speakerId,
+    speakerName: options.speakerName,
+    npc: options.speakerNpc,
+  });
   const npcCard = createDialoguePortraitCard({
     side: "npc",
-    src: getSpeakerPortraitPath(options.speakerId, options.speakerName),
+    src: getAssetPath(speakerPortraitKey),
     name: options.speakerName,
     subtitle: options.speakerSubtitle,
     isProp: options.speakerIsProp,
+    isNpcSprite: speakerPortraitKey.startsWith("npcs/"),
   });
 
   stage.append(playerCard, divider, npcCard);
@@ -1406,6 +1509,7 @@ export function renderHud(
           speakerSubtitle:
             activeNpc?.title ??
             getSpeakerSubtitle(speakerKey, evaluated.node.speaker),
+          speakerNpc: activeNpc,
         });
         modal.appendChild(portraitStage);
         modal.appendChild(el("h3", "modal-title", evaluated.node.speaker));
