@@ -6,7 +6,7 @@ Give Ashen Covenant a proper CRPG front door (Title Screen → Class & Skill Cre
 ## Finalized Decisions (Locked — Ready to Implement)
 
 ### 1. Playable Classes (`data/classes.json`, validated with Zod)
-- **Artificer (Shaper):** `75 HP`, `150 Max Soul-Breath` (beefed up from 100), `7 AP/turn`, `+12` combat SB regen, `0` base armor, `0` bonus spell damage. Default skills: `melee_strike`, `cinder_bolt`, `mend_construct`, `shatter_hex`.
+- **Artificer (Binder):** `75 HP`, `150 Max Soul-Breath` (beefed up from 100), `7 AP/turn`, `+12` combat SB regen, `0` base armor, `0` bonus spell damage. Default skills: `melee_strike`, `cinder_bolt`, `mend_construct`, `shatter_hex`.
 - **Iron-Warden (Guardian):** `110 HP`, `80 Max Soul-Breath`, `7 AP/turn`, `+8` combat SB regen, `+2` natural armor (flat damage reduction), heavy melee (`1d10+5` -> `6–15 Dmg`). Default skills: `melee_strike`, `war_ward`, `cinder_bolt`, `mend_construct`.
 - **Ash-Hexer (Agent):** `85 HP`, `130 Max Soul-Breath`, `6 AP/turn`, `+10` combat SB regen, `+3` bonus spell damage, `+2` Persuasion & Lore bonus for dialogue checks. Default skills: `melee_strike`, `cinder_bolt`, `shatter_hex`, `blight_dart`.
 

@@ -11,7 +11,7 @@ Introduce a deep political reactivity loop for *Ashen Covenant*: three rival fac
 ### 1. Data-Driven Factions & Headless Core (`data/factions.json`, `src/core/factions.ts`, `src/core/state.ts`)
 - Define **3 rival factions** in `data/factions.json`:
   - `iron_covenant` (**The Iron Covenant** — Order/Loyalist: strict discipline, regulated Soul-Breath shaping, Foundry authority).
-  - `ashbound` (**The Ashbound** — Rebel/Outlands: exiled shapers and outlands insurgents breaking the Covenant monopoly).
+  - `ashbound` (**The Ashbound** — Rebel/Outlands: exiled binders and outlands insurgents breaking the Covenant monopoly).
   - `free_artificers` (**The Free Artificers** — Pragmatist/Guild: smiths, traders, and engineers favoring open craft and survival).
 - Keep all faction logic strictly headless in `src/core/factions.ts` (zero DOM/Canvas imports):
   - Per-faction standing clamped `-100` to `+100` (default `0`).

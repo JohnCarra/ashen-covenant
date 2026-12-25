@@ -70,7 +70,7 @@ describe("getSkillRangeTiles", () => {
   it("returns melee range 1 diamond and marks only adjacent hostiles as valid targets", () => {
     const player = makeUnit({
       id: "player",
-      name: "Shaper",
+      name: "Binder",
       faction: "player",
       isPlayer: true,
       position: { x: 4, y: 4 },
@@ -121,7 +121,7 @@ describe("getSkillRangeTiles", () => {
   it("returns ranged range 5 diamond and dims LoS-blocked tiles behind walls/pillars matching cast validation", () => {
     const player = makeUnit({
       id: "player",
-      name: "Shaper",
+      name: "Binder",
       faction: "player",
       isPlayer: true,
       position: { x: 2, y: 5 },
@@ -202,7 +202,7 @@ describe("getSkillRangeTiles", () => {
     };
     const player = makeUnit({
       id: "player",
-      name: "Shaper",
+      name: "Binder",
       faction: "player",
       isPlayer: true,
       position: { x: 2, y: 2 },
@@ -229,7 +229,7 @@ describe("getSkillRangeTiles", () => {
   it("marks self and living allies in LoS (not enemies or dead allies) as valid targets for support skills", () => {
     const player = makeUnit({
       id: "player",
-      name: "Shaper",
+      name: "Binder",
       faction: "player",
       isPlayer: true,
       position: { x: 3, y: 3 },
@@ -323,7 +323,7 @@ describe("getSkillRangeTiles", () => {
   it("returns empty array for missing caster, dead caster, unknown skill, or missing catalog", () => {
     const deadPlayer = makeUnit({
       id: "player",
-      name: "Shaper",
+      name: "Binder",
       faction: "player",
       isPlayer: true,
       hp: 0,

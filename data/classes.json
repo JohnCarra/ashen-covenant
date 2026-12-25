@@ -2,7 +2,7 @@
   {
     "id": "artificer",
     "name": "Artificer",
-    "archetype": "Shaper",
+    "archetype": "Binder",
     "maxHp": 75,
     "maxSoulBreath": 150,
     "maxAp": 7,
