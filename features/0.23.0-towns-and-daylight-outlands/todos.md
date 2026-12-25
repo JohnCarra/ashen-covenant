@@ -17,5 +17,5 @@
 ## Phase 4: Tests, Docs Sync & Agent-Authored PR (`tests/`, `package.json`, `CHANGELOG.md`, `README.md`, `docs/GDD.md`)
 - [x] Add `tests/townsAndMultiExit.test.ts` and extend `tests/zoneIntegrity.test.ts` (multi-exit `targetZoneId`/`targetSpawnId` parity + BFS reachability across all 9 zones) and `tests/tiledImporter.test.ts` (daylight/town tiles, `isTown`, multi-exits, owned chests, trainers)
   - Validation: `npm run check:hygiene`, `npx tsc --noEmit`, `npm test`, and `npm run build`
-- [ ] Bump `package.json` to `0.23.0`, run `npm run docs:sync`, update `CHANGELOG.md`, `README.md`, and `docs/GDD.md`, check off `todos.md`, commit, push `0.23.0-towns-and-daylight-outlands` to `origin`, and create/update the GitHub PR via `gh` CLI (using a temporary `--body-file` deleted afterward) with all required review sections. Print the live PR URL and **STOP — do NOT merge**.
+- [x] Bump `package.json` to `0.23.0`, run `npm run docs:sync`, update `CHANGELOG.md`, `README.md`, and `docs/GDD.md`, check off `todos.md`, commit, push `0.23.0-towns-and-daylight-outlands` to `origin`, and create/update the GitHub PR via `gh` CLI (using a temporary `--body-file` deleted afterward) with all required review sections. Print the live PR URL and **STOP — do NOT merge**.
   - Validation: All checks green on final commit and live PR URL returned

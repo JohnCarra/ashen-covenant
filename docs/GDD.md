@@ -1,6 +1,6 @@
 # Ashen Covenant — Game Design Document
 
-*Synced with release `0.22.0`.*
+*Synced with release `0.23.0`.*
 
 ---
 
@@ -12,17 +12,21 @@
 
 ---
 
-## 2. Campaign Structure (Chapters 1–2 — Implemented)
+## 2. Campaign Structure (Chapters 1–3 — Implemented)
 
-A 5-zone linear progression arc across **The Ashen Marches**, unlocked sequentially via unified rules in `data/worldMap.json` and `src/core/travel.ts`, with persistent per-zone snapshots (defeated hostiles, Fog of War, drained pedestals, opened chests):
+A 9-zone campaign across **The Ashen Marches** and the **Daylight Outlands**, connected via both `data/worldMap.json` and direct multi-exit zone portals (`targetSpawnId` arrival points in `src/core/travel.ts`), with persistent per-zone snapshots (defeated hostiles, Fog of War, drained pedestals, opened chests, hostile towns):
 
 | # | Zone | Chapter | Highlights |
 | --- | --- | --- | --- |
 | 1 | **The Ash-Foundry Cellar** (`30×30`) | Chapter 1 | Starting dungeon, tutorial quests (*Awaken the Clay* onward), Magister Veylan dialogue, Forbidden Vial pedestal |
 | 2 | **Foundry Courtyard** (`20×20`) | Chapter 1 | Outer ash-yard skirmishes against Iron Wardens and Vigil Arbalest, **Warden-Envoy Brenna** (Crown's Vigil), second Forbidden Vial pedestal |
-| 3 | **Warden's Gate** (`20×20`) | Chapter 1 | Fortified gatehouse finale guarded by boss **Gate-Captain Varek**, plus **Hearth-Keeper Maren** (Free-Hearth) |
-| 4 | **The Sunken Cistern** (`22×22`) | Chapter 2 | Flooded stone aqueduct, veteran guards, drowned loot vaults, **Factor Cassian** (Silver Ledger), and vial pedestal |
-| 5 | **The Crucible Sanctum** (`22×22`) | Chapter 2 | Inner ritual chamber culminating in final boss **Arch-Warden Malakor** (dedicated boss sprite) and the corruption- & faction-aware **Victory Epilogue** modal |
+| 3 | **The Smuggler's Alcove** (`14×14`) | Side Vault | Optional Tiled contraband vault with lever portcullis, locked door, traps, field anvil, and patrolling smugglers |
+| 4 | **Warden's Gate** (`20×20`) | Chapter 1 | Fortified gatehouse finale guarded by boss **Gate-Captain Varek**, plus **Hearth-Keeper Maren** (Free-Hearth) |
+| 5 | **The Sunken Cistern** (`22×22`) | Chapter 2 | Flooded stone aqueduct, veteran guards, drowned loot vaults, **Factor Cassian** (Silver Ledger), and vial pedestal |
+| 6 | **The Crucible Sanctum** (`22×22`) | Chapter 2 | Inner ritual chamber culminating in boss **Arch-Warden Malakor** (dedicated boss sprite) and the corruption- & faction-aware **Victory Epilogue** modal |
+| 7 | **Ashfall Outpost** (`20×20`) | Chapter 3 Hub Town | Sunlit daylight hub (`isTown: true`, `lighting: "daylight"`): auto-rest, **Skill Trainer Master Torin**, **Smith Brann** + Forge, **Quartermaster Elara**, **Envoy Kaelen**, guarded & stealth-stealable owned chests, and 3 named border exits |
+| 8 | **The Ashen Causeway** (`20×20`) | Chapter 3 Outlands | Daylight border highway with patrolling sentries, lever-latched checkpoint gate, and road traps |
+| 9 | **Cinderwood Ruins** (`20×20`) | Chapter 3 Outlands | Sun-bleached ruined outpost with Acid/Snare hazards, field Forge, contraband Sunstone Slag / Marrow Crystal stashes, and elite outdoor raiders |
 
 ---
 
@@ -67,13 +71,14 @@ Character creation lets players choose a name, pick one of three archetypes, all
 
 ## 6. Architecture & Technical Guarantees
 
-- **Modular Pure Core (`src/core/`):** 26 pure TypeScript modules (`session.ts`, `sessionShared.ts`, `binding.ts`, `classes.ts`, `combat.ts`, `constructs.ts`, `crafting.ts`, `dialogue.ts`, `dice.ts`, `endings.ts`, `factions.ts`, `grid.ts`, `interactivity.ts`, `items.ts`, `patrol.ts`, `persistence.ts`, `progression.ts`, `quests.ts`, `rng.ts`, `skills.ts`, `trade.ts`, `travel.ts`, `worldMap.ts`, `zoneRegistry.ts`, `zoneSchema.ts`, `index.ts`) with zero DOM, Canvas, `AudioContext`, or `localStorage` imports.
-- **Zod-Validated Data, Maps & Saves:** All `data/*.json`, per-zone `data/zones/*.json`, and `maps/*.tmj` files plus every `localStorage` save payload (`src/core/persistence.ts`) are validated via **Zod** (`safeParse` for saves), with automated unlock-aware BFS map-reachability and patrol-waypoint walkability checks in `tests/zoneIntegrity.test.ts`.
+- **Hub Towns, Crime/Theft & Skill Trainers (`0.23.0`, `src/core/towns.ts`):** Friendly `isTown: true` zones automatically restore HP and Soul-Breath on entry. Owned chests (`isOwned: true`) run a Line-of-Sight witness check across living town NPCs (respecting walls and closed doors): unseen theft loots quietly, while witnessed theft triggers persisted town-wide hostility (`hostileTowns`), applies a faction standing penalty, converts town NPCs into hostile combatants, and engages Combat Mode. Skill Trainers allow spending Gold in Peace Mode to train permanent skill ranks (`Mechanics`, `Combat Mastery`, `Shaping Focus`) up to each skill's cap.
+- **Modular Pure Core (`src/core/`):** 27 pure TypeScript modules (`session.ts`, `sessionShared.ts`, `binding.ts`, `classes.ts`, `combat.ts`, `constructs.ts`, `crafting.ts`, `dialogue.ts`, `dice.ts`, `endings.ts`, `factions.ts`, `grid.ts`, `interactivity.ts`, `items.ts`, `patrol.ts`, `persistence.ts`, `progression.ts`, `quests.ts`, `rng.ts`, `skills.ts`, `towns.ts`, `trade.ts`, `travel.ts`, `worldMap.ts`, `zoneRegistry.ts`, `zoneSchema.ts`, `index.ts`) with zero DOM, Canvas, `AudioContext`, or `localStorage` imports.
+- **Zod-Validated Data, Maps & Saves:** All `data/*.json`, per-zone `data/zones/*.json`, and `maps/*.tmj` files plus every `localStorage` save payload (`src/core/persistence.ts`) are validated via **Zod** (`safeParse` for saves), with automated unlock-aware BFS map-reachability, multi-exit target/spawn parity, and patrol-waypoint walkability checks in `tests/zoneIntegrity.test.ts`.
 - **Automated Quality Gates:** CI enforces `npm audit --audit-level=high`, `npm run check:hygiene` (core purity, zero-`innerHTML` & zero-raw-dice in `src/ui/`, no-BOM JSON, `CHANGELOG.md` version sync), `npx tsc --noEmit`, `npm test`, `npm run build`, and CodeQL SAST.
 
 ---
 
-## 7. Future Direction (`0.23.0`+)
+## 7. Future Direction (`0.24.0`+)
 
-- **Chapter 3 & Environmental Variety:** New outdoor/daylight terrain palettes, Chapter 3 regions authored via Tiled, and new construct archetypes.
+- **Chapter 3 Expansion & Custom Outdoor Art:** New construct archetypes, Chapter 3 faction questlines, and drop-in hand-painted outdoor PNG tile sets.
 - **Tooling & Regression Coverage:** ESLint/Prettier CI formatting gates plus expanded save-migration regression fixtures.
