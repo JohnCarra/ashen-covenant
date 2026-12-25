@@ -6,6 +6,8 @@ import rawItems from "../data/items.json";
 import rawQuests from "../data/quests.json";
 import rawRecipes from "../data/recipes.json";
 import rawSkills from "../data/skills.json";
+import rawStory from "../data/story.json";
+import rawTransitions from "../data/transitions.json";
 import rawWorldMap from "../data/worldMap.json";
 import { rawZones } from "./data/zoneData";
 import { soundEngine } from "./audio/soundEngine";
@@ -31,6 +33,8 @@ import {
   createQuestCatalog,
   createRecipeCatalog,
   createSkillCatalog,
+  createStoryCatalog,
+  createTransitionCatalog,
   createWorldMapCatalog,
   createZoneCatalog,
   describeDoorTooltip,
@@ -59,17 +63,21 @@ import {
   getLeverAt,
   getNpcQuestMarker,
   getPlayerMechanics,
+  getPrologueSlides,
   getReachableTiles,
   getSkillRangeTiles,
   getUnitSkills,
   getValidSkillTargets,
   getValidSummonTiles,
   getWorldMapState,
+  getZoneTransition,
+  getActForZone,
   interactWithDoor,
   interactWithLever,
   isCurrentTownFriendly,
   isTownHostile,
   manhattanDistance,
+  markPrologueSeen,
   moveUnitInSession,
   openLootChest,
   openPedestalInSession,
@@ -173,6 +181,11 @@ import {
   type CreationDraftState,
 } from "./ui/titleFlow";
 import {
+  REPEAT_TRANSITION_AUTO_FADE_MS,
+  renderZoneTransitionOverlay,
+  type ZoneTransitionOverlayState,
+} from "./ui/transitionOverlay";
+import {
   renderChapterVictoryModal,
   renderWorldMapOverlay,
 } from "./ui/worldMap";
@@ -190,10 +203,19 @@ const recipeCatalog = createRecipeCatalog(rawRecipes, itemCatalog);
 const questCatalog = createQuestCatalog(rawQuests);
 const classCatalog = createClassCatalog(rawClasses, skillCatalog);
 const zoneCatalog = createZoneCatalog(rawZones);
+const storyCatalog = createStoryCatalog(rawStory);
+const transitionCatalog = createTransitionCatalog(
+  rawTransitions,
+  zoneCatalog,
+  storyCatalog
+);
 const worldMapCatalog = createWorldMapCatalog(rawWorldMap, zoneCatalog);
 const startingZone = zoneCatalog[worldMapCatalog.startZoneId];
 
 let appScreen: AppScreen = "title";
+let prologueSlideIndex = 0;
+let activeTransition: ZoneTransitionOverlayState | null = null;
+let transitionAutoFadeTimer: number | null = null;
 let creationDraft: CreationDraftState = createInitialCreationDraft(classCatalog);
 let session: GameSessionState = createGameSession(startingZone, factionCatalog, {
   creation: draftToCreationConfig(creationDraft),
@@ -956,9 +978,59 @@ const hudRoots = createHudRoots(() => recenterCamera(true), {
 });
 const worldMapLayer = document.createElement("div");
 worldMapLayer.className = "world-map-layer";
+const transitionLayer = document.createElement("div");
+transitionLayer.className = "transition-layer";
+transitionLayer.hidden = true;
 const flowLayer = document.createElement("div");
 flowLayer.className = "flow-layer";
-app.append(canvas, hudRoots.layer, worldMapLayer, flowLayer, toastEl);
+app.append(canvas, hudRoots.layer, worldMapLayer, transitionLayer, flowLayer, toastEl);
+
+function dismissZoneTransition(): void {
+  if (transitionAutoFadeTimer !== null) {
+    window.clearTimeout(transitionAutoFadeTimer);
+    transitionAutoFadeTimer = null;
+  }
+  if (!activeTransition) {
+    return;
+  }
+  activeTransition = null;
+  renderZoneTransitionOverlay(transitionLayer, null, dismissZoneTransition);
+}
+
+function showZoneTransition(
+  zoneId: string,
+  isFirstVisit: boolean,
+  prevActId: string | null
+): void {
+  const transition = getZoneTransition(transitionCatalog, zoneId);
+  if (!transition) {
+    dismissZoneTransition();
+    return;
+  }
+  if (transitionAutoFadeTimer !== null) {
+    window.clearTimeout(transitionAutoFadeTimer);
+    transitionAutoFadeTimer = null;
+  }
+  const act = getActForZone(storyCatalog, transitionCatalog, zoneId);
+  const isActReveal = Boolean(act && prevActId !== act.id && isFirstVisit);
+  activeTransition = {
+    transition,
+    act,
+    isFirstVisit,
+    isActReveal,
+  };
+  renderZoneTransitionOverlay(
+    transitionLayer,
+    activeTransition,
+    dismissZoneTransition
+  );
+  if (!isFirstVisit) {
+    transitionAutoFadeTimer = window.setTimeout(() => {
+      transitionAutoFadeTimer = null;
+      dismissZoneTransition();
+    }, REPEAT_TRANSITION_AUTO_FADE_MS);
+  }
+}
 
 function syncWorldMapOverlay(): void {
   if (appScreen !== "playing") {
@@ -1134,7 +1206,9 @@ function handleToggleWorldMap(): void {
 function applyZoneArrival(
   nextSession: GameSessionState,
   townRested: boolean,
-  viaExit: boolean
+  viaExit: boolean,
+  isFirstVisit: boolean,
+  prevActId: string | null
 ): void {
   session = nextSession;
   worldMapOpen = false;
@@ -1183,9 +1257,12 @@ function applyZoneArrival(
   }
   syncHud();
   syncWorldMapOverlay();
+  showZoneTransition(session.zoneId, isFirstVisit, prevActId);
 }
 
 function handleTravelToZone(targetZoneId: string): void {
+  const prevActId =
+    getActForZone(storyCatalog, transitionCatalog, session.zoneId)?.id ?? null;
   const res = travelToZone(
     session,
     targetZoneId,
@@ -1201,10 +1278,12 @@ function handleTravelToZone(targetZoneId: string): void {
     showToast(res.error.message);
     return;
   }
-  applyZoneArrival(res.session, res.townRested, false);
+  applyZoneArrival(res.session, res.townRested, false, res.isFirstVisit, prevActId);
 }
 
 function handleTravelViaExit(exitId: string): void {
+  const prevActId =
+    getActForZone(storyCatalog, transitionCatalog, session.zoneId)?.id ?? null;
   const res = travelViaExit(
     session,
     exitId,
@@ -1220,7 +1299,7 @@ function handleTravelViaExit(exitId: string): void {
     showToast(res.error.message);
     return;
   }
-  applyZoneArrival(res.session, res.townRested, true);
+  applyZoneArrival(res.session, res.townRested, true, res.isFirstVisit, prevActId);
 }
 
 function showToast(message: string): void {
@@ -1276,6 +1355,7 @@ function loadSavedRun(): boolean {
     worldMapOpen = false;
     chapterVictoryOpen = false;
     campaignVictoryOpen = false;
+    dismissZoneTransition();
     worldMapSelectedZoneId = session.zoneId;
     unitRenderPos.clear();
     for (const unit of session.combat.units) {
@@ -1294,6 +1374,8 @@ function loadSavedRun(): boolean {
 
 function returnToTitle(): void {
   appScreen = "title";
+  prologueSlideIndex = 0;
+  dismissZoneTransition();
   clearEndTurnConfirm(false);
   armedSkillId = null;
   hoveredSkillId = null;
@@ -1318,9 +1400,18 @@ function returnToTitle(): void {
   syncFlow();
 }
 
+function finishPrologue(): void {
+  session = markPrologueSeen(session);
+  appScreen = "playing";
+  syncHud();
+  syncFlow();
+  showZoneTransition(session.zoneId, true, null);
+}
+
 function syncFlow(): void {
   const player = session.combat.units.find((u) => u.isPlayer === true);
   hudRoots.layer.hidden = appScreen !== "playing";
+  const prologueSlides = getPrologueSlides(storyCatalog, session.playerClassId);
 
   renderTitleFlow(
     flowLayer,
@@ -1332,6 +1423,8 @@ function syncFlow(): void {
       draft: creationDraft,
       selectedCharacterName: player?.name ?? session.playerClassName,
       selectedClassName: session.playerClassName,
+      prologueSlides,
+      prologueSlideIndex,
     },
     {
       onOpenCreate() {
@@ -1412,6 +1505,8 @@ function syncFlow(): void {
           classCatalog,
           skillCatalog,
         });
+        prologueSlideIndex = 0;
+        dismissZoneTransition();
         clearEndTurnConfirm(false);
         armedSkillId = null;
         pendingSummonTemplateId = null;
@@ -1440,10 +1535,28 @@ function syncFlow(): void {
         syncWorldMapOverlay();
         syncFlow();
       },
+      onProloguePrev() {
+        if (prologueSlideIndex > 0) {
+          prologueSlideIndex -= 1;
+          syncFlow();
+        }
+      },
+      onPrologueNext() {
+        if (prologueSlideIndex + 1 < prologueSlides.length) {
+          prologueSlideIndex += 1;
+          syncFlow();
+        } else {
+          finishPrologue();
+        }
+      },
+      onPrologueSelectSlide(index: number) {
+        if (index >= 0 && index < prologueSlides.length) {
+          prologueSlideIndex = index;
+          syncFlow();
+        }
+      },
       onEnterFoundry() {
-        appScreen = "playing";
-        syncHud();
-        syncFlow();
+        finishPrologue();
       },
     }
   );
@@ -2239,6 +2352,7 @@ function walkPlayerToAdjacent(
 function modalIsOpen(): boolean {
   return (
     appScreen !== "playing" ||
+    Boolean(activeTransition) ||
     worldMapOpen ||
     chapterVictoryOpen ||
     campaignVictoryOpen ||
@@ -2883,14 +2997,24 @@ window.addEventListener("keydown", (event) => {
     if (typingInInput) {
       return;
     }
-    if (
-      appScreen === "intro" &&
-      (key === "enter" || key === " " || key === "escape")
-    ) {
-      event.preventDefault();
-      appScreen = "playing";
-      syncHud();
-      syncFlow();
+    if (appScreen === "intro") {
+      if (key === "escape") {
+        event.preventDefault();
+        finishPrologue();
+      } else if (key === "enter" || key === " " || key === "arrowright") {
+        event.preventDefault();
+        const slides = getPrologueSlides(storyCatalog, session.playerClassId);
+        if (prologueSlideIndex + 1 < slides.length) {
+          prologueSlideIndex += 1;
+          syncFlow();
+        } else {
+          finishPrologue();
+        }
+      } else if (key === "arrowleft" && prologueSlideIndex > 0) {
+        event.preventDefault();
+        prologueSlideIndex -= 1;
+        syncFlow();
+      }
     } else if (appScreen === "create" && key === "escape") {
       event.preventDefault();
       appScreen = "title";
@@ -2900,6 +3024,14 @@ window.addEventListener("keydown", (event) => {
   }
   if (typingInInput) {
     keysHeld.clear();
+    return;
+  }
+
+  if (activeTransition) {
+    if (key === "enter" || key === " " || key === "escape") {
+      event.preventDefault();
+      dismissZoneTransition();
+    }
     return;
   }
 

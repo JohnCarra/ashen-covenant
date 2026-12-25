@@ -2091,9 +2091,21 @@ export function renderHud(
           : qs.failed
             ? " quest-progress-failed"
             : "";
-        const card = el("div", `quest-row${rowStateClass}`);
+        const mainClass = qs.quest.category === "main" ? " quest-row-main" : "";
+        const card = el("div", `quest-row${mainClass}${rowStateClass}`);
         const top = el("div", "quest-row-top");
         const titleGroup = el("span", "quest-title-group");
+        if (qs.quest.category === "main") {
+          const actRoman =
+            qs.quest.act === 1 ? "I" : qs.quest.act === 2 ? "II" : qs.quest.act === 3 ? "III" : "";
+          titleGroup.appendChild(
+            el(
+              "span",
+              "quest-main-pill",
+              actRoman ? `Main Story · Act ${actRoman}` : "Main Story"
+            )
+          );
+        }
         titleGroup.appendChild(el("span", "quest-title", qs.quest.title));
         if (qs.quest.factionId && Object.hasOwn(factionCatalog, qs.quest.factionId)) {
           titleGroup.appendChild(
@@ -2110,6 +2122,21 @@ export function renderHud(
         );
         card.appendChild(top);
         card.appendChild(el("div", "quest-desc", qs.quest.description));
+        if (qs.stages && qs.stages.length > 0) {
+          const stageList = el("div", "quest-stage-list");
+          for (const stage of qs.stages) {
+            stageList.appendChild(
+              el(
+                "div",
+                stage.completed
+                  ? "quest-stage-item quest-stage-done"
+                  : "quest-stage-item",
+                `${stage.completed ? "✓" : "○"} ${stage.label}`
+              )
+            );
+          }
+          card.appendChild(stageList);
+        }
         if (qs.failed && qs.lockoutReason) {
           card.appendChild(el("div", "quest-lockout-reason", qs.lockoutReason));
         } else {

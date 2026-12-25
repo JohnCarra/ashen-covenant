@@ -2,6 +2,20 @@
 
 All notable changes to **Ashen Covenant** are documented in this file.
 
+## [0.28.0] — Prologue, Indentured Apprentice Intro Room, Zone Transitions & Main Storyline
+### Story Data, Zone Transitions & Apprentice Quarters Intro Room
+- Created `data/story.json` (3-slide Indentured Apprentice prologue — *The Debt & The Seal*, *The Foundry Indenture*, *The Night the Kilns Broke* — with class-flavored lines for Artificer, Iron-Warden, and Ash-Hexer plus 3 Act chapter headers) and `data/transitions.json` mapping all 11 zones to display titles, Act/region subtitles, and atmospheric lore blurbs.
+- Added pure headless `src/core/story.ts` (Zod schemas, catalog builders, prologue resolver, Act lookup, and `shouldShowFullZoneTransition` / `markPrologueSeen` / `markZoneVisited` helpers) and tracked `seenPrologue` and `visitedZones` across `src/core/session.ts`, `src/core/travel.ts`, and `src/core/persistence.ts` with full backwards compatibility for pre-`0.28.0` saves (skipping the prologue and preserving current zone).
+- Authored compact non-combat intro map `maps/foundry_quarters.tmj` using existing art assets only, compiled it to `data/zones/foundry_quarters.json` via `npm run import:tiled`, wired `foundry_quarters` as the new-game spawn in `data/worldMap.json`, and linked two-way doorway travel between *Apprentice Quarters* and *The Ash-Foundry Cellar* (`from_quarters` / `from_cellar`).
+
+### Taskmaster Brann Encounter & 3-Act Main Quest Spine
+- Added **Taskmaster Brann** (`foundry_taskmaster_brann`, using `guard_captain` pixel-art sprite and portrait) with class-reactive opening lines (`playerClass` dialogue condition in `src/core/dialogue.ts`) and the player's first 3-way faction/order choice (`+5 iron_covenant` & `+5 orderAxis` Loyalist compliance, `+5 ashbound` & `-5 orderAxis` Defiant pushback, or `+5 free_artificers` Pragmatic contract negotiation), plus an inspectable Apprentice Footlocker with starter supplies and a `loreNote` ledger entry (`src/core/zoneSchema.ts`, `src/core/progression.ts`).
+- Wired the 3-Act main quest spine **"The Indenture & The Fractured Seal"** (`main_act1_broken_kilns`, `main_act2_price_of_freedom`, `main_act3_outlands_threshold` with multi-stage `stages` tracking in `src/core/quests.ts` and automatic zone-entry quest evaluation in `src/core/travel.ts`) across `foundry_quarters`, `foundry_cellar`, `foundry_courtyard`, `wardens_gate`, `ashfall_outpost`, `ash_gate_camp`, and the Outlands threshold, tying cleanly into existing faction envoys and formal allegiance without altering existing quests.
+
+### Prologue & Zone Transition UI, Tests & Release Sync
+- Built strictly DOM-only **3-Slide Prologue Overlay** (`src/ui/titleFlow.ts` — post-character creation with progress dots, Back/Next/Skip buttons, and `Enter`/`Space`/`Escape`/Arrow keyboard controls), **Zone & Act Transition Overlay** (`src/ui/transitionOverlay.ts` — first-visit readable card with **Continue**/`Space`/`Enter`, repeat-visit fast 650ms auto-fade with click-to-skip), and Main Story stage checklists in the Journal modal (`src/ui/hud.ts`) with zero `innerHTML` and zero raw dice notation.
+- Added `tests/storyAndTransitions.test.ts` verifying prologue slides, 100% zone transition coverage, `foundry_quarters` spawn/footlocker/exits, Taskmaster Brann class reactivity and 3-way faction choice, 3-Act main quest progression, and legacy save compatibility; bumped `package.json` to `0.28.0` and synced `README.md` (`npm run docs:sync`) and `docs/GDD.md`.
+
 ## [0.27.0] — Factions, Reputation & Allegiance Engine
 ### Headless Faction Core & Backwards-Compatible Save Migration
 - Extended `data/factions.json` with three major competing political powers — **The Iron Covenant** (`iron_covenant`, Order/Loyalist), **The Ashbound** (`ashbound`, Rebel/Outlands), and **The Free Artificers** (`free_artificers`, Pragmatist/Guild) — complete with philosophies, crest/color badges, cross-faction rival ripple weights, and formal allegiance rival lists while preserving all existing regional civil-war houses.

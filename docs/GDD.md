@@ -1,6 +1,6 @@
 # Ashen Covenant — Game Design Document
 
-*Synced with release `0.27.0`.*
+*Synced with release `0.28.0`.*
 
 ---
 
@@ -12,13 +12,18 @@
 
 ---
 
-## 2. Campaign Structure (Chapters 1–3 — Implemented)
+## 2. Campaign Structure & 3-Act Main Storyline (Implemented)
 
-A 10-zone campaign across **The Ashen Marches** and the **Daylight Outlands**, connected via both `data/worldMap.json` and direct multi-exit zone portals (`targetSpawnId` arrival points in `src/core/travel.ts`), with persistent per-zone snapshots (defeated hostiles, Fog of War, drained pedestals, opened chests, NPC routines, hostile towns):
+A 3-Act, 11-zone campaign across **The Ashen Marches** and the **Daylight Outlands**, opening with a 3-slide Indentured Apprentice prologue (`data/story.json`) and lore-backed Zone/Act transition screens (`data/transitions.json`), connected via both `data/worldMap.json` and direct multi-exit zone portals (`targetSpawnId` arrival points in `src/core/travel.ts`), with persistent per-zone snapshots (defeated hostiles, Fog of War, drained pedestals, opened chests, NPC routines, hostile towns) and the 3-Act main quest **"The Indenture & The Fractured Seal"**:
 
-| # | Zone | Chapter | Highlights |
+- **Act I — The Broken Kilns:** Begin in *Apprentice Quarters* with **Taskmaster Brann**'s class-reactive opening and first 3-way faction/order choice, escape *The Ash-Foundry Cellar* and *Foundry Courtyard*, and uncover that the Master Binding Seal was deliberately shattered.
+- **Act II — The Price of Freedom:** Push through *Warden's Gate* and reach *Ashfall Outpost*, weighing rival offers from Iron Covenant, Ashbound, and Free Artificers envoys to clear or burn your indenture mark.
+- **Act III — The Outlands Threshold:** Rally survivors at *Ash-Gate Camp*, march across the Outlands threshold (*The Ashen Causeway* / *Cinderwood Ruins*), and swear formal allegiance to lock your path.
+
+| # | Zone | Act / Chapter | Highlights |
 | --- | --- | --- | --- |
-| 1 | **The Ash-Foundry Cellar** (`30×30`) | Chapter 1 | Starting dungeon, tutorial quests (*Awaken the Clay* onward), Magister Veylan dialogue, Forbidden Vial pedestal |
+| 0 | **Apprentice Quarters** (`12×12`) | Act I · Intro | Non-combat starting dormitory (`isTown: true`, `lighting: "dungeon"`), **Taskmaster Brann** (class-reactive intro + first 3-way faction/order choice), inspectable Apprentice Footlocker with supplies & ledger note, eastern descent into the Cellar |
+| 1 | **The Ash-Foundry Cellar** (`30×30`) | Act I · Ch. 1 | Starting dungeon, tutorial quests (*Awaken the Clay* onward), Magister Veylan dialogue, Forbidden Vial pedestal |
 | 2 | **Foundry Courtyard** (`20×20`) | Chapter 1 | Outer ash-yard skirmishes against Iron Wardens and Vigil Arbalest, **Warden-Envoy Brenna** (Crown's Vigil), second Forbidden Vial pedestal |
 | 3 | **Ash-Gate Camp** (`14×14`) | Early Hub | Twilight starter refuge (`isTown: true`, `lighting: "twilight"`) right off Foundry Courtyard: bonfire auto-rest, Quartermaster Cora, Field Smith Hal + salvaged Forge, patrolling Sentry Dorn, wandering survivors with ambient barks, and a closed Supply Shack |
 | 4 | **The Smuggler's Alcove** (`14×14`) | Side Vault | Optional Tiled contraband vault with lever portcullis, locked door, traps, field anvil, and patrolling smugglers |
@@ -43,7 +48,7 @@ Character creation lets players choose a name, pick one of three archetypes, all
 - **Leveling, Mechanics & Leadership Skills:** Defeating hostiles, disarming traps, and completing quests grant XP and levels (+2 Attribute Points per level). The player's **Mechanics** rating scales from class bonus, Guile attributes/relics, trained ranks, and level (+1 every 2 levels) to pick locked doors, passively spot nearby traps within 2 tiles, and disarm hazards for bonus XP (`src/core/interactivity.ts`). The player's **Leadership** rating scales similarly from class bonus (`Iron-Warden` +1, `Ash-Hexer` +1), Guile, level, and Master Torin's Skill Trainer ranks (`src/core/skills.ts`), unlocking 6 `[Leadership X]` diplomatic choices across Chapters 1–3 to pacify patrols peacefully, calm rogue constructs, and negotiate extra Gold/XP/standing.
 - **Gear, Forge Crafting & Paper-Doll Inventory:** 27 handcrafted items (18 equipment items across `weapon`, `armor`, and `relic` slots—including forgeable gear, Chapter 2 rares *Crucible Edge*, *Sanctum Aegis Plate*, *Heart of the Kiln*, and 3 exclusive faction reward items *Justiciar's Oath-Halberd*, *Hearthbound Ward-Mantle*, and *Arbiter's Silver Seal*—5 consumables including **Crimson Draught**, **Aether Vial**, and thrown tactical bombs, plus 4 crafting reagents), equipped via the visual Paper-Doll Character & Gear modal (`I`) or forged at interactive **Anvils/Forges** (`src/core/crafting.ts`, `data/recipes.json`).
 - **Gold & Faction-Aware Merchants/Trainers:** Seeded enemy drops, loot chests, Buy/Sell Merchant modals (`src/core/trade.ts`, `src/ui/shopModal.ts`), and Skill Trainers (`src/core/towns.ts`) applying faction reputation tier modifiers (`-15%` Allied, `-10%` Trusted, `0%` Neutral, `+20%` Suspicious, and Hostile service refusal) plus faction-gated specialty stock and training options (preserving regional **Silver Ledger** rates in Chapters 1–2).
-- **Competing Faction Quests, Envoys & Formal Allegiance Lock:** 15 auto-tracking quests (`src/core/quests.ts`), including 4 regional civil-war decrees (*The Iron Decree*, *The Liberation Pact*, *The Silver Charter*, *The Ash Sovereign's Claim*) and 3 mutually exclusive major-faction allegiance oaths (*Oath of the Iron Covenant*, *Pact of the Ashbound*, *Charter of the Free Artificers*) driven by faction envoys and town encounters across *Ashfall Outpost* and *Ash-Gate Camp*. Swearing formal allegiance requires `Trusted` (`15+`) standing, permanently turns rival faction(s) Hostile, and locks out rival allegiance paths.
+- **Competing Faction Quests, Main Quest Spine & Formal Allegiance Lock:** 18 auto-tracking quests (`src/core/quests.ts`), including the 3-Act main storyline (*The Indenture & The Fractured Seal* — Acts I–III with multi-stage tracking), 4 regional civil-war decrees (*The Iron Decree*, *The Liberation Pact*, *The Silver Charter*, *The Ash Sovereign's Claim*), and 3 mutually exclusive major-faction allegiance oaths (*Oath of the Iron Covenant*, *Pact of the Ashbound*, *Charter of the Free Artificers*) driven by faction envoys and town encounters across *Ashfall Outpost* and *Ash-Gate Camp*. Swearing formal allegiance requires `Trusted` (`15+`) standing, permanently turns rival faction(s) Hostile, and locks out rival allegiance paths.
 - **Branching Campaign Endings & Post-Ending Continuation (`src/core/endings.ts`):** Defeating Arch-Warden Malakor unlocks Chapter 3 cleanly instead of ending the run prematurely. Once the player explicitly confirms their **Final Decree** with Envoy Kaelen in *Ashfall Outpost*, `resolveCampaignEnding(session)` deterministically resolves 5 distinct epilogues (**Ash Tyrant — Corrupted Ascendancy**, **Loyalist Restoration**, **Construct Liberation**, **The Silver Compact**, and **The Unbound Path**) with themed crests, 3 consequence slides (*Fate of the Foundry*, *Fate of the Constructs*, *Fate of Your Covenant*), and a persisted **Continue Exploring** mode (`continueAfterEnding`) to keep roaming towns, side zones, and quests.
 
 ---
@@ -75,13 +80,13 @@ Character creation lets players choose a name, pick one of three archetypes, all
 ## 6. Architecture & Technical Guarantees
 
 - **Living Hub Towns, Dynamic NPC AI, Crime/Theft & Skill Trainers (`0.23.0`–`0.25.0`, `src/core/towns.ts`, `src/core/townAI.ts`):** Friendly `isTown: true` outdoor settlements (`daylight`/`twilight`) automatically reveal exterior streets and building facades while keeping closed interior rooms hidden until doors open, restore party HP, active construct HP, and Soul-Breath on entry, and animate role-distinct NPCs (`blacksmith`, `merchant`, `trainer`, `guard`, `envoy`, `townsfolk`, `elder`, with drop-in `public/assets/npcs/<spriteId>.png` overrides) along deterministic Peace-mode waypoint routines and wander radii with cooldown-gated floating speech-bark bubbles and strict quest-marker gating (`getNpcQuestMarker`). Owned chests (`isOwned: true`) run a Line-of-Sight witness check across living town NPCs (respecting walls and closed doors): unseen theft loots quietly, while witnessed theft triggers persisted town-wide hostility (`hostileTowns`), applies a faction standing penalty, suspends town routines, converts town NPCs into hostile combatants, and engages Combat Mode. Skill Trainers allow spending Gold in Peace Mode to train permanent skill ranks (`Mechanics`, `Leadership`, `Combat Mastery`, `Shaping Focus`) up to each skill's cap.
-- **Modular Pure Core (`src/core/`):** 28 pure TypeScript modules (`session.ts`, `sessionShared.ts`, `binding.ts`, `classes.ts`, `combat.ts`, `constructs.ts`, `crafting.ts`, `dialogue.ts`, `dice.ts`, `endings.ts`, `factions.ts`, `grid.ts`, `interactivity.ts`, `items.ts`, `patrol.ts`, `persistence.ts`, `progression.ts`, `quests.ts`, `rng.ts`, `skills.ts`, `towns.ts`, `townAI.ts`, `trade.ts`, `travel.ts`, `worldMap.ts`, `zoneRegistry.ts`, `zoneSchema.ts`, `index.ts`) with zero DOM, Canvas, `AudioContext`, or `localStorage` imports.
+- **Modular Pure Core (`src/core/`):** 29 pure TypeScript modules (`session.ts`, `sessionShared.ts`, `binding.ts`, `classes.ts`, `combat.ts`, `constructs.ts`, `crafting.ts`, `dialogue.ts`, `dice.ts`, `endings.ts`, `factions.ts`, `grid.ts`, `interactivity.ts`, `items.ts`, `patrol.ts`, `persistence.ts`, `progression.ts`, `quests.ts`, `rng.ts`, `skills.ts`, `story.ts`, `towns.ts`, `townAI.ts`, `trade.ts`, `travel.ts`, `worldMap.ts`, `zoneRegistry.ts`, `zoneSchema.ts`, `index.ts`) with zero DOM, Canvas, `AudioContext`, or `localStorage` imports.
 - **Zod-Validated Data, Maps & Saves:** All `data/*.json`, per-zone `data/zones/*.json`, and `maps/*.tmj` files plus every `localStorage` save payload (`src/core/persistence.ts`) are validated via **Zod** (`safeParse` for saves), with automated unlock-aware BFS map-reachability, multi-exit target/spawn parity, and patrol-waypoint walkability checks in `tests/zoneIntegrity.test.ts`.
 - **Automated Quality Gates:** CI enforces `npm audit --audit-level=high`, `npm run check:hygiene` (core purity, zero-`innerHTML` & zero-raw-dice in `src/ui/`, no-BOM JSON, `CHANGELOG.md` version sync), `npx tsc --noEmit`, `npm test`, `npm run build`, and CodeQL SAST.
 
 ---
 
-## 7. Future Direction (`0.28.0`+)
+## 7. Future Direction (`0.29.0`+)
 
 - **Custom Outdoor Terrain Tiles:** Drop-in hand-painted outdoor terrain PNG tiles (`grass`, `dirt_road`, `timber_wall`, `ruined_wall`).
 - **Tooling & Regression Coverage:** ESLint/Prettier CI formatting gates plus expanded end-to-end save-migration fixtures.
