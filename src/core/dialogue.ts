@@ -7,6 +7,7 @@ import {
   setFactionHostile,
   setWorldFlag,
   type FactionCatalog,
+  type FactionErrorCode,
   type FactionState,
   type ReputationShift,
 } from "./factions";
@@ -236,9 +237,7 @@ export type DialogueErrorCode =
   | "UNKNOWN_CHOICE"
   | "NODE_IS_TERMINAL"
   | "CHOICE_LOCKED"
-  | "UNKNOWN_FACTION"
-  | "INVALID_AMOUNT"
-  | "INVALID_FLAG";
+  | FactionErrorCode;
 
 export interface DialogueError {
   readonly code: DialogueErrorCode;

@@ -19,8 +19,11 @@ import {
 const catalog = createFactionCatalog(rawFactions);
 
 describe("createFactionCatalog", () => {
-  it("loads and validates all 5 core factions from data/factions.json", () => {
+  it("loads and validates all 3 major factions and 5 regional factions from data/factions.json", () => {
     expect(Object.keys(catalog)).toEqual([
+      "iron_covenant",
+      "ashbound",
+      "free_artificers",
       "crowns_vigil",
       "silver_ledger",
       "free_hearth",

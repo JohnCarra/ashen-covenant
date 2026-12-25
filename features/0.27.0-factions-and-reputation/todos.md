@@ -3,7 +3,7 @@
 *Agent: Full end-to-end autonomous execution is pre-approved. Execute all phases in order, validate after every phase (`npm run check:hygiene`, `npx tsc --noEmit`, `npm test`, `npm run build`), check off `[x]`, commit per phase, push, and open/update the GitHub PR via `gh` CLI. Keep all copy, comments, docs, and PR text 100% original with zero third-party game/studio references. Do NOT merge to `main`.*
 
 ## Phase 1: Headless Faction & Reputation Core (`data/factions.json`, `src/core/`)
-- [ ] Create `data/factions.json` defining `iron_covenant`, `ashbound`, and `free_artificers` with philosophies, rival ripple weights, and tier metadata; implement headless `src/core/factions.ts` (standing clamping `-100..100`, tiers, rival ripples, `orderAxis`, `allegiance` lock, vendor price multiplier/refusal) and wire backwards-compatible save/load state in `src/core/`
+- [x] Create `data/factions.json` defining `iron_covenant`, `ashbound`, and `free_artificers` with philosophies, rival ripple weights, and tier metadata; implement headless `src/core/factions.ts` (standing clamping `-100..100`, tiers, rival ripples, `orderAxis`, `allegiance` lock, vendor price multiplier/refusal) and wire backwards-compatible save/load state in `src/core/`
   - Validation: `npm run check:hygiene`, `npx tsc --noEmit`, and `npm test`
 
 ## Phase 2: Dialogue, Quest & Vendor/Trainer Gating (`src/core/`, `data/`, `maps/`)
