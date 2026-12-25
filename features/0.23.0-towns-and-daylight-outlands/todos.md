@@ -3,7 +3,7 @@
 *Agent: Full end-to-end autonomous execution is pre-approved. Execute all phases in order, validate after every item (`npm run check:hygiene`, `npx tsc --noEmit`, `npm test`, `npm run build`), check off `[x]`, commit per phase, push, and open/update the GitHub PR via `gh` CLI. Do NOT merge to `main`.*
 
 ## Phase 1: Pure Core Towns, Crime/Theft, Skill Trainers & Multi-Exit Graph (`src/core/`)
-- [ ] Extend `src/core/zoneSchema.ts` with `isTown`, `lighting`, named `spawns`, multi-`exits` (`targetZoneId`/`targetSpawnId`), owned chest flags (`isOwned`/`ownerFaction`), and NPC `trainer` metadata (100% backward compatible); implement pure `src/core/towns.ts` (town auto-rest, LoS witness theft check + town hostility + faction penalty, `trainSkill`), wire multi-exit arrival + Zone Cleared status in `travel.ts`/`worldMap.ts`/`session.ts`/`index.ts`, and persist new state with legacy save defaults in `src/core/persistence.ts`
+- [x] Extend `src/core/zoneSchema.ts` with `isTown`, `lighting`, named `spawns`, multi-`exits` (`targetZoneId`/`targetSpawnId`), owned chest flags (`isOwned`/`ownerFaction`), and NPC `trainer` metadata (100% backward compatible); implement pure `src/core/towns.ts` (town auto-rest, LoS witness theft check + town hostility + faction penalty, `trainSkill`), wire multi-exit arrival + Zone Cleared status in `travel.ts`/`worldMap.ts`/`session.ts`/`index.ts`, and persist new state with legacy save defaults in `src/core/persistence.ts`
   - Validation: `npm run check:hygiene`, `npx tsc --noEmit`, and `npm test`
 
 ## Phase 2: Daylight/Town Palette, Tiled Importer & 3 Chapter 3 `.tmj` Zones (`scripts/`, `maps/`, `data/`)

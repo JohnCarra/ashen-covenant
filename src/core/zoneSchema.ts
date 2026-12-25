@@ -20,11 +20,15 @@ export const PositionSchema = z.object({
 
 export const ZoneThemeSchema = z.enum(["foundry_interior", "historic_daylight"]);
 
+export const ZoneLightingSchema = z.enum(["dungeon", "daylight", "twilight"]);
+
 export const SurfaceTypeSchema = z.enum([
   "cobblestone",
   "flagstone",
   "ash",
   "water",
+  "grass",
+  "dirt_road",
 ]);
 
 export const PropTypeSchema = z.enum([
@@ -33,6 +37,11 @@ export const PropTypeSchema = z.enum([
   "vial_pedestal",
   "doorway",
   "chest",
+  "ruined_wall",
+  "timber_wall",
+  "ash_tree",
+  "boulder",
+  "market_stall",
 ]);
 
 export const ChestLootEntrySchema = z.object({
@@ -54,6 +63,20 @@ export const ZonePropSchema = z.object({
   label: NonBlankStringSchema.optional(),
   gold: z.number().int().min(0).optional(),
   loot: z.array(ChestLootEntrySchema).optional(),
+  isOwned: z.boolean().optional(),
+  ownerFaction: NonBlankStringSchema.optional(),
+});
+
+export const TrainerSkillOfferSchema = z.object({
+  skillId: NonBlankStringSchema,
+  label: NonBlankStringSchema,
+  description: z.string(),
+  costPerRank: z.number().int().min(0),
+  maxRank: z.number().int().min(1),
+});
+
+export const NpcTrainerConfigSchema = z.object({
+  skills: z.array(TrainerSkillOfferSchema).min(1),
 });
 
 export const ZoneNpcSchema = z.object({
@@ -62,6 +85,17 @@ export const ZoneNpcSchema = z.object({
   title: NonBlankStringSchema,
   position: PositionSchema,
   dialogueId: NonBlankStringSchema,
+  trainer: NpcTrainerConfigSchema.optional(),
+});
+
+export const ZoneExitSchema = z.object({
+  id: NonBlankStringSchema,
+  name: NonBlankStringSchema,
+  x: z.number().int().min(0),
+  y: z.number().int().min(0),
+  targetZoneId: NonBlankStringSchema,
+  targetSpawnId: NonBlankStringSchema.optional(),
+  requiresFlag: NonBlankStringSchema.optional(),
 });
 
 export const TacticalStatusKindSchema = z.enum(["acid", "stun", "snare"]);
@@ -147,6 +181,8 @@ export const ZoneDefinitionSchema = z.object({
   name: NonBlankStringSchema,
   description: z.string(),
   theme: ZoneThemeSchema.default("foundry_interior"),
+  isTown: z.boolean().optional(),
+  lighting: ZoneLightingSchema.optional(),
   width: z.number().int().min(3),
   height: z.number().int().min(3),
   walls: z.array(PositionSchema).default([]),
@@ -154,6 +190,8 @@ export const ZoneDefinitionSchema = z.object({
   props: z.array(ZonePropSchema).default([]),
   playerStart: PositionSchema,
   exitTile: PositionSchema,
+  spawns: z.record(NonBlankStringSchema, PositionSchema).optional(),
+  exits: z.array(ZoneExitSchema).optional(),
   npcs: z.array(ZoneNpcSchema).default([]),
   enemies: z.array(ZoneEnemySchema).default([]),
   doors: z.array(ZoneDoorSchema).default([]),
@@ -167,13 +205,17 @@ export const ZoneListSchema = z.array(ZoneDefinitionSchema);
 export type TacticalStatusKind = z.infer<typeof TacticalStatusKindSchema>;
 export type AttackStatusEffect = z.infer<typeof AttackStatusEffectSchema>;
 export type ZoneTheme = z.infer<typeof ZoneThemeSchema>;
+export type ZoneLighting = z.infer<typeof ZoneLightingSchema>;
 export type SurfaceType = z.infer<typeof SurfaceTypeSchema>;
 export type PropType = z.infer<typeof PropTypeSchema>;
 export type TrapEffect = z.infer<typeof TrapEffectSchema>;
 export type ZoneSurfacePatch = z.infer<typeof ZoneSurfacePatchSchema>;
 export type ChestLootEntry = z.infer<typeof ChestLootEntrySchema>;
 export type ZoneProp = z.infer<typeof ZonePropSchema>;
+export type TrainerSkillOffer = z.infer<typeof TrainerSkillOfferSchema>;
+export type NpcTrainerConfig = z.infer<typeof NpcTrainerConfigSchema>;
 export type ZoneNpc = z.infer<typeof ZoneNpcSchema>;
+export type ZoneExit = z.infer<typeof ZoneExitSchema>;
 export type ZoneEnemy = z.infer<typeof ZoneEnemySchema>;
 export type ZoneDoor = z.infer<typeof ZoneDoorSchema>;
 export type ZoneLever = z.infer<typeof ZoneLeverSchema>;

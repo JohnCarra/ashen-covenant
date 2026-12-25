@@ -97,12 +97,28 @@ export function getAssetPath(key: string): string {
   return `${ASSETS_BASE_PATH}/${normalized}`;
 }
 
+export const OPTIONAL_FLOOR_TILE_KEYS: Readonly<Record<string, string>> = {
+  grass: "tiles/floor_grass.png",
+  dirt_road: "tiles/floor_dirt_road.png",
+};
+
+export const OPTIONAL_PROP_TILE_KEYS: Readonly<Record<string, string>> = {
+  ruined_wall: "tiles/wall_ruined.png",
+  timber_wall: "tiles/wall_timber.png",
+  ash_tree: "tiles/prop_ash_tree.png",
+  boulder: "tiles/prop_boulder.png",
+  market_stall: "tiles/prop_market_stall.png",
+};
+
 export function getFloorTileKey(
   surface: SurfaceType,
   isDoorway: boolean
 ): string {
   if (isDoorway) return FLOOR_TILE_KEYS.doorway;
-  return FLOOR_TILE_KEYS[surface] ?? FLOOR_TILE_KEYS.cobblestone;
+  if (Object.hasOwn(FLOOR_TILE_KEYS, surface)) {
+    return FLOOR_TILE_KEYS[surface as keyof typeof FLOOR_TILE_KEYS];
+  }
+  return OPTIONAL_FLOOR_TILE_KEYS[surface] ?? FLOOR_TILE_KEYS.cobblestone;
 }
 
 export function getPropAssetKey(

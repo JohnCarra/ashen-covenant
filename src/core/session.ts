@@ -147,15 +147,41 @@ import {
   type MerchantStockEntry,
 } from "./trade";
 import {
+  COMBAT_MASTERY_ACCURACY_PER_RANK,
+  COMBAT_MASTERY_DAMAGE_PER_RANK,
+  SHAPING_FOCUS_BREATH_PER_RANK,
+  SHAPING_FOCUS_SPELL_DAMAGE_PER_RANK,
+  THEFT_FACTION_REP_PENALTY,
+  TRAINER_INTERACT_RANGE,
+  applyTownAutoRest,
+  convertNpcToHostileCombatant,
+  describeExitTooltip,
+  describeOwnedChestTooltip,
+  describeTrainerTooltip,
+  findTheftWitnesses,
+  getExitAt,
+  getTrainedSkillRank,
+  getTrainerSkillOffers,
+  isCurrentTownFriendly,
+  isTownHostile,
+  trainSkill,
+  triggerTownHostility,
+  type TrainerSkillOfferView,
+} from "./towns";
+import {
   canTravelToZone,
   getUnlockedZoneIds,
   getWorldMapState,
   getZoneLockReason,
+  isZoneCleared,
   travelToZone,
+  travelViaExit,
+  type TravelOptions,
 } from "./travel";
 import {
   AttackStatusEffectSchema,
   ChestLootEntrySchema,
+  NpcTrainerConfigSchema,
   PEDESTAL_CORRUPTION_GAIN,
   PEDESTAL_DEFAULT_FLAG,
   PEDESTAL_SOUL_BREATH_BONUS,
@@ -164,13 +190,16 @@ import {
   PropTypeSchema,
   SurfaceTypeSchema,
   TacticalStatusKindSchema,
+  TrainerSkillOfferSchema,
   TrapEffectSchema,
   VISION_RADIUS,
   ZoneDefinitionSchema,
   ZoneDoorSchema,
   ZoneEnemySchema,
+  ZoneExitSchema,
   ZoneForgeSchema,
   ZoneLeverSchema,
+  ZoneLightingSchema,
   ZoneListSchema,
   ZoneNpcSchema,
   ZonePropSchema,
@@ -208,6 +237,7 @@ import {
   type FacingDirection,
   type GameMode,
   type GameSessionState,
+  type NpcTrainerConfig,
   type PropType,
   type ReachableTile,
   type SessionResult,
@@ -216,6 +246,7 @@ import {
   type SkillTarget,
   type SurfaceType,
   type TacticalStatusKind,
+  type TrainerSkillOffer,
   type TrapEffect,
   type ValidSkillTargets,
   type VisibilityState,
@@ -223,8 +254,10 @@ import {
   type ZoneDefinition,
   type ZoneDoor,
   type ZoneEnemy,
+  type ZoneExit,
   type ZoneForge,
   type ZoneLever,
+  type ZoneLighting,
   type ZoneNpc,
   type ZoneProp,
   type ZoneSnapshot,
@@ -236,25 +269,35 @@ import {
 export {
   AttackStatusEffectSchema,
   ChestLootEntrySchema,
+  COMBAT_MASTERY_ACCURACY_PER_RANK,
+  COMBAT_MASTERY_DAMAGE_PER_RANK,
   LEVEL_MECHANICS_STEP,
+  NpcTrainerConfigSchema,
   PEDESTAL_CORRUPTION_GAIN,
   PEDESTAL_DEFAULT_FLAG,
   PEDESTAL_SOUL_BREATH_BONUS,
   PEDESTAL_VIGIL_REP_PENALTY,
   PositionSchema,
   PropTypeSchema,
+  SHAPING_FOCUS_BREATH_PER_RANK,
+  SHAPING_FOCUS_SPELL_DAMAGE_PER_RANK,
   SurfaceTypeSchema,
   TacticalStatusKindSchema,
+  THEFT_FACTION_REP_PENALTY,
+  TRAINER_INTERACT_RANGE,
   TRAP_DETECT_RADIUS,
   TRAP_DISARM_XP_BASE,
   TRAP_DISARM_XP_PER_DIFFICULTY,
+  TrainerSkillOfferSchema,
   TrapEffectSchema,
   VISION_RADIUS,
   ZoneDefinitionSchema,
   ZoneDoorSchema,
   ZoneEnemySchema,
+  ZoneExitSchema,
   ZoneForgeSchema,
   ZoneLeverSchema,
+  ZoneLightingSchema,
   ZoneListSchema,
   ZoneNpcSchema,
   ZonePropSchema,
@@ -267,26 +310,32 @@ export {
   RecipeListSchema,
   GameSessionSchema,
   advanceEnemyPatrols,
+  applyTownAutoRest,
   buildEffectiveGrid,
   buyMerchantItem,
   canAffordGold,
   canTravelToZone,
   checkAutoCombatTrigger,
   checkPatrolAggroTrigger,
+  convertNpcToHostileCombatant,
   craftRecipe,
   createInitialAggroRadii,
   createInitialPatrolStates,
   createRecipeCatalog,
   createTacticalStatusDebuff,
   describeDoorTooltip,
+  describeExitTooltip,
   describeForgeTooltip,
   describeLeverTooltip,
+  describeOwnedChestTooltip,
+  describeTrainerTooltip,
   describeTrapTooltip,
   deserializeSession,
   detectNearbyTraps,
   disarmTrap,
   equipItem,
   evaluateQuests,
+  findTheftWitnesses,
   formatDebuffTooltip,
   formatExitReachedLog,
   formatGoldLabel,
@@ -298,6 +347,7 @@ export {
   getClosedDoorPositions,
   getDetectedTrapAt,
   getDoorAt,
+  getExitAt,
   getForgeAt,
   getLeverAt,
   getMerchantBuyPrice,
@@ -305,6 +355,8 @@ export {
   getMerchantStock,
   getPlayerMechanics,
   getQuestStates,
+  getTrainedSkillRank,
+  getTrainerSkillOffers,
   getTrapAt,
   getTrapDisarmXp,
   getUnlockedZoneIds,
@@ -313,13 +365,19 @@ export {
   hasHostileInSight,
   interactWithDoor,
   interactWithLever,
+  isCurrentTownFriendly,
   isPlayerNearForge,
+  isTownHostile,
+  isZoneCleared,
   openLootChest,
   recomputeFogOfWar,
   sellInventoryItem,
   serializeSession,
   spendAttributePoint,
+  trainSkill,
   travelToZone,
+  travelViaExit,
+  triggerTownHostility,
   triggerTrapOnTile,
   unequipSlot,
   usePotion,
@@ -343,6 +401,7 @@ export {
   type GameSessionState,
   type MerchantPriceModifier,
   type MerchantStockEntry,
+  type NpcTrainerConfig,
   type PropType,
   type ReachableTile,
   type RecipeAvailability,
@@ -355,15 +414,20 @@ export {
   type SkillTarget,
   type SurfaceType,
   type TacticalStatusKind,
+  type TrainerSkillOffer,
+  type TrainerSkillOfferView,
   type TrapEffect,
+  type TravelOptions,
   type ValidSkillTargets,
   type VisibilityState,
   type ZoneCatalog,
   type ZoneDefinition,
   type ZoneDoor,
   type ZoneEnemy,
+  type ZoneExit,
   type ZoneForge,
   type ZoneLever,
+  type ZoneLighting,
   type ZoneNpc,
   type ZoneProp,
   type ZoneSnapshot,
@@ -386,7 +450,10 @@ function getSolidPropPositions(session: GameSessionState): readonly Position[] {
         (prop) =>
           prop.type === "vial_pedestal" ||
           prop.type === "brazier" ||
-          prop.type === "chest"
+          prop.type === "chest" ||
+          prop.type === "ash_tree" ||
+          prop.type === "boulder" ||
+          prop.type === "market_stall"
       )
       .map((prop) => prop.position),
     ...session.forges.map((forge) => ({ x: forge.x, y: forge.y })),
@@ -740,6 +807,27 @@ export function createZoneCatalog(rawZones: unknown): ZoneCatalog {
       }
     }
 
+    for (const [spawnId, spawnPos] of Object.entries(zone.spawns ?? {})) {
+      if (!isWalkable(grid, spawnPos)) {
+        throw new Error(
+          `Named spawn "${spawnId}" (${spawnPos.x}, ${spawnPos.y}) in zone "${zone.id}" is on a wall or out of bounds`
+        );
+      }
+    }
+
+    const seenExitIds = new Set<string>();
+    for (const exit of zone.exits ?? []) {
+      if (seenExitIds.has(exit.id)) {
+        throw new Error(`Duplicate exit id "${exit.id}" in zone "${zone.id}"`);
+      }
+      seenExitIds.add(exit.id);
+      if (!isWalkable(grid, { x: exit.x, y: exit.y })) {
+        throw new Error(
+          `Exit "${exit.id}" (${exit.x}, ${exit.y}) in zone "${zone.id}" is on a wall or out of bounds`
+        );
+      }
+    }
+
     catalog[zone.id] = zone;
   }
 
@@ -892,10 +980,16 @@ export function createGameSession(
     zoneId: zone.id,
     zoneName: zone.name,
     zoneTheme: zone.theme,
+    isTown: zone.isTown ?? false,
+    zoneLighting: zone.lighting ?? "dungeon",
     day: 1,
     zoneStatesById: {},
+    hostileTowns: [],
+    trainedSkillRanks: {},
     mode: "exploration",
     exitTile: { x: zone.exitTile.x, y: zone.exitTile.y },
+    spawns: { ...(zone.spawns ?? {}) },
+    exits: (zone.exits ?? []).map((exit) => ({ ...exit })),
     zoneCleared: false,
     zoneClearReason: null,
     combat,
@@ -1153,7 +1247,9 @@ export function stepUnitInExploration(
   }
 
   const reachedExit =
-    unit.isPlayer === true && positionsEqual(nextTile, session.exitTile);
+    unit.isPlayer === true &&
+    !session.isTown &&
+    positionsEqual(nextTile, session.exitTile);
   const zoneCleared = session.zoneCleared || reachedExit;
   const zoneClearReason =
     session.zoneClearReason ?? (reachedExit ? "exit_reached" : null);

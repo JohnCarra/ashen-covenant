@@ -16,9 +16,13 @@ import {
   type TacticalStatusKind,
   type AttackStatusEffect,
   type ZoneTheme,
+  type ZoneLighting,
   type SurfaceType,
   type ZoneProp,
+  type TrainerSkillOffer,
+  type NpcTrainerConfig,
   type ZoneNpc,
+  type ZoneExit,
   type ZoneDoor,
   type ZoneLever,
   type ZoneTrap,
@@ -32,13 +36,17 @@ export {
   TacticalStatusKindSchema,
   AttackStatusEffectSchema,
   ZoneThemeSchema,
+  ZoneLightingSchema,
   SurfaceTypeSchema,
   PropTypeSchema,
   TrapEffectSchema,
   ChestLootEntrySchema,
   ZoneSurfacePatchSchema,
   ZonePropSchema,
+  TrainerSkillOfferSchema,
+  NpcTrainerConfigSchema,
   ZoneNpcSchema,
+  ZoneExitSchema,
   ZoneEnemySchema,
   ZoneDoorSchema,
   ZoneLeverSchema,
@@ -51,13 +59,17 @@ export type {
   TacticalStatusKind,
   AttackStatusEffect,
   ZoneTheme,
+  ZoneLighting,
   SurfaceType,
   PropType,
   TrapEffect,
   ZoneSurfacePatch,
   ChestLootEntry,
   ZoneProp,
+  TrainerSkillOffer,
+  NpcTrainerConfig,
   ZoneNpc,
+  ZoneExit,
   ZoneEnemy,
   ZoneDoor,
   ZoneLever,
@@ -94,7 +106,11 @@ export interface ZoneSnapshot {
   readonly zoneId: string;
   readonly zoneName: string;
   readonly zoneTheme: ZoneTheme;
+  readonly isTown?: boolean;
+  readonly zoneLighting?: ZoneLighting;
   readonly exitTile: Position;
+  readonly spawns?: Readonly<Record<string, Position>>;
+  readonly exits?: readonly ZoneExit[];
   readonly zoneCleared: boolean;
   readonly zoneClearReason: "guards_defeated" | "exit_reached" | null;
   readonly grid: CombatState["grid"];
@@ -117,10 +133,16 @@ export interface GameSessionState {
   readonly zoneId: string;
   readonly zoneName: string;
   readonly zoneTheme: ZoneTheme;
+  readonly isTown: boolean;
+  readonly zoneLighting: ZoneLighting;
   readonly day: number;
   readonly zoneStatesById: Readonly<Record<string, ZoneSnapshot>>;
+  readonly hostileTowns: readonly string[];
+  readonly trainedSkillRanks: Readonly<Record<string, number>>;
   readonly mode: GameMode;
   readonly exitTile: Position;
+  readonly spawns: Readonly<Record<string, Position>>;
+  readonly exits: readonly ZoneExit[];
   readonly zoneCleared: boolean;
   readonly zoneClearReason: "guards_defeated" | "exit_reached" | null;
   readonly combat: CombatState;
