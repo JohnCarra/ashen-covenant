@@ -2,6 +2,24 @@
 
 All notable changes to **Ashen Covenant** are documented in this file.
 
+## [0.24.0] — Persistent Leveling Constructs & Leadership Skill
+### Pure Core Persistent Constructs, Leveling, Re-absorb & Late-Game Tiers
+- Extended `BoundConstruct` in `src/core/binding.ts` with persistent `level` (starting at `1`), `xp`, `xpToNextLevel`, `maxHp`, `hp`, `attack`, and `defense`, added deterministic progression helpers (`getConstructXpToNextLevel`, `calculateConstructXpShare`, `grantConstructXp`, `syncBoundConstructsHp`, `healAllBoundConstructs`) and pure `dismissConstruct(session, constructId)` (reclaiming locked Soul-Breath, clearing cooldowns/statuses, recomputing Fog of War, and logging a Chronicle entry).
+- Added 2 Level-3 late-game construct archetypes in `data/constructs.json` (with `statusEffect` schema support in `src/core/constructs.ts` and `src/core/skills.ts`): **Obsidian Sentinel** (Tier 4 armored melee tank with Seismic Slam stun chance) and **Cinder Weaver** (Tier 4 ranged caster inflicting Acid via Caustic Bolt).
+- Wired combat XP sharing + automatic construct level-ups (`+12 Max HP`, `+2 Attack`, `+1 Defense`, full HP restore) in `src/core/progression.ts` (`applyKillAndClearRewards`), closed-door-safe BFS arrival placement & HP sync in `src/core/travel.ts`, friendly Hub Town construct auto-heal in `src/core/towns.ts` (`applyTownAutoRest`), and backward-compatible Zod save hydration in `src/core/persistence.ts` for pre-`0.24.0` saves.
+
+### Leadership Skill, Ashfall Trainer & Chapters 1–3 Diplomatic Dialogue Checks
+- Added the player **Leadership** rating (`src/core/classes.ts`, `src/core/skills.ts` `getPlayerLeadership`, `src/core/progression.ts`, `src/core/persistence.ts`) derived from base (`1`), class bonus (`Iron-Warden` +1, `Ash-Hexer` +1), Guile attributes/equipment, level scaling (+1 every 2 levels), and trained ranks, with legacy pre-`0.24.0` defaults.
+- Added **Leadership** training (`60 Gold/rank`, max rank 3) to **Master Torin** in both `maps/ashfall_outpost.tmj` and `data/zones/ashfall_outpost.json` (plus `trainSkill` in `src/core/towns.ts`).
+- Extended `src/core/dialogue.ts` and `src/core/session.ts` with `minLeadership` choice gating, structured `leadershipRequirement` previews, `gold`/`xp` dialogue effects, `getSessionDialogueSkills`, and 6 meaningful `[Leadership X]` branches across Chapters 1–3 in `data/dialogue.json` (including peaceful cellar guard pacification with Magister Veylan, bridge toll command with Captain Aldric, Vigil war-chest stipends with Brenna, calming rogue Hearth constructs with Maren, Cistern brokerage with Cassian, and Ashfall's Frontier Parley Charter with Envoy Kaelen).
+
+### Roster UI, Leadership Displays, Construct Visuals & Procedural SFX
+- Upgraded the Party Roster in `src/ui/hud.ts` with per-construct **Level** badges, **XP** progress bars, and plain-English **Re-absorb (+X)** buttons; added live **Leadership** readouts to the Character & Gear modal (`src/ui/inventoryModal.ts`), Skill Trainer modal, and Journal, plus styled plain-English `[Leadership X]` met/unmet badges and Gold/XP consequence pills in Dialogue modals (zero `innerHTML`, zero raw dice notation).
+- Added visual rendering, portraits, and combat animation cues for **Obsidian Sentinel** and **Cinder Weaver** (`src/render/sprites.ts`, `src/render/combatAnimations.ts`), non-blocking construct level-up and re-absorb particle bursts (`enqueueConstructBurst`), and 3 procedural Web Audio SFX (`construct_level_up`, `construct_dismiss`, `leadership_success`) in `src/audio/soundEngine.ts`.
+
+### Tests & Verification
+- Added `tests/constructsAndLeadership.test.ts` (11 tests) covering construct XP sharing, multi-level stat scaling, cross-zone multi-exit & World Map persistence with BFS spawn placement, friendly vs. hostile town auto-heal, `dismissConstruct` Soul-Breath refund & edge cases, Obsidian Sentinel & Cinder Weaver summoning/status attacks, Leadership calculation/training/Tiled sync, `[Leadership X]` dialogue gating & peaceful guard pacification, and pre-`0.24.0` save migration.
+
 ## [0.23.0] — Hub Towns, Multi-Exit World Graph & Chapter 3 Daylight Outlands
 ### Pure Core Town Systems, Crime/Theft, Skill Trainers & Multi-Exit Graph
 - Extended `src/core/zoneSchema.ts` (100% backward compatible) with `isTown`, `lighting` (`"dungeon" | "daylight" | "twilight"`), named `spawns`, multi-`exits` (`targetZoneId`/`targetSpawnId`/`requiresFlag`), owned chest flags (`isOwned`/`ownerFaction`), NPC `trainer` skill catalogs, and outdoor/town tile/prop schemas (`grass`, `dirt_road`, `ruined_wall`, `timber_wall`, `ash_tree`, `boulder`, `market_stall`).

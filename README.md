@@ -23,7 +23,7 @@ A medieval fantasy turn-based isometric CRPG inspired by *Geneforge 5*, built wi
 
 ---
 
-## Current State (`0.23.0`)
+## Current State (`0.24.0`)
 
 `main` ships a playable **Chapters 1–3** branching campaign across **The Ashen Marches** and the **Daylight Outlands**:
 
@@ -31,13 +31,13 @@ A medieval fantasy turn-based isometric CRPG inspired by *Geneforge 5*, built wi
 <!-- AUTO-STATS:START -->
 | Metric | Count |
 | --- | --- |
-| Release Version | `0.23.0` |
+| Release Version | `0.24.0` |
 | Playable Zones | 9 (8 NPCs) |
 | Factions / Dialogues | 5 factions · 9 dialogue trees |
 | Quests & Items | 12 quests · 32 items |
 | Pure Core Modules | 27 modules (`src/core/`) · 19 Zod JSON files |
 | Bundled Art Assets | 47 PNGs (21 sprites) |
-| Automated Test Suites | 29 Vitest suites (`tests/`) |
+| Automated Test Suites | 30 Vitest suites (`tests/`) |
 <!-- AUTO-STATS:END -->
 
 - **9 Playable Zones (Chapters 1–2 Under-Foundry + Optional Side Vault + Chapter 3 Daylight Outlands):**
@@ -47,7 +47,7 @@ A medieval fantasy turn-based isometric CRPG inspired by *Geneforge 5*, built wi
   3. *Warden's Gate* (`20×20`) — Fortified gatehouse finale for Chapter 1 featuring boss **Gate-Captain Varek**.
   4. *The Sunken Cistern* — Flooded stone aqueduct with veteran guards, drowned vaults, and a vial pedestal.
   5. *The Crucible Sanctum* — Inner ritual chamber culminating in Chapter 2 boss **Arch-Warden Malakor** (with dedicated boss sprite) and the **Victory Epilogue** modal.
-  6. *Ashfall Outpost* (`20×20`, Chapter 3 Hub Town) — Sunlit daylight hub (`isTown: true`, `lighting: "daylight"`) with automatic HP/Soul-Breath rest, **Skill Trainer Master Torin** (Mechanics, Combat Mastery, Shaping Focus), **Smith Brann** + Town Forge, **Quartermaster Elara**, **Envoy Kaelen**, 2 owned chests (1 guarded in LoS, 1 stealable unseen), and 3 named exits.
+  6. *Ashfall Outpost* (`20×20`, Chapter 3 Hub Town) — Sunlit daylight hub (`isTown: true`, `lighting: "daylight"`) with automatic party & construct HP/Soul-Breath rest, **Skill Trainer Master Torin** (Mechanics, Leadership, Combat Mastery, Shaping Focus), **Smith Brann** + Town Forge, **Quartermaster Elara**, **Envoy Kaelen**, 2 owned chests (1 guarded in LoS, 1 stealable unseen), and 3 named exits.
   7. *The Ashen Causeway* (`20×20`, Chapter 3 Outlands) — Open-air daylight border highway with patrolling sentries, a lever-latched checkpoint gate, and road traps.
   8. *Cinderwood Ruins* (`20×20`, Chapter 3 Outlands) — Sun-bleached ruined outpost with Acid/Snare hazards, a field Forge, contraband reagent stashes, and elite outdoor raiders.
   - Zones are stored as modular per-zone files (`data/zones/<zoneId>.json` + `data/zones/index.json`), connected via both the Overworld Map (`M`, showing **Town** and **Zone Cleared** seals) and direct multi-exit zone portals (`targetSpawnId` placement), with persistent per-zone snapshots and hostile-town memory across travel and saves.
@@ -59,7 +59,8 @@ A medieval fantasy turn-based isometric CRPG inspired by *Geneforge 5*, built wi
 | **Iron-Warden** | Guardian | 110 | 80 | 7 | +8 | +2 natural armor, heavy melee, protective wards |
 | **Ash-Hexer** | Agent | 85 | 130 | 6 | +10 | +3 bonus spell damage, +2 Persuasion & Lore |
 
-- **Soul-Breath Binding & Targeted Summon Placement:** Geneforge-style capacity locking (`currentSoulBreath` / `reservedSoulBreath` / `maxSoulBreath`), active construct cap (`10`), unbind refunds vs. death capacity-only release, interactive tile-targeted construct placement highlighting valid adjacent walkable tiles (`getValidSummonTiles`), and 4 constructs with custom sprites: **Hound of Clay** (25), **Lantern Wisp** (30), **Ironback Boar** (50), and Level-2 **Ash Golem** (65).
+- **Persistent Leveling Constructs, Soul-Breath Binding & Targeted Summon Placement:** Geneforge-style capacity locking (`currentSoulBreath` / `reservedSoulBreath` / `maxSoulBreath`), active construct cap (`10`), persistent construct **Level / XP** progression (sharing combat XP with deterministic HP/Attack/Defense growth and full heal on level-up), cross-zone carry-over with closed-door-safe BFS arrival placement, friendly Hub Town construct auto-heal, **Re-absorb** (`dismissConstruct`) Soul-Breath refunds vs. death capacity-only release, interactive tile-targeted construct placement (`getValidSummonTiles`), and **6 constructs**: **Hound of Clay** (25), **Lantern Wisp** (30), **Ironback Boar** (50), Level-2 **Ash Golem** (65), and Level-3 **Obsidian Sentinel** (75, armored stun tank) & **Cinder Weaver** (70, ranged Acid caster).
+- **Leadership Skill & Diplomatic Dialogue Checks (`src/core/skills.ts`, `src/core/dialogue.ts`):** Player **Leadership** rating scales from class bonus, Guile, level, and Master Torin's Skill Trainer ranks (displayed on the Character sheet, Trainer modal, and Journal), unlocking 6 `[Leadership X]` dialogue branches across Chapters 1–3 to pacify guards peacefully, calm rogue constructs, and negotiate extra Gold/XP/faction standing.
 - **6 Skills, Spells & Tactical Statuses:** `Melee Strike`, `Cinder Bolt`, `Mend Construct` (heals & cleanses *Acid*/*Snare*), `Shatter Hex` (5-tile cross AoE + *Shattered* debuff), `War-Ward` (*Warded* mitigation buff), and `Blight Dart` (inflicts *Acid*), alongside deterministic **Acid** (start-of-turn DoT + armor reduction), **Stun** (turn-skip), and **Snare** (root allowing attacks/spells) conditions, plain-English tooltips, hotbar hover range/LoS grids, target damage pills, and spell VFX.
 - **Forge / Anvil Crafting & Living Patrols (`src/core/crafting.ts`, `src/core/patrol.ts`):** Interactive **Forges** in *Foundry Courtyard* and *The Smuggler's Alcove* open a plain-English Forge Crafting modal combining 4 reagents (*Cinder Core*, *Tempered Ash-Steel*, *Vial of Corrosive Bile*, *Runed Band*), base gear, and Gold across 5 Zod-validated recipes (`data/recipes.json`) into upgraded equipment and throwable tactical bombs (*Corrosive Acid Flask*, *Kiln Concussion Bomb*, *Cinder-Web Bolas*). Patrolling enemies step along ping-pong waypoints in Peace Mode (respecting closed doors and obstacles) and trigger Combat Mode with alerts when the party enters their `aggroRadius` with clear Line of Sight.
 - **Interactive Dungeon Mechanics & Mechanics Skill (`src/core/interactivity.ts`):** Closed doors block movement, summon placement, Fog of War, and ranged Line of Sight until unlocked via keys, Mechanics checks, or linked levers; moving within 2 tiles passively scans for armed traps in LoS; stepping on armed traps triggers damage and status effects (`burn`, `poison`, `snare`, `blast`), while clicking adjacent detected traps disarms them for bonus XP (with plain-English hover tooltips, procedural SFX, and full save/zone-snapshot persistence).
@@ -100,14 +101,15 @@ See [CHANGELOG.md](CHANGELOG.md) for detailed release notes across every version
 | `0.21.0` | Interactive dungeon mechanics (`src/core/interactivity.ts`): locked/keyed/lever doors with movement & LoS blocking, wall/floor levers, passive 2-tile trap detection, step-trigger status effects & disarm XP, Mechanics skill rating, Tiled `doors`/`levers`/`traps` layers, procedural SFX, and unlock-aware BFS CI validation |
 | `0.22.0` | Forge/Anvil crafting (`src/core/crafting.ts`, `data/recipes.json`, reagents & crafted gear/bombs), deeper tactical statuses (**Acid** DoT + armor debuff, **Stun** turn-skip, **Snare** root + cleanse counterplay), living enemy patrol routes with LoS `aggroRadius` combat triggers (`src/core/patrol.ts`), Tiled `forges`/patrol importer support, Forge modal UI, status visuals, and procedural SFX |
 | `0.23.0` | Hub Towns, Crime/Theft & Skill Trainers (`src/core/towns.ts`: auto-rest, LoS witness theft aggro + faction penalty, atomic `trainSkill`), multi-exit world graph (`targetSpawnId` + `isZoneCleared`), Daylight/Town tile palette & Tiled importer upgrade, 3 Chapter 3 Outlands `.tmj` zones (*Ashfall Outpost*, *The Ashen Causeway*, *Cinderwood Ruins*), top-tier Forge recipes, Skill Trainer modal, Town/Cleared World Map badges, and procedural SFX |
+| `0.24.0` | Persistent leveling constructs (`src/core/binding.ts`: Level/XP sharing, stat scaling, `dismissConstruct` Re-absorb refund, closed-door-safe BFS arrival placement, friendly town construct auto-heal, Level-3 **Obsidian Sentinel** & **Cinder Weaver**), **Leadership** skill rating + Ashfall Skill Trainer + 6 `[Leadership X]` Chapters 1–3 dialogue checks, roster Level/XP UI, level-up/re-absorb bursts, procedural SFX, and legacy pre-`0.24.0` save migration |
 
 ---
 
 ## Roadmap
 
-### Planned Next (`0.24.0`+)
-- **Chapter 3 Expansion & New Constructs:** Add new construct archetypes, Chapter 3 faction questlines, and custom hand-painted outdoor PNG tile sets (dropping straight into `public/assets/tiles/`).
-- **Tooling & QA:** Introduce ESLint/Prettier formatting gates in CI plus expanded save-migration regression fixtures.
+### Planned Next (`0.25.0`+)
+- **Chapter 3 Faction Questlines & Custom Outdoor Art:** Add dedicated Chapter 3 Outlands faction quests and drop-in hand-painted outdoor PNG tile sets (dropping straight into `public/assets/tiles/`).
+- **Tooling & QA:** Introduce ESLint/Prettier formatting gates in CI plus expanded end-to-end save-migration fixtures.
 
 ---
 
