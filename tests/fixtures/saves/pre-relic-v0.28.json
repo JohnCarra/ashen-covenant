@@ -1,0 +1,2246 @@
+{
+  "zoneId": "ashfall_outpost",
+  "zoneName": "Ashfall Outpost",
+  "zoneTheme": "historic_daylight",
+  "isTown": true,
+  "zoneLighting": "daylight",
+  "day": 2,
+  "seenPrologue": true,
+  "visitedZones": ["foundry_quarters","ashfall_outpost"],
+  "zoneStatesById": {
+    "foundry_quarters": {
+      "zoneId": "foundry_quarters",
+      "zoneName": "Apprentice Quarters",
+      "zoneTheme": "foundry_interior",
+      "isTown": true,
+      "zoneLighting": "dungeon",
+      "exitTile": {
+        "x": 11,
+        "y": 6
+      },
+      "spawns": {
+        "from_cellar": {
+          "x": 9,
+          "y": 6
+        }
+      },
+      "exits": [
+        {
+          "id": "quarters_to_cellar",
+          "name": "Descent to Ash-Foundry Cellar",
+          "x": 11,
+          "y": 6,
+          "targetZoneId": "foundry_cellar",
+          "targetSpawnId": "from_quarters"
+        }
+      ],
+      "interiorTiles": [],
+      "zoneCleared": false,
+      "zoneClearReason": null,
+      "grid": {
+        "width": 12,
+        "height": 12,
+        "tiles": [
+          ["wall","wall","wall","wall","wall","wall","wall","wall","wall","wall","wall","wall"],
+          ["wall","floor","floor","floor","floor","wall","floor","floor","floor","floor","floor","wall"],
+          ["wall","floor","floor","floor","floor","wall","floor","floor","floor","floor","floor","wall"],
+          ["wall","floor","floor","floor","floor","wall","floor","floor","floor","floor","floor","wall"],
+          ["wall","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","wall"],
+          ["wall","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","wall"],
+          ["wall","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor"],
+          ["wall","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","wall"],
+          ["wall","floor","floor","floor","floor","wall","floor","floor","floor","floor","floor","wall"],
+          ["wall","floor","floor","floor","floor","wall","floor","floor","floor","floor","floor","wall"],
+          ["wall","floor","floor","floor","floor","wall","floor","floor","floor","floor","floor","wall"],
+          ["wall","wall","wall","wall","wall","wall","wall","wall","wall","wall","wall","wall"]
+        ]
+      },
+      "surfaces": [
+        ["cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone"],
+        ["cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone"],
+        ["cobblestone","cobblestone","ash","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","ash","cobblestone","cobblestone"],
+        ["cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","flagstone","flagstone","cobblestone","cobblestone","cobblestone"],
+        ["cobblestone","cobblestone","cobblestone","cobblestone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","cobblestone","cobblestone"],
+        ["cobblestone","cobblestone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","ash","cobblestone"],
+        ["cobblestone","cobblestone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","ash","flagstone"],
+        ["cobblestone","cobblestone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","ash","cobblestone"],
+        ["cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","flagstone","flagstone","cobblestone","cobblestone","cobblestone"],
+        ["cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","ash","cobblestone","cobblestone"],
+        ["cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone"],
+        ["cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone"]
+      ],
+      "props": [
+        {
+          "id": "foundry_quarters_brazier_2_2",
+          "type": "brazier",
+          "position": {
+            "x": 2,
+            "y": 2
+          }
+        },
+        {
+          "id": "foundry_quarters_brazier_9_2",
+          "type": "brazier",
+          "position": {
+            "x": 9,
+            "y": 2
+          }
+        },
+        {
+          "id": "foundry_quarters_pillar_6_3",
+          "type": "pillar",
+          "position": {
+            "x": 6,
+            "y": 3
+          }
+        },
+        {
+          "id": "foundry_quarters_doorway_11_6",
+          "type": "doorway",
+          "position": {
+            "x": 11,
+            "y": 6
+          }
+        },
+        {
+          "id": "foundry_quarters_pillar_6_8",
+          "type": "pillar",
+          "position": {
+            "x": 6,
+            "y": 8
+          }
+        },
+        {
+          "id": "foundry_quarters_supply_crates_1_9",
+          "type": "supply_crates",
+          "position": {
+            "x": 1,
+            "y": 9
+          }
+        },
+        {
+          "id": "foundry_quarters_supply_crates_2_9",
+          "type": "supply_crates",
+          "position": {
+            "x": 2,
+            "y": 9
+          }
+        },
+        {
+          "id": "foundry_quarters_brazier_9_9",
+          "type": "brazier",
+          "position": {
+            "x": 9,
+            "y": 9
+          }
+        },
+        {
+          "id": "quarters_apprentice_footlocker",
+          "type": "chest",
+          "position": {
+            "x": 2,
+            "y": 3
+          },
+          "flagId": "chest_opened_quarters_footlocker",
+          "label": "Apprentice Footlocker (Indenture Ledger & Supplies)",
+          "loreNote": "Inside lies your stamped Indenture Ledger — 'Three winters served toward the Ash-Tithe; balance remains under Iron Covenant seal' — tucked beside an unsigned chalk scrap: 'The Master Seal did not fail. Ask Veylan in the cellar.'",
+          "gold": 15,
+          "loot": [
+            {
+              "itemId": "crimson_draught",
+              "quantity": 1
+            },
+            {
+              "itemId": "aether_vial",
+              "quantity": 1
+            }
+          ]
+        }
+      ],
+      "fog": [
+        [0,2,2,2,2,2,0,0,0,0,0,0],
+        [0,2,2,2,2,2,0,0,0,0,0,0],
+        [2,2,2,2,2,2,0,2,0,0,0,0],
+        [2,2,2,2,2,2,2,2,2,0,0,0],
+        [2,2,2,2,2,2,2,2,2,0,0,0],
+        [2,2,2,2,2,2,2,2,2,0,0,0],
+        [2,2,2,2,2,2,2,2,2,2,0,0],
+        [2,2,2,2,2,2,2,2,2,0,0,0],
+        [2,2,2,2,2,2,2,2,2,0,0,0],
+        [2,2,2,2,2,2,0,0,2,0,0,0],
+        [2,2,2,2,2,2,0,0,0,0,0,0],
+        [0,2,2,2,2,2,0,0,0,0,0,0]
+      ],
+      "npcs": [
+        {
+          "id": "taskmaster_brann",
+          "name": "Taskmaster Brann",
+          "title": "Iron Covenant Overseer",
+          "position": {
+            "x": 7,
+            "y": 6
+          },
+          "dialogueId": "foundry_taskmaster_brann",
+          "factionId": "iron_covenant",
+          "role": "guard",
+          "spriteId": "guard_captain",
+          "barks": ["Keep your mark visible, apprentice.","The lower kilns are venting smoke — move it!","No idle hands while the Master Seal groans."]
+        }
+      ],
+      "npcRoutineStatesByNpcId": {
+        "taskmaster_brann": {
+          "homePosition": {
+            "x": 7,
+            "y": 6
+          },
+          "waypointIndex": 0,
+          "direction": 1,
+          "pauseRemaining": 0,
+          "talkPauseTurns": 0,
+          "barkCooldown": 0,
+          "nextBarkIndex": 0
+        }
+      },
+      "townTick": 0,
+      "enemies": [],
+      "doors": [],
+      "levers": [],
+      "traps": [],
+      "forges": [],
+      "patrolStatesByUnitId": {},
+      "aggroRadiusByUnitId": {},
+      "facingByUnitId": {},
+      "playerReturnPos": {
+        "x": 2,
+        "y": 6
+      }
+    }
+  },
+  "hostileTowns": [],
+  "trainedSkillRanks": {},
+  "mode": "exploration",
+  "exitTile": {
+    "x": 10,
+    "y": 0
+  },
+  "spawns": {
+    "from_sanctum": {
+      "x": 10,
+      "y": 17
+    },
+    "from_causeway": {
+      "x": 10,
+      "y": 2
+    },
+    "from_cinderwood": {
+      "x": 17,
+      "y": 10
+    }
+  },
+  "exits": [
+    {
+      "id": "ashfall_south_gate",
+      "name": "South Arch",
+      "x": 10,
+      "y": 19,
+      "targetZoneId": "crucible_sanctum"
+    },
+    {
+      "id": "ashfall_north_gate",
+      "name": "North Road",
+      "x": 10,
+      "y": 0,
+      "targetZoneId": "ashen_causeway",
+      "targetSpawnId": "from_ashfall"
+    },
+    {
+      "id": "ashfall_east_gate",
+      "name": "East Trail",
+      "x": 19,
+      "y": 10,
+      "targetZoneId": "cinderwood_ruins",
+      "targetSpawnId": "from_ashfall"
+    }
+  ],
+  "interiorTiles": [],
+  "zoneCleared": false,
+  "zoneClearReason": null,
+  "endingTriggered": false,
+  "continueAfterEnding": false,
+  "resolvedEndingId": null,
+  "combat": {
+    "grid": {
+      "width": 20,
+      "height": 20,
+      "tiles": [
+        ["wall","wall","wall","wall","wall","wall","wall","wall","wall","wall","floor","wall","wall","wall","wall","wall","wall","wall","wall","wall"],
+        ["wall","floor","floor","floor","wall","floor","floor","wall","floor","floor","floor","floor","floor","wall","floor","floor","floor","floor","floor","wall"],
+        ["wall","floor","floor","wall","wall","floor","floor","wall","floor","floor","floor","floor","floor","wall","floor","floor","floor","floor","floor","wall"],
+        ["wall","floor","floor","wall","wall","floor","floor","wall","floor","floor","floor","floor","floor","wall","floor","floor","floor","floor","floor","wall"],
+        ["wall","floor","floor","floor","floor","floor","floor","wall","floor","floor","floor","floor","floor","wall","floor","floor","floor","floor","floor","wall"],
+        ["wall","wall","wall","wall","wall","floor","floor","wall","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","wall"],
+        ["wall","floor","floor","floor","wall","floor","floor","wall","floor","floor","floor","floor","floor","wall","floor","floor","floor","floor","floor","wall"],
+        ["wall","floor","floor","floor","wall","floor","wall","wall","floor","floor","floor","floor","floor","wall","wall","wall","wall","wall","wall","wall"],
+        ["wall","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","wall"],
+        ["wall","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","wall"],
+        ["wall","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor"],
+        ["wall","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","wall"],
+        ["wall","wall","wall","wall","wall","wall","wall","wall","floor","floor","floor","floor","floor","wall","wall","wall","wall","wall","wall","wall"],
+        ["wall","wall","floor","floor","floor","floor","floor","wall","floor","floor","floor","floor","floor","wall","floor","floor","floor","floor","wall","wall"],
+        ["wall","wall","floor","floor","floor","floor","floor","wall","floor","floor","floor","floor","floor","wall","floor","floor","floor","floor","wall","wall"],
+        ["wall","wall","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","wall","wall"],
+        ["wall","wall","floor","floor","floor","floor","floor","wall","floor","floor","floor","floor","floor","wall","floor","floor","floor","floor","wall","wall"],
+        ["wall","wall","floor","floor","floor","floor","floor","wall","floor","floor","floor","floor","floor","wall","floor","floor","floor","floor","wall","wall"],
+        ["wall","wall","wall","wall","wall","wall","wall","wall","floor","floor","floor","floor","floor","wall","wall","wall","wall","wall","wall","wall"],
+        ["wall","wall","wall","wall","wall","wall","wall","wall","wall","wall","floor","wall","wall","wall","wall","wall","wall","wall","wall","wall"]
+      ]
+    },
+    "units": [
+      {
+        "id": "player",
+        "name": "Fixture Warden",
+        "faction": "player",
+        "isPlayer": true,
+        "position": {
+          "x": 10,
+          "y": 17
+        },
+        "hp": 125,
+        "maxHp": 125,
+        "currentAp": 7,
+        "maxAp": 7,
+        "initiative": 7,
+        "armor": 2,
+        "bonusArmor": 0,
+        "accuracy": 5,
+        "evasion": 0,
+        "critChance": 15,
+        "critMultiplier": 1.5,
+        "bonusDamage": 2,
+        "bonusSpellDamage": 0,
+        "attack": {
+          "type": "melee",
+          "damage": "1d10+5",
+          "range": 1,
+          "apCost": 4
+        },
+        "bonusDamageTaken": 0
+      }
+    ],
+    "bindingState": {
+      "maxSoulBreath": 100,
+      "currentSoulBreath": 100,
+      "maxBoundConstructs": 10,
+      "nextInstanceId": 1,
+      "boundConstructs": []
+    },
+    "startingSide": "player",
+    "activeSide": "player",
+    "round": 1,
+    "rngState": 1337
+  },
+  "factions": {
+    "standings": {
+      "iron_covenant": {
+        "reputation": 25,
+        "hostile": false,
+        "hostileLocked": false
+      },
+      "ashbound": {
+        "reputation": 0,
+        "hostile": false,
+        "hostileLocked": false
+      },
+      "free_artificers": {
+        "reputation": 0,
+        "hostile": false,
+        "hostileLocked": false
+      },
+      "crowns_vigil": {
+        "reputation": 0,
+        "hostile": false,
+        "hostileLocked": false
+      },
+      "silver_ledger": {
+        "reputation": 0,
+        "hostile": false,
+        "hostileLocked": false
+      },
+      "free_hearth": {
+        "reputation": 0,
+        "hostile": false,
+        "hostileLocked": false
+      },
+      "red_tithe": {
+        "reputation": 0,
+        "hostile": false,
+        "hostileLocked": false
+      },
+      "crows_toll": {
+        "reputation": 0,
+        "hostile": false,
+        "hostileLocked": false
+      }
+    },
+    "corruption": 30,
+    "flags": {},
+    "orderAxis": 35,
+    "allegiance": "iron_covenant"
+  },
+  "surfaces": [
+    ["grass","grass","grass","grass","grass","grass","grass","grass","grass","dirt_road","dirt_road","dirt_road","grass","grass","grass","grass","grass","grass","grass","grass"],
+    ["grass","flagstone","flagstone","flagstone","grass","flagstone","flagstone","grass","grass","dirt_road","dirt_road","dirt_road","grass","grass","flagstone","flagstone","flagstone","flagstone","flagstone","grass"],
+    ["grass","flagstone","flagstone","flagstone","grass","flagstone","flagstone","grass","grass","dirt_road","dirt_road","dirt_road","grass","grass","flagstone","flagstone","flagstone","flagstone","flagstone","grass"],
+    ["grass","flagstone","flagstone","flagstone","grass","flagstone","flagstone","grass","grass","dirt_road","dirt_road","dirt_road","grass","grass","flagstone","flagstone","flagstone","flagstone","flagstone","grass"],
+    ["grass","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","grass","grass","dirt_road","dirt_road","dirt_road","grass","grass","flagstone","flagstone","flagstone","flagstone","flagstone","grass"],
+    ["grass","grass","grass","grass","grass","flagstone","flagstone","grass","grass","dirt_road","dirt_road","dirt_road","grass","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","grass"],
+    ["grass","grass","grass","grass","grass","flagstone","flagstone","grass","grass","dirt_road","dirt_road","dirt_road","grass","grass","flagstone","flagstone","flagstone","flagstone","flagstone","grass"],
+    ["grass","grass","grass","grass","grass","flagstone","grass","grass","grass","dirt_road","dirt_road","dirt_road","grass","grass","grass","grass","grass","grass","grass","grass"],
+    ["grass","grass","grass","grass","grass","grass","grass","grass","flagstone","flagstone","flagstone","flagstone","flagstone","grass","grass","grass","grass","grass","grass","grass"],
+    ["grass","dirt_road","dirt_road","dirt_road","dirt_road","dirt_road","dirt_road","dirt_road","flagstone","flagstone","flagstone","flagstone","flagstone","dirt_road","dirt_road","dirt_road","dirt_road","dirt_road","dirt_road","dirt_road"],
+    ["grass","dirt_road","dirt_road","dirt_road","dirt_road","dirt_road","dirt_road","dirt_road","flagstone","flagstone","flagstone","flagstone","flagstone","dirt_road","dirt_road","dirt_road","dirt_road","dirt_road","dirt_road","dirt_road"],
+    ["grass","dirt_road","dirt_road","dirt_road","dirt_road","dirt_road","dirt_road","dirt_road","flagstone","flagstone","flagstone","flagstone","flagstone","dirt_road","dirt_road","dirt_road","dirt_road","dirt_road","dirt_road","dirt_road"],
+    ["grass","grass","grass","grass","grass","grass","grass","grass","flagstone","flagstone","flagstone","flagstone","flagstone","grass","grass","grass","grass","grass","grass","grass"],
+    ["grass","grass","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","grass","flagstone","dirt_road","dirt_road","dirt_road","grass","grass","flagstone","flagstone","flagstone","flagstone","grass","grass"],
+    ["grass","grass","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","grass","flagstone","dirt_road","dirt_road","dirt_road","grass","grass","flagstone","flagstone","flagstone","flagstone","grass","grass"],
+    ["grass","grass","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","flagstone","dirt_road","dirt_road","dirt_road","grass","flagstone","flagstone","flagstone","flagstone","flagstone","grass","grass"],
+    ["grass","grass","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","grass","flagstone","dirt_road","dirt_road","dirt_road","grass","grass","flagstone","flagstone","flagstone","flagstone","grass","grass"],
+    ["grass","grass","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","grass","grass","dirt_road","dirt_road","dirt_road","grass","grass","flagstone","flagstone","flagstone","flagstone","grass","grass"],
+    ["grass","grass","grass","grass","grass","grass","grass","grass","grass","dirt_road","dirt_road","dirt_road","grass","grass","grass","grass","grass","grass","grass","grass"],
+    ["grass","grass","grass","grass","grass","grass","grass","grass","grass","dirt_road","dirt_road","dirt_road","grass","grass","grass","grass","grass","grass","grass","grass"]
+  ],
+  "props": [
+    {
+      "id": "ashfall_outpost_timber_wall_0_0",
+      "type": "timber_wall",
+      "position": {
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_1_0",
+      "type": "timber_wall",
+      "position": {
+        "x": 1,
+        "y": 0
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_2_0",
+      "type": "timber_wall",
+      "position": {
+        "x": 2,
+        "y": 0
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_3_0",
+      "type": "timber_wall",
+      "position": {
+        "x": 3,
+        "y": 0
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_4_0",
+      "type": "timber_wall",
+      "position": {
+        "x": 4,
+        "y": 0
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_5_0",
+      "type": "timber_wall",
+      "position": {
+        "x": 5,
+        "y": 0
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_6_0",
+      "type": "timber_wall",
+      "position": {
+        "x": 6,
+        "y": 0
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_7_0",
+      "type": "timber_wall",
+      "position": {
+        "x": 7,
+        "y": 0
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_8_0",
+      "type": "timber_wall",
+      "position": {
+        "x": 8,
+        "y": 0
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_9_0",
+      "type": "timber_wall",
+      "position": {
+        "x": 9,
+        "y": 0
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_11_0",
+      "type": "timber_wall",
+      "position": {
+        "x": 11,
+        "y": 0
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_12_0",
+      "type": "timber_wall",
+      "position": {
+        "x": 12,
+        "y": 0
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_13_0",
+      "type": "timber_wall",
+      "position": {
+        "x": 13,
+        "y": 0
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_14_0",
+      "type": "timber_wall",
+      "position": {
+        "x": 14,
+        "y": 0
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_15_0",
+      "type": "timber_wall",
+      "position": {
+        "x": 15,
+        "y": 0
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_16_0",
+      "type": "timber_wall",
+      "position": {
+        "x": 16,
+        "y": 0
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_17_0",
+      "type": "timber_wall",
+      "position": {
+        "x": 17,
+        "y": 0
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_18_0",
+      "type": "timber_wall",
+      "position": {
+        "x": 18,
+        "y": 0
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_19_0",
+      "type": "timber_wall",
+      "position": {
+        "x": 19,
+        "y": 0
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_0_1",
+      "type": "timber_wall",
+      "position": {
+        "x": 0,
+        "y": 1
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_7_1",
+      "type": "timber_wall",
+      "position": {
+        "x": 7,
+        "y": 1
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_13_1",
+      "type": "timber_wall",
+      "position": {
+        "x": 13,
+        "y": 1
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_19_1",
+      "type": "timber_wall",
+      "position": {
+        "x": 19,
+        "y": 1
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_0_2",
+      "type": "timber_wall",
+      "position": {
+        "x": 0,
+        "y": 2
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_7_2",
+      "type": "timber_wall",
+      "position": {
+        "x": 7,
+        "y": 2
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_13_2",
+      "type": "timber_wall",
+      "position": {
+        "x": 13,
+        "y": 2
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_19_2",
+      "type": "timber_wall",
+      "position": {
+        "x": 19,
+        "y": 2
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_0_3",
+      "type": "timber_wall",
+      "position": {
+        "x": 0,
+        "y": 3
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_7_3",
+      "type": "timber_wall",
+      "position": {
+        "x": 7,
+        "y": 3
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_13_3",
+      "type": "timber_wall",
+      "position": {
+        "x": 13,
+        "y": 3
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_19_3",
+      "type": "timber_wall",
+      "position": {
+        "x": 19,
+        "y": 3
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_0_4",
+      "type": "timber_wall",
+      "position": {
+        "x": 0,
+        "y": 4
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_7_4",
+      "type": "timber_wall",
+      "position": {
+        "x": 7,
+        "y": 4
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_13_4",
+      "type": "timber_wall",
+      "position": {
+        "x": 13,
+        "y": 4
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_19_4",
+      "type": "timber_wall",
+      "position": {
+        "x": 19,
+        "y": 4
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_0_5",
+      "type": "timber_wall",
+      "position": {
+        "x": 0,
+        "y": 5
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_7_5",
+      "type": "timber_wall",
+      "position": {
+        "x": 7,
+        "y": 5
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_19_5",
+      "type": "timber_wall",
+      "position": {
+        "x": 19,
+        "y": 5
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_0_6",
+      "type": "timber_wall",
+      "position": {
+        "x": 0,
+        "y": 6
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_4_6",
+      "type": "timber_wall",
+      "position": {
+        "x": 4,
+        "y": 6
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_7_6",
+      "type": "timber_wall",
+      "position": {
+        "x": 7,
+        "y": 6
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_13_6",
+      "type": "timber_wall",
+      "position": {
+        "x": 13,
+        "y": 6
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_19_6",
+      "type": "timber_wall",
+      "position": {
+        "x": 19,
+        "y": 6
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_0_7",
+      "type": "timber_wall",
+      "position": {
+        "x": 0,
+        "y": 7
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_4_7",
+      "type": "timber_wall",
+      "position": {
+        "x": 4,
+        "y": 7
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_6_7",
+      "type": "timber_wall",
+      "position": {
+        "x": 6,
+        "y": 7
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_7_7",
+      "type": "timber_wall",
+      "position": {
+        "x": 7,
+        "y": 7
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_13_7",
+      "type": "timber_wall",
+      "position": {
+        "x": 13,
+        "y": 7
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_14_7",
+      "type": "timber_wall",
+      "position": {
+        "x": 14,
+        "y": 7
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_15_7",
+      "type": "timber_wall",
+      "position": {
+        "x": 15,
+        "y": 7
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_16_7",
+      "type": "timber_wall",
+      "position": {
+        "x": 16,
+        "y": 7
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_17_7",
+      "type": "timber_wall",
+      "position": {
+        "x": 17,
+        "y": 7
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_18_7",
+      "type": "timber_wall",
+      "position": {
+        "x": 18,
+        "y": 7
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_19_7",
+      "type": "timber_wall",
+      "position": {
+        "x": 19,
+        "y": 7
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_0_8",
+      "type": "timber_wall",
+      "position": {
+        "x": 0,
+        "y": 8
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_19_8",
+      "type": "timber_wall",
+      "position": {
+        "x": 19,
+        "y": 8
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_0_9",
+      "type": "timber_wall",
+      "position": {
+        "x": 0,
+        "y": 9
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_19_9",
+      "type": "timber_wall",
+      "position": {
+        "x": 19,
+        "y": 9
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_0_10",
+      "type": "timber_wall",
+      "position": {
+        "x": 0,
+        "y": 10
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_0_11",
+      "type": "timber_wall",
+      "position": {
+        "x": 0,
+        "y": 11
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_19_11",
+      "type": "timber_wall",
+      "position": {
+        "x": 19,
+        "y": 11
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_0_12",
+      "type": "timber_wall",
+      "position": {
+        "x": 0,
+        "y": 12
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_1_12",
+      "type": "timber_wall",
+      "position": {
+        "x": 1,
+        "y": 12
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_2_12",
+      "type": "timber_wall",
+      "position": {
+        "x": 2,
+        "y": 12
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_3_12",
+      "type": "timber_wall",
+      "position": {
+        "x": 3,
+        "y": 12
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_4_12",
+      "type": "timber_wall",
+      "position": {
+        "x": 4,
+        "y": 12
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_5_12",
+      "type": "timber_wall",
+      "position": {
+        "x": 5,
+        "y": 12
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_6_12",
+      "type": "timber_wall",
+      "position": {
+        "x": 6,
+        "y": 12
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_7_12",
+      "type": "timber_wall",
+      "position": {
+        "x": 7,
+        "y": 12
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_13_12",
+      "type": "timber_wall",
+      "position": {
+        "x": 13,
+        "y": 12
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_14_12",
+      "type": "timber_wall",
+      "position": {
+        "x": 14,
+        "y": 12
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_15_12",
+      "type": "timber_wall",
+      "position": {
+        "x": 15,
+        "y": 12
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_16_12",
+      "type": "timber_wall",
+      "position": {
+        "x": 16,
+        "y": 12
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_17_12",
+      "type": "timber_wall",
+      "position": {
+        "x": 17,
+        "y": 12
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_18_12",
+      "type": "timber_wall",
+      "position": {
+        "x": 18,
+        "y": 12
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_19_12",
+      "type": "timber_wall",
+      "position": {
+        "x": 19,
+        "y": 12
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_0_13",
+      "type": "timber_wall",
+      "position": {
+        "x": 0,
+        "y": 13
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_1_13",
+      "type": "timber_wall",
+      "position": {
+        "x": 1,
+        "y": 13
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_7_13",
+      "type": "timber_wall",
+      "position": {
+        "x": 7,
+        "y": 13
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_13_13",
+      "type": "timber_wall",
+      "position": {
+        "x": 13,
+        "y": 13
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_18_13",
+      "type": "timber_wall",
+      "position": {
+        "x": 18,
+        "y": 13
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_19_13",
+      "type": "timber_wall",
+      "position": {
+        "x": 19,
+        "y": 13
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_0_14",
+      "type": "timber_wall",
+      "position": {
+        "x": 0,
+        "y": 14
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_1_14",
+      "type": "timber_wall",
+      "position": {
+        "x": 1,
+        "y": 14
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_7_14",
+      "type": "timber_wall",
+      "position": {
+        "x": 7,
+        "y": 14
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_13_14",
+      "type": "timber_wall",
+      "position": {
+        "x": 13,
+        "y": 14
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_18_14",
+      "type": "timber_wall",
+      "position": {
+        "x": 18,
+        "y": 14
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_19_14",
+      "type": "timber_wall",
+      "position": {
+        "x": 19,
+        "y": 14
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_0_15",
+      "type": "timber_wall",
+      "position": {
+        "x": 0,
+        "y": 15
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_1_15",
+      "type": "timber_wall",
+      "position": {
+        "x": 1,
+        "y": 15
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_18_15",
+      "type": "timber_wall",
+      "position": {
+        "x": 18,
+        "y": 15
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_19_15",
+      "type": "timber_wall",
+      "position": {
+        "x": 19,
+        "y": 15
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_0_16",
+      "type": "timber_wall",
+      "position": {
+        "x": 0,
+        "y": 16
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_1_16",
+      "type": "timber_wall",
+      "position": {
+        "x": 1,
+        "y": 16
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_7_16",
+      "type": "timber_wall",
+      "position": {
+        "x": 7,
+        "y": 16
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_13_16",
+      "type": "timber_wall",
+      "position": {
+        "x": 13,
+        "y": 16
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_18_16",
+      "type": "timber_wall",
+      "position": {
+        "x": 18,
+        "y": 16
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_19_16",
+      "type": "timber_wall",
+      "position": {
+        "x": 19,
+        "y": 16
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_0_17",
+      "type": "timber_wall",
+      "position": {
+        "x": 0,
+        "y": 17
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_1_17",
+      "type": "timber_wall",
+      "position": {
+        "x": 1,
+        "y": 17
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_7_17",
+      "type": "timber_wall",
+      "position": {
+        "x": 7,
+        "y": 17
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_13_17",
+      "type": "timber_wall",
+      "position": {
+        "x": 13,
+        "y": 17
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_18_17",
+      "type": "timber_wall",
+      "position": {
+        "x": 18,
+        "y": 17
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_19_17",
+      "type": "timber_wall",
+      "position": {
+        "x": 19,
+        "y": 17
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_0_18",
+      "type": "timber_wall",
+      "position": {
+        "x": 0,
+        "y": 18
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_1_18",
+      "type": "timber_wall",
+      "position": {
+        "x": 1,
+        "y": 18
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_2_18",
+      "type": "timber_wall",
+      "position": {
+        "x": 2,
+        "y": 18
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_3_18",
+      "type": "timber_wall",
+      "position": {
+        "x": 3,
+        "y": 18
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_4_18",
+      "type": "timber_wall",
+      "position": {
+        "x": 4,
+        "y": 18
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_5_18",
+      "type": "timber_wall",
+      "position": {
+        "x": 5,
+        "y": 18
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_6_18",
+      "type": "timber_wall",
+      "position": {
+        "x": 6,
+        "y": 18
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_7_18",
+      "type": "timber_wall",
+      "position": {
+        "x": 7,
+        "y": 18
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_13_18",
+      "type": "timber_wall",
+      "position": {
+        "x": 13,
+        "y": 18
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_14_18",
+      "type": "timber_wall",
+      "position": {
+        "x": 14,
+        "y": 18
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_15_18",
+      "type": "timber_wall",
+      "position": {
+        "x": 15,
+        "y": 18
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_16_18",
+      "type": "timber_wall",
+      "position": {
+        "x": 16,
+        "y": 18
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_17_18",
+      "type": "timber_wall",
+      "position": {
+        "x": 17,
+        "y": 18
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_18_18",
+      "type": "timber_wall",
+      "position": {
+        "x": 18,
+        "y": 18
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_19_18",
+      "type": "timber_wall",
+      "position": {
+        "x": 19,
+        "y": 18
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_0_19",
+      "type": "timber_wall",
+      "position": {
+        "x": 0,
+        "y": 19
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_1_19",
+      "type": "timber_wall",
+      "position": {
+        "x": 1,
+        "y": 19
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_2_19",
+      "type": "timber_wall",
+      "position": {
+        "x": 2,
+        "y": 19
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_3_19",
+      "type": "timber_wall",
+      "position": {
+        "x": 3,
+        "y": 19
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_4_19",
+      "type": "timber_wall",
+      "position": {
+        "x": 4,
+        "y": 19
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_5_19",
+      "type": "timber_wall",
+      "position": {
+        "x": 5,
+        "y": 19
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_6_19",
+      "type": "timber_wall",
+      "position": {
+        "x": 6,
+        "y": 19
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_7_19",
+      "type": "timber_wall",
+      "position": {
+        "x": 7,
+        "y": 19
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_8_19",
+      "type": "timber_wall",
+      "position": {
+        "x": 8,
+        "y": 19
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_9_19",
+      "type": "timber_wall",
+      "position": {
+        "x": 9,
+        "y": 19
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_11_19",
+      "type": "timber_wall",
+      "position": {
+        "x": 11,
+        "y": 19
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_12_19",
+      "type": "timber_wall",
+      "position": {
+        "x": 12,
+        "y": 19
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_13_19",
+      "type": "timber_wall",
+      "position": {
+        "x": 13,
+        "y": 19
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_14_19",
+      "type": "timber_wall",
+      "position": {
+        "x": 14,
+        "y": 19
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_15_19",
+      "type": "timber_wall",
+      "position": {
+        "x": 15,
+        "y": 19
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_16_19",
+      "type": "timber_wall",
+      "position": {
+        "x": 16,
+        "y": 19
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_17_19",
+      "type": "timber_wall",
+      "position": {
+        "x": 17,
+        "y": 19
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_18_19",
+      "type": "timber_wall",
+      "position": {
+        "x": 18,
+        "y": 19
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_19_19",
+      "type": "timber_wall",
+      "position": {
+        "x": 19,
+        "y": 19
+      }
+    },
+    {
+      "id": "ashfall_outpost_brazier_9_1",
+      "type": "brazier",
+      "position": {
+        "x": 9,
+        "y": 1
+      }
+    },
+    {
+      "id": "ashfall_outpost_ash_tree_12_1",
+      "type": "ash_tree",
+      "position": {
+        "x": 12,
+        "y": 1
+      }
+    },
+    {
+      "id": "ashfall_outpost_brazier_18_1",
+      "type": "brazier",
+      "position": {
+        "x": 18,
+        "y": 1
+      }
+    },
+    {
+      "id": "ashfall_outpost_ash_tree_8_2",
+      "type": "ash_tree",
+      "position": {
+        "x": 8,
+        "y": 2
+      }
+    },
+    {
+      "id": "ashfall_outpost_supply_crates_12_2",
+      "type": "supply_crates",
+      "position": {
+        "x": 12,
+        "y": 2
+      }
+    },
+    {
+      "id": "ashfall_outpost_market_stall_16_2",
+      "type": "market_stall",
+      "position": {
+        "x": 16,
+        "y": 2
+      }
+    },
+    {
+      "id": "ashfall_outpost_market_stall_17_2",
+      "type": "market_stall",
+      "position": {
+        "x": 17,
+        "y": 2
+      }
+    },
+    {
+      "id": "ashfall_outpost_market_stall_12_3",
+      "type": "market_stall",
+      "position": {
+        "x": 12,
+        "y": 3
+      }
+    },
+    {
+      "id": "ashfall_outpost_ash_tree_2_6",
+      "type": "ash_tree",
+      "position": {
+        "x": 2,
+        "y": 6
+      }
+    },
+    {
+      "id": "ashfall_outpost_market_stall_12_6",
+      "type": "market_stall",
+      "position": {
+        "x": 12,
+        "y": 6
+      }
+    },
+    {
+      "id": "ashfall_outpost_ash_tree_1_8",
+      "type": "ash_tree",
+      "position": {
+        "x": 1,
+        "y": 8
+      }
+    },
+    {
+      "id": "ashfall_outpost_boulder_3_8",
+      "type": "boulder",
+      "position": {
+        "x": 3,
+        "y": 8
+      }
+    },
+    {
+      "id": "ashfall_outpost_bonfire_4_8",
+      "type": "bonfire",
+      "position": {
+        "x": 4,
+        "y": 8
+      }
+    },
+    {
+      "id": "ashfall_outpost_ash_tree_15_8",
+      "type": "ash_tree",
+      "position": {
+        "x": 15,
+        "y": 8
+      }
+    },
+    {
+      "id": "ashfall_outpost_boulder_17_8",
+      "type": "boulder",
+      "position": {
+        "x": 17,
+        "y": 8
+      }
+    },
+    {
+      "id": "ashfall_outpost_ash_tree_1_11",
+      "type": "ash_tree",
+      "position": {
+        "x": 1,
+        "y": 11
+      }
+    },
+    {
+      "id": "ashfall_outpost_brazier_2_13",
+      "type": "brazier",
+      "position": {
+        "x": 2,
+        "y": 13
+      }
+    },
+    {
+      "id": "ashfall_outpost_brazier_8_16",
+      "type": "brazier",
+      "position": {
+        "x": 8,
+        "y": 16
+      }
+    },
+    {
+      "id": "ashfall_outpost_brazier_12_16",
+      "type": "brazier",
+      "position": {
+        "x": 12,
+        "y": 16
+      }
+    },
+    {
+      "id": "ashfall_outpost_brazier_2_17",
+      "type": "brazier",
+      "position": {
+        "x": 2,
+        "y": 17
+      }
+    },
+    {
+      "id": "ashfall_outpost_ash_tree_8_17",
+      "type": "ash_tree",
+      "position": {
+        "x": 8,
+        "y": 17
+      }
+    },
+    {
+      "id": "ashfall_outpost_ash_tree_12_17",
+      "type": "ash_tree",
+      "position": {
+        "x": 12,
+        "y": 17
+      }
+    },
+    {
+      "id": "ashfall_outpost_brazier_17_17",
+      "type": "brazier",
+      "position": {
+        "x": 17,
+        "y": 17
+      }
+    },
+    {
+      "id": "ashfall_outpost_supply_crates_8_18",
+      "type": "supply_crates",
+      "position": {
+        "x": 8,
+        "y": 18
+      }
+    },
+    {
+      "id": "ashfall_outpost_boulder_12_18",
+      "type": "boulder",
+      "position": {
+        "x": 12,
+        "y": 18
+      }
+    },
+    {
+      "id": "ashfall_ledger_strongbox",
+      "type": "chest",
+      "position": {
+        "x": 17,
+        "y": 4
+      },
+      "flagId": "chest_opened_ashfall_ledger_strongbox",
+      "label": "Ledger Quartermaster's Strongbox",
+      "gold": 60,
+      "loot": [
+        {
+          "itemId": "outlands_marrow_crystal",
+          "quantity": 1
+        },
+        {
+          "itemId": "aether_vial",
+          "quantity": 1
+        }
+      ],
+      "isOwned": true,
+      "ownerFaction": "silver_ledger"
+    },
+    {
+      "id": "ashfall_backroom_coffer",
+      "type": "chest",
+      "position": {
+        "x": 2,
+        "y": 1
+      },
+      "flagId": "chest_opened_ashfall_backroom_coffer",
+      "label": "Smith's Backroom Coffer",
+      "gold": 45,
+      "loot": [
+        {
+          "itemId": "sunstone_slag",
+          "quantity": 1
+        },
+        {
+          "itemId": "crimson_draught",
+          "quantity": 1
+        }
+      ],
+      "isOwned": true,
+      "ownerFaction": "free_hearth"
+    },
+    {
+      "id": "ashfall_envoy_records_chest",
+      "type": "chest",
+      "position": {
+        "x": 17,
+        "y": 13
+      },
+      "flagId": "chest_opened_ashfall_envoy_records_chest",
+      "label": "Envoy's Sealed Records Chest",
+      "gold": 50,
+      "loot": [
+        {
+          "itemId": "crimson_draught",
+          "quantity": 1
+        },
+        {
+          "itemId": "cinder_core",
+          "quantity": 1
+        }
+      ],
+      "isOwned": true,
+      "ownerFaction": "crowns_vigil"
+    }
+  ],
+  "doors": [
+    {
+      "id": "ashfall_smithy_door",
+      "name": "Smithy Door",
+      "x": 5,
+      "y": 7,
+      "locked": false,
+      "lockDifficulty": 0,
+      "isOpen": false
+    },
+    {
+      "id": "ashfall_storeroom_door",
+      "name": "Smithy Storeroom Door",
+      "x": 4,
+      "y": 4,
+      "locked": false,
+      "lockDifficulty": 0,
+      "isOpen": false
+    },
+    {
+      "id": "ashfall_trading_post_door",
+      "name": "Trading Post Door",
+      "x": 13,
+      "y": 5,
+      "locked": false,
+      "lockDifficulty": 0,
+      "isOpen": false
+    },
+    {
+      "id": "ashfall_gatehouse_door",
+      "name": "Gatehouse Door",
+      "x": 7,
+      "y": 15,
+      "locked": false,
+      "lockDifficulty": 0,
+      "isOpen": false
+    },
+    {
+      "id": "ashfall_envoy_hall_door",
+      "name": "Envoy Hall Door",
+      "x": 13,
+      "y": 15,
+      "locked": false,
+      "lockDifficulty": 0,
+      "isOpen": false
+    }
+  ],
+  "levers": [],
+  "traps": [],
+  "forges": [
+    {
+      "id": "ashfall_outpost_forge",
+      "name": "Ashfall Outpost Forge",
+      "x": 6,
+      "y": 2
+    }
+  ],
+  "patrolStatesByUnitId": {},
+  "aggroRadiusByUnitId": {},
+  "npcRoutineStatesByNpcId": {
+    "outpost_trainer_torin": {
+      "homePosition": {
+        "x": 8,
+        "y": 12
+      },
+      "waypointIndex": 0,
+      "direction": 1,
+      "pauseRemaining": 0,
+      "talkPauseTurns": 0,
+      "barkCooldown": 0,
+      "nextBarkIndex": 0
+    },
+    "outpost_smith_brann": {
+      "homePosition": {
+        "x": 6,
+        "y": 3
+      },
+      "waypointIndex": 1,
+      "direction": 1,
+      "pauseRemaining": 0,
+      "talkPauseTurns": 0,
+      "barkCooldown": 2,
+      "nextBarkIndex": 0
+    },
+    "outpost_quartermaster_elara": {
+      "homePosition": {
+        "x": 15,
+        "y": 4
+      },
+      "waypointIndex": 1,
+      "direction": 1,
+      "pauseRemaining": 0,
+      "talkPauseTurns": 0,
+      "barkCooldown": 4,
+      "nextBarkIndex": 0
+    },
+    "outpost_envoy_kaelen": {
+      "homePosition": {
+        "x": 15,
+        "y": 15
+      },
+      "waypointIndex": 1,
+      "direction": 1,
+      "pauseRemaining": 0,
+      "talkPauseTurns": 0,
+      "barkCooldown": 6,
+      "nextBarkIndex": 0
+    },
+    "outpost_guard_garret": {
+      "homePosition": {
+        "x": 11,
+        "y": 16
+      },
+      "waypointIndex": 1,
+      "direction": 1,
+      "pauseRemaining": 0,
+      "talkPauseTurns": 0,
+      "barkCooldown": 0,
+      "nextBarkIndex": 0
+    },
+    "outpost_guard_lyra": {
+      "homePosition": {
+        "x": 9,
+        "y": 6
+      },
+      "waypointIndex": 1,
+      "direction": 1,
+      "pauseRemaining": 0,
+      "talkPauseTurns": 0,
+      "barkCooldown": 2,
+      "nextBarkIndex": 0
+    },
+    "outpost_villager_mira": {
+      "homePosition": {
+        "x": 9,
+        "y": 10
+      },
+      "waypointIndex": 0,
+      "direction": 1,
+      "pauseRemaining": 0,
+      "talkPauseTurns": 0,
+      "barkCooldown": 4,
+      "nextBarkIndex": 0
+    },
+    "outpost_villager_owen": {
+      "homePosition": {
+        "x": 8,
+        "y": 8
+      },
+      "waypointIndex": 1,
+      "direction": 1,
+      "pauseRemaining": 0,
+      "talkPauseTurns": 0,
+      "barkCooldown": 6,
+      "nextBarkIndex": 0
+    }
+  },
+  "townTick": 0,
+  "fog": [
+    [0,0,0,0,0,0,0,2,2,2,2,2,2,2,0,0,0,0,0,0],
+    [0,0,0,0,0,0,0,2,2,2,2,2,2,2,0,0,0,0,0,0],
+    [0,0,0,0,0,0,0,2,2,2,2,2,2,2,0,0,0,0,0,0],
+    [0,0,0,0,0,0,0,2,2,2,2,2,2,2,0,0,0,0,0,0],
+    [0,0,0,0,0,0,0,2,2,2,2,2,2,2,0,0,0,0,0,0],
+    [2,2,2,2,2,0,0,2,2,2,2,2,2,2,0,0,0,0,0,0],
+    [2,2,2,2,2,0,0,2,2,2,2,2,2,2,0,0,0,0,0,0],
+    [2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2],
+    [2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2],
+    [2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2],
+    [2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2],
+    [2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2],
+    [2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2],
+    [0,0,0,0,0,0,0,2,2,2,2,2,2,2,0,0,0,0,0,0],
+    [0,0,0,0,0,0,0,2,2,2,2,2,2,2,0,0,0,0,0,0],
+    [0,0,0,0,0,0,0,2,2,2,2,2,2,2,0,0,0,0,0,0],
+    [0,0,0,0,0,0,0,2,2,2,2,2,2,2,0,0,0,0,0,0],
+    [0,0,0,0,0,0,0,2,2,2,2,2,2,2,0,0,0,0,0,0],
+    [0,0,0,0,0,0,0,2,2,2,2,2,2,2,0,0,0,0,0,0],
+    [0,0,0,0,0,0,0,2,2,2,2,2,2,2,0,0,0,0,0,0]
+  ],
+  "facingByUnitId": {
+    "player": "ne"
+  },
+  "npcs": [
+    {
+      "id": "outpost_trainer_torin",
+      "name": "Master Torin",
+      "title": "Outpost Skill Trainer",
+      "position": {
+        "x": 8,
+        "y": 12
+      },
+      "dialogueId": "ashfall_trainer_torin",
+      "factionId": "iron_covenant",
+      "role": "trainer",
+      "spriteId": "trainer",
+      "barks": ["Step up to the yard if you want sharper discipline.","Coin buys lessons; practice keeps you alive."],
+      "trainer": {
+        "skills": [
+          {
+            "skillId": "mechanics",
+            "label": "Mechanics",
+            "description": "Improves lockpicking, trap detection, and trap disarming (+1 Mechanics per rank).",
+            "costPerRank": 55,
+            "maxRank": 3
+          },
+          {
+            "skillId": "leadership",
+            "label": "Leadership",
+            "description": "Commands authority in tense parleys, unlocking diplomatic rewards and peaceful resolutions (+1 Leadership per rank).",
+            "costPerRank": 60,
+            "maxRank": 3
+          },
+          {
+            "skillId": "combat_mastery",
+            "label": "Combat Mastery",
+            "description": "Sharpens martial precision and weapon strikes (+2 Attack Damage, +3% Accuracy per rank).",
+            "costPerRank": 75,
+            "maxRank": 3
+          },
+          {
+            "skillId": "shaping_focus",
+            "label": "Shaping Focus",
+            "description": "Expands Soul-Breath reserves and spell potency (+15 Max Soul-Breath, +1 Spell Damage per rank).",
+            "costPerRank": 75,
+            "maxRank": 3
+          }
+        ]
+      }
+    },
+    {
+      "id": "outpost_smith_brann",
+      "name": "Smith Brann",
+      "title": "Outpost Blacksmith",
+      "position": {
+        "x": 6,
+        "y": 3
+      },
+      "dialogueId": "ashfall_smith_brann",
+      "factionId": "free_artificers",
+      "role": "blacksmith",
+      "spriteId": "blacksmith",
+      "townRoutine": {
+        "waypoints": [
+          {
+            "x": 6,
+            "y": 3
+          },
+          {
+            "x": 5,
+            "y": 5
+          }
+        ],
+        "pauseTurns": 2
+      },
+      "barks": ["Strike true while the cinder holds.","Best frontier steel north of the Crucible.","Bring sunstone slag for the finer blades."]
+    },
+    {
+      "id": "outpost_quartermaster_elara",
+      "name": "Quartermaster Elara",
+      "title": "Silver Ledger Quartermaster",
+      "position": {
+        "x": 15,
+        "y": 4
+      },
+      "dialogueId": "ashfall_quartermaster_elara",
+      "factionId": "free_artificers",
+      "role": "merchant",
+      "spriteId": "merchant",
+      "townRoutine": {
+        "waypoints": [
+          {
+            "x": 15,
+            "y": 4
+          },
+          {
+            "x": 15,
+            "y": 2
+          }
+        ],
+        "pauseTurns": 2
+      },
+      "barks": ["Silver Ledger wares — fair coin, honest weight.","Caravans are rolling again from the north.","Mind your hands around the strongbox."]
+    },
+    {
+      "id": "outpost_envoy_kaelen",
+      "name": "Envoy Kaelen",
+      "title": "Border Faction Envoy",
+      "position": {
+        "x": 15,
+        "y": 15
+      },
+      "dialogueId": "ashfall_envoy_kaelen",
+      "role": "envoy",
+      "spriteId": "envoy",
+      "townRoutine": {
+        "waypoints": [
+          {
+            "x": 15,
+            "y": 15
+          },
+          {
+            "x": 15,
+            "y": 14
+          }
+        ],
+        "pauseTurns": 3
+      },
+      "barks": ["The Outlands watch which banner you carry.","Heralds await your Final Decree when you are ready.","Peace holds inside these timber walls."]
+    },
+    {
+      "id": "outpost_guard_garret",
+      "name": "Guard Garret",
+      "title": "Outpost Watch",
+      "position": {
+        "x": 11,
+        "y": 16
+      },
+      "dialogueId": "ashfall_guard_watch",
+      "role": "guard",
+      "spriteId": "guard",
+      "townRoutine": {
+        "waypoints": [
+          {
+            "x": 11,
+            "y": 16
+          },
+          {
+            "x": 11,
+            "y": 12
+          },
+          {
+            "x": 9,
+            "y": 12
+          }
+        ],
+        "pauseTurns": 2
+      },
+      "barks": ["Keep steel sheathed inside Ashfall.","South Arch leads back to the Crucible.","Stay clear of private storerooms."]
+    },
+    {
+      "id": "outpost_guard_lyra",
+      "name": "Guard Lyra",
+      "title": "Border Watch",
+      "position": {
+        "x": 9,
+        "y": 6
+      },
+      "dialogueId": "ashfall_guard_watch",
+      "role": "guard",
+      "spriteId": "guard_captain",
+      "townRoutine": {
+        "waypoints": [
+          {
+            "x": 9,
+            "y": 6
+          },
+          {
+            "x": 9,
+            "y": 3
+          },
+          {
+            "x": 11,
+            "y": 9
+          },
+          {
+            "x": 15,
+            "y": 10
+          }
+        ],
+        "pauseTurns": 2
+      },
+      "barks": ["North Road is clear as far as the Causeway.","East Trail runs straight into Cinderwood.","Eyes sharp, Artificer."]
+    },
+    {
+      "id": "outpost_villager_mira",
+      "name": "Mira",
+      "title": "Outpost Townsfolk",
+      "position": {
+        "x": 9,
+        "y": 10
+      },
+      "dialogueId": "ashfall_townsfolk_mira",
+      "role": "townsfolk",
+      "spriteId": "townsfolk",
+      "wanderRadius": 2,
+      "barks": ["Nothing beats real daylight after the smoke.","Smith Brann's hammer never stops ringing.","Did you see the caravans arrive?"]
+    },
+    {
+      "id": "outpost_villager_owen",
+      "name": "Owen",
+      "title": "Caravan Hand",
+      "position": {
+        "x": 8,
+        "y": 8
+      },
+      "dialogueId": "ashfall_townsfolk_owen",
+      "role": "townsfolk",
+      "spriteId": "townsfolk_2",
+      "townRoutine": {
+        "waypoints": [
+          {
+            "x": 8,
+            "y": 8
+          },
+          {
+            "x": 11,
+            "y": 8
+          }
+        ],
+        "pauseTurns": 2
+      },
+      "barks": ["Quartermaster Elara pays fair for salvage.","Warm sun, dry roads — could be worse."]
+    }
+  ],
+  "playerClassId": "iron_warden",
+  "playerClassName": "Iron-Warden",
+  "combatBreathRegen": 8,
+  "attributes": {
+    "vitality": 1,
+    "soulBreath": 1,
+    "power": 1,
+    "guile": 0
+  },
+  "level": 4,
+  "xp": 620,
+  "gold": 25,
+  "completedQuestIds": [],
+  "unspentAttributePoints": 0,
+  "clearedBonusZones": ["crucible_sanctum"],
+  "inventory": [
+    {
+      "itemId": "crimson_draught",
+      "quantity": 2
+    },
+    {
+      "itemId": "aether_vial",
+      "quantity": 1
+    }
+  ],
+  "equippedItemIds": {
+    "weapon": null,
+    "armor": null,
+    "relic": null
+  },
+  "equippedSkillIds": ["melee_strike","war_ward","cinder_bolt","mend_construct"],
+  "skills": {
+    "persuasion": 4,
+    "lore": 3,
+    "mechanics": 1,
+    "leadership": 2
+  },
+  "selectedUnitId": "player",
+  "activeDialogue": null,
+  "activePedestal": null,
+  "cooldownsByUnitId": {},
+  "debuffsByUnitId": {},
+  "buffsByUnitId": {},
+  "log": ["Entered Apprentice Quarters. Click to explore, speak with Taskmaster Brann, or press F for Combat Mode.","Day 2: Arrived at Ashfall Outpost. Party rested — HP and available Soul-Breath restored."]
+}

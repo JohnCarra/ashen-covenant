@@ -1,0 +1,1030 @@
+{
+  "zoneId": "foundry_courtyard",
+  "zoneName": "Foundry Courtyard",
+  "zoneTheme": "historic_daylight",
+  "isTown": false,
+  "zoneLighting": "dungeon",
+  "day": 2,
+  "zoneStatesById": {
+    "foundry_cellar": {
+      "zoneId": "foundry_cellar",
+      "zoneName": "The Ash-Foundry Cellar",
+      "zoneTheme": "foundry_interior",
+      "isTown": false,
+      "zoneLighting": "dungeon",
+      "exitTile": {
+        "x": 29,
+        "y": 15
+      },
+      "spawns": {
+        "from_quarters": {
+          "x": 4,
+          "y": 18
+        }
+      },
+      "exits": [
+        {
+          "id": "cellar_to_quarters",
+          "name": "Stairs to Apprentice Quarters",
+          "x": 1,
+          "y": 18,
+          "targetZoneId": "foundry_quarters",
+          "targetSpawnId": "from_cellar"
+        },
+        {
+          "id": "cellar_exit_gate",
+          "name": "Exit Gate to Foundry Courtyard",
+          "x": 29,
+          "y": 15,
+          "targetZoneId": "foundry_courtyard"
+        }
+      ],
+      "interiorTiles": [],
+      "zoneCleared": false,
+      "zoneClearReason": null,
+      "grid": {
+        "width": 30,
+        "height": 30,
+        "tiles": [
+          ["wall","wall","wall","wall","wall","wall","wall","wall","wall","wall","wall","wall","wall","wall","wall","wall","wall","wall","wall","wall","wall","wall","wall","wall","wall","wall","wall","wall","wall","wall"],
+          ["wall","floor","floor","floor","floor","floor","floor","floor","floor","floor","wall","floor","floor","floor","floor","floor","floor","floor","floor","floor","wall","floor","floor","floor","floor","floor","floor","floor","floor","wall"],
+          ["wall","floor","floor","floor","floor","floor","floor","floor","floor","floor","wall","floor","floor","floor","floor","floor","floor","floor","floor","floor","wall","floor","floor","floor","floor","floor","floor","floor","floor","wall"],
+          ["wall","floor","floor","floor","floor","floor","floor","floor","floor","floor","wall","floor","floor","floor","floor","floor","floor","floor","floor","floor","wall","floor","floor","floor","floor","floor","floor","floor","floor","wall"],
+          ["wall","floor","floor","floor","floor","floor","floor","floor","floor","floor","wall","floor","floor","floor","floor","floor","floor","floor","floor","floor","wall","floor","floor","floor","floor","floor","floor","floor","floor","wall"],
+          ["wall","floor","floor","floor","floor","floor","floor","floor","floor","floor","wall","floor","floor","floor","floor","floor","floor","floor","floor","floor","wall","floor","floor","floor","floor","floor","floor","floor","floor","wall"],
+          ["wall","floor","wall","floor","floor","floor","floor","wall","floor","floor","wall","floor","floor","floor","floor","floor","floor","floor","floor","floor","wall","floor","floor","floor","floor","floor","floor","floor","floor","wall"],
+          ["wall","floor","floor","floor","floor","floor","floor","floor","floor","floor","wall","floor","floor","floor","floor","floor","floor","floor","floor","floor","wall","floor","floor","floor","floor","floor","floor","floor","floor","wall"],
+          ["wall","floor","floor","floor","floor","floor","floor","floor","floor","floor","wall","floor","floor","wall","floor","floor","floor","wall","floor","floor","wall","floor","floor","floor","floor","floor","floor","floor","floor","wall"],
+          ["wall","floor","floor","floor","floor","floor","floor","floor","floor","floor","wall","floor","floor","floor","floor","floor","floor","floor","floor","floor","wall","floor","floor","floor","floor","floor","floor","floor","floor","wall"],
+          ["wall","floor","floor","floor","floor","floor","floor","floor","floor","floor","wall","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","wall"],
+          ["wall","wall","wall","wall","wall","floor","wall","wall","wall","wall","wall","floor","floor","floor","floor","floor","floor","floor","floor","floor","wall","floor","floor","floor","floor","floor","floor","floor","floor","wall"],
+          ["wall","floor","floor","floor","floor","floor","floor","floor","floor","floor","wall","floor","floor","floor","floor","floor","floor","floor","floor","floor","wall","floor","floor","floor","floor","floor","floor","floor","floor","wall"],
+          ["wall","floor","floor","floor","floor","floor","floor","floor","floor","floor","wall","floor","floor","floor","floor","floor","floor","floor","floor","floor","wall","floor","floor","floor","floor","floor","floor","floor","floor","wall"],
+          ["wall","floor","floor","floor","floor","floor","floor","floor","floor","floor","wall","floor","floor","floor","floor","floor","floor","floor","floor","floor","wall","floor","floor","wall","floor","floor","floor","floor","floor","wall"],
+          ["wall","floor","floor","floor","floor","floor","floor","floor","floor","floor","wall","floor","floor","wall","floor","floor","floor","wall","floor","floor","wall","floor","floor","floor","floor","floor","floor","floor","floor","floor"],
+          ["wall","floor","floor","floor","floor","floor","floor","floor","floor","floor","wall","floor","floor","floor","floor","floor","floor","floor","floor","floor","wall","floor","floor","floor","floor","floor","floor","floor","floor","wall"],
+          ["wall","floor","floor","floor","floor","floor","floor","floor","floor","floor","wall","floor","floor","floor","floor","floor","floor","floor","floor","floor","wall","floor","floor","floor","floor","floor","floor","floor","floor","wall"],
+          ["wall","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","wall"],
+          ["wall","floor","floor","floor","floor","floor","floor","floor","floor","floor","wall","floor","floor","floor","floor","floor","floor","floor","floor","floor","wall","floor","floor","floor","floor","floor","floor","floor","floor","wall"],
+          ["wall","floor","floor","floor","floor","floor","floor","floor","floor","floor","wall","floor","floor","floor","floor","floor","floor","floor","floor","floor","wall","floor","floor","floor","floor","floor","floor","floor","floor","wall"],
+          ["wall","floor","floor","floor","floor","floor","floor","floor","floor","floor","wall","floor","floor","floor","floor","floor","floor","floor","floor","floor","wall","floor","floor","wall","floor","floor","floor","floor","floor","wall"],
+          ["wall","floor","floor","floor","floor","floor","floor","floor","floor","floor","wall","floor","floor","floor","floor","floor","floor","floor","floor","floor","wall","floor","floor","floor","floor","floor","floor","floor","floor","wall"],
+          ["wall","floor","floor","floor","floor","floor","floor","floor","floor","floor","wall","floor","floor","floor","floor","floor","floor","floor","floor","floor","wall","floor","floor","floor","floor","floor","floor","floor","floor","wall"],
+          ["wall","floor","floor","floor","floor","floor","floor","floor","floor","floor","wall","floor","floor","wall","floor","floor","floor","wall","floor","floor","wall","floor","floor","floor","floor","floor","floor","floor","floor","wall"],
+          ["wall","floor","floor","floor","floor","floor","floor","floor","floor","floor","wall","floor","floor","floor","floor","floor","floor","floor","floor","floor","wall","floor","floor","floor","floor","floor","floor","floor","floor","wall"],
+          ["wall","wall","wall","wall","wall","wall","wall","floor","floor","floor","wall","floor","floor","floor","floor","floor","floor","floor","floor","floor","wall","floor","floor","floor","floor","floor","floor","floor","floor","wall"],
+          ["wall","floor","floor","floor","floor","floor","floor","floor","floor","floor","wall","floor","floor","floor","floor","floor","floor","floor","floor","floor","wall","floor","floor","floor","floor","floor","floor","floor","floor","wall"],
+          ["wall","floor","floor","floor","floor","floor","floor","floor","floor","floor","wall","floor","floor","floor","floor","floor","floor","floor","floor","floor","wall","floor","floor","floor","floor","floor","floor","floor","floor","wall"],
+          ["wall","wall","wall","wall","wall","wall","wall","wall","wall","wall","wall","wall","wall","wall","wall","wall","wall","wall","wall","wall","wall","wall","wall","wall","wall","wall","wall","wall","wall","wall"]
+        ]
+      },
+      "surfaces": [
+        ["cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone"],
+        ["cobblestone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","cobblestone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone"],
+        ["cobblestone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","cobblestone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone"],
+        ["cobblestone","flagstone","flagstone","ash","ash","flagstone","flagstone","flagstone","flagstone","flagstone","cobblestone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","cobblestone","cobblestone","cobblestone","cobblestone","ash","ash","cobblestone","cobblestone","cobblestone","cobblestone"],
+        ["cobblestone","flagstone","flagstone","ash","flagstone","ash","flagstone","flagstone","flagstone","flagstone","cobblestone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","cobblestone","cobblestone","cobblestone","ash","ash","ash","cobblestone","cobblestone","cobblestone","cobblestone"],
+        ["cobblestone","flagstone","flagstone","flagstone","ash","ash","flagstone","flagstone","flagstone","flagstone","cobblestone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","cobblestone","cobblestone","cobblestone","cobblestone","ash","ash","ash","cobblestone","cobblestone","cobblestone"],
+        ["cobblestone","flagstone","cobblestone","flagstone","flagstone","flagstone","flagstone","cobblestone","flagstone","flagstone","cobblestone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone"],
+        ["cobblestone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","cobblestone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone"],
+        ["cobblestone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","cobblestone","flagstone","flagstone","cobblestone","flagstone","flagstone","flagstone","cobblestone","flagstone","flagstone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone"],
+        ["cobblestone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","cobblestone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone"],
+        ["cobblestone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","cobblestone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone"],
+        ["cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","flagstone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone"],
+        ["cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone"],
+        ["cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone"],
+        ["cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone"],
+        ["cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","flagstone","flagstone","cobblestone","flagstone","flagstone","flagstone","cobblestone","flagstone","flagstone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","flagstone","flagstone","flagstone"],
+        ["cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone"],
+        ["cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone"],
+        ["cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone"],
+        ["cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone"],
+        ["cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","flagstone","flagstone","water","water","water","water","flagstone","flagstone","flagstone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone"],
+        ["cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","flagstone","flagstone","water","water","water","water","flagstone","flagstone","flagstone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone"],
+        ["cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","flagstone","flagstone","water","water","water","water","flagstone","flagstone","flagstone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone"],
+        ["cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone"],
+        ["cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","flagstone","flagstone","cobblestone","flagstone","flagstone","flagstone","cobblestone","flagstone","flagstone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone"],
+        ["cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone"],
+        ["cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone"],
+        ["cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone"],
+        ["cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone"],
+        ["cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone","cobblestone"]
+      ],
+      "props": [
+        {
+          "id": "pillar_0",
+          "type": "pillar",
+          "position": {
+            "x": 2,
+            "y": 6
+          }
+        },
+        {
+          "id": "pillar_1",
+          "type": "pillar",
+          "position": {
+            "x": 7,
+            "y": 6
+          }
+        },
+        {
+          "id": "pillar_2",
+          "type": "pillar",
+          "position": {
+            "x": 13,
+            "y": 8
+          }
+        },
+        {
+          "id": "pillar_3",
+          "type": "pillar",
+          "position": {
+            "x": 17,
+            "y": 8
+          }
+        },
+        {
+          "id": "pillar_4",
+          "type": "pillar",
+          "position": {
+            "x": 13,
+            "y": 15
+          }
+        },
+        {
+          "id": "pillar_5",
+          "type": "pillar",
+          "position": {
+            "x": 17,
+            "y": 15
+          }
+        },
+        {
+          "id": "pillar_6",
+          "type": "pillar",
+          "position": {
+            "x": 13,
+            "y": 24
+          }
+        },
+        {
+          "id": "pillar_7",
+          "type": "pillar",
+          "position": {
+            "x": 17,
+            "y": 24
+          }
+        },
+        {
+          "id": "pillar_8",
+          "type": "pillar",
+          "position": {
+            "x": 23,
+            "y": 14
+          }
+        },
+        {
+          "id": "pillar_9",
+          "type": "pillar",
+          "position": {
+            "x": 23,
+            "y": 21
+          }
+        },
+        {
+          "id": "door_store",
+          "type": "doorway",
+          "position": {
+            "x": 5,
+            "y": 11
+          }
+        },
+        {
+          "id": "door_hall",
+          "type": "doorway",
+          "position": {
+            "x": 10,
+            "y": 18
+          }
+        },
+        {
+          "id": "door_upper",
+          "type": "doorway",
+          "position": {
+            "x": 20,
+            "y": 10
+          }
+        },
+        {
+          "id": "door_main",
+          "type": "doorway",
+          "position": {
+            "x": 20,
+            "y": 18
+          }
+        },
+        {
+          "id": "brazier_cell_nw",
+          "type": "brazier",
+          "position": {
+            "x": 2,
+            "y": 13
+          }
+        },
+        {
+          "id": "brazier_cell_ne",
+          "type": "brazier",
+          "position": {
+            "x": 8,
+            "y": 13
+          }
+        },
+        {
+          "id": "brazier_cell_se",
+          "type": "brazier",
+          "position": {
+            "x": 8,
+            "y": 22
+          }
+        },
+        {
+          "id": "brazier_store_w",
+          "type": "brazier",
+          "position": {
+            "x": 2,
+            "y": 2
+          }
+        },
+        {
+          "id": "brazier_store_e",
+          "type": "brazier",
+          "position": {
+            "x": 7,
+            "y": 2
+          }
+        },
+        {
+          "id": "brazier_hall_nw",
+          "type": "brazier",
+          "position": {
+            "x": 12,
+            "y": 12
+          }
+        },
+        {
+          "id": "brazier_hall_ne",
+          "type": "brazier",
+          "position": {
+            "x": 18,
+            "y": 12
+          }
+        },
+        {
+          "id": "brazier_hall_sw",
+          "type": "brazier",
+          "position": {
+            "x": 12,
+            "y": 23
+          }
+        },
+        {
+          "id": "brazier_hall_se",
+          "type": "brazier",
+          "position": {
+            "x": 18,
+            "y": 23
+          }
+        },
+        {
+          "id": "brazier_court_n",
+          "type": "brazier",
+          "position": {
+            "x": 22,
+            "y": 9
+          }
+        },
+        {
+          "id": "brazier_court_s",
+          "type": "brazier",
+          "position": {
+            "x": 22,
+            "y": 19
+          }
+        },
+        {
+          "id": "brazier_exit_n",
+          "type": "brazier",
+          "position": {
+            "x": 27,
+            "y": 13
+          }
+        },
+        {
+          "id": "brazier_exit_s",
+          "type": "brazier",
+          "position": {
+            "x": 27,
+            "y": 17
+          }
+        },
+        {
+          "id": "storeroom_vial",
+          "type": "vial_pedestal",
+          "position": {
+            "x": 4,
+            "y": 4
+          },
+          "flagId": "foundry_pedestal_drained",
+          "label": "Forbidden Vial Pedestal"
+        },
+        {
+          "id": "cellar_starter_chest",
+          "type": "chest",
+          "position": {
+            "x": 7,
+            "y": 15
+          },
+          "flagId": "chest_opened_cellar_starter",
+          "label": "Smith's Footlocker",
+          "gold": 15,
+          "loot": [
+            {
+              "itemId": "iron_dagger",
+              "quantity": 1
+            },
+            {
+              "itemId": "soot_gambeson",
+              "quantity": 1
+            }
+          ]
+        },
+        {
+          "id": "cellar_storeroom_chest",
+          "type": "chest",
+          "position": {
+            "x": 8,
+            "y": 4
+          },
+          "flagId": "chest_opened_cellar_storeroom",
+          "label": "Clerk's Strongbox",
+          "gold": 25,
+          "loot": [
+            {
+              "itemId": "brass_binding_ring",
+              "quantity": 1
+            },
+            {
+              "itemId": "crimson_draught",
+              "quantity": 1
+            }
+          ]
+        }
+      ],
+      "fog": [
+        [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+        [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+        [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+        [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+        [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+        [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+        [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+        [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+        [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+        [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+        [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+        [0,0,0,0,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+        [0,2,2,2,2,2,2,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+        [2,2,2,2,2,2,2,2,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+        [2,2,2,2,2,2,2,2,2,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+        [2,2,2,2,2,2,2,2,2,2,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+        [2,2,2,2,2,2,2,2,2,2,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+        [2,2,2,2,2,2,2,2,2,2,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+        [2,2,2,2,2,2,2,2,2,2,2,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+        [2,2,2,2,2,2,2,2,2,2,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+        [2,2,2,2,2,2,2,2,2,2,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+        [2,2,2,2,2,2,2,2,2,2,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+        [2,2,2,2,2,2,2,2,2,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+        [2,2,2,2,2,2,2,2,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+        [0,2,2,2,2,2,2,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+        [0,0,0,0,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+        [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+        [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+        [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+        [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]
+      ],
+      "npcs": [
+        {
+          "id": "veylan",
+          "name": "Magister Veylan",
+          "title": "Ash-Foundry Mentor",
+          "position": {
+            "x": 3,
+            "y": 15
+          },
+          "dialogueId": "foundry_veylan",
+          "role": "elder",
+          "spriteId": "elder"
+        }
+      ],
+      "npcRoutineStatesByNpcId": {},
+      "townTick": 0,
+      "enemies": [
+        {
+          "id": "guard_1",
+          "name": "Iron Warden",
+          "faction": "enemy",
+          "position": {
+            "x": 16,
+            "y": 14
+          },
+          "hp": 0,
+          "maxHp": 36,
+          "currentAp": 5,
+          "maxAp": 5,
+          "initiative": 4,
+          "armor": 2,
+          "accuracy": 0,
+          "evasion": 0,
+          "critChance": 10,
+          "critMultiplier": 1.5,
+          "attack": {
+            "type": "melee",
+            "damage": "1d8+2",
+            "range": 1,
+            "apCost": 4
+          },
+          "bonusArmor": 0,
+          "bonusDamageTaken": 0
+        },
+        {
+          "id": "guard_2",
+          "name": "Vigil Arbalest",
+          "faction": "enemy",
+          "position": {
+            "x": 24,
+            "y": 17
+          },
+          "hp": 0,
+          "maxHp": 26,
+          "currentAp": 6,
+          "maxAp": 6,
+          "initiative": 5,
+          "armor": 0,
+          "accuracy": 5,
+          "evasion": 5,
+          "critChance": 10,
+          "critMultiplier": 1.5,
+          "attack": {
+            "type": "ranged",
+            "damage": "1d6+2",
+            "range": 5,
+            "apCost": 5
+          },
+          "bonusArmor": 0,
+          "bonusDamageTaken": 0
+        },
+        {
+          "id": "guard_3",
+          "name": "Iron Warden",
+          "faction": "enemy",
+          "position": {
+            "x": 25,
+            "y": 11
+          },
+          "hp": 0,
+          "maxHp": 38,
+          "currentAp": 5,
+          "maxAp": 5,
+          "initiative": 4,
+          "armor": 2,
+          "accuracy": 0,
+          "evasion": 0,
+          "critChance": 10,
+          "critMultiplier": 1.5,
+          "attack": {
+            "type": "melee",
+            "damage": "1d8+3",
+            "range": 1,
+            "apCost": 4
+          },
+          "bonusArmor": 0,
+          "bonusDamageTaken": 0
+        }
+      ],
+      "doors": [],
+      "levers": [],
+      "traps": [],
+      "forges": [],
+      "patrolStatesByUnitId": {},
+      "aggroRadiusByUnitId": {},
+      "facingByUnitId": {
+        "guard_1": "nw",
+        "guard_2": "nw",
+        "guard_3": "nw"
+      },
+      "playerReturnPos": {
+        "x": 4,
+        "y": 18
+      }
+    }
+  },
+  "hostileTowns": [],
+  "trainedSkillRanks": {},
+  "mode": "exploration",
+  "exitTile": {
+    "x": 10,
+    "y": 0
+  },
+  "spawns": {},
+  "exits": [],
+  "interiorTiles": [],
+  "zoneCleared": false,
+  "zoneClearReason": null,
+  "endingTriggered": false,
+  "continueAfterEnding": false,
+  "resolvedEndingId": null,
+  "combat": {
+    "grid": {
+      "width": 20,
+      "height": 20,
+      "tiles": [
+        ["wall","wall","wall","wall","wall","wall","wall","wall","wall","wall","floor","wall","wall","wall","wall","wall","wall","wall","wall","wall"],
+        ["wall","floor","floor","floor","floor","floor","floor","floor","wall","floor","floor","floor","wall","floor","floor","floor","floor","floor","floor","wall"],
+        ["wall","wall","wall","wall","wall","wall","wall","wall","wall","floor","floor","floor","wall","wall","wall","wall","wall","wall","wall","wall"],
+        ["wall","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","wall"],
+        ["wall","floor","floor","floor","floor","floor","wall","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","wall"],
+        ["wall","floor","floor","floor","floor","floor","wall","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","wall"],
+        ["wall","floor","floor","floor","floor","floor","wall","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","wall"],
+        ["wall","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","wall"],
+        ["wall","floor","floor","floor","floor","floor","floor","wall","floor","floor","floor","floor","wall","floor","floor","floor","floor","floor","floor","wall"],
+        ["wall","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","wall"],
+        ["wall","floor","floor","floor","floor","wall","floor","floor","floor","floor","floor","floor","floor","floor","wall","floor","floor","floor","floor","wall"],
+        ["wall","floor","floor","wall","wall","wall","floor","floor","floor","floor","floor","floor","floor","floor","wall","floor","floor","floor","floor","wall"],
+        ["wall","floor","floor","floor","floor","wall","floor","floor","floor","floor","floor","floor","floor","wall","wall","wall","wall","floor","floor","wall"],
+        ["wall","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","wall"],
+        ["wall","floor","floor","floor","floor","floor","floor","wall","floor","floor","floor","floor","wall","floor","floor","floor","floor","floor","floor","wall"],
+        ["wall","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","wall"],
+        ["wall","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","wall"],
+        ["wall","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","wall"],
+        ["wall","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","floor","wall"],
+        ["wall","wall","wall","wall","wall","wall","wall","wall","wall","wall","wall","wall","wall","wall","wall","wall","wall","wall","wall","wall"]
+      ]
+    },
+    "units": [
+      {
+        "id": "player",
+        "name": "Artificer",
+        "faction": "player",
+        "isPlayer": true,
+        "position": {
+          "x": 10,
+          "y": 17
+        },
+        "hp": 65,
+        "maxHp": 65,
+        "currentAp": 6,
+        "maxAp": 6,
+        "initiative": 6,
+        "armor": 1,
+        "bonusArmor": 0,
+        "accuracy": 5,
+        "evasion": 0,
+        "critChance": 15,
+        "critMultiplier": 1.5,
+        "bonusDamage": 0,
+        "bonusSpellDamage": 0,
+        "attack": {
+          "type": "melee",
+          "damage": "1d8+3",
+          "range": 1,
+          "apCost": 4
+        },
+        "bonusDamageTaken": 0
+      },
+      {
+        "id": "courtyard_warden_w",
+        "name": "Iron Warden",
+        "faction": "enemy",
+        "position": {
+          "x": 8,
+          "y": 10
+        },
+        "hp": 38,
+        "maxHp": 38,
+        "currentAp": 5,
+        "maxAp": 5,
+        "initiative": 4,
+        "armor": 2,
+        "accuracy": 0,
+        "evasion": 0,
+        "critChance": 10,
+        "critMultiplier": 1.5,
+        "attack": {
+          "type": "melee",
+          "damage": "1d8+3",
+          "range": 1,
+          "apCost": 4
+        }
+      },
+      {
+        "id": "courtyard_warden_e",
+        "name": "Iron Warden",
+        "faction": "enemy",
+        "position": {
+          "x": 13,
+          "y": 9
+        },
+        "hp": 40,
+        "maxHp": 40,
+        "currentAp": 5,
+        "maxAp": 5,
+        "initiative": 4,
+        "armor": 2,
+        "accuracy": 0,
+        "evasion": 0,
+        "critChance": 10,
+        "critMultiplier": 1.5,
+        "attack": {
+          "type": "melee",
+          "damage": "1d8+3",
+          "range": 1,
+          "apCost": 4,
+          "statusEffect": {
+            "kind": "stun",
+            "durationRounds": 1,
+            "damagePerTurn": 0,
+            "armorReduction": 0,
+            "chance": 35
+          }
+        }
+      },
+      {
+        "id": "courtyard_arbalest",
+        "name": "Vigil Arbalest",
+        "faction": "enemy",
+        "position": {
+          "x": 10,
+          "y": 5
+        },
+        "hp": 28,
+        "maxHp": 28,
+        "currentAp": 6,
+        "maxAp": 6,
+        "initiative": 5,
+        "armor": 0,
+        "accuracy": 5,
+        "evasion": 5,
+        "critChance": 10,
+        "critMultiplier": 1.5,
+        "attack": {
+          "type": "ranged",
+          "damage": "1d6+3",
+          "range": 5,
+          "apCost": 5
+        }
+      }
+    ],
+    "bindingState": {
+      "maxSoulBreath": 100,
+      "currentSoulBreath": 100,
+      "maxBoundConstructs": 10,
+      "nextInstanceId": 1,
+      "boundConstructs": []
+    },
+    "startingSide": "player",
+    "activeSide": "player",
+    "round": 1,
+    "rngState": 1337
+  },
+  "factions": {
+    "standings": {
+      "iron_covenant": {
+        "reputation": 12,
+        "hostile": false,
+        "hostileLocked": false
+      },
+      "ashbound": {
+        "reputation": 0,
+        "hostile": false,
+        "hostileLocked": false
+      },
+      "free_artificers": {
+        "reputation": 0,
+        "hostile": false,
+        "hostileLocked": false
+      },
+      "crowns_vigil": {
+        "reputation": 0,
+        "hostile": false,
+        "hostileLocked": false
+      },
+      "silver_ledger": {
+        "reputation": 0,
+        "hostile": false,
+        "hostileLocked": false
+      },
+      "free_hearth": {
+        "reputation": 0,
+        "hostile": false,
+        "hostileLocked": false
+      },
+      "red_tithe": {
+        "reputation": 0,
+        "hostile": false,
+        "hostileLocked": false
+      },
+      "crows_toll": {
+        "reputation": 0,
+        "hostile": false,
+        "hostileLocked": false
+      }
+    },
+    "corruption": 0,
+    "flags": {},
+    "orderAxis": 10,
+    "allegiance": null
+  },
+  "surfaces": [
+    ["flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","cobblestone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone"],
+    ["flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","cobblestone","cobblestone","cobblestone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone"],
+    ["flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","cobblestone","cobblestone","cobblestone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone"],
+    ["flagstone","ash","ash","ash","ash","ash","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","ash","ash","ash","ash","ash","flagstone"],
+    ["flagstone","ash","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","ash","ash","ash","ash","ash","flagstone"],
+    ["flagstone","ash","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","cobblestone","cobblestone","cobblestone","flagstone","flagstone","ash","ash","ash","ash","ash","flagstone"],
+    ["flagstone","ash","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","cobblestone","cobblestone","cobblestone","flagstone","flagstone","ash","water","water","ash","ash","flagstone"],
+    ["flagstone","ash","ash","ash","ash","ash","flagstone","flagstone","flagstone","cobblestone","cobblestone","cobblestone","flagstone","flagstone","ash","water","water","ash","ash","flagstone"],
+    ["flagstone","ash","ash","ash","ash","ash","flagstone","flagstone","flagstone","cobblestone","cobblestone","cobblestone","flagstone","flagstone","ash","ash","ash","ash","ash","flagstone"],
+    ["flagstone","ash","ash","ash","ash","ash","flagstone","flagstone","flagstone","cobblestone","cobblestone","cobblestone","flagstone","flagstone","ash","ash","ash","ash","ash","flagstone"],
+    ["flagstone","ash","ash","ash","ash","ash","flagstone","flagstone","flagstone","cobblestone","cobblestone","cobblestone","flagstone","flagstone","ash","ash","ash","ash","ash","flagstone"],
+    ["flagstone","ash","ash","ash","ash","ash","flagstone","flagstone","flagstone","cobblestone","cobblestone","cobblestone","flagstone","flagstone","ash","ash","ash","ash","ash","flagstone"],
+    ["flagstone","ash","ash","ash","ash","ash","flagstone","flagstone","flagstone","cobblestone","cobblestone","cobblestone","flagstone","flagstone","ash","ash","ash","ash","ash","flagstone"],
+    ["flagstone","ash","ash","ash","ash","ash","flagstone","flagstone","flagstone","cobblestone","cobblestone","cobblestone","flagstone","flagstone","ash","ash","ash","ash","ash","flagstone"],
+    ["flagstone","ash","ash","ash","ash","ash","flagstone","flagstone","flagstone","cobblestone","cobblestone","cobblestone","flagstone","flagstone","ash","ash","ash","ash","ash","flagstone"],
+    ["flagstone","ash","ash","ash","ash","ash","ash","ash","flagstone","flagstone","flagstone","flagstone","flagstone","ash","ash","ash","ash","ash","ash","flagstone"],
+    ["flagstone","ash","ash","ash","ash","ash","ash","ash","flagstone","flagstone","flagstone","flagstone","flagstone","ash","ash","ash","ash","ash","ash","flagstone"],
+    ["flagstone","ash","ash","ash","ash","ash","ash","ash","flagstone","flagstone","flagstone","flagstone","flagstone","ash","ash","ash","ash","ash","ash","flagstone"],
+    ["flagstone","ash","ash","ash","ash","ash","ash","ash","flagstone","flagstone","flagstone","flagstone","flagstone","ash","ash","ash","ash","ash","ash","flagstone"],
+    ["flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone","flagstone"]
+  ],
+  "props": [
+    {
+      "id": "cy_north_gate",
+      "type": "doorway",
+      "position": {
+        "x": 10,
+        "y": 0
+      }
+    },
+    {
+      "id": "cy_brazier_entry_w",
+      "type": "brazier",
+      "position": {
+        "x": 8,
+        "y": 16
+      }
+    },
+    {
+      "id": "cy_brazier_entry_e",
+      "type": "brazier",
+      "position": {
+        "x": 12,
+        "y": 16
+      }
+    },
+    {
+      "id": "cy_brazier_gate_w",
+      "type": "brazier",
+      "position": {
+        "x": 8,
+        "y": 3
+      }
+    },
+    {
+      "id": "cy_brazier_gate_e",
+      "type": "brazier",
+      "position": {
+        "x": 12,
+        "y": 3
+      }
+    },
+    {
+      "id": "cy_brazier_alcove",
+      "type": "brazier",
+      "position": {
+        "x": 2,
+        "y": 7
+      }
+    },
+    {
+      "id": "courtyard_vial",
+      "type": "vial_pedestal",
+      "position": {
+        "x": 3,
+        "y": 5
+      },
+      "flagId": "courtyard_pedestal_drained",
+      "label": "Courtyard Vial Pedestal"
+    },
+    {
+      "id": "courtyard_supply_chest",
+      "type": "chest",
+      "position": {
+        "x": 15,
+        "y": 15
+      },
+      "flagId": "chest_opened_courtyard_supply",
+      "label": "Quartermaster's Crate",
+      "gold": 25,
+      "loot": [
+        {
+          "itemId": "ash_tempered_blade",
+          "quantity": 1
+        },
+        {
+          "itemId": "aether_vial",
+          "quantity": 1
+        },
+        {
+          "itemId": "cinder_core",
+          "quantity": 2
+        },
+        {
+          "itemId": "tempered_ash_steel",
+          "quantity": 2
+        }
+      ]
+    },
+    {
+      "id": "courtyard_north_chest",
+      "type": "chest",
+      "position": {
+        "x": 16,
+        "y": 5
+      },
+      "flagId": "chest_opened_courtyard_north",
+      "label": "Vigil Armoury Chest",
+      "gold": 30,
+      "loot": [
+        {
+          "itemId": "riveted_brigandine",
+          "quantity": 1
+        },
+        {
+          "itemId": "crimson_draught",
+          "quantity": 1
+        },
+        {
+          "itemId": "corrosive_bile_vial",
+          "quantity": 1
+        },
+        {
+          "itemId": "runed_band",
+          "quantity": 1
+        }
+      ]
+    }
+  ],
+  "doors": [],
+  "levers": [],
+  "traps": [
+    {
+      "id": "courtyard_cinder_mine",
+      "name": "Cinder Mine",
+      "x": 4,
+      "y": 7,
+      "armed": true,
+      "detected": false,
+      "disarmDifficulty": 1,
+      "detectDifficulty": 1,
+      "damage": 12,
+      "effect": "burn"
+    },
+    {
+      "id": "courtyard_venom_snare",
+      "name": "Blight Needle Trap",
+      "x": 15,
+      "y": 6,
+      "armed": true,
+      "detected": false,
+      "disarmDifficulty": 2,
+      "detectDifficulty": 1,
+      "damage": 10,
+      "effect": "poison"
+    }
+  ],
+  "forges": [
+    {
+      "id": "courtyard_shaping_forge",
+      "name": "Courtyard Shaping Forge",
+      "x": 13,
+      "y": 17
+    }
+  ],
+  "patrolStatesByUnitId": {
+    "courtyard_warden_w": {
+      "route": [
+        {
+          "x": 7,
+          "y": 10
+        },
+        {
+          "x": 11,
+          "y": 10
+        }
+      ],
+      "waypointIndex": 0,
+      "direction": 1
+    }
+  },
+  "aggroRadiusByUnitId": {
+    "courtyard_warden_w": 5
+  },
+  "npcRoutineStatesByNpcId": {},
+  "townTick": 0,
+  "fog": [
+    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+    [0,0,0,0,0,0,0,0,0,0,2,0,0,0,0,0,0,0,0,0],
+    [0,0,0,0,0,0,0,2,2,2,2,2,2,2,0,0,0,0,0,0],
+    [0,0,0,0,0,0,2,2,2,2,2,2,2,0,0,0,0,0,0,0],
+    [0,0,0,0,0,2,0,2,2,2,2,2,2,0,2,2,0,0,0,0],
+    [0,0,0,0,2,2,2,2,2,2,2,2,2,2,2,2,2,0,0,0],
+    [0,0,0,0,2,2,2,2,2,2,2,2,2,2,2,2,2,0,0,0],
+    [0,0,0,0,2,2,2,2,2,2,2,2,2,2,2,2,2,0,0,0],
+    [0,0,0,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,0,0],
+    [0,0,0,0,2,2,2,2,2,2,2,2,2,2,2,2,2,0,0,0],
+    [0,0,0,0,0,0,2,2,2,2,2,2,2,2,2,0,0,0,0,0]
+  ],
+  "facingByUnitId": {
+    "courtyard_warden_w": "nw",
+    "courtyard_warden_e": "nw",
+    "courtyard_arbalest": "nw",
+    "player": "ne"
+  },
+  "npcs": [
+    {
+      "id": "envoy_brenna",
+      "name": "Warden-Envoy Brenna",
+      "title": "Crown's Vigil Justiciar",
+      "position": {
+        "x": 7,
+        "y": 17
+      },
+      "dialogueId": "envoy_vigil_brenna",
+      "role": "envoy",
+      "spriteId": "envoy"
+    }
+  ],
+  "playerClassId": "artificer",
+  "playerClassName": "Artificer",
+  "combatBreathRegen": 8,
+  "attributes": {
+    "vitality": 0,
+    "soulBreath": 0,
+    "power": 0,
+    "guile": 0
+  },
+  "level": 1,
+  "xp": 60,
+  "gold": 260,
+  "completedQuestIds": ["escape_cellar"],
+  "unspentAttributePoints": 0,
+  "clearedBonusZones": [],
+  "inventory": [
+    {
+      "itemId": "crimson_draught",
+      "quantity": 2
+    },
+    {
+      "itemId": "aether_vial",
+      "quantity": 1
+    }
+  ],
+  "equippedItemIds": {
+    "weapon": null,
+    "armor": null,
+    "relic": null
+  },
+  "equippedSkillIds": ["melee_strike","cinder_bolt","mend_construct","shatter_hex"],
+  "skills": {
+    "persuasion": 4,
+    "lore": 3,
+    "mechanics": 2,
+    "leadership": 1
+  },
+  "selectedUnitId": "player",
+  "activeDialogue": null,
+  "activePedestal": null,
+  "cooldownsByUnitId": {},
+  "debuffsByUnitId": {},
+  "buffsByUnitId": {},
+  "log": ["Entered The Ash-Foundry Cellar. Click to explore, speak with Magister Veylan, or press F for Combat Mode.","Day 2: Arrived at Foundry Courtyard. Party rested — HP and available Soul-Breath restored.","Quest Complete: Break the Cellar Lockdown (+60 XP · +40 Gold)."]
+}
