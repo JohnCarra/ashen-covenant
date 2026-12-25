@@ -17,13 +17,13 @@ A medieval fantasy turn-based isometric CRPG featuring construct binding, five-w
 | --- | --- |
 | Core Simulation | Pure TypeScript (`^7.1.2`, strict mode), Mulberry32 deterministic PRNG, Zod (`^4.6.7`) |
 | Client & Build | HTML5 Canvas 2D (2:1 isometric), Vite (`^8.4.5`), Web Audio API |
-| Testing | Vitest (`^5.1.2`) — pure headless `src/core/` & content regression suites |
+| Testing | Vitest (`^5.1.2`) + V8 coverage (`src/core/`), Playwright (`^1.66.1`, Chromium) browser E2E smoke tests |
 | Art Pipeline | Python 3 + Pillow (`scripts/slice_assets.py`) → 69 PNGs + `public/assets/manifest.json` |
-| CI/CD & Security | GitHub Actions (Node.js 24, SHA-pinned), CodeQL (`security-extended`), Dependabot, `npm audit`, `npm run check:hygiene` |
+| CI/CD & Security | GitHub Actions (Node.js 24, SHA-pinned, parallel quality/E2E/build jobs), CodeQL (`security-extended`), Dependabot, `npm audit`, `npm run check:hygiene` |
 
 ---
 
-## Current State (`0.29.0`)
+## Current State (`0.29.1`)
 
 `main` ships a playable **3-Act / Chapters 1–3** branching campaign across **The Ashen Marches** and the **Daylight Outlands**, opening with a 3-slide Indentured Apprentice prologue, playable *Apprentice Quarters* intro room, lore-backed Zone/Act transitions, and the main quest spine **"The Indenture & The Fractured Seal"**:
 
@@ -31,13 +31,13 @@ A medieval fantasy turn-based isometric CRPG featuring construct binding, five-w
 <!-- AUTO-STATS:START -->
 | Metric | Count |
 | --- | --- |
-| Release Version | `0.29.0` |
+| Release Version | `0.29.1` |
 | Playable Zones | 11 (18 NPCs) |
 | Factions / Dialogues | 8 factions · 18 dialogue trees |
 | Quests & Items | 18 quests · 32 items |
 | Pure Core Modules | 31 modules (`src/core/`) · 25 Zod JSON files |
 | Bundled Art Assets | 69 PNGs (36 sprites) |
-| Automated Test Suites | 33 Vitest suites (`tests/`) |
+| Automated Test Suites | 35 Vitest suites (`tests/`) |
 <!-- AUTO-STATS:END -->
 
 - **11 Playable Zones (Intro Quarters + Chapters 1–2 Under-Foundry + Early Starter Camp + Optional Side Vault + Chapter 3 Daylight Outlands):**
@@ -112,6 +112,7 @@ See [CHANGELOG.md](CHANGELOG.md) for detailed release notes across every version
 | `0.27.0` | Factions, Reputation & Allegiance Engine (`src/core/factions.ts`, `data/factions.json`): 3 rival political factions (**The Iron Covenant**, **The Ashbound**, **The Free Artificers**), `-100..+100` standing with 5 reputation tiers (*Hostile*/*Suspicious*/*Neutral*/*Trusted*/*Allied*), cross-faction rival ripples, global **Order vs. Rebel** axis, irreversible formal allegiance locking, faction-gated dialogue/quests/vendors/trainers with tier pricing & Hostile refusal across *Ashfall Outpost* & *Ash-Gate Camp*, DOM-only **Factions & Allegiance** Journal tab, standing-shift log feedback, and backwards-compatible save migration |
 | `0.28.0` | Prologue, Intro Room, Zone Transitions & 3-Act Main Storyline (`src/core/story.ts`, `data/story.json`, `data/transitions.json`, `maps/foundry_quarters.tmj`): 3-slide Indentured Apprentice prologue with class-flavored lines, playable *Apprentice Quarters* starting room with **Taskmaster Brann** (class-reactive greeting + first 3-way faction/order choice) and Apprentice Footlocker, lore-backed Zone/Act transition overlays (first-visit Continue + repeat-visit quick fade), 3-Act main quest **"The Indenture & The Fractured Seal"** with stage checklists, and backwards-compatible `seenPrologue`/`visitedZones` save migration |
 | `0.29.0` | Cellar Exit Gate fix, camp chatter/perf optimization, Unstable Ash Relics & Modular Epilogue (`src/core/relics.ts`, `src/core/epilogue.ts`, `data/relics.json`, `data/epilogue.json`): restored clickable `foundry_cellar` Exit Gate to *Foundry Courtyard*; enforced 18–30s per-NPC bark cooldowns, max 2 active bubbles, proximity gating, and backdrop/text-layout/HUD-sync optimizations in *Ash-Gate Camp* & *Ashfall Outpost*; added 6 Unstable Ash Relics (Absorb vs. Seal), 4 Corruption tiers, `minCorruption`/`maxCorruption`/`corruptionHijack` dialogue warping, and a 4–5 slide Modular Epilogue Slide Deck with backwards-compatible save migration |
+| `0.29.1` | QA, Regression, Playwright E2E & CI/CD Hardening: full-campaign headless integration suite across all 3 faction paths × low/high Corruption (`tests/integration/campaignPaths.test.ts`), frozen legacy-save JSON fixtures (`tests/fixtures/saves/`, `tests/integration/saveMigration.test.ts`), map/transition/art/terminology hygiene guards (`scripts/check-hygiene.mjs`), Vitest V8 coverage thresholds (`npm run test:coverage`), Playwright Chromium E2E smoke suite (`tests/e2e/smoke.spec.ts`, `npm run test:e2e`), and parallel least-privilege GitHub Actions CI (`quality-and-tests`, `playwright-e2e`, `build-check`) |
 
 ---
 
@@ -119,7 +120,7 @@ See [CHANGELOG.md](CHANGELOG.md) for detailed release notes across every version
 
 ### Planned Next (`0.30.0`+)
 - **Custom Outdoor Terrain Tiles:** Drop-in hand-painted outdoor terrain PNG tiles (`grass`, `dirt_road`, `timber_wall`, `ruined_wall`) into `public/assets/tiles/`.
-- **Tooling & QA:** Introduce ESLint/Prettier formatting gates in CI plus expanded end-to-end save-migration fixtures.
+- **Tooling & Linting:** Introduce ESLint/Prettier formatting gates in CI.
 
 ---
 
@@ -227,8 +228,10 @@ npm run check:hygiene  # Run src/core purity, src/ui DOM/dice, JSON BOM & change
 npm run docs:sync      # Refresh dynamic AUTO-STATS snapshot in README.md
 npm run import:tiled -- <input.tmj> <zoneId> [--dry-run]  # Convert a Tiled isometric map into data/zones/<zoneId>.json
 npm run typecheck      # Run strict TypeScript check (tsc --noEmit)
-npm test               # Run Vitest unit test suite
+npm test               # Run Vitest unit & integration test suites
 npm run test:watch     # Run Vitest in watch mode
+npm run test:coverage  # Run Vitest with V8 coverage report & src/core/ thresholds
+npm run test:e2e       # Run Playwright Chromium E2E smoke tests against dist/ (run npm run build first)
 npm run build          # Type-check + build production bundle into dist/
 npm run preview        # Preview the production dist/ build locally
 ```
@@ -256,7 +259,9 @@ This normalizes PNGs into `public/assets/` and regenerates `public/assets/manife
 
 - **Feature Workflow:** Follow [.agents/rules/feature-workflow.md](.agents/rules/feature-workflow.md) — every feature lives in `features/<version>-<short-slug>/` (`overview.md`, `questions.md`, `todos.md`) on a matching branch bootstrapped from `main`.
 - **Branch Protection & PRs:** Never push or merge directly to `main`. Open a Pull Request and merge only after required checks pass:
-  - `Type-check, Audit, Test & Build` (`ci.yml`)
+  - `Quality, Coverage & Audit` (`ci.yml`)
+  - `Playwright Browser E2E (Chromium)` (`ci.yml`)
+  - `Production Build & Bundle Summary` (`ci.yml`)
   - `Analyze (javascript-typescript)` (`codeql.yml`)
   - `Analyze (actions)` (`codeql.yml`)
 - **Release Cleanup & Tags:** Keep GitHub's *"Automatically delete head branches"* enabled, prune merged branches locally, and archive completed minor milestones with annotated Git tags (`v0.x.0`).

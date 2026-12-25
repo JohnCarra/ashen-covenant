@@ -2,6 +2,21 @@
 
 All notable changes to **Ashen Covenant** are documented in this file.
 
+## [0.29.1] — QA, Regression, Playwright E2E & CI/CD Hardening
+### Full-Campaign Integration, Frozen Legacy Save Fixtures & Invariant Guards
+- Added headless full-campaign integration suite (`tests/integration/campaignPaths.test.ts`, 9 tests) driving fresh Binders from *Apprentice Quarters* through the `foundry_cellar` Exit Gate, *Foundry Courtyard*, *Warden's Gate*, *Ashfall Outpost*, *Ash-Gate Camp*, and *The Ashen Causeway* across all 3 formal faction allegiance paths (`iron_covenant`, `ashbound`, `free_artificers`) and low (sealed relics) vs. high (absorbed relics) Corruption arcs into the Modular Epilogue, plus determinism and rival-lockout checks.
+- Added frozen legacy-save JSON fixtures (`tests/fixtures/saves/pre-faction-v0.17.json`, `pre-prologue-v0.27.json`, `pre-relic-v0.28.json`) and `tests/integration/saveMigration.test.ts` (17 tests) asserting lossless, crash-free loading, idempotent re-serialization, era-specific defaults, and rejection of tampered saves.
+- Strengthened `scripts/check-hygiene.mjs` with automated map, transition, art, and lore invariant guards verifying every registered zone has a reachable primary exit and named exits, a `data/transitions.json` entry, world-map connectivity from the start zone, valid PNG sprite/portrait/epilogue/manifest asset references (accounting cleanly for intentional `OPTIONAL_*_TILE_KEYS` procedural fallbacks), and zero retired terminology regressions.
+
+### Playwright Headless Browser E2E & Vitest V8 Coverage
+- Installed `@playwright/test` and `@vitest/coverage-v8`, added `vitest.config.ts` (`npm run test:coverage` with V8 `text` + `json-summary` reporters and baseline thresholds on `src/core/`: 85% statements, 75% branches, 88% functions, 85% lines), and added `playwright.config.ts` targeting `vite preview` on Chromium (`trace: "on-first-retry"`, `screenshot: "only-on-failure"`, CI `github` + `html` reporters).
+- Implemented deterministic browser E2E smoke tests (`tests/e2e/smoke.spec.ts`, `npm run test:e2e`) verifying title screen -> character creation -> 3-slide prologue -> *Apprentice Quarters* -> *The Ash-Foundry Cellar*, the `foundry_cellar` Exit Gate (`29, 15`) -> *Foundry Courtyard* transition, and *Ash-Gate Camp* Peace-mode frame responsiveness with bounded DOM node count and zero uncaught `pageerror`, `console.error`, or failed asset requests.
+- Added standard ESM JSON import attribute (`with { type: "json" }`) to `src/core/worldMap.ts` so `src/core/` loads cleanly in native Node 24 ESM tooling as well as Vite/Vitest.
+
+### Hardened Parallel GitHub Actions CI/CD & Docs Sync
+- Upgraded `.github/workflows/ci.yml` into three parallel least-privilege (`permissions: { contents: read }`) jobs on free `ubuntu-latest` runners with `concurrency` (`cancel-in-progress: true`) and explicit `timeout-minutes`: `quality-and-tests` (`check:hygiene`, `tsc --noEmit`, `test:coverage`, `npm audit --audit-level=high`), `playwright-e2e` (caching `~/.cache/ms-playwright`, running `install --with-deps chromium` on miss or `install-deps chromium` on hit, building, running `npm run test:e2e`, and uploading `playwright-report/` on failure with 7-day retention), and `build-check` (building and writing a Markdown bundle-size summary to `$GITHUB_STEP_SUMMARY`) while keeping `.github/workflows/codeql.yml` and `.github/workflows/pages.yml` intact.
+- Bumped `package.json` to `0.29.1`, synced `README.md` (`npm run docs:sync`), and documented the new coverage, E2E, and CI checks.
+
 ## [0.29.0] — Cellar Exit Gate Fix, Camp Performance & Chatter Throttle, Unstable Ash Relics & Modular Epilogue
 ### Cellar Exit Gate Restoration & Camp Performance Optimization
 - Restored the missing visible, clickable Exit Gate (`cellar_exit_gate` at `(29, 15)`) in `data/zones/foundry_cellar.json` leading cleanly into *Foundry Courtyard* alongside the existing *Apprentice Quarters* stairs, and hardened `src/render/canvasRenderer.ts` and `src/main.ts` so primary `exitTile` archways and click/hover interactions remain visible and responsive even in multi-exit zones.
