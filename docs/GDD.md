@@ -1,6 +1,6 @@
 # Ashen Covenant — Game Design Document
 
-*Synced with release `0.24.0`.*
+*Synced with release `0.25.0`.*
 
 ---
 
@@ -14,19 +14,20 @@
 
 ## 2. Campaign Structure (Chapters 1–3 — Implemented)
 
-A 9-zone campaign across **The Ashen Marches** and the **Daylight Outlands**, connected via both `data/worldMap.json` and direct multi-exit zone portals (`targetSpawnId` arrival points in `src/core/travel.ts`), with persistent per-zone snapshots (defeated hostiles, Fog of War, drained pedestals, opened chests, hostile towns):
+A 10-zone campaign across **The Ashen Marches** and the **Daylight Outlands**, connected via both `data/worldMap.json` and direct multi-exit zone portals (`targetSpawnId` arrival points in `src/core/travel.ts`), with persistent per-zone snapshots (defeated hostiles, Fog of War, drained pedestals, opened chests, NPC routines, hostile towns):
 
 | # | Zone | Chapter | Highlights |
 | --- | --- | --- | --- |
 | 1 | **The Ash-Foundry Cellar** (`30×30`) | Chapter 1 | Starting dungeon, tutorial quests (*Awaken the Clay* onward), Magister Veylan dialogue, Forbidden Vial pedestal |
 | 2 | **Foundry Courtyard** (`20×20`) | Chapter 1 | Outer ash-yard skirmishes against Iron Wardens and Vigil Arbalest, **Warden-Envoy Brenna** (Crown's Vigil), second Forbidden Vial pedestal |
-| 3 | **The Smuggler's Alcove** (`14×14`) | Side Vault | Optional Tiled contraband vault with lever portcullis, locked door, traps, field anvil, and patrolling smugglers |
-| 4 | **Warden's Gate** (`20×20`) | Chapter 1 | Fortified gatehouse finale guarded by boss **Gate-Captain Varek**, plus **Hearth-Keeper Maren** (Free-Hearth) |
-| 5 | **The Sunken Cistern** (`22×22`) | Chapter 2 | Flooded stone aqueduct, veteran guards, drowned loot vaults, **Factor Cassian** (Silver Ledger), and vial pedestal |
-| 6 | **The Crucible Sanctum** (`22×22`) | Chapter 2 | Inner ritual chamber culminating in boss **Arch-Warden Malakor** (dedicated boss sprite) and the corruption- & faction-aware **Victory Epilogue** modal |
-| 7 | **Ashfall Outpost** (`20×20`) | Chapter 3 Hub Town | Sunlit daylight hub (`isTown: true`, `lighting: "daylight"`): auto-rest, **Skill Trainer Master Torin**, **Smith Brann** + Forge, **Quartermaster Elara**, **Envoy Kaelen**, guarded & stealth-stealable owned chests, and 3 named border exits |
-| 8 | **The Ashen Causeway** (`20×20`) | Chapter 3 Outlands | Daylight border highway with patrolling sentries, lever-latched checkpoint gate, and road traps |
-| 9 | **Cinderwood Ruins** (`20×20`) | Chapter 3 Outlands | Sun-bleached ruined outpost with Acid/Snare hazards, field Forge, contraband Sunstone Slag / Marrow Crystal stashes, and elite outdoor raiders |
+| 3 | **Ash-Gate Camp** (`14×14`) | Early Hub | Twilight starter refuge (`isTown: true`, `lighting: "twilight"`) right off Foundry Courtyard: bonfire auto-rest, Quartermaster Cora, Field Smith Hal + salvaged Forge, patrolling Sentry Dorn, wandering survivors with ambient barks, and a closed Supply Shack |
+| 4 | **The Smuggler's Alcove** (`14×14`) | Side Vault | Optional Tiled contraband vault with lever portcullis, locked door, traps, field anvil, and patrolling smugglers |
+| 5 | **Warden's Gate** (`20×20`) | Chapter 1 | Fortified gatehouse finale guarded by boss **Gate-Captain Varek**, plus **Hearth-Keeper Maren** (Free-Hearth) |
+| 6 | **The Sunken Cistern** (`22×22`) | Chapter 2 | Flooded stone aqueduct, veteran guards, drowned loot vaults, **Factor Cassian** (Silver Ledger), and vial pedestal |
+| 7 | **The Crucible Sanctum** (`22×22`) | Chapter 2 | Inner ritual chamber culminating in boss **Arch-Warden Malakor** (dedicated boss sprite), unlocking Chapter 3 (*Ashfall Outpost* & the Daylight Outlands) without cutting the campaign short |
+| 8 | **Ashfall Outpost** (`20×20`) | Chapter 3 Hub Town | Sunlit 4-building daylight settlement (`isTown: true`, `lighting: "daylight"`) with outdoor auto-reveal, **The Smithy** (Smith Brann + Forge + backroom coffer), **Trading Post** (Quartermaster Elara + strongbox), **Envoy Hall** (Envoy Kaelen + explicit Final Decree climax + sealed records chest), **Gatehouse / Training Yard** (Master Torin, patrolling Town Guards, strolling Townsfolk), and 3 named border exits |
+| 9 | **The Ashen Causeway** (`20×20`) | Chapter 3 Outlands | Daylight border highway with patrolling sentries, lever-latched checkpoint gate, and road traps |
+| 10 | **Cinderwood Ruins** (`20×20`) | Chapter 3 Outlands | Sun-bleached ruined outpost with Acid/Snare hazards, field Forge, contraband Sunstone Slag / Marrow Crystal stashes, and elite outdoor raiders |
 
 ---
 
@@ -43,7 +44,7 @@ Character creation lets players choose a name, pick one of three archetypes, all
 - **Gear, Forge Crafting & Paper-Doll Inventory:** 27 handcrafted items (18 equipment items across `weapon`, `armor`, and `relic` slots—including forgeable gear, Chapter 2 rares *Crucible Edge*, *Sanctum Aegis Plate*, *Heart of the Kiln*, and 3 exclusive faction reward items *Justiciar's Oath-Halberd*, *Hearthbound Ward-Mantle*, and *Arbiter's Silver Seal*—5 consumables including **Crimson Draught**, **Aether Vial**, and thrown tactical bombs, plus 4 crafting reagents), equipped via the visual Paper-Doll Character & Gear modal (`I`) or forged at interactive **Anvils/Forges** (`src/core/crafting.ts`, `data/recipes.json`).
 - **Gold & Standing-Aware Merchants:** Seeded enemy drops, loot chests, and a Buy/Sell Merchant modal (`src/core/trade.ts`, `src/ui/shopModal.ts`) applying **Silver Ledger** standing price modifiers (`-15%` allied, `-10%` friendly, `0%` neutral, `+10%` unfriendly, `+15%` hostile).
 - **Competing Faction Quests & Envoys:** 12 auto-tracking quests (`src/core/quests.ts`), including 4 competing civil-war decrees (*The Iron Decree*, *The Liberation Pact*, *The Silver Charter*, *The Ash Sovereign's Claim*) with mutually exclusive rival lockouts driven by 3 Faction Envoy NPCs (**Warden-Envoy Brenna**, **Hearth-Keeper Maren**, **Factor Cassian**) whose greetings and choice locks adapt dynamically to standing tiers, world flags, and Forbidden Vial corruption.
-- **Branching Campaign Endings (`src/core/endings.ts`):** `resolveCampaignEnding(session)` deterministically resolves 5 distinct post-Malakor epilogues (**Ash Tyrant — Corrupted Ascendancy**, **Loyalist Restoration**, **Construct Liberation**, **The Silver Compact**, and **The Unbound Path**), displaying themed crests and 3 consequence slides (*Fate of the Foundry*, *Fate of the Constructs*, *Fate of Your Covenant*).
+- **Branching Campaign Endings & Post-Ending Continuation (`src/core/endings.ts`):** Defeating Arch-Warden Malakor unlocks Chapter 3 cleanly instead of ending the run prematurely. Once the player explicitly confirms their **Final Decree** with Envoy Kaelen in *Ashfall Outpost*, `resolveCampaignEnding(session)` deterministically resolves 5 distinct epilogues (**Ash Tyrant — Corrupted Ascendancy**, **Loyalist Restoration**, **Construct Liberation**, **The Silver Compact**, and **The Unbound Path**) with themed crests, 3 consequence slides (*Fate of the Foundry*, *Fate of the Constructs*, *Fate of Your Covenant*), and a persisted **Continue Exploring** mode (`continueAfterEnding`) to keep roaming towns, side zones, and quests.
 
 ---
 
@@ -73,14 +74,14 @@ Character creation lets players choose a name, pick one of three archetypes, all
 
 ## 6. Architecture & Technical Guarantees
 
-- **Hub Towns, Crime/Theft & Skill Trainers (`0.23.0`–`0.24.0`, `src/core/towns.ts`):** Friendly `isTown: true` zones automatically restore party HP, active construct HP, and Soul-Breath on entry. Owned chests (`isOwned: true`) run a Line-of-Sight witness check across living town NPCs (respecting walls and closed doors): unseen theft loots quietly, while witnessed theft triggers persisted town-wide hostility (`hostileTowns`), applies a faction standing penalty, converts town NPCs into hostile combatants, and engages Combat Mode. Skill Trainers allow spending Gold in Peace Mode to train permanent skill ranks (`Mechanics`, `Leadership`, `Combat Mastery`, `Shaping Focus`) up to each skill's cap.
-- **Modular Pure Core (`src/core/`):** 27 pure TypeScript modules (`session.ts`, `sessionShared.ts`, `binding.ts`, `classes.ts`, `combat.ts`, `constructs.ts`, `crafting.ts`, `dialogue.ts`, `dice.ts`, `endings.ts`, `factions.ts`, `grid.ts`, `interactivity.ts`, `items.ts`, `patrol.ts`, `persistence.ts`, `progression.ts`, `quests.ts`, `rng.ts`, `skills.ts`, `towns.ts`, `trade.ts`, `travel.ts`, `worldMap.ts`, `zoneRegistry.ts`, `zoneSchema.ts`, `index.ts`) with zero DOM, Canvas, `AudioContext`, or `localStorage` imports.
+- **Living Hub Towns, Dynamic NPC AI, Crime/Theft & Skill Trainers (`0.23.0`–`0.25.0`, `src/core/towns.ts`, `src/core/townAI.ts`):** Friendly `isTown: true` outdoor settlements (`daylight`/`twilight`) automatically reveal exterior streets and building facades while keeping closed interior rooms hidden until doors open, restore party HP, active construct HP, and Soul-Breath on entry, and animate role-distinct NPCs (`blacksmith`, `merchant`, `trainer`, `guard`, `envoy`, `townsfolk`, `elder`, with drop-in `public/assets/npcs/<spriteId>.png` overrides) along deterministic Peace-mode waypoint routines and wander radii with cooldown-gated floating speech-bark bubbles and strict quest-marker gating (`getNpcQuestMarker`). Owned chests (`isOwned: true`) run a Line-of-Sight witness check across living town NPCs (respecting walls and closed doors): unseen theft loots quietly, while witnessed theft triggers persisted town-wide hostility (`hostileTowns`), applies a faction standing penalty, suspends town routines, converts town NPCs into hostile combatants, and engages Combat Mode. Skill Trainers allow spending Gold in Peace Mode to train permanent skill ranks (`Mechanics`, `Leadership`, `Combat Mastery`, `Shaping Focus`) up to each skill's cap.
+- **Modular Pure Core (`src/core/`):** 28 pure TypeScript modules (`session.ts`, `sessionShared.ts`, `binding.ts`, `classes.ts`, `combat.ts`, `constructs.ts`, `crafting.ts`, `dialogue.ts`, `dice.ts`, `endings.ts`, `factions.ts`, `grid.ts`, `interactivity.ts`, `items.ts`, `patrol.ts`, `persistence.ts`, `progression.ts`, `quests.ts`, `rng.ts`, `skills.ts`, `towns.ts`, `townAI.ts`, `trade.ts`, `travel.ts`, `worldMap.ts`, `zoneRegistry.ts`, `zoneSchema.ts`, `index.ts`) with zero DOM, Canvas, `AudioContext`, or `localStorage` imports.
 - **Zod-Validated Data, Maps & Saves:** All `data/*.json`, per-zone `data/zones/*.json`, and `maps/*.tmj` files plus every `localStorage` save payload (`src/core/persistence.ts`) are validated via **Zod** (`safeParse` for saves), with automated unlock-aware BFS map-reachability, multi-exit target/spawn parity, and patrol-waypoint walkability checks in `tests/zoneIntegrity.test.ts`.
 - **Automated Quality Gates:** CI enforces `npm audit --audit-level=high`, `npm run check:hygiene` (core purity, zero-`innerHTML` & zero-raw-dice in `src/ui/`, no-BOM JSON, `CHANGELOG.md` version sync), `npx tsc --noEmit`, `npm test`, `npm run build`, and CodeQL SAST.
 
 ---
 
-## 7. Future Direction (`0.25.0`+)
+## 7. Future Direction (`0.26.0`+)
 
 - **Chapter 3 Faction Questlines & Custom Outdoor Art:** Dedicated Chapter 3 Outlands faction questlines and drop-in hand-painted outdoor PNG tile sets.
 - **Tooling & Regression Coverage:** ESLint/Prettier CI formatting gates plus expanded end-to-end save-migration fixtures.

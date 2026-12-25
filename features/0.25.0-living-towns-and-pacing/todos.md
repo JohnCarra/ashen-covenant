@@ -17,7 +17,7 @@
   - Validation: `npm run check:hygiene`, `npx tsc --noEmit`, and `npm run build`
 
 ## Phase 4: Tests, Docs Sync & Agent-Authored PR (`tests/`, `package.json`, `CHANGELOG.md`, `README.md`, `docs/GDD.md`)
-- [ ] Add `tests/livingTownsAndPacing.test.ts` and extend `tests/zoneIntegrity.test.ts` (validate all `townRoutine` waypoints and BFS reachability across all 10 zones) and `tests/tiledImporter.test.ts` (`role`, `spriteId`, `townRoutine`, `wanderRadius`, `barks`)
+- [x] Add `tests/livingTownsAndPacing.test.ts` and extend `tests/zoneIntegrity.test.ts` (validate all `townRoutine` waypoints and BFS reachability across all 10 zones) and `tests/tiledImporter.test.ts` (`role`, `spriteId`, `townRoutine`, `wanderRadius`, `barks`)
   - Validation: `npm run check:hygiene`, `npx tsc --noEmit`, `npm test`, and `npm run build`
-- [ ] Bump `package.json` to `0.25.0`, run `npm run docs:sync`, update `CHANGELOG.md`, `README.md`, and `docs/GDD.md`, check off `todos.md`, commit, push `0.25.0-living-towns-and-pacing` to `origin`, and create/update the GitHub PR via `gh` CLI (using a temporary `--body-file` deleted afterward) with all required review sections. Print the live PR URL and **STOP — do NOT merge**.
+- [x] Bump `package.json` to `0.25.0`, run `npm run docs:sync`, update `CHANGELOG.md`, `README.md`, and `docs/GDD.md`, check off `todos.md`, commit, push `0.25.0-living-towns-and-pacing` to `origin`, and create/update the GitHub PR via `gh` CLI (using a temporary `--body-file` deleted afterward) with all required review sections. Print the live PR URL and **STOP — do NOT merge**.
   - Validation: All checks green on final commit and live PR URL returned
