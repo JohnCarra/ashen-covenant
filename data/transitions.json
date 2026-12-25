@@ -1,0 +1,79 @@
+[
+  {
+    "zoneId": "foundry_quarters",
+    "title": "Apprentice Quarters",
+    "actId": "act_1",
+    "subtitle": "Act I · The Broken Kilns",
+    "blurb": "Narrow bunks, iron footlockers, and soot-stained flagstones tremble under the distant roar of ruptured vents. Whatever shattered the Master Binding Seal below has already reached the watch."
+  },
+  {
+    "zoneId": "foundry_cellar",
+    "title": "The Ash-Foundry Cellar",
+    "actId": "act_1",
+    "subtitle": "Act I · Under-Foundry Lockdown",
+    "blurb": "Guttering braziers cast long shadows across holding cells and forbidden marrow vents. Armed wardens have sealed the eastern hall to bury whoever witnessed the fracture."
+  },
+  {
+    "zoneId": "foundry_courtyard",
+    "title": "Foundry Courtyard",
+    "actId": "act_1",
+    "subtitle": "Act I · Outer Ash-Yard",
+    "blurb": "Wind whips gray cinder across shattered cobbles beneath the foundry's outer curtain wall. Iron Wardens and Vigil Arbalests hold the north gate while the smell of cracked kilns drifts skyward."
+  },
+  {
+    "zoneId": "smugglers_alcove",
+    "title": "The Smuggler's Alcove",
+    "actId": "act_1",
+    "subtitle": "Act I · Hidden Contraband Vault",
+    "blurb": "Behind the courtyard drainage grate lies a damp stone cache of pilfered Covenant steel and volatile reagents. Cutthroats guard the bolted portcullis and the wealth hidden behind it."
+  },
+  {
+    "zoneId": "wardens_gate",
+    "title": "Warden's Gate",
+    "actId": "act_2",
+    "subtitle": "Act II · The Price of Freedom",
+    "blurb": "Massive ironbound arches straddle the dark moat separating the foundry district from the western marches. Gate-Captain Varek holds the stone bridge while rival envoys watch from the shadows."
+  },
+  {
+    "zoneId": "sunken_cistern",
+    "title": "The Sunken Cistern",
+    "actId": "act_2",
+    "subtitle": "Act II · Flooded Aqueduct",
+    "blurb": "Cold groundwater laps against narrow flagstone causeways deep below the gatehouse. Veteran wardens patrol drowned vaults where forgotten marrow relics still hum beneath the stone."
+  },
+  {
+    "zoneId": "crucible_sanctum",
+    "title": "The Crucible Sanctum",
+    "actId": "act_2",
+    "subtitle": "Act II · Inner Ritual Chamber",
+    "blurb": "At the furnace heart of the marches, raw Marrow-ash eddies around a raised stone dais. Arch-Warden Malakor awaits amidst the remnants of the Master Binding Seal."
+  },
+  {
+    "zoneId": "ashfall_outpost",
+    "title": "Ashfall Outpost",
+    "actId": "act_2",
+    "subtitle": "Act II · Daylight Frontier Haven",
+    "blurb": "Open sky and timber palisades welcome travelers who climb beyond the foundry's smoke. Smiths, trainers, and faction envoys gather here to bargain for the future of the marches."
+  },
+  {
+    "zoneId": "ash_gate_camp",
+    "title": "Ash-Gate Camp",
+    "actId": "act_3",
+    "subtitle": "Act III · The Outlands Threshold",
+    "blurb": "Around a sheltered twilight bonfire just off the outer yard, escaped apprentices, scavengers, and wary sentries huddle beside salvaged anvils. Every whisper here weighs loyalty against survival."
+  },
+  {
+    "zoneId": "ashen_causeway",
+    "title": "The Ashen Causeway",
+    "actId": "act_3",
+    "subtitle": "Act III · Daylight Border Road",
+    "blurb": "A wind-scoured highway of cracked cobble and pale dust winds north into contested borderlands. Patrolling sentries, buried snares, and a latched checkpoint gate guard the open pass."
+  },
+  {
+    "zoneId": "cinderwood_ruins",
+    "title": "Cinderwood Ruins",
+    "actId": "act_3",
+    "subtitle": "Act III · Ruined Daylight Outpost",
+    "blurb": "Bleached masonry and petrified ash-trees crown the eastern ridge where raiders scavenge Sunstone Slag. Corrosive hazards and veteran outlands warbands hold the fractured courtyard."
+  }
+]

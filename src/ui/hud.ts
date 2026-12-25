@@ -444,6 +444,9 @@ export function resolveSpeakerPortraitKey(
     return ELDER_NPC_SPRITE_KEY;
   }
 
+  if (key.includes("taskmaster")) {
+    return NPC_SPRITE_KEYS.guard_captain;
+  }
   if (
     key.includes("guard") ||
     key.includes("warden") ||
@@ -483,6 +486,7 @@ function getSpeakerSubtitle(speakerId: string, speakerName: string): string {
   if (key.includes("cassian")) return "Silver Ledger Arbiter";
   if (key.includes("kaelen")) return "Border Faction Envoy";
   if (key.includes("torin")) return "Outpost Skill Trainer";
+  if (key.includes("taskmaster")) return "Iron Covenant Overseer";
   if (key.includes("brann") || key.includes("smith") || key.includes("hal")) {
     return "Frontier Blacksmith";
   }

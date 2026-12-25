@@ -36,6 +36,7 @@ describe("createDialogueCatalog", () => {
       "ash_gate_guard_dorn",
       "ash_gate_survivor_tessa",
       "ash_gate_survivor_bren",
+      "foundry_taskmaster_brann",
     ]);
     expect(checkpoint.startNodeId).toBe("gate_arrival");
     expect(Object.isFrozen(dialogueCatalog)).toBe(true);

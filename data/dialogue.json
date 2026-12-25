@@ -2643,5 +2643,18 @@
         "choices": []
       }
     ]
+  },
+  {
+    "id": "foundry_taskmaster_brann",
+    "startNodeId": "tbrann_greeting",
+    "nodes": [
+      {
+        "id": "tbrann_greeting",
+        "speaker": "Taskmaster Brann",
+        "text": "On your feet, apprentice. The Master Binding Seal cracked in the lower kilns and the watch is locking the cellar gates. Grab your supplies from the footlocker and move east.",
+        "isTerminal": true,
+        "choices": []
+      }
+    ]
   }
 ]

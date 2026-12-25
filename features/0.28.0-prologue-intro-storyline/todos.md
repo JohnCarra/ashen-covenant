@@ -3,7 +3,7 @@
 *Agent: Full end-to-end autonomous execution is pre-approved. Execute all phases in order, validate after every phase (`npm run check:hygiene`, `npx tsc --noEmit`, `npm test`, `npm run build`), check off `[x]`, commit per phase, push, and open/update the GitHub PR via `gh` CLI. Keep all copy, comments, docs, and PR text 100% original with zero third-party game/studio references. Do NOT merge to `main`.*
 
 ## Phase 1: Story Data, Transition Metadata & Intro Room Map (`data/story.json`, `data/transitions.json`, `maps/foundry_quarters.tmj`, `src/core/`)
-- [ ] Create `data/story.json` (3-slide Indentured Apprentice prologue + 3-Act headers) and `data/transitions.json` (lore blurbs for every zone including `foundry_quarters`); create `maps/foundry_quarters.tmj` using existing assets only and compile via `npm run import:tiled`; wire `foundry_quarters` as the new-game spawn with backwards-compatible save/load tracking for `seenPrologue` and `visitedZones` in headless `src/core/`
+- [x] Create `data/story.json` (3-slide Indentured Apprentice prologue + 3-Act headers) and `data/transitions.json` (lore blurbs for every zone including `foundry_quarters`); create `maps/foundry_quarters.tmj` using existing assets only and compile via `npm run import:tiled`; wire `foundry_quarters` as the new-game spawn with backwards-compatible save/load tracking for `seenPrologue` and `visitedZones` in headless `src/core/`
   - Validation: `npm run check:hygiene`, `npx tsc --noEmit`, and `npm test`
 
 ## Phase 2: Intro Encounter & 3-Act Main Quest Spine (`data/dialogue.json`, `data/quests.json`, `src/core/`)

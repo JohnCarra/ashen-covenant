@@ -596,3 +596,26 @@ export {
   toZoneFileName,
   type ZoneIndex,
 } from "./zoneRegistry";
+
+export {
+  PrologueSlideSchema,
+  StoryActSchema,
+  StoryDefinitionSchema,
+  ZoneTransitionSchema,
+  ZoneTransitionListSchema,
+  createStoryCatalog,
+  createTransitionCatalog,
+  getPrologueSlides,
+  getZoneTransition,
+  getActForZone,
+  shouldShowFullZoneTransition,
+  markPrologueSeen,
+  markZoneVisited,
+  type PrologueSlide,
+  type StoryAct,
+  type StoryDefinition,
+  type ZoneTransitionDefinition,
+  type ResolvedPrologueSlide,
+  type StoryCatalog,
+  type TransitionCatalog,
+} from "./story";

@@ -500,10 +500,17 @@ describe("Zod save persistence hardening (src/core/persistence.ts)", () => {
 
 describe("Unified worldMap.json unlock rules & dynamic zone logs", () => {
   it("derives getUnlockedZoneIds, getZoneLockReason, and canTravelToZone from worldMap catalog", () => {
-    const start = makeSession(makeTestZone({ id: "foundry_cellar", name: "The Ash-Foundry Cellar" }));
+    const start = makeSession(
+      makeTestZone({ id: "foundry_quarters", name: "Apprentice Quarters" })
+    );
 
     for (const node of DEFAULT_WORLD_MAP_CATALOG.nodes) {
-      if (node.id === DEFAULT_WORLD_MAP_CATALOG.startZoneId) {
+      const unlockedByDefault =
+        node.id === DEFAULT_WORLD_MAP_CATALOG.startZoneId ||
+        (node.unlockedAtStart &&
+          node.unlockRequiresClearedZoneId === null &&
+          node.unlockRequiresQuestId === null);
+      if (unlockedByDefault) {
         expect(getUnlockedZoneIds(start).has(node.id)).toBe(true);
         expect(getZoneLockReason(start, node.id)).toBeNull();
       } else {

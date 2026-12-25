@@ -1055,6 +1055,8 @@ export function createGameSession(
     isTown: zone.isTown ?? false,
     zoneLighting: zone.lighting ?? "dungeon",
     day: 1,
+    seenPrologue: false,
+    visitedZones: [zone.id],
     zoneStatesById: {},
     hostileTowns: [],
     trainedSkillRanks: {},

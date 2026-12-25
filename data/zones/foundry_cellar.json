@@ -2890,6 +2890,22 @@
     "x": 29,
     "y": 15
   },
+  "spawns": {
+    "from_quarters": {
+      "x": 4,
+      "y": 18
+    }
+  },
+  "exits": [
+    {
+      "id": "cellar_to_quarters",
+      "name": "Stairs to Apprentice Quarters",
+      "x": 1,
+      "y": 18,
+      "targetZoneId": "foundry_quarters",
+      "targetSpawnId": "from_cellar"
+    }
+  ],
   "npcs": [
     {
       "id": "veylan",

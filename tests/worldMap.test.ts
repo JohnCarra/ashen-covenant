@@ -44,8 +44,9 @@ function killAllEnemies(session: GameSessionState): GameSessionState {
 describe("World Map catalog validation & 20x20 zones", () => {
   it("validates data/worldMap.json against zoneCatalog", () => {
     expect(worldMap.regionName).toBe("The Ashen Marches");
-    expect(worldMap.startZoneId).toBe("foundry_cellar");
+    expect(worldMap.startZoneId).toBe("foundry_quarters");
     expect(worldMap.nodes.map((n) => n.id)).toEqual([
+      "foundry_quarters",
       "foundry_cellar",
       "foundry_courtyard",
       "wardens_gate",
@@ -57,6 +58,7 @@ describe("World Map catalog validation & 20x20 zones", () => {
       "cinderwood_ruins",
       "ash_gate_camp",
     ]);
+    expect(worldMap.nodesById.foundry_quarters.unlockedAtStart).toBe(true);
     expect(worldMap.nodesById.foundry_cellar.unlockedAtStart).toBe(true);
     expect(worldMap.nodesById.foundry_courtyard.unlockedAtStart).toBe(true);
     expect(worldMap.nodesById.wardens_gate.unlockedAtStart).toBe(false);

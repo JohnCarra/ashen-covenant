@@ -1,7 +1,22 @@
 {
   "regionName": "The Ashen Marches",
-  "startZoneId": "foundry_cellar",
+  "startZoneId": "foundry_quarters",
   "nodes": [
+    {
+      "id": "foundry_quarters",
+      "name": "Apprentice Quarters",
+      "regionLabel": "Upper Foundry Dormitory",
+      "description": "A soot-warmed dormitory wing where indentured Binders bunk beside iron footlockers. An archway along the eastern wall descends into The Ash-Foundry Cellar.",
+      "x": 0.06,
+      "y": 0.72,
+      "neighbors": ["foundry_cellar"],
+      "unlockedAtStart": true,
+      "unlockRequiresVisited": [],
+      "unlockRequiresClearedZoneId": null,
+      "unlockRequiresQuestId": null,
+      "lockReason": null,
+      "isVictoryZone": false
+    },
     {
       "id": "foundry_cellar",
       "name": "The Ash-Foundry Cellar",
@@ -9,7 +24,7 @@
       "description": "A soot-stained subterranean foundry complex where your defiance begins. Holding cells, a forbidden storeroom, and the eastern gate toward the yard.",
       "x": 0.14,
       "y": 0.65,
-      "neighbors": ["foundry_courtyard"],
+      "neighbors": ["foundry_quarters", "foundry_courtyard"],
       "unlockedAtStart": true,
       "unlockRequiresVisited": [],
       "unlockRequiresClearedZoneId": null,

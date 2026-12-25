@@ -247,6 +247,7 @@ export function getWorldMapState(
   zoneCatalog: ZoneCatalog
 ): WorldMapStateView {
   const visitedZoneIds = new Set<string>([
+    ...session.visitedZones,
     ...Object.keys(session.zoneStatesById),
     session.zoneId,
   ]);
@@ -338,6 +339,7 @@ export function travelToZone(
 ): SessionResult<{
   readonly session: GameSessionState;
   readonly townRested: boolean;
+  readonly isFirstVisit: boolean;
 }> {
   if (getCombatOutcome(session.combat) === "defeat") {
     return fail("PLAYER_DEFEATED", "Cannot travel while defeated.");
@@ -611,6 +613,14 @@ export function travelToZone(
     ? `Crossed into ${targetZone.name}.`
     : `Day ${nextDay}: Arrived at ${targetZone.name}. Party rested — HP and available Soul-Breath restored.`;
 
+  const isFirstVisit =
+    !session.visitedZones.includes(targetZoneId) &&
+    !Object.hasOwn(session.zoneStatesById, targetZoneId);
+  const visitedSet = new Set<string>(session.visitedZones);
+  visitedSet.add(session.zoneId);
+  visitedSet.add(targetZoneId);
+  const nextVisitedZones = [...visitedSet];
+
   let arrivedSession: GameSessionState = {
     ...session,
     zoneId: targetZone.id,
@@ -621,6 +631,7 @@ export function travelToZone(
     isTown: targetIsTown,
     zoneLighting: targetLighting,
     day: nextDay,
+    visitedZones: nextVisitedZones,
     zoneStatesById: nextZoneStatesById,
     mode: "exploration",
     exitTile: existingSnapshot
@@ -666,6 +677,7 @@ export function travelToZone(
   return {
     ok: true,
     townRested,
+    isFirstVisit,
     session: detectNearbyTraps(recomputeFogOfWar(arrivedSession)).session,
   };
 }
@@ -682,6 +694,7 @@ export function travelViaExit(
 ): SessionResult<{
   readonly session: GameSessionState;
   readonly townRested: boolean;
+  readonly isFirstVisit: boolean;
 }> {
   const exit = session.exits.find((item) => item.id === exitId);
   if (!exit) {

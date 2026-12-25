@@ -1,0 +1,343 @@
+{
+ "compressionlevel": -1,
+ "width": 12,
+ "height": 12,
+ "infinite": false,
+ "orientation": "isometric",
+ "renderorder": "right-down",
+ "tilewidth": 64,
+ "tileheight": 32,
+ "tiledversion": "1.11.2",
+ "type": "map",
+ "version": "1.10",
+ "nextlayerid": 8,
+ "nextobjectid": 10,
+ "properties": [
+  {
+   "name": "name",
+   "type": "string",
+   "value": "Apprentice Quarters"
+  },
+  {
+   "name": "description",
+   "type": "string",
+   "value": "A soot-warmed dormitory wing beneath the upper kilns where indentured Binders sleep beside iron footlockers. An archway along the eastern wall descends into The Ash-Foundry Cellar."
+  },
+  {
+   "name": "theme",
+   "type": "string",
+   "value": "foundry_interior"
+  },
+  {
+   "name": "lighting",
+   "type": "string",
+   "value": "dungeon"
+  },
+  {
+   "name": "isTown",
+   "type": "bool",
+   "value": true
+  }
+ ],
+ "tilesets": [
+  {
+   "firstgid": 1,
+   "name": "ashen_terrain",
+   "class": "",
+   "tilewidth": 64,
+   "tileheight": 32,
+   "spacing": 0,
+   "margin": 0,
+   "tilecount": 19,
+   "columns": 19,
+   "image": "ashen_terrain.png",
+   "imagewidth": 1216,
+   "imageheight": 32
+  }
+ ],
+ "layers": [
+  {
+   "id": 1,
+   "name": "ground",
+   "type": "tilelayer",
+   "width": 12,
+   "height": 12,
+   "x": 0,
+   "y": 0,
+   "opacity": 1,
+   "visible": true,
+   "data": [
+   0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+   0, 2, 2, 2, 2, 0, 2, 2, 2, 2, 2, 0,
+   0, 2, 4, 2, 2, 0, 2, 2, 2, 4, 2, 0,
+   0, 2, 2, 2, 2, 0, 2, 3, 3, 2, 2, 0,
+   0, 2, 2, 2, 3, 3, 3, 3, 3, 3, 2, 0,
+   0, 2, 3, 3, 3, 3, 3, 3, 3, 3, 4, 0,
+   0, 2, 3, 3, 3, 3, 3, 3, 3, 3, 4, 3,
+   0, 2, 3, 3, 3, 3, 3, 3, 3, 3, 4, 0,
+   0, 2, 2, 2, 2, 0, 2, 3, 3, 2, 2, 0,
+   0, 2, 2, 2, 2, 0, 2, 2, 2, 4, 2, 0,
+   0, 2, 2, 2, 2, 0, 2, 2, 2, 2, 2, 0,
+   0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+  ]
+  },
+  {
+   "id": 2,
+   "name": "walls",
+   "type": "tilelayer",
+   "width": 12,
+   "height": 12,
+   "x": 0,
+   "y": 0,
+   "opacity": 1,
+   "visible": true,
+   "data": [
+   6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6,
+   6, 0, 0, 0, 0, 6, 0, 0, 0, 0, 0, 6,
+   6, 0, 0, 0, 0, 6, 0, 0, 0, 0, 0, 6,
+   6, 0, 0, 0, 0, 6, 0, 0, 0, 0, 0, 6,
+   6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 6,
+   6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 6,
+   6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+   6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 6,
+   6, 0, 0, 0, 0, 6, 0, 0, 0, 0, 0, 6,
+   6, 0, 0, 0, 0, 6, 0, 0, 0, 0, 0, 6,
+   6, 0, 0, 0, 0, 6, 0, 0, 0, 0, 0, 6,
+   6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6
+  ]
+  },
+  {
+   "id": 3,
+   "name": "props",
+   "type": "tilelayer",
+   "width": 12,
+   "height": 12,
+   "x": 0,
+   "y": 0,
+   "opacity": 1,
+   "visible": true,
+   "data": [
+   0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+   0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+   0, 0, 7, 0, 0, 0, 0, 0, 0, 7, 0, 0,
+   0, 0, 0, 0, 0, 0, 8, 0, 0, 0, 0, 0,
+   0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+   0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+   0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 9,
+   0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+   0, 0, 0, 0, 0, 0, 8, 0, 0, 0, 0, 0,
+   0, 18, 18, 0, 0, 0, 0, 0, 0, 7, 0, 0,
+   0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+   0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+  ]
+  },
+  {
+   "id": 4,
+   "name": "spawns",
+   "type": "objectgroup",
+   "draworder": "topdown",
+   "x": 0,
+   "y": 0,
+   "opacity": 1,
+   "visible": true,
+   "objects": [
+    {
+     "id": 1,
+     "name": "player_start",
+     "type": "player_start",
+     "x": 80,
+     "y": 208,
+     "width": 0,
+     "height": 0,
+     "point": true,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 2,
+     "name": "from_cellar",
+     "type": "spawn",
+     "x": 304,
+     "y": 208,
+     "width": 0,
+     "height": 0,
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "id",
+       "type": "string",
+       "value": "from_cellar"
+      }
+     ]
+    },
+    {
+     "id": 3,
+     "name": "exit",
+     "type": "exit",
+     "x": 368,
+     "y": 208,
+     "width": 0,
+     "height": 0,
+     "point": true,
+     "rotation": 0,
+     "visible": true
+    }
+   ]
+  },
+  {
+   "id": 5,
+   "name": "exits",
+   "type": "objectgroup",
+   "draworder": "topdown",
+   "x": 0,
+   "y": 0,
+   "opacity": 1,
+   "visible": true,
+   "objects": [
+    {
+     "id": 4,
+     "name": "Descent to Ash-Foundry Cellar",
+     "type": "exit",
+     "x": 368,
+     "y": 208,
+     "width": 0,
+     "height": 0,
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "id",
+       "type": "string",
+       "value": "quarters_to_cellar"
+      },
+      {
+       "name": "targetZoneId",
+       "type": "string",
+       "value": "foundry_cellar"
+      },
+      {
+       "name": "targetSpawnId",
+       "type": "string",
+       "value": "from_quarters"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": 6,
+   "name": "npcs",
+   "type": "objectgroup",
+   "draworder": "topdown",
+   "x": 0,
+   "y": 0,
+   "opacity": 1,
+   "visible": true,
+   "objects": [
+    {
+     "id": 5,
+     "name": "Taskmaster Brann",
+     "type": "npc",
+     "x": 240,
+     "y": 208,
+     "width": 0,
+     "height": 0,
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "id",
+       "type": "string",
+       "value": "taskmaster_brann"
+      },
+      {
+       "name": "title",
+       "type": "string",
+       "value": "Iron Covenant Overseer"
+      },
+      {
+       "name": "dialogueId",
+       "type": "string",
+       "value": "foundry_taskmaster_brann"
+      },
+      {
+       "name": "factionId",
+       "type": "string",
+       "value": "iron_covenant"
+      },
+      {
+       "name": "role",
+       "type": "string",
+       "value": "guard"
+      },
+      {
+       "name": "spriteId",
+       "type": "string",
+       "value": "guard_captain"
+      },
+      {
+       "name": "barks",
+       "type": "string",
+       "value": "Keep your mark visible, apprentice.|The lower kilns are venting smoke — move it!|No idle hands while the Master Seal groans."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": 7,
+   "name": "chests",
+   "type": "objectgroup",
+   "draworder": "topdown",
+   "x": 0,
+   "y": 0,
+   "opacity": 1,
+   "visible": true,
+   "objects": [
+    {
+     "id": 6,
+     "name": "Apprentice Footlocker",
+     "type": "chest",
+     "x": 80,
+     "y": 112,
+     "width": 0,
+     "height": 0,
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "id",
+       "type": "string",
+       "value": "quarters_apprentice_footlocker"
+      },
+      {
+       "name": "label",
+       "type": "string",
+       "value": "Apprentice Footlocker (Indenture Ledger & Supplies)"
+      },
+      {
+       "name": "flagId",
+       "type": "string",
+       "value": "chest_opened_quarters_footlocker"
+      },
+      {
+       "name": "gold",
+       "type": "int",
+       "value": 15
+      },
+      {
+       "name": "loot",
+       "type": "string",
+       "value": "crimson_draught:1, aether_vial:1"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
