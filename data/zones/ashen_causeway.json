@@ -3185,8 +3185,8 @@
       }
     },
     {
-      "id": "ashen_causeway_brazier_8_10",
-      "type": "brazier",
+      "id": "ashen_causeway_bonfire_8_10",
+      "type": "bonfire",
       "position": {
         "x": 8,
         "y": 10
@@ -3197,6 +3197,14 @@
       "type": "brazier",
       "position": {
         "x": 12,
+        "y": 10
+      }
+    },
+    {
+      "id": "ashen_causeway_supply_crates_13_10",
+      "type": "supply_crates",
+      "position": {
+        "x": 13,
         "y": 10
       }
     },
@@ -3294,7 +3302,7 @@
   "enemies": [
     {
       "id": "causeway_vanguard",
-      "name": "Causeway Border Vanguard",
+      "name": "Outlands Raider",
       "position": {
         "x": 7,
         "y": 11
@@ -3336,7 +3344,7 @@
     },
     {
       "id": "causeway_arbalest",
-      "name": "Border Vigil Arbalest",
+      "name": "Outlands Raider Marksman",
       "position": {
         "x": 13,
         "y": 6
@@ -3378,7 +3386,7 @@
     },
     {
       "id": "causeway_outrider",
-      "name": "Causeway Outrider",
+      "name": "Ash Stalker",
       "position": {
         "x": 15,
         "y": 4

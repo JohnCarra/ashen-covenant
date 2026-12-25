@@ -7,7 +7,7 @@
   - Validation: `npm run check:hygiene`, `npx tsc --noEmit`, and `npm run build`
 
 ## Phase 2: Map & Entity Sprite Wiring (`maps/`, `data/`)
-- [ ] Assign all 10 distinct NPC `spriteId`s across `maps/ashfall_outpost.tmj` and `maps/ash_gate_camp.tmj`, map the 7 prop sprites (`forge`, `market_stall`, `bonfire`, `ash_tree`, `boulder`, `supply_crates`, `town_gate`) and 5 construct/enemy sprites (`obsidian_sentinel`, `cinder_weaver`, `ash_stalker`, `outlands_raider`, `bile_crawler`) in zone/entity data, and re-import updated maps via `npm run import:tiled`
+- [x] Assign all 10 distinct NPC `spriteId`s across `maps/ashfall_outpost.tmj` and `maps/ash_gate_camp.tmj`, map the 7 prop sprites (`forge`, `market_stall`, `bonfire`, `ash_tree`, `boulder`, `supply_crates`, `town_gate`) and 5 construct/enemy sprites (`obsidian_sentinel`, `cinder_weaver`, `ash_stalker`, `outlands_raider`, `bile_crawler`) in zone/entity data, and re-import updated maps via `npm run import:tiled`
   - Validation: `npm run check:hygiene`, `npx tsc --noEmit`, `npm test`, and `npm run build`
 
 ## Phase 3: Tests, Docs Sync & Agent-Authored PR (`tests/`, `package.json`, `CHANGELOG.md`, `README.md`, `docs/GDD.md`)

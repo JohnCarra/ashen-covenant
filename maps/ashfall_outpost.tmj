@@ -48,10 +48,10 @@
       "tileheight": 32,
       "spacing": 0,
       "margin": 0,
-      "tilecount": 16,
-      "columns": 16,
+      "tilecount": 19,
+      "columns": 19,
       "image": "ashen_terrain.png",
-      "imagewidth": 1024,
+      "imagewidth": 1216,
       "imageheight": 32,
       "tiles": [
         {
@@ -211,6 +211,36 @@
               "name": "prop",
               "type": "string",
               "value": "market_stall"
+            }
+          ]
+        },
+        {
+          "id": 16,
+          "properties": [
+            {
+              "name": "prop",
+              "type": "string",
+              "value": "bonfire"
+            }
+          ]
+        },
+        {
+          "id": 17,
+          "properties": [
+            {
+              "name": "prop",
+              "type": "string",
+              "value": "supply_crates"
+            }
+          ]
+        },
+        {
+          "id": 18,
+          "properties": [
+            {
+              "name": "prop",
+              "type": "string",
+              "value": "town_gate"
             }
           ]
         }
@@ -1107,7 +1137,7 @@
         0,
         0,
         0,
-        0,
+        18,
         0,
         0,
         0,
@@ -1219,7 +1249,7 @@
         14,
         0,
         15,
-        7,
+        17,
         0,
         0,
         0,
@@ -1423,7 +1453,7 @@
         0,
         0,
         0,
-        0,
+        18,
         0,
         0,
         0,
@@ -1664,7 +1694,7 @@
             {
               "name": "spriteId",
               "type": "string",
-              "value": "trainer_torin"
+              "value": "trainer"
             },
             {
               "name": "barks",
@@ -1711,7 +1741,7 @@
             {
               "name": "spriteId",
               "type": "string",
-              "value": "smith_brann"
+              "value": "blacksmith"
             },
             {
               "name": "townRoutine",
@@ -1763,7 +1793,7 @@
             {
               "name": "spriteId",
               "type": "string",
-              "value": "merchant_elara"
+              "value": "merchant"
             },
             {
               "name": "townRoutine",
@@ -1815,7 +1845,7 @@
             {
               "name": "spriteId",
               "type": "string",
-              "value": "envoy_kaelen"
+              "value": "envoy"
             },
             {
               "name": "townRoutine",
@@ -1867,7 +1897,7 @@
             {
               "name": "spriteId",
               "type": "string",
-              "value": "guard_garret"
+              "value": "guard"
             },
             {
               "name": "townRoutine",
@@ -1919,7 +1949,7 @@
             {
               "name": "spriteId",
               "type": "string",
-              "value": "guard_lyra"
+              "value": "guard_captain"
             },
             {
               "name": "townRoutine",
@@ -1971,7 +2001,7 @@
             {
               "name": "spriteId",
               "type": "string",
-              "value": "townsfolk_mira"
+              "value": "townsfolk"
             },
             {
               "name": "wanderRadius",
@@ -2018,7 +2048,7 @@
             {
               "name": "spriteId",
               "type": "string",
-              "value": "townsfolk_owen"
+              "value": "townsfolk_2"
             },
             {
               "name": "townRoutine",
