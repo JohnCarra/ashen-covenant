@@ -16,7 +16,7 @@ Overhaul the `src/render/` and `src/ui/` layers from `0.4.0` (while preserving a
 
 ## Decisions (Folded in from questions.md)
 
-### Forbidden Vial Pedestal (Geneforge Canister Style)
+### Forbidden Vial Pedestal (Reliquary Choice)
 - Clicking or interacting with the glowing Forbidden Vial pedestal in the north side storeroom opens a **choice modal**:
   - **Drink immediately:** `+40` Max Soul-Breath (and restores `+40` current), `+25` Corruption, `-15` `crowns_vigil` reputation (no automatic locked hostility on the first hidden vial), sets a persistent world flag, logs atmospheric text, and dims/drains the pedestal prop permanently.
   - **Leave it untouched:** Closes modal and leaves the pedestal glowing so the player can return later.

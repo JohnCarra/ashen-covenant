@@ -3041,8 +3041,8 @@
       }
     },
     {
-      "id": "cinderwood_ruins_brazier_15_11",
-      "type": "brazier",
+      "id": "cinderwood_ruins_bonfire_15_11",
+      "type": "bonfire",
       "position": {
         "x": 15,
         "y": 11
@@ -3061,6 +3061,14 @@
       "type": "brazier",
       "position": {
         "x": 15,
+        "y": 13
+      }
+    },
+    {
+      "id": "cinderwood_ruins_supply_crates_16_13",
+      "type": "supply_crates",
+      "position": {
+        "x": 16,
         "y": 13
       }
     },
@@ -3171,7 +3179,7 @@
   "enemies": [
     {
       "id": "cinderwood_ravager",
-      "name": "Cinderwood Ravager",
+      "name": "Ash Stalker",
       "position": {
         "x": 9,
         "y": 12
@@ -3220,7 +3228,7 @@
     },
     {
       "id": "cinderwood_alchemist",
-      "name": "Ashen Alchemist",
+      "name": "Bile Crawler",
       "position": {
         "x": 13,
         "y": 9

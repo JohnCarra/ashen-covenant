@@ -1579,13 +1579,13 @@ FILE: features/0.1.0-binding-system/overview.md (5,960 bytes)
 # 0.1.0 — Binding System (Soul-Breath Economy)
 
 ## Initial Vibe
-Geneforge 5-style Essence locking, reskinned as medieval **Soul-Breath**.
+Capacity-locking alchemical resource economy themed as medieval **Soul-Breath**.
 Every living construct (e.g., Hound of Clay, Lantern Wisp, Ironback Boar) the player shapes permanently reserves a chunk of their Max Soul-Breath until the construct dies or the player Unbinds (reclaims) it.
 This feature lives purely in `src/core/` with zero UI yet, so we can prove the math works before rendering anything.
 
 ## Decisions (Folded in from questions.md)
 
-### Soul-Breath Pool Model (Geneforge 5-Style)
+### Soul-Breath Pool Model (Capacity-Locking)
 - **Single source of truth:** State stores `maxSoulBreath`, `currentSoulBreath`, `maxBoundConstructs`, `nextInstanceId`, and `boundConstructs`.
 - **Derived values (not stored):**
   - `reservedSoulBreath` = sum of `lockedCost` across all `boundConstructs`.
@@ -1841,7 +1841,7 @@ FILE: features/0.2.0-grid-combat/overview.md (5,826 bytes)
 
 ## Initial Vibe
 Turn-based grid combat (AP, movement, melee/ranged attacks) living purely in headless `src/core/` with zero DOM, Canvas, or PixiJS imports.
-Geneforge 5-style turn-based tactical combat on a 2D tile grid.
+Classic turn-based tactical combat on a 2D tile grid.
 The player, their shaped constructs (from 0.1.0), and enemy units take turns spending Action Points (AP) to move, block doorways, and make melee or ranged attacks.
 Keep it 100% headless in `src/core/` with zero rendering/UI yet, and wire it into the Binding System so that when a construct's HP hits 0 in combat, its reserved Soul-Breath is automatically released back to the player.
 
@@ -1907,7 +1907,7 @@ FILE: features/0.3.0-dialogue-factions/overview.md (4,518 bytes)
 # 0.3.0 — Dialogue & Factions
 
 ## Initial Vibe
-Geneforge 5-style branching NPC dialogue and five-way faction reputation engine, stored as pure JSON in `data/` and evaluated headlessly in `src/core/`.
+Classic branching NPC dialogue and five-way faction reputation engine, stored as pure JSON in `data/` and evaluated headlessly in `src/core/`.
 Conversations are node-based graphs where choices can check player skills (e.g., Persuasion, Lore), Forbidden Vial corruption level, or world flags, and outcomes can shift reputation across the 5 factions (Crown's Vigil, Silver Ledger, Free-Hearth, Red Tithe, Crow's Toll), trigger hostility, or set quest/ending flags.
 Keep it 100% headless in `src/core/` with Zod validation for dialogue/faction JSON and Vitest unit tests covering branching conditions, reputation thresholds, and invalid/dead-end nodes.
 
@@ -1978,7 +1978,7 @@ Include one playable "Escape the Foundry" scenario:
 - **Persistent browser saves:** Full `GameSessionState` is plain JSON-serializable data with `Save`, `Load`, and `New Game` wired to `localStorage` (validated safely via Zod/deserializer on load).
 - **Zone clear state:** Defeating both guards **or** stepping onto the Foundry exit tile marks the zone cleared (showing a non-destructive victory banner with Save / Continue / New Game options).
 
-### Full Geneforge-Style Unit Control & Binding Integration
+### Full Tactical Unit Control & Binding Integration
 - **Direct control over Player + all shaped constructs:** Click the player or any active construct to select it, preview BFS reachable tiles (`1` AP/tile) and valid attack targets (range + wall LoS), then click to move or attack.
 - **All 3 constructs available:** HUD Shape bar lets the player bind `Hound of Clay` (`25`), `Lantern Wisp` (`30`), and `Ironback Boar` (`50`), placing them on the nearest free walkable tile adjacent to the player via BFS. Each active construct has an `Unbind` button that removes it from combat and refunds its `lockedCost`.
 - **Automatic death release:** Bound constructs killed by guards automatically call `killConstruct` via `0.2.0` combat integration (unlocking Soul-Breath cap without auto-restoring current energy).
@@ -2025,7 +2025,7 @@ Overhaul the `src/render/` and `src/ui/` layers from `0.4.0` (while preserving a
 
 ## Decisions (Folded in from questions.md)
 
-### Forbidden Vial Pedestal (Geneforge Canister Style)
+### Forbidden Vial Pedestal (Reliquary Choice)
 - Clicking or interacting with the glowing Forbidden Vial pedestal in the north side storeroom opens a **choice modal**:
   - **Drink immediately:** `+40` Max Soul-Breath (and restores `+40` current), `+25` Corruption, `-15` `crowns_vigil` reputation (no automatic locked hostility on the first hidden vial), sets a persistent world flag, logs atmospheric text, and dims/drains the pedestal prop permanently.
   - **Leave it untouched:** Closes modal and leaves the pedestal glowing so the player can return later.
@@ -2071,7 +2071,7 @@ FILE: features/0.6.0-skills-spells-hotbar/overview.md (2,793 bytes)
 # 0.6.0 — Skills & Spells Hotbar
 
 ## Initial Vibe
-Make combat feel intuitive and tactical like Geneforge by adding a data-driven **Skills & Spells system** (`data/skills.json` + headless `src/core/` logic) and a **clickable Ability Hotbar (`1`–`4`)** with crisp hover tooltips in the bottom HUD.
+Make combat feel intuitive and deeply tactical by adding a data-driven **Skills & Spells system** (`data/skills.json` + headless `src/core/` logic) and a **clickable Ability Hotbar (`1`–`4`)** with crisp hover tooltips in the bottom HUD.
 
 ## Finalized Decisions (Locked — Ready to Implement)
 - **Player Skills (`data/skills.json`, validated with Zod):**
@@ -2216,7 +2216,7 @@ FILE: GEMINI.md (680 bytes)
 ========================================================================
 # Ashen Covenant — Core Rules
 
-A medieval fantasy turn-based RPG inspired by Geneforge 5.
+A medieval fantasy turn-based isometric CRPG featuring construct binding, faction politics, and tactical grid combat.
 
 ## Architecture
 - `src/core/`: Pure TypeScript headless simulation. ZERO DOM, Canvas, or PixiJS imports.
@@ -2257,7 +2257,7 @@ FILE: package.json (871 bytes)
   "name": "ashen-covenant",
   "version": "0.15.0",
   "private": true,
-  "description": "Medieval fantasy turn-based isometric CRPG inspired by Geneforge 5, built with headless TypeScript, Canvas 2D, Vite, and Vitest.",
+  "description": "Medieval fantasy turn-based isometric CRPG featuring construct binding, faction politics, and tactical grid combat, built with headless TypeScript, Canvas 2D, Vite, and Vitest.",
   "type": "module",
   "engines": {
     "node": ">=24"
@@ -2492,7 +2492,7 @@ FILE: README.md (12,894 bytes)
 [![CodeQL](https://github.com/JohnCarra/ashen-covenant/actions/workflows/codeql.yml/badge.svg)](https://github.com/JohnCarra/ashen-covenant/actions/workflows/codeql.yml)
 [![Deploy to GitHub Pages](https://github.com/JohnCarra/ashen-covenant/actions/workflows/pages.yml/badge.svg)](https://github.com/JohnCarra/ashen-covenant/actions/workflows/pages.yml)
 
-A medieval fantasy turn-based isometric CRPG inspired by *Geneforge 5*, built with a strict headless TypeScript simulation (`src/core/`), Zod-validated JSON game data (`data/`), custom isometric PNG art + procedural Web Audio SFX, Vitest unit tests (`tests/`), and a Canvas 2D browser client bundled with Vite.
+A medieval fantasy turn-based isometric CRPG featuring construct binding and branching faction politics, built with a strict headless TypeScript simulation (`src/core/`), Zod-validated JSON game data (`data/`), custom isometric PNG art + procedural Web Audio SFX, Vitest unit tests (`tests/`), and a Canvas 2D browser client bundled with Vite.
 
 **Live Play (GitHub Pages):** https://johncarra.github.io/ashen-covenant/  
 *(Deploys automatically when pull requests merge into `main`.)*
@@ -2505,7 +2505,7 @@ A medieval fantasy turn-based isometric CRPG inspired by *Geneforge 5*, built wi
 
 - **5 Playable Zones:** *The Ash-Foundry Cellar* (`30×30`, tutorial & Magister Veylan encounter), *Foundry Courtyard* (`20×20`), *Warden's Gate* (`20×20`, Gate-Captain Varek boss gatehouse), *The Sunken Cistern* (`22×22`, flooded aqueduct), and *The Crucible Sanctum* (`22×22`, final boss **Arch-Warden Malakor**) with linear progression unlocking and persistent zone memory (dead hostiles, Fog of War, drained vials, opened chests).
 - **3 Playable Classes & Character Creation:** **Artificer** (Shaper), **Iron-Warden** (Guardian), and **Ash-Hexer** (Agent), custom naming, 3 starting attribute points (`Vitality`, `Soul-Breath`, `Power`, `Guile`), and 4 starting skills picked from 6.
-- **Soul-Breath Binding Economy:** Geneforge-style capacity locking (`currentSoulBreath` / `reservedSoulBreath` / `maxSoulBreath`), active construct cap (`10`), unbind refunds vs. death capacity-only release, and 4 constructs: **Hound of Clay**, **Lantern Wisp**, **Ironback Boar**, and Level-2 **Ash Golem**.
+- **Soul-Breath Binding Economy:** Capacity-locking Soul-Breath economy (`currentSoulBreath` / `reservedSoulBreath` / `maxSoulBreath`), active construct cap (`10`), unbind refunds vs. death capacity-only release, and 4 constructs: **Hound of Clay**, **Lantern Wisp**, **Ironback Boar**, and Level-2 **Ash Golem**.
 - **6 Skills & Spells:** `Melee Strike`, `Cinder Bolt`, `Mend Construct`, `Shatter Hex` (5-tile cross AoE + *Shattered* debuff), `War-Ward` (*Warded* mitigation buff), and `Blight Dart`, with plain-English tooltips, hotbar range previews, and spell VFX.
 - **Isometric Tactical Combat & Exploration:** Full-screen 2:1 Canvas 2D viewport, real-time BFS exploration pathfinding with Fog of War, auto-triggered seamless turn-based AP combat, Bresenham wall LoS, 2-tier stacked walls with actor occlusion fade, tactical crimson/emerald range grids, target/enemy hover inspect pills, `Q`/`E` party cycling, and a double-tap unused-AP End Turn guard.
 - **Progression, Gear, Gold & Quests:** XP leveling with unspent Attribute Points, 12 handcrafted equipment items (`weapon`, `armor`, `relic` across starter/common/rare tiers, including **Crucible Edge**, **Sanctum Aegis Plate**, and **Heart of the Kiln**) in a visual **Paper-Doll Character & Gear** modal, 2 quick consumables (**Crimson Draught**, **Aether Vial**), loot chests, enemy drops, Gold economy with Buy/Sell merchant trading, 8 auto-tracking quests (from tutorial through *Drain the Sunken Cistern* and *Shatter the Crucible*), and a **Chapter Two Complete — Victory** epilogue modal.

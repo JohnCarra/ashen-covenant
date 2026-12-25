@@ -182,13 +182,14 @@ describe("convertTiledMapToZone — Chapter 3 Daylight Outlands .tmj maps", () =
   it("parses daylight/town tiles, isTown/lighting, named spawns, multi-exits, owned chests, and trainer NPCs", () => {
     const zone = convert(
       makeMap((map) => {
-        map.tilesets[0].tilecount = 16;
+        map.tilesets[0].tilecount = 19;
         map.properties.push(
           prop("isTown", true, "bool"),
           prop("lighting", "daylight")
         );
         // Paint grass (GID 10), dirt_road (GID 11), ruined_wall (GID 12), timber_wall (GID 13),
-        // ash_tree (GID 14), boulder (GID 15), market_stall (GID 16)
+        // ash_tree (GID 14), boulder (GID 15), market_stall (GID 16), bonfire (GID 17),
+        // supply_crates (GID 18), town_gate (GID 19)
         layer(map, "ground").data[6] = 10; // (1,1) grass
         layer(map, "ground").data[7] = 11; // (2,1) dirt_road
         layer(map, "walls").data[0] = 12; // (0,0) ruined_wall
@@ -196,6 +197,9 @@ describe("convertTiledMapToZone — Chapter 3 Daylight Outlands .tmj maps", () =
         layer(map, "props").data[11] = 14; // (1,2) ash_tree
         layer(map, "props").data[12] = 15; // (2,2) boulder
         layer(map, "props").data[13] = 16; // (3,2) market_stall
+        layer(map, "props").data[7] = 17; // (2,1) bonfire
+        layer(map, "props").data[16] = 18; // (1,3) supply_crates
+        layer(map, "props").data[18] = 19; // (3,3) town_gate
         layer(map, "spawns").objects.push({
           id: 90,
           name: "from_north",
@@ -269,6 +273,9 @@ describe("convertTiledMapToZone — Chapter 3 Daylight Outlands .tmj maps", () =
         "ash_tree",
         "boulder",
         "market_stall",
+        "bonfire",
+        "supply_crates",
+        "town_gate",
       ])
     );
     expect(zone.spawns).toEqual({ from_north: { x: 2, y: 1 } });

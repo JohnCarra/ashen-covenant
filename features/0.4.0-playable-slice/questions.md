@@ -7,7 +7,7 @@
 
 1. **Victory Condition for "Escape the Foundry":**
    Should Victory trigger when both **guards are defeated**, OR should reaching an **Exit tile** (or talking your way past via Veylan) also count as a win?
-   Answer: I want this to be a longer game than just one scenario right this is like geneforge a long lived rpg with saves just browser based.
+   Answer: I want this to be a longer game than just one scenario right this is a long-lived isometric CRPG with saves, just browser-based.
 
 2. **Construct Control:**
    Should shaped constructs (e.g., Hound of Clay) be **player-controlled** (click construct to move & attack using its AP), OR act autonomously on your turn?

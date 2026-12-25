@@ -48,10 +48,10 @@
       "tileheight": 32,
       "spacing": 0,
       "margin": 0,
-      "tilecount": 16,
-      "columns": 16,
+      "tilecount": 19,
+      "columns": 19,
       "image": "ashen_terrain.png",
-      "imagewidth": 1024,
+      "imagewidth": 1216,
       "imageheight": 32,
       "tiles": [
         {
@@ -211,6 +211,36 @@
               "name": "terrain",
               "type": "string",
               "value": "market_stall"
+            }
+          ]
+        },
+        {
+          "id": 16,
+          "properties": [
+            {
+              "name": "prop",
+              "type": "string",
+              "value": "bonfire"
+            }
+          ]
+        },
+        {
+          "id": 17,
+          "properties": [
+            {
+              "name": "prop",
+              "type": "string",
+              "value": "supply_crates"
+            }
+          ]
+        },
+        {
+          "id": 18,
+          "properties": [
+            {
+              "name": "prop",
+              "type": "string",
+              "value": "town_gate"
             }
           ]
         }
@@ -1263,12 +1293,12 @@
         0,
         0,
         0,
-        7,
+        17,
         0,
         0,
         0,
         7,
-        0,
+        18,
         0,
         0,
         0,
@@ -1798,7 +1828,7 @@
       "objects": [
         {
           "id": 12,
-          "name": "Causeway Border Vanguard",
+          "name": "Outlands Raider",
           "type": "enemy",
           "x": 240,
           "y": 368,
@@ -1874,7 +1904,7 @@
         },
         {
           "id": 13,
-          "name": "Border Vigil Arbalest",
+          "name": "Outlands Raider Marksman",
           "type": "enemy",
           "x": 432,
           "y": 208,
@@ -1950,7 +1980,7 @@
         },
         {
           "id": 14,
-          "name": "Causeway Outrider",
+          "name": "Ash Stalker",
           "type": "enemy",
           "x": 496,
           "y": 144,

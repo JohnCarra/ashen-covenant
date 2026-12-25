@@ -1,8 +1,8 @@
 {
   "name": "ashen-covenant",
-  "version": "0.25.0",
+  "version": "0.26.0",
   "private": true,
-  "description": "Medieval fantasy turn-based isometric CRPG inspired by Geneforge 5, built with headless TypeScript, Canvas 2D, Vite, and Vitest.",
+  "description": "Medieval fantasy turn-based isometric CRPG featuring construct binding, faction politics, and tactical grid combat, built with headless TypeScript, Canvas 2D, Vite, and Vitest.",
   "type": "module",
   "engines": {
     "node": ">=24"

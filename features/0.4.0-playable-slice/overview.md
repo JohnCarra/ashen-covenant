@@ -15,7 +15,7 @@ Include one playable "Escape the Foundry" scenario:
 - **Persistent browser saves:** Full `GameSessionState` is plain JSON-serializable data with `Save`, `Load`, and `New Game` wired to `localStorage` (validated safely via Zod/deserializer on load).
 - **Zone clear state:** Defeating both guards **or** stepping onto the Foundry exit tile marks the zone cleared (showing a non-destructive victory banner with Save / Continue / New Game options).
 
-### Full Geneforge-Style Unit Control & Binding Integration
+### Full Tactical Unit Control & Binding Integration
 - **Direct control over Player + all shaped constructs:** Click the player or any active construct to select it, preview BFS reachable tiles (`1` AP/tile) and valid attack targets (range + wall LoS), then click to move or attack.
 - **All 3 constructs available:** HUD Shape bar lets the player bind `Hound of Clay` (`25`), `Lantern Wisp` (`30`), and `Ironback Boar` (`50`), placing them on the nearest free walkable tile adjacent to the player via BFS. Each active construct has an `Unbind` button that removes it from combat and refunds its `lockedCost`.
 - **Automatic death release:** Bound constructs killed by guards automatically call `killConstruct` via `0.2.0` combat integration (unlocking Soul-Breath cap without auto-restoring current energy).

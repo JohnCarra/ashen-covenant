@@ -8,7 +8,7 @@
 1. **Forbidden Vial Pedestal Interaction:**
    When you walk up to / click the glowing Forbidden Vial pedestal in the side storeroom, should it open a **choice modal** (drink immediately for `+40` Max Soul-Breath, `+25` Corruption, and locked `crowns_vigil` hostility — or leave it), OR store a usable vial flag/charge for later?
    **Answer 1:**
-Open a **choice modal** right at the pedestal (classic Geneforge canister style):
+Open a **choice modal** right at the pedestal (forbidden reliquary style):
 - **Drink immediately:** Grants `+40` Max Soul-Breath, `+25` Corruption, `-15` Crown's Vigil reputation (let high total Corruption or later faction choices trigger full hostility rather than hard-locking them on the very first hidden vial), sets a world flag, logs atmospheric flavor text, and marks the pedestal as drained/dimmed.
 - **Leave it untouched:** Closes the modal and leaves the pedestal glowing so the player can always walk back and drink it later.
 *(No inventory item needed for this feature.)*

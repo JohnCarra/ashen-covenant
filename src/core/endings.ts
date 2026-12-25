@@ -230,7 +230,7 @@ export function resolveCampaignEnding(session: GameSessionState): CampaignEnding
     slides: [
       {
         heading: "Fate of the Foundry",
-        body: "With the Sanctum sealed and its forbidden canisters buried beneath collapsed masonry, no warlord can turn the Foundry's kilns into an engine of conquest again.",
+        body: "With the Sanctum sealed and its forbidden vials buried beneath collapsed masonry, no warlord can turn the Foundry's kilns into an engine of conquest again.",
       },
       {
         heading: "Fate of the Constructs",

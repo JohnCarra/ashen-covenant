@@ -39,6 +39,9 @@ To make a new zone reachable in-game, also add a node for it to `data/worldMap.j
 | 13       | 14               | props   | `ash_tree` blocking prop                    |
 | 14       | 15               | props   | `boulder` blocking prop                     |
 | 15       | 16               | props   | `market_stall` blocking prop                |
+| 16       | 17               | props   | `bonfire` blocking prop                     |
+| 17       | 18               | props   | `supply_crates` blocking prop               |
+| 18       | 19               | props   | `town_gate` decorative gateway prop         |
 
 GID `0` (empty) is allowed on every layer. Placing a tile on the wrong layer, or any unmapped GID, fails the import.
 Forbidden Vial pedestals are narrative-bound (world flags/endings) and are hand-authored, not tile-mapped.

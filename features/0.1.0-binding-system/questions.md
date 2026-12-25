@@ -6,7 +6,7 @@
 ## Round 1
 
 1. **Soul-Breath pool model (reserved-only vs. also spendable):**
-   In 0.1.0, should available Soul-Breath be strictly derived (`maxSoulBreath - reservedSoulBreath`), or should state also track a separate spendable `currentSoulBreath` (like Geneforge 5 Essence, where active constructs lower the usable cap and spells temporarily spend from the remaining pool)?
+   In 0.1.0, should available Soul-Breath be strictly derived (`maxSoulBreath - reservedSoulBreath`), or should state also track a separate spendable `currentSoulBreath` (where active constructs lock part of the usable cap and spells temporarily spend from the remaining pool)?
    - *Options:* (a) Derived-only (`available = max - reserved`), or (b) Track both `reservedSoulBreath` and spendable `currentSoulBreath` (with spend/restore helpers now). 
    Answer: Option A? I think what I am looking for is my max energy is say 200 and creating something takes away 40 so now I am 160 as its binded right?
 

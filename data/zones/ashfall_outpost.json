@@ -3737,6 +3737,14 @@
       }
     },
     {
+      "id": "ashfall_outpost_supply_crates_12_2",
+      "type": "supply_crates",
+      "position": {
+        "x": 12,
+        "y": 2
+      }
+    },
+    {
       "id": "ashfall_outpost_market_stall_16_2",
       "type": "market_stall",
       "position": {
@@ -3793,8 +3801,8 @@
       }
     },
     {
-      "id": "ashfall_outpost_brazier_4_8",
-      "type": "brazier",
+      "id": "ashfall_outpost_bonfire_4_8",
+      "type": "bonfire",
       "position": {
         "x": 4,
         "y": 8
@@ -3878,6 +3886,14 @@
       "position": {
         "x": 17,
         "y": 17
+      }
+    },
+    {
+      "id": "ashfall_outpost_supply_crates_8_18",
+      "type": "supply_crates",
+      "position": {
+        "x": 8,
+        "y": 18
       }
     },
     {
@@ -4016,7 +4032,7 @@
       },
       "dialogueId": "ashfall_trainer_torin",
       "role": "trainer",
-      "spriteId": "trainer_torin",
+      "spriteId": "trainer",
       "barks": [
         "Step up to the yard if you want sharper discipline.",
         "Coin buys lessons; practice keeps you alive."
@@ -4064,7 +4080,7 @@
       },
       "dialogueId": "ashfall_smith_brann",
       "role": "blacksmith",
-      "spriteId": "smith_brann",
+      "spriteId": "blacksmith",
       "townRoutine": {
         "waypoints": [
           {
@@ -4094,7 +4110,7 @@
       },
       "dialogueId": "ashfall_quartermaster_elara",
       "role": "merchant",
-      "spriteId": "merchant_elara",
+      "spriteId": "merchant",
       "townRoutine": {
         "waypoints": [
           {
@@ -4124,7 +4140,7 @@
       },
       "dialogueId": "ashfall_envoy_kaelen",
       "role": "envoy",
-      "spriteId": "envoy_kaelen",
+      "spriteId": "envoy",
       "townRoutine": {
         "waypoints": [
           {
@@ -4154,7 +4170,7 @@
       },
       "dialogueId": "ashfall_guard_watch",
       "role": "guard",
-      "spriteId": "guard_garret",
+      "spriteId": "guard",
       "townRoutine": {
         "waypoints": [
           {
@@ -4188,7 +4204,7 @@
       },
       "dialogueId": "ashfall_guard_watch",
       "role": "guard",
-      "spriteId": "guard_lyra",
+      "spriteId": "guard_captain",
       "townRoutine": {
         "waypoints": [
           {
@@ -4226,7 +4242,7 @@
       },
       "dialogueId": "ashfall_townsfolk_mira",
       "role": "townsfolk",
-      "spriteId": "townsfolk_mira",
+      "spriteId": "townsfolk",
       "wanderRadius": 2,
       "barks": [
         "Nothing beats real daylight after the smoke.",
@@ -4244,7 +4260,7 @@
       },
       "dialogueId": "ashfall_townsfolk_owen",
       "role": "townsfolk",
-      "spriteId": "townsfolk_owen",
+      "spriteId": "townsfolk_2",
       "townRoutine": {
         "waypoints": [
           {

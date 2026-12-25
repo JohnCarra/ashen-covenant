@@ -4,7 +4,7 @@
 [![CodeQL](https://github.com/JohnCarra/ashen-covenant/actions/workflows/codeql.yml/badge.svg)](https://github.com/JohnCarra/ashen-covenant/actions/workflows/codeql.yml)
 [![Deploy to GitHub Pages](https://github.com/JohnCarra/ashen-covenant/actions/workflows/pages.yml/badge.svg)](https://github.com/JohnCarra/ashen-covenant/actions/workflows/pages.yml)
 
-A medieval fantasy turn-based isometric CRPG inspired by *Geneforge 5*, built with a pure headless TypeScript simulation (`src/core/`), Zod-validated JSON content (`data/`) and saves (`src/core/persistence.ts`), custom isometric PNG art, a zero-asset procedural Web Audio synthesizer, Vitest unit tests (`tests/`), and a full-viewport Canvas 2D browser client bundled with Vite.
+A medieval fantasy turn-based isometric CRPG featuring construct binding, five-way faction politics, and tactical grid combat, built with a pure headless TypeScript simulation (`src/core/`), Zod-validated JSON content (`data/`) and saves (`src/core/persistence.ts`), custom isometric PNG art, a zero-asset procedural Web Audio synthesizer, Vitest unit tests (`tests/`), and a full-viewport Canvas 2D browser client bundled with Vite.
 
 **Live Play (GitHub Pages):** https://johncarra.github.io/ashen-covenant/  
 *(100% client-side static build — no backend, accounts, or tracking. Deploys automatically when PRs merge into `main`.)*
@@ -18,12 +18,12 @@ A medieval fantasy turn-based isometric CRPG inspired by *Geneforge 5*, built wi
 | Core Simulation | Pure TypeScript (`^7.1.2`, strict mode), Mulberry32 deterministic PRNG, Zod (`^4.6.7`) |
 | Client & Build | HTML5 Canvas 2D (2:1 isometric), Vite (`^8.4.5`), Web Audio API |
 | Testing | Vitest (`^5.1.2`) — pure headless `src/core/` & content regression suites |
-| Art Pipeline | Python 3 + Pillow (`scripts/slice_assets.py`) → 47 PNGs + `public/assets/manifest.json` |
+| Art Pipeline | Python 3 + Pillow (`scripts/slice_assets.py`) → 69 PNGs + `public/assets/manifest.json` |
 | CI/CD & Security | GitHub Actions (Node.js 24, SHA-pinned), CodeQL (`security-extended`), Dependabot, `npm audit`, `npm run check:hygiene` |
 
 ---
 
-## Current State (`0.25.0`)
+## Current State (`0.26.0`)
 
 `main` ships a playable **Chapters 1–3** branching campaign across **The Ashen Marches** and the **Daylight Outlands**:
 
@@ -31,12 +31,12 @@ A medieval fantasy turn-based isometric CRPG inspired by *Geneforge 5*, built wi
 <!-- AUTO-STATS:START -->
 | Metric | Count |
 | --- | --- |
-| Release Version | `0.25.0` |
+| Release Version | `0.26.0` |
 | Playable Zones | 10 (17 NPCs) |
 | Factions / Dialogues | 5 factions · 17 dialogue trees |
 | Quests & Items | 12 quests · 32 items |
 | Pure Core Modules | 28 modules (`src/core/`) · 20 Zod JSON files |
-| Bundled Art Assets | 47 PNGs (21 sprites) |
+| Bundled Art Assets | 69 PNGs (36 sprites) |
 | Automated Test Suites | 31 Vitest suites (`tests/`) |
 <!-- AUTO-STATS:END -->
 
@@ -60,7 +60,7 @@ A medieval fantasy turn-based isometric CRPG inspired by *Geneforge 5*, built wi
 | **Iron-Warden** | Guardian | 110 | 80 | 7 | +8 | +2 natural armor, heavy melee, protective wards |
 | **Ash-Hexer** | Agent | 85 | 130 | 6 | +10 | +3 bonus spell damage, +2 Persuasion & Lore |
 
-- **Persistent Leveling Constructs, Soul-Breath Binding & Targeted Summon Placement:** Geneforge-style capacity locking (`currentSoulBreath` / `reservedSoulBreath` / `maxSoulBreath`), active construct cap (`10`), persistent construct **Level / XP** progression (sharing combat XP with deterministic HP/Attack/Defense growth and full heal on level-up), cross-zone carry-over with closed-door-safe BFS arrival placement, friendly Hub Town construct auto-heal, **Re-absorb** (`dismissConstruct`) Soul-Breath refunds vs. death capacity-only release, interactive tile-targeted construct placement (`getValidSummonTiles`), and **6 constructs**: **Hound of Clay** (25), **Lantern Wisp** (30), **Ironback Boar** (50), Level-2 **Ash Golem** (65), and Level-3 **Obsidian Sentinel** (75, armored stun tank) & **Cinder Weaver** (70, ranged Acid caster).
+- **Persistent Leveling Constructs, Soul-Breath Binding & Targeted Summon Placement:** Capacity-locking Soul-Breath economy (`currentSoulBreath` / `reservedSoulBreath` / `maxSoulBreath`), active construct cap (`10`), persistent construct **Level / XP** progression (sharing combat XP with deterministic HP/Attack/Defense growth and full heal on level-up), cross-zone carry-over with closed-door-safe BFS arrival placement, friendly Hub Town construct auto-heal, **Re-absorb** (`dismissConstruct`) Soul-Breath refunds vs. death capacity-only release, interactive tile-targeted construct placement (`getValidSummonTiles`), and **6 constructs**: **Hound of Clay** (25), **Lantern Wisp** (30), **Ironback Boar** (50), Level-2 **Ash Golem** (65), and Level-3 **Obsidian Sentinel** (75, armored stun tank) & **Cinder Weaver** (70, ranged Acid caster).
 - **Leadership Skill & Diplomatic Dialogue Checks (`src/core/skills.ts`, `src/core/dialogue.ts`):** Player **Leadership** rating scales from class bonus, Guile, level, and Master Torin's Skill Trainer ranks (displayed on the Character sheet, Trainer modal, and Journal), unlocking 6 `[Leadership X]` dialogue branches across Chapters 1–3 to pacify guards peacefully, calm rogue constructs, and negotiate extra Gold/XP/faction standing.
 - **6 Skills, Spells & Tactical Statuses:** `Melee Strike`, `Cinder Bolt`, `Mend Construct` (heals & cleanses *Acid*/*Snare*), `Shatter Hex` (5-tile cross AoE + *Shattered* debuff), `War-Ward` (*Warded* mitigation buff), and `Blight Dart` (inflicts *Acid*), alongside deterministic **Acid** (start-of-turn DoT + armor reduction), **Stun** (turn-skip), and **Snare** (root allowing attacks/spells) conditions, plain-English tooltips, hotbar hover range/LoS grids, target damage pills, and spell VFX.
 - **Forge / Anvil Crafting & Living Patrols (`src/core/crafting.ts`, `src/core/patrol.ts`):** Interactive **Forges** in *Foundry Courtyard* and *The Smuggler's Alcove* open a plain-English Forge Crafting modal combining 4 reagents (*Cinder Core*, *Tempered Ash-Steel*, *Vial of Corrosive Bile*, *Runed Band*), base gear, and Gold across 5 Zod-validated recipes (`data/recipes.json`) into upgraded equipment and throwable tactical bombs (*Corrosive Acid Flask*, *Kiln Concussion Bomb*, *Cinder-Web Bolas*). Patrolling enemies step along ping-pong waypoints in Peace Mode (respecting closed doors and obstacles) and trigger Combat Mode with alerts when the party enters their `aggroRadius` with clear Line of Sight.
@@ -68,7 +68,7 @@ A medieval fantasy turn-based isometric CRPG inspired by *Geneforge 5*, built wi
 - **Isometric Exploration, 360° Camera & Kinetic Tactical Combat:** Full-screen 2:1 Canvas 2D viewport with pre-baked floor caching, frustum culling, pure 360° pan/zoom camera controller (`src/render/camera.ts`) with micro-screen-shake and minimap zoom controls, real-time BFS exploration with shared party Fog of War, automatic seamless transition into turn-based AP combat, Bresenham wall LoS, 2-tier stacked walls with automatic actor occlusion fade, sequenced combat animations (`src/render/combatAnimations.ts`) with class `attack`/`cast` frames, archetype telegraphs/lunges/projectiles across all enemies/constructs/bosses, silhouette hit-flashes, summon materialization rings, death collapse fades, `Q`/`E` party cycling, and a double-tap unused-AP End Turn guard.
 - **Progression, Gear, Gold & Quests:** XP leveling (+2 Attribute Points per level), **27 handcrafted items** (18 equipment items across `weapon`, `armor`, and `relic` slots—including forgeable gear, Chapter 2 rares *Crucible Edge*, *Sanctum Aegis Plate*, *Heart of the Kiln*, and 3 exclusive faction rewards *Justiciar's Oath-Halberd*, *Hearthbound Ward-Mantle*, and *Arbiter's Silver Seal*—5 consumables including **Crimson Draught**, **Aether Vial**, and throwable tactical bombs, plus 4 crafting reagents), visual **Paper-Doll Character & Gear** modal, loot chests, seeded enemy drops, Gold economy with faction-standing merchant discounts/markups (`-15%` allied to `+15%` hostile), and **12 auto-tracking quests** including 4 competing, mutually exclusive civil-war decrees.
 - **Civil War Factions, Envoys & Branching Endings:** 5 branching dialogue trees (`vigil_checkpoint`, `foundry_veylan`, plus 3 Faction Envoys: **Warden-Envoy Brenna**, **Hearth-Keeper Maren**, and **Factor Cassian**) with standing- and corruption-aware conditional greetings, split speaker portraits, plain-English faction-shift consequence tags, probabilistic skill checks, Forbidden Vial corruption (`0..100`), 5 rival factions (**Crown's Vigil**, **Silver Ledger**, **Free-Hearth**, **Red Tithe**, **Crow's Toll**) with single-hop rival spillover and hostility hysteresis, and **5 corruption-aware campaign endings** (`src/core/endings.ts`) rendered as multi-slide Victory Epilogues.
-- **Custom Art & Procedural Audio:** 47 manifest-driven PNGs (`21` custom sprites normalized to uniform `128×104` / `84px` standing humanoid height—including dedicated **Ash Golem** and **Arch-Warden Malakor** sprites—`14` tiles/walls/props, `6` skill icons, `6` VFX sprites) with silhouette fallbacks, paired with a zero-asset Web Audio SFX synthesizer and persistent mute toggle (`localStorage`).
+- **Custom Art & Procedural Audio:** 69 manifest-driven PNGs (`21` core character/boss/guard sprites normalized to uniform `128×104` / `84px` standing humanoid height, `10` distinct `64×96` town NPC sprites, `7` `96×96` daylight/town props, `5` `96×96` late-game construct & Outlands creature sprites, `14` dungeon tiles/walls/props, `6` skill icons, `6` VFX sprites) with procedural fallbacks, paired with a zero-asset Web Audio SFX synthesizer and persistent mute toggle (`localStorage`).
 - **Hardened Local Saves:** Backward-compatible `localStorage` Save / Load / New Game protected by strict **Zod `safeParse`** schema validation (`src/core/persistence.ts`).
 
 ### Feature Milestones
@@ -103,14 +103,15 @@ See [CHANGELOG.md](CHANGELOG.md) for detailed release notes across every version
 | `0.22.0` | Forge/Anvil crafting (`src/core/crafting.ts`, `data/recipes.json`, reagents & crafted gear/bombs), deeper tactical statuses (**Acid** DoT + armor debuff, **Stun** turn-skip, **Snare** root + cleanse counterplay), living enemy patrol routes with LoS `aggroRadius` combat triggers (`src/core/patrol.ts`), Tiled `forges`/patrol importer support, Forge modal UI, status visuals, and procedural SFX |
 | `0.23.0` | Hub Towns, Crime/Theft & Skill Trainers (`src/core/towns.ts`: auto-rest, LoS witness theft aggro + faction penalty, atomic `trainSkill`), multi-exit world graph (`targetSpawnId` + `isZoneCleared`), Daylight/Town tile palette & Tiled importer upgrade, 3 Chapter 3 Outlands `.tmj` zones (*Ashfall Outpost*, *The Ashen Causeway*, *Cinderwood Ruins*), top-tier Forge recipes, Skill Trainer modal, Town/Cleared World Map badges, and procedural SFX |
 | `0.24.0` | Persistent leveling constructs (`src/core/binding.ts`: Level/XP sharing, stat scaling, `dismissConstruct` Re-absorb refund, closed-door-safe BFS arrival placement, friendly town construct auto-heal, Level-3 **Obsidian Sentinel** & **Cinder Weaver**), **Leadership** skill rating + Ashfall Skill Trainer + 6 `[Leadership X]` Chapters 1–3 dialogue checks, roster Level/XP UI, level-up/re-absorb bursts, procedural SFX, and legacy pre-`0.24.0` save migration |
-| `0.25.0` | Living Geneforge towns & campaign pacing (`src/core/townAI.ts`: Peace-mode NPC routines, wander radius, talk-pause, hostility suspension & cooldown-gated ambient barks; friendly outdoor town auto-reveal keeping closed interiors hidden; rebuilt 4-building *Ashfall Outpost* & early twilight *Ash-Gate Camp* off *Foundry Courtyard*; sunlit daylight backdrop, role-distinct NPC sprites with PNG override hooks, strict quest-marker gating, floating speech-bark bubbles, decoupled Chapter 2→3 transition, explicit Final Decree trigger & persisted **Continue Exploring** mode) |
+| `0.25.0` | Living frontier towns & campaign pacing (`src/core/townAI.ts`: Peace-mode NPC routines, wander radius, talk-pause, hostility suspension & cooldown-gated ambient barks; friendly outdoor town auto-reveal keeping closed interiors hidden; rebuilt 4-building *Ashfall Outpost* & early twilight *Ash-Gate Camp* off *Foundry Courtyard*; sunlit daylight backdrop, role-distinct NPC sprites with PNG override hooks, strict quest-marker gating, floating speech-bark bubbles, decoupled Chapter 2→3 transition, explicit Final Decree trigger & persisted **Continue Exploring** mode) |
+| `0.26.0` | Pixel-art overhaul: 22 new isometric PNG sprites preloaded via `manifest.json` & `src/render/assetLoader.ts` (`10` distinct `64×96` town NPCs eliminating duplicate town appearances across *Ashfall Outpost* & *Ash-Gate Camp*, `7` `96×96` daylight/town props — forge, market stall, bonfire, ash tree, boulder, supply crates, town gate — and `5` `96×96` construct & Outlands creature sprites for **Obsidian Sentinel**, **Cinder Weaver**, **Ash Stalker**, **Outlands Raider**, and **Bile Crawler**), calibrated bottom-center isometric anchoring with procedural fallbacks, Tiled prop GIDs 17–19, and asset integrity tests |
 
 ---
 
 ## Roadmap
 
-### Planned Next (`0.26.0`+)
-- **Chapter 3 Faction Questlines & Custom Outdoor Art:** Add dedicated Chapter 3 Outlands faction quests and drop-in hand-painted outdoor PNG tile sets (dropping straight into `public/assets/tiles/`).
+### Planned Next (`0.27.0`+)
+- **Chapter 3 Faction Questlines & Custom Outdoor Terrain Tiles:** Add dedicated Chapter 3 Outlands faction quests and drop-in hand-painted outdoor terrain PNG tiles (`grass`, `dirt_road`, `timber_wall`, `ruined_wall`) into `public/assets/tiles/`.
 - **Tooling & QA:** Introduce ESLint/Prettier formatting gates in CI plus expanded end-to-end save-migration fixtures.
 
 ---
@@ -183,7 +184,7 @@ ashen-covenant/
 │   ├── items.json, quests.json, recipes.json, skills.json, worldMap.json
 │   └── zones/              # Modular per-zone JSON files (<zoneId>.json) + ordered index.json manifest
 ├── maps/                   # Tiled isometric JSON source maps (*.tmj) & tileset mapping guide (README.md)
-├── public/assets/          # 47 bundled PNGs + manifest.json (icons, sprites, tiles, vfx)
+├── public/assets/          # 69 bundled PNGs + manifest.json (creatures, icons, npcs, props, sprites, tiles, vfx)
 ├── scripts/
 │   ├── check-hygiene.mjs   # Automated CI/local check for src/core purity, UI safety, JSON/zone BOMs & changelog sync
 │   ├── import-tiled.mjs    # Validated Tiled (.tmj/.json) isometric map importer (npm run import:tiled)

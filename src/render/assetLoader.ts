@@ -54,6 +54,49 @@ export const BOSS_SPRITE_KEYS = {
   archWardenMalakor: "sprites/arch_warden_malakor.png",
 } as const;
 
+export const NPC_SPRITE_KEYS = {
+  blacksmith: "npcs/blacksmith.png",
+  merchant: "npcs/merchant.png",
+  trainer: "npcs/trainer.png",
+  guard: "npcs/guard.png",
+  envoy: "npcs/envoy.png",
+  artisan: "npcs/artisan.png",
+  alchemist: "npcs/alchemist.png",
+  guard_captain: "npcs/guard_captain.png",
+  townsfolk: "npcs/townsfolk.png",
+  townsfolk_2: "npcs/townsfolk_2.png",
+} as const;
+
+export type NpcSpriteKey = keyof typeof NPC_SPRITE_KEYS;
+
+export const TOWN_PROP_KEYS = {
+  forge: "props/forge.png",
+  market_stall: "props/market_stall.png",
+  bonfire: "props/bonfire.png",
+  ash_tree: "props/ash_tree.png",
+  boulder: "props/boulder.png",
+  supply_crates: "props/supply_crates.png",
+  town_gate: "props/town_gate.png",
+} as const;
+
+export type TownPropKey = keyof typeof TOWN_PROP_KEYS;
+
+export const CREATURE_SPRITE_KEYS = {
+  obsidian_sentinel: "creatures/obsidian_sentinel.png",
+  cinder_weaver: "creatures/cinder_weaver.png",
+  ash_stalker: "creatures/ash_stalker.png",
+  outlands_raider: "creatures/outlands_raider.png",
+  bile_crawler: "creatures/bile_crawler.png",
+} as const;
+
+export type CreatureSpriteKey = keyof typeof CREATURE_SPRITE_KEYS;
+
+export const ART_OVERHAUL_ASSET_KEYS: readonly string[] = [
+  ...Object.values(NPC_SPRITE_KEYS),
+  ...Object.values(TOWN_PROP_KEYS),
+  ...Object.values(CREATURE_SPRITE_KEYS),
+];
+
 const SKILL_ICON_KEYS: Readonly<Record<string, string>> = {
   melee_strike: "icons/icon_melee_strike.png",
   cinder_bolt: "icons/icon_cinder_bolt.png",
@@ -105,10 +148,22 @@ export const OPTIONAL_FLOOR_TILE_KEYS: Readonly<Record<string, string>> = {
 export const OPTIONAL_PROP_TILE_KEYS: Readonly<Record<string, string>> = {
   ruined_wall: "tiles/wall_ruined.png",
   timber_wall: "tiles/wall_timber.png",
-  ash_tree: "tiles/prop_ash_tree.png",
-  boulder: "tiles/prop_boulder.png",
-  market_stall: "tiles/prop_market_stall.png",
+  forge: TOWN_PROP_KEYS.forge,
+  market_stall: TOWN_PROP_KEYS.market_stall,
+  bonfire: TOWN_PROP_KEYS.bonfire,
+  ash_tree: TOWN_PROP_KEYS.ash_tree,
+  boulder: TOWN_PROP_KEYS.boulder,
+  supply_crates: TOWN_PROP_KEYS.supply_crates,
+  town_gate: TOWN_PROP_KEYS.town_gate,
 };
+
+export function getTownPropAssetKey(propType: TownPropKey): string {
+  return TOWN_PROP_KEYS[propType];
+}
+
+export function getCreatureSpriteKey(creature: CreatureSpriteKey): string {
+  return CREATURE_SPRITE_KEYS[creature];
+}
 
 export function getFloorTileKey(
   surface: SurfaceType,
@@ -332,7 +387,7 @@ export function startAssetPreload(onUpdate?: () => void): Promise<void> {
       }
 
       const manifest = (await response.json()) as Record<string, unknown>;
-      const keys: string[] = [];
+      const keySet = new Set<string>();
       for (const [key, entry] of Object.entries(manifest)) {
         if (
           entry &&
@@ -347,8 +402,13 @@ export function startAssetPreload(onUpdate?: () => void): Promise<void> {
             height: (entry as { height: number }).height,
           });
         }
-        keys.push(key);
+        keySet.add(key);
       }
+      // Guarantee all 22 overhaul NPC, prop, and creature PNGs are always preloaded.
+      for (const key of ART_OVERHAUL_ASSET_KEYS) {
+        keySet.add(key);
+      }
+      const keys = [...keySet];
 
       // Kick off all loads concurrently; trigger a batch UI refresh when floor tiles
       // and when the full manifest finish so HUD portraits/icons swap in seamlessly.

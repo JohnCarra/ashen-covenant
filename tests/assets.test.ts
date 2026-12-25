@@ -1,27 +1,47 @@
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import rawSkills from "../data/skills.json";
+import rawAshfallOutpost from "../data/zones/ashfall_outpost.json";
+import rawAshGateCamp from "../data/zones/ash_gate_camp.json";
+import rawAshenCauseway from "../data/zones/ashen_causeway.json";
+import rawCinderwoodRuins from "../data/zones/cinderwood_ruins.json";
 import rawManifest from "../public/assets/manifest.json";
 import {
+  ART_OVERHAUL_ASSET_KEYS,
   BOSS_SPRITE_KEYS,
+  CREATURE_SPRITE_KEYS,
   FIRE_BURST_VFX_KEY,
   FLOOR_TILE_KEYS,
+  NPC_SPRITE_KEYS,
   PROP_TILE_KEYS,
+  TOWN_PROP_KEYS,
   WALL_TILE_KEYS,
   getAssetPath,
+  getCreatureSpriteKey,
   getFloorTileKey,
+  getNpcSpriteOverrideKey,
   getPropAssetKey,
   getSkillIconKey,
+  getTownPropAssetKey,
   getVfxAssetKey,
   selectWallDrawSpecs,
   shouldFlipExitArchway,
 } from "../src/render/assetLoader";
 import {
   BOSS_DRAW_HEIGHT,
+  CREATURE_BEAST_DRAW_HEIGHT,
+  CREATURE_CASTER_DRAW_HEIGHT,
+  CREATURE_HUMANOID_DRAW_HEIGHT,
   GOLEM_DRAW_HEIGHT,
   inferFigureKind,
   resolveEntitySprite,
   type FigureKind,
 } from "../src/render/sprites";
+
+const TEST_DIR = path.dirname(fileURLToPath(import.meta.url));
+const PUBLIC_ASSETS_DIR = path.resolve(TEST_DIR, "../public/assets");
 
 const manifest = rawManifest as Readonly<
   Record<string, { readonly width: number; readonly height: number }>
@@ -162,6 +182,11 @@ describe("custom assets manifest & render mapping", () => {
       "lantern_wisp",
       "ironback_boar",
       "ash_golem",
+      "obsidian_sentinel",
+      "cinder_weaver",
+      "ash_stalker",
+      "outlands_raider",
+      "bile_crawler",
       "veylan",
       "gate_captain_varek",
       "arch_warden_malakor",
@@ -208,5 +233,113 @@ describe("custom assets manifest & render mapping", () => {
     expect(resolveEntitySprite("clay_hound", "se").flipX).toBe(true);
     expect(resolveEntitySprite("vigil_arbalest", "se").flipX).toBe(false);
     expect(resolveEntitySprite("vigil_arbalest", "sw").flipX).toBe(true);
+  });
+
+  it("verifies all 22 art-overhaul PNGs exist on disk, match manifest dimensions, and resolve cleanly", () => {
+    expect(Object.keys(NPC_SPRITE_KEYS)).toHaveLength(10);
+    expect(Object.keys(TOWN_PROP_KEYS)).toHaveLength(7);
+    expect(Object.keys(CREATURE_SPRITE_KEYS)).toHaveLength(5);
+    expect(ART_OVERHAUL_ASSET_KEYS).toHaveLength(22);
+
+    const pngSignature = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+
+    for (const [id, key] of Object.entries(NPC_SPRITE_KEYS)) {
+      expect(getNpcSpriteOverrideKey(id)).toBe(key);
+      expect(getAssetPath(key)).toBe(`./assets/${key}`);
+      expect(manifest[key], `missing manifest entry for ${key}`).toEqual({
+        width: 64,
+        height: 96,
+      });
+      const filePath = path.join(PUBLIC_ASSETS_DIR, key);
+      expect(fs.existsSync(filePath), `missing PNG on disk: ${filePath}`).toBe(true);
+      const header = Array.from(fs.readFileSync(filePath).subarray(0, 8));
+      expect(header, `${key} is not a valid PNG`).toEqual(pngSignature);
+    }
+
+    for (const [propId, key] of Object.entries(TOWN_PROP_KEYS)) {
+      expect(getTownPropAssetKey(propId as keyof typeof TOWN_PROP_KEYS)).toBe(key);
+      expect(getAssetPath(key)).toBe(`./assets/${key}`);
+      expect(manifest[key], `missing manifest entry for ${key}`).toEqual({
+        width: 96,
+        height: 96,
+      });
+      const filePath = path.join(PUBLIC_ASSETS_DIR, key);
+      expect(fs.existsSync(filePath), `missing PNG on disk: ${filePath}`).toBe(true);
+      const header = Array.from(fs.readFileSync(filePath).subarray(0, 8));
+      expect(header, `${key} is not a valid PNG`).toEqual(pngSignature);
+    }
+
+    for (const [creatureId, key] of Object.entries(CREATURE_SPRITE_KEYS)) {
+      expect(getCreatureSpriteKey(creatureId as keyof typeof CREATURE_SPRITE_KEYS)).toBe(key);
+      expect(getAssetPath(key)).toBe(`./assets/${key}`);
+      expect(manifest[key], `missing manifest entry for ${key}`).toEqual({
+        width: 96,
+        height: 96,
+      });
+      const filePath = path.join(PUBLIC_ASSETS_DIR, key);
+      expect(fs.existsSync(filePath), `missing PNG on disk: ${filePath}`).toBe(true);
+      const header = Array.from(fs.readFileSync(filePath).subarray(0, 8));
+      expect(header, `${key} is not a valid PNG`).toEqual(pngSignature);
+    }
+  });
+
+  it("assigns distinct NPC sprites per town using all 10 NPC PNGs and wires Chapter 3 creatures cleanly", () => {
+    const outpostSprites = rawAshfallOutpost.npcs.map((n) => n.spriteId);
+    expect(new Set(outpostSprites).size).toBe(outpostSprites.length);
+
+    const campSprites = rawAshGateCamp.npcs.map((n) => n.spriteId);
+    expect(new Set(campSprites).size).toBe(campSprites.length);
+
+    const combinedNpcSprites = new Set([...outpostSprites, ...campSprites]);
+    for (const id of Object.keys(NPC_SPRITE_KEYS)) {
+      expect(
+        combinedNpcSprites.has(id),
+        `town NPC sprite "${id}" should be assigned across Ashfall Outpost / Ash-Gate Camp`
+      ).toBe(true);
+    }
+    for (const spriteId of combinedNpcSprites) {
+      expect(spriteId).toBeDefined();
+      const key = getNpcSpriteOverrideKey(spriteId!);
+      expect(manifest[key], `NPC spriteId "${spriteId}" missing from manifest`).toBeDefined();
+      expect(fs.existsSync(path.join(PUBLIC_ASSETS_DIR, key))).toBe(true);
+    }
+
+    // Late-game constructs and Chapter 3 Outlands enemies resolve to their bespoke 96x96 PNGs
+    expect(inferFigureKind("Obsidian Sentinel")).toBe("obsidian_sentinel");
+    expect(inferFigureKind("Cinder Weaver")).toBe("cinder_weaver");
+    expect(inferFigureKind("Ash Stalker")).toBe("ash_stalker");
+    expect(inferFigureKind("Outlands Raider")).toBe("outlands_raider");
+    expect(inferFigureKind("Bile Crawler")).toBe("bile_crawler");
+
+    expect(resolveEntitySprite("obsidian_sentinel", "se").key).toBe(
+      CREATURE_SPRITE_KEYS.obsidian_sentinel
+    );
+    expect(resolveEntitySprite("obsidian_sentinel", "se").drawHeight).toBe(GOLEM_DRAW_HEIGHT);
+    expect(resolveEntitySprite("obsidian_sentinel", "se").flipX).toBe(false);
+    expect(resolveEntitySprite("obsidian_sentinel", "sw").flipX).toBe(true);
+
+    expect(resolveEntitySprite("cinder_weaver", "se").key).toBe(
+      CREATURE_SPRITE_KEYS.cinder_weaver
+    );
+    expect(resolveEntitySprite("cinder_weaver", "se").drawHeight).toBe(
+      CREATURE_CASTER_DRAW_HEIGHT
+    );
+    expect(resolveEntitySprite("ash_stalker", "se").drawHeight).toBe(
+      CREATURE_BEAST_DRAW_HEIGHT
+    );
+    expect(resolveEntitySprite("outlands_raider", "se").drawHeight).toBe(
+      CREATURE_HUMANOID_DRAW_HEIGHT
+    );
+    expect(resolveEntitySprite("bile_crawler", "se").drawHeight).toBe(
+      CREATURE_BEAST_DRAW_HEIGHT
+    );
+
+    const outlandsEnemyKinds = new Set([
+      ...rawAshenCauseway.enemies.map((e) => inferFigureKind(e.name)),
+      ...rawCinderwoodRuins.enemies.map((e) => inferFigureKind(e.name)),
+    ]);
+    expect(outlandsEnemyKinds.has("ash_stalker")).toBe(true);
+    expect(outlandsEnemyKinds.has("outlands_raider")).toBe(true);
+    expect(outlandsEnemyKinds.has("bile_crawler")).toBe(true);
   });
 });

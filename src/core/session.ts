@@ -501,7 +501,9 @@ function getSolidPropPositions(session: GameSessionState): readonly Position[] {
           prop.type === "chest" ||
           prop.type === "ash_tree" ||
           prop.type === "boulder" ||
-          prop.type === "market_stall"
+          prop.type === "market_stall" ||
+          prop.type === "bonfire" ||
+          prop.type === "supply_crates"
       )
       .map((prop) => prop.position),
     ...session.forges.map((forge) => ({ x: forge.x, y: forge.y })),

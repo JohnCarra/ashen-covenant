@@ -2,7 +2,21 @@
 
 All notable changes to **Ashen Covenant** are documented in this file.
 
-## [0.25.0] — Living Geneforge Towns, Dynamic NPC AI & Campaign Pacing
+## [0.26.0] — Pixel-Art Overhaul (10 Town NPCs, 7 Daylight/Town Props & 5 Constructs/Enemies)
+### Asset Loader, Manifest & Isometric Canvas Integration
+- Registered and preloaded all 22 new isometric PNGs in `public/assets/manifest.json` and `src/render/assetLoader.ts` (`NPC_SPRITE_KEYS`: 10 `64×96` town NPCs; `TOWN_PROP_KEYS`: 7 `96×96` daylight/town props; `CREATURE_SPRITE_KEYS`: 5 `96×96` construct/creature sprites).
+- Wired all 7 prop PNGs (`forge`, `market_stall`, `bonfire`, `ash_tree`, `boulder`, `supply_crates`, `town_gate`) into `src/render/canvasRenderer.ts` with calibrated bottom-center isometric anchoring, depth sorting, outdoor/town exit gate switching, and preserved procedural fallbacks; added `bonfire`, `supply_crates`, and `town_gate` prop schema and obstacle support in `src/core/zoneSchema.ts` and movement/AI modules.
+- Wired all 5 creature/construct PNGs (`obsidian_sentinel`, `cinder_weaver`, `ash_stalker`, `outlands_raider`, `bile_crawler`) into `src/render/sprites.ts` (including bespoke portraits, facing orientation, and visual scale calibrated to existing player/boar/golem proportions without legacy color-tint overlays) and added tailored combat animation cues in `src/render/combatAnimations.ts`.
+
+### Map Variety, Entity Wiring & Tiled Importer
+- Extended `scripts/import-tiled.mjs` and `maps/README.md` with Tiled prop local IDs `16`–`18` (`bonfire`, `supply_crates`, `town_gate`).
+- Assigned all 10 distinct NPC `spriteId`s across `maps/ashfall_outpost.tmj` (8 NPCs) and `maps/ash_gate_camp.tmj` (5 NPCs) so neither town has duplicate NPC appearances, placed `bonfire` and `supply_crates` props across towns and Outlands maps, wired Chapter 3 Outlands enemies (`Ash Stalker`, `Outlands Raider`, `Bile Crawler`) in `maps/ashen_causeway.tmj` and `maps/cinderwood_ruins.tmj`, and re-imported all 4 zones via `npm run import:tiled`.
+
+### Tests, Documentation Hygiene & Release Sync
+- Expanded `tests/assets.test.ts` to verify all 22 PNGs exist on disk with valid PNG headers, match manifest dimensions, resolve cleanly through `assetLoader.ts` and `sprites.ts`, maintain zero duplicate NPC sprites per town, and cover all Chapter 3 Outlands creatures; expanded `tests/tiledImporter.test.ts` for new prop GIDs 17–19.
+- Removed third-party franchise references across documentation, metadata, and specs to ensure clean original IP hygiene, bumped `package.json` to `0.26.0`, and synced `README.md` (`npm run docs:sync`) and `docs/GDD.md`.
+
+## [0.25.0] — Living Frontier Towns, Dynamic NPC AI & Campaign Pacing
 ### Pure Core Town AI, NPC Roles, Outdoor Reveal & Endgame Pacing
 - Extended `src/core/zoneSchema.ts` (100% backward compatible) with optional NPC `role` (`blacksmith`, `merchant`, `trainer`, `guard`, `envoy`, `townsfolk`, `elder`), `spriteId`, `townRoutine` (`waypoints`, `pauseTurns`), `wanderRadius`, `barks`, and optional zone `interiorTiles`.
 - Created pure headless `src/core/townAI.ts` (re-exported via `session.ts` and `index.ts`): Peace-mode waypoint patrols with `pauseTurns` stops, organic `wanderRadius` strolling, wall/closed-door/trap/exit/actor obstacle avoidance, dialogue talk-pause (`pauseNpcRoutineForDialogue`), immediate suspension in Combat Mode or hostile towns, and deterministic, cooldown-gated ambient bark events (zero Chronicle log spam).
@@ -202,4 +216,4 @@ All notable changes to **Ashen Covenant** are documented in this file.
 - Implemented 4-directional grid, BFS pathing, Bresenham LoS, AP turns, AoE math, dice engine, and Mulberry32 PRNG (`tests/combat.test.ts`, `tests/grid.test.ts`, `tests/dice.test.ts`, `tests/rng.test.ts`).
 
 ## [0.1.0] — Soul-Breath Binding System
-- Implemented Geneforge-style Soul-Breath capacity locking, unbind refunds, death capacity release, and Zod-validated construct catalog (`tests/binding.test.ts`, `tests/constructs.test.ts`).
+- Implemented capacity-locking Soul-Breath binding, unbind refunds, death capacity release, and Zod-validated construct catalog (`tests/binding.test.ts`, `tests/constructs.test.ts`).

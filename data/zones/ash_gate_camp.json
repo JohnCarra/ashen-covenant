@@ -1677,6 +1677,14 @@
       }
     },
     {
+      "id": "ash_gate_camp_supply_crates_5_2",
+      "type": "supply_crates",
+      "position": {
+        "x": 5,
+        "y": 2
+      }
+    },
+    {
       "id": "ash_gate_camp_ash_tree_11_2",
       "type": "ash_tree",
       "position": {
@@ -1693,6 +1701,14 @@
       }
     },
     {
+      "id": "ash_gate_camp_supply_crates_10_4",
+      "type": "supply_crates",
+      "position": {
+        "x": 10,
+        "y": 4
+      }
+    },
+    {
       "id": "ash_gate_camp_boulder_12_5",
       "type": "boulder",
       "position": {
@@ -1701,8 +1717,8 @@
       }
     },
     {
-      "id": "ash_gate_camp_brazier_6_6",
-      "type": "brazier",
+      "id": "ash_gate_camp_bonfire_6_6",
+      "type": "bonfire",
       "position": {
         "x": 6,
         "y": 6
@@ -1820,7 +1836,7 @@
       },
       "dialogueId": "ash_gate_merchant_cora",
       "role": "merchant",
-      "spriteId": "merchant_cora",
+      "spriteId": "alchemist",
       "barks": [
         "Rest by the bonfire — it costs nothing.",
         "Fresh draughts and field rations right here."
@@ -1836,7 +1852,7 @@
       },
       "dialogueId": "ash_gate_smith_hal",
       "role": "blacksmith",
-      "spriteId": "smith_hal",
+      "spriteId": "artisan",
       "townRoutine": {
         "waypoints": [
           {
@@ -1865,7 +1881,7 @@
       },
       "dialogueId": "ash_gate_guard_dorn",
       "role": "guard",
-      "spriteId": "guard_dorn",
+      "spriteId": "guard",
       "townRoutine": {
         "waypoints": [
           {
@@ -1903,7 +1919,7 @@
       },
       "dialogueId": "ash_gate_survivor_tessa",
       "role": "townsfolk",
-      "spriteId": "townsfolk_tessa",
+      "spriteId": "townsfolk",
       "wanderRadius": 2,
       "barks": [
         "Glad to breathe night air without soot.",
@@ -1920,7 +1936,7 @@
       },
       "dialogueId": "ash_gate_survivor_bren",
       "role": "elder",
-      "spriteId": "elder_bren",
+      "spriteId": "townsfolk_2",
       "wanderRadius": 2,
       "barks": [
         "Thirty years in the kilns, and I'm still here.",

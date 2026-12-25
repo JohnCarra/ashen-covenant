@@ -1,7 +1,7 @@
 # 0.3.0 — Dialogue & Factions
 
 ## Initial Vibe
-Geneforge 5-style branching NPC dialogue and five-way faction reputation engine, stored as pure JSON in `data/` and evaluated headlessly in `src/core/`.
+Classic branching NPC dialogue and five-way faction reputation engine, stored as pure JSON in `data/` and evaluated headlessly in `src/core/`.
 Conversations are node-based graphs where choices can check player skills (e.g., Persuasion, Lore), Forbidden Vial corruption level, or world flags, and outcomes can shift reputation across the 5 factions (Crown's Vigil, Silver Ledger, Free-Hearth, Red Tithe, Crow's Toll), trigger hostility, or set quest/ending flags.
 Keep it 100% headless in `src/core/` with Zod validation for dialogue/faction JSON and Vitest unit tests covering branching conditions, reputation thresholds, and invalid/dead-end nodes.
 

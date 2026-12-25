@@ -48,10 +48,10 @@
       "tileheight": 32,
       "spacing": 0,
       "margin": 0,
-      "tilecount": 16,
-      "columns": 16,
+      "tilecount": 19,
+      "columns": 19,
       "image": "ashen_terrain.png",
-      "imagewidth": 1024,
+      "imagewidth": 1216,
       "imageheight": 32,
       "tiles": [
         {
@@ -211,6 +211,36 @@
               "name": "terrain",
               "type": "string",
               "value": "market_stall"
+            }
+          ]
+        },
+        {
+          "id": 16,
+          "properties": [
+            {
+              "name": "prop",
+              "type": "string",
+              "value": "bonfire"
+            }
+          ]
+        },
+        {
+          "id": 17,
+          "properties": [
+            {
+              "name": "prop",
+              "type": "string",
+              "value": "supply_crates"
+            }
+          ]
+        },
+        {
+          "id": 18,
+          "properties": [
+            {
+              "name": "prop",
+              "type": "string",
+              "value": "town_gate"
             }
           ]
         }
@@ -1290,7 +1320,7 @@
         0,
         0,
         0,
-        7,
+        17,
         0,
         0,
         0,
@@ -1331,7 +1361,7 @@
         0,
         0,
         7,
-        0,
+        18,
         0,
         0,
         0,
@@ -1767,7 +1797,7 @@
       "objects": [
         {
           "id": 12,
-          "name": "Cinderwood Ravager",
+          "name": "Ash Stalker",
           "type": "enemy",
           "x": 304,
           "y": 400,
@@ -1858,7 +1888,7 @@
         },
         {
           "id": 13,
-          "name": "Ashen Alchemist",
+          "name": "Bile Crawler",
           "type": "enemy",
           "x": 432,
           "y": 304,
