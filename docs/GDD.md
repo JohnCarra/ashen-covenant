@@ -1,6 +1,6 @@
 # Ashen Covenant — Game Design Document
 
-*Synced with release `0.26.0`.*
+*Synced with release `0.27.0`.*
 
 ---
 
@@ -8,7 +8,7 @@
 1. **Grounded Medieval Alchemy-Meets-Feudalism:** Artificers, Soul-Breath, living clay/ash warbeasts, and rusted iron strongholds across *The Ashen Marches*.
 2. **Soul-Breath Binding Economy:** Summoning constructs permanently reserves max Soul-Breath capacity until the construct is unbound (full refund) or slain (capacity released, current Breath not refunded).
 3. **Forbidden Vials (Reliquaries):** Ancient alchemical vials granting immense power and stat boosts at the cost of accumulating **Corruption** (`0..100`) and future faction/ending consequences.
-4. **Five-Way Civil War:** Competing allegiances among **Crown's Vigil**, **Silver Ledger**, **Free-Hearth**, **Red Tithe**, and **Crow's Toll**, modeled with single-hop rival spillover and hostility hysteresis.
+4. **Rival Factions, Reputation & Formal Allegiance:** Three major political powers (**The Iron Covenant** — Order/Loyalist, **The Ashbound** — Rebel/Outlands, **The Free Artificers** — Pragmatist/Guild) alongside five regional civil-war houses, modeled with `-100..+100` standing, five reputation tiers (*Hostile*, *Suspicious*, *Neutral*, *Trusted*, *Allied*), cross-faction rival ripples, a global **Order vs. Rebel** alignment axis, and irreversible formal allegiance locking.
 
 ---
 
@@ -35,15 +35,15 @@ A 10-zone campaign across **The Ashen Marches** and the **Daylight Outlands**, c
 
 Character creation lets players choose a name, pick one of three archetypes, allocate 3 starting Attribute Points (`Vitality`, `Soul-Breath`, `Power`, `Guile`), and select 4 starting skills from 6:
 
-- **Artificer (Shaper):** 75 HP, 150 Max Soul-Breath, 7 AP/turn, +12 combat regen — largest Soul-Breath pool for fielding construct squads.
+- **Artificer (Binder):** 75 HP, 150 Max Soul-Breath, 7 AP/turn, +12 combat regen — largest Soul-Breath pool for fielding construct squads.
 - **Iron-Warden (Guardian):** 110 HP, 80 Max Soul-Breath, 7 AP/turn, +8 combat regen — +2 natural armor, frontline melee durability, protective wards.
 - **Ash-Hexer (Agent):** 85 HP, 130 Max Soul-Breath, 6 AP/turn, +10 combat regen — +3 bonus spell damage and +2 Persuasion & Lore for dialogue checks.
 
 ### Progression, Gear, Gold, Quests & Civil War Endings
 - **Leveling, Mechanics & Leadership Skills:** Defeating hostiles, disarming traps, and completing quests grant XP and levels (+2 Attribute Points per level). The player's **Mechanics** rating scales from class bonus, Guile attributes/relics, trained ranks, and level (+1 every 2 levels) to pick locked doors, passively spot nearby traps within 2 tiles, and disarm hazards for bonus XP (`src/core/interactivity.ts`). The player's **Leadership** rating scales similarly from class bonus (`Iron-Warden` +1, `Ash-Hexer` +1), Guile, level, and Master Torin's Skill Trainer ranks (`src/core/skills.ts`), unlocking 6 `[Leadership X]` diplomatic choices across Chapters 1–3 to pacify patrols peacefully, calm rogue constructs, and negotiate extra Gold/XP/standing.
 - **Gear, Forge Crafting & Paper-Doll Inventory:** 27 handcrafted items (18 equipment items across `weapon`, `armor`, and `relic` slots—including forgeable gear, Chapter 2 rares *Crucible Edge*, *Sanctum Aegis Plate*, *Heart of the Kiln*, and 3 exclusive faction reward items *Justiciar's Oath-Halberd*, *Hearthbound Ward-Mantle*, and *Arbiter's Silver Seal*—5 consumables including **Crimson Draught**, **Aether Vial**, and thrown tactical bombs, plus 4 crafting reagents), equipped via the visual Paper-Doll Character & Gear modal (`I`) or forged at interactive **Anvils/Forges** (`src/core/crafting.ts`, `data/recipes.json`).
-- **Gold & Standing-Aware Merchants:** Seeded enemy drops, loot chests, and a Buy/Sell Merchant modal (`src/core/trade.ts`, `src/ui/shopModal.ts`) applying **Silver Ledger** standing price modifiers (`-15%` allied, `-10%` friendly, `0%` neutral, `+10%` unfriendly, `+15%` hostile).
-- **Competing Faction Quests & Envoys:** 12 auto-tracking quests (`src/core/quests.ts`), including 4 competing civil-war decrees (*The Iron Decree*, *The Liberation Pact*, *The Silver Charter*, *The Ash Sovereign's Claim*) with mutually exclusive rival lockouts driven by 3 Faction Envoy NPCs (**Warden-Envoy Brenna**, **Hearth-Keeper Maren**, **Factor Cassian**) whose greetings and choice locks adapt dynamically to standing tiers, world flags, and Forbidden Vial corruption.
+- **Gold & Faction-Aware Merchants/Trainers:** Seeded enemy drops, loot chests, Buy/Sell Merchant modals (`src/core/trade.ts`, `src/ui/shopModal.ts`), and Skill Trainers (`src/core/towns.ts`) applying faction reputation tier modifiers (`-15%` Allied, `-10%` Trusted, `0%` Neutral, `+20%` Suspicious, and Hostile service refusal) plus faction-gated specialty stock and training options (preserving regional **Silver Ledger** rates in Chapters 1–2).
+- **Competing Faction Quests, Envoys & Formal Allegiance Lock:** 15 auto-tracking quests (`src/core/quests.ts`), including 4 regional civil-war decrees (*The Iron Decree*, *The Liberation Pact*, *The Silver Charter*, *The Ash Sovereign's Claim*) and 3 mutually exclusive major-faction allegiance oaths (*Oath of the Iron Covenant*, *Pact of the Ashbound*, *Charter of the Free Artificers*) driven by faction envoys and town encounters across *Ashfall Outpost* and *Ash-Gate Camp*. Swearing formal allegiance requires `Trusted` (`15+`) standing, permanently turns rival faction(s) Hostile, and locks out rival allegiance paths.
 - **Branching Campaign Endings & Post-Ending Continuation (`src/core/endings.ts`):** Defeating Arch-Warden Malakor unlocks Chapter 3 cleanly instead of ending the run prematurely. Once the player explicitly confirms their **Final Decree** with Envoy Kaelen in *Ashfall Outpost*, `resolveCampaignEnding(session)` deterministically resolves 5 distinct epilogues (**Ash Tyrant — Corrupted Ascendancy**, **Loyalist Restoration**, **Construct Liberation**, **The Silver Compact**, and **The Unbound Path**) with themed crests, 3 consequence slides (*Fate of the Foundry*, *Fate of the Constructs*, *Fate of Your Covenant*), and a persisted **Continue Exploring** mode (`continueAfterEnding`) to keep roaming towns, side zones, and quests.
 
 ---
@@ -81,7 +81,7 @@ Character creation lets players choose a name, pick one of three archetypes, all
 
 ---
 
-## 7. Future Direction (`0.27.0`+)
+## 7. Future Direction (`0.28.0`+)
 
-- **Chapter 3 Faction Questlines & Custom Outdoor Terrain Tiles:** Dedicated Chapter 3 Outlands faction questlines and drop-in hand-painted outdoor terrain PNG tiles (`grass`, `dirt_road`, `timber_wall`, `ruined_wall`).
+- **Custom Outdoor Terrain Tiles:** Drop-in hand-painted outdoor terrain PNG tiles (`grass`, `dirt_road`, `timber_wall`, `ruined_wall`).
 - **Tooling & Regression Coverage:** ESLint/Prettier CI formatting gates plus expanded end-to-end save-migration fixtures.

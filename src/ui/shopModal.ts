@@ -1,3 +1,4 @@
+import type { FactionCatalog } from "../core/factions";
 import {
   formatItemBonusSummary,
   getItemSellValue,
@@ -6,6 +7,7 @@ import {
   type ItemDefinition,
 } from "../core/items";
 import {
+  MERCHANT_FACTION_ID,
   getMerchantPriceModifier,
   getMerchantStock,
   type GameSessionState,
@@ -65,7 +67,9 @@ export function renderShopModal(
   session: GameSessionState,
   itemCatalog: ItemCatalog,
   activeTab: ShopTab,
-  callbacks: ShopModalCallbacks
+  callbacks: ShopModalCallbacks,
+  merchantFactionId: string = MERCHANT_FACTION_ID,
+  factionCatalog?: FactionCatalog
 ): HTMLElement {
   const backdrop = el("div", "modal-backdrop");
   backdrop.onclick = (event) => {
@@ -77,6 +81,14 @@ export function renderShopModal(
   modal.setAttribute("aria-modal", "true");
   modal.setAttribute("aria-label", "Foundry Quartermaster and Camp Supplies");
 
+  const factionName =
+    factionCatalog && Object.hasOwn(factionCatalog, merchantFactionId)
+      ? factionCatalog[merchantFactionId].name
+      : merchantFactionId
+          .split("_")
+          .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+          .join(" ");
+
   const header = el("div", "gear-header");
   const titleWrap = el("div", "gear-title-wrap");
   titleWrap.appendChild(el("h3", "modal-title", "Supply Exchange & Trade"));
@@ -84,7 +96,7 @@ export function renderShopModal(
     el(
       "div",
       "shape-meta",
-      "Magister Veylan's black-market stock & camp provisions · Sell returns 50% value"
+      `${factionName} provisions & faction stock · Sell returns 50% value`
     )
   );
 
@@ -110,9 +122,10 @@ export function renderShopModal(
     );
   }
 
-  const priceModifier = getMerchantPriceModifier(session);
-  const standingTone =
-    priceModifier.percentDelta < 0
+  const priceModifier = getMerchantPriceModifier(session, merchantFactionId);
+  const standingTone = priceModifier.refusesTrade
+    ? "shop-standing-hostile"
+    : priceModifier.percentDelta < 0
       ? "shop-standing-discount"
       : priceModifier.percentDelta > 0
         ? "shop-standing-markup"
@@ -121,9 +134,19 @@ export function renderShopModal(
     el(
       "div",
       `shop-standing-banner ${standingTone}`,
-      `Silver Ledger Standing: ${priceModifier.label}`
+      `${factionName} Standing: ${priceModifier.label}`
     )
   );
+
+  if (priceModifier.refusesTrade) {
+    modal.appendChild(
+      el(
+        "div",
+        "shop-warning",
+        `You are Hostile with ${factionName}. Their quartermaster refuses all trade.`
+      )
+    );
+  }
 
   const tabs = el("div", "shop-tabs");
   const buyTabBtn = el(
@@ -148,7 +171,7 @@ export function renderShopModal(
   const list = el("div", "shop-list");
 
   if (activeTab === "buy") {
-    const stock = getMerchantStock(session, itemCatalog);
+    const stock = getMerchantStock(session, itemCatalog, merchantFactionId);
     if (stock.length === 0) {
       list.appendChild(
         el(
@@ -159,9 +182,12 @@ export function renderShopModal(
       );
     } else {
       for (const entry of stock) {
-        const { item, basePrice, price, unlimited } = entry;
+        const { item, basePrice, price, unlimited, lockedReason } = entry;
         const canAfford = session.gold >= price;
-        const row = el("div", "gear-item-row shop-item-row");
+        const row = el(
+          "div",
+          `gear-item-row shop-item-row${lockedReason ? " shop-item-locked" : ""}`
+        );
         const info = el("div", "gear-item-info");
 
         const nameRow = el("div", "gear-item-name-row");
@@ -170,17 +196,32 @@ export function renderShopModal(
         if (unlimited) {
           nameRow.appendChild(el("span", "shop-stock-tag", "Unlimited"));
         }
+        if (entry.requiredFactionId) {
+          const gateText = entry.requiresAllegiance
+            ? `${factionName} Sworn`
+            : `${factionName} ${entry.minStanding ?? 15}+`;
+          nameRow.appendChild(
+            el(
+              "span",
+              `shop-faction-tag${lockedReason ? " shop-faction-tag-locked" : ""}`,
+              gateText
+            )
+          );
+        }
         info.appendChild(nameRow);
         info.appendChild(
           el("div", "gear-item-bonus", formatItemBonusSummary(item))
         );
         info.appendChild(el("div", "shop-item-desc", item.description));
+        if (lockedReason) {
+          info.appendChild(el("div", "forge-reason", lockedReason));
+        }
 
         const actionCol = el("div", "shop-action-col");
         actionCol.appendChild(
           el(
             "span",
-            `shop-price${canAfford ? "" : " shop-price-short"}`,
+            `shop-price${canAfford && !lockedReason ? "" : " shop-price-short"}`,
             `${price} Gold`
           )
         );
@@ -189,9 +230,17 @@ export function renderShopModal(
             el("span", "shop-price-base", `Base ${basePrice}g`)
           );
         }
-        const buyBtn = el("button", "crpg-btn crpg-btn-sm", "Buy");
+        const buyBtn = el(
+          "button",
+          "crpg-btn crpg-btn-sm",
+          lockedReason ? "Locked" : "Buy"
+        );
         buyBtn.type = "button";
-        buyBtn.disabled = !isPeaceMode || !canAfford;
+        buyBtn.disabled =
+          !isPeaceMode ||
+          !canAfford ||
+          priceModifier.refusesTrade ||
+          lockedReason !== null;
         buyBtn.onclick = () => callbacks.onBuy(item.id);
         actionCol.appendChild(buyBtn);
 
@@ -234,11 +283,15 @@ export function renderShopModal(
 
         const actionCol = el("div", "shop-action-col");
         actionCol.appendChild(
-          el("span", "shop-price shop-price-sell", `+${sellValue} Gold`)
+          el(
+            "span",
+            "shop-price shop-price-sell",
+            `+${sellValue} Gold`
+          )
         );
         const sellBtn = el("button", "crpg-btn crpg-btn-sm", "Sell 1");
         sellBtn.type = "button";
-        sellBtn.disabled = !isPeaceMode;
+        sellBtn.disabled = !isPeaceMode || priceModifier.refusesTrade;
         sellBtn.onclick = () => callbacks.onSell(item.id);
         actionCol.appendChild(sellBtn);
 

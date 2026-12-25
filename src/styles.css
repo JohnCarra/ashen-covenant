@@ -3687,3 +3687,320 @@ canvas#minimap-canvas {
   background: rgba(74, 54, 16, 0.68);
   color: #ffe89c;
 }
+
+/* --- 0.27.0 Factions, Reputation & Allegiance UI --- */
+.journal-tabs {
+  margin-bottom: 4px;
+}
+
+.factions-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.allegiance-banner {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 5px;
+  border: 1px solid rgba(163, 134, 86, 0.5);
+  background: rgba(20, 17, 14, 0.86);
+}
+
+.allegiance-banner-sworn {
+  border-color: var(--allegiance-color, #d9b45b);
+  background: rgba(42, 32, 18, 0.88);
+}
+
+.allegiance-banner-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.allegiance-banner-kicker {
+  font-size: 9.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+
+.allegiance-banner-title {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 14px;
+  font-weight: 700;
+  color: #f6e1ae;
+}
+
+.allegiance-banner-sub {
+  font-size: 11px;
+  color: #cbbda2;
+}
+
+.allegiance-pill {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(163, 134, 86, 0.5);
+  background: rgba(28, 24, 18, 0.8);
+  color: #d7ccb6;
+  white-space: nowrap;
+}
+
+.allegiance-pill-locked {
+  border-color: rgba(244, 204, 104, 0.8);
+  background: rgba(94, 66, 18, 0.72);
+  color: #ffea9c;
+}
+
+.order-axis-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: 5px;
+  border: 1px solid rgba(163, 134, 86, 0.42);
+  background: rgba(16, 14, 12, 0.82);
+}
+
+.order-axis-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.order-axis-value {
+  font-size: 11px;
+  font-weight: 700;
+  color: #f2ddb0;
+}
+
+.order-axis-scale {
+  display: flex;
+  justify-content: space-between;
+  font-size: 9.5px;
+  color: var(--muted);
+}
+
+.major-factions-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.faction-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: 5px;
+  border: 1px solid rgba(163, 134, 86, 0.42);
+  border-left: 3px solid var(--faction-accent, #d9b45b);
+  background: rgba(20, 17, 14, 0.86);
+}
+
+.faction-card-sworn {
+  border-color: var(--faction-accent, #d9b45b);
+  background: rgba(34, 28, 18, 0.9);
+}
+
+.faction-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.faction-card-identity {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.faction-crest-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 1.5px solid #d9b45b;
+  background: rgba(12, 10, 8, 0.85);
+  font-size: 12px;
+  flex-shrink: 0;
+}
+
+.faction-card-name {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 13px;
+  font-weight: 700;
+  color: #f4e6c7;
+}
+
+.faction-card-score {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-shrink: 0;
+}
+
+.faction-tier-pill {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid rgba(163, 134, 86, 0.45);
+  background: rgba(24, 20, 16, 0.85);
+}
+
+.faction-rep-num {
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 11px;
+  font-weight: 700;
+  min-width: 34px;
+  text-align: right;
+  color: #efe2c0;
+}
+
+.standing-bar-track {
+  position: relative;
+  width: 100%;
+  height: 8px;
+  border-radius: 999px;
+  background: #0b0a09;
+  border: 1px solid rgba(163, 134, 86, 0.4);
+  overflow: hidden;
+}
+
+.standing-bar-zero {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: rgba(240, 224, 188, 0.45);
+  z-index: 2;
+}
+
+.standing-bar-fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  transition: width 160ms ease, left 160ms ease;
+}
+
+.standing-fill-hostile,
+.order-fill-negative {
+  background: linear-gradient(90deg, #b83d3d, #e06d53);
+}
+
+.standing-fill-suspicious {
+  background: linear-gradient(90deg, #b86d2c, #e09a4b);
+}
+
+.standing-fill-neutral {
+  background: linear-gradient(90deg, #8c8270, #b8ad97);
+}
+
+.standing-fill-trusted {
+  background: linear-gradient(90deg, #3e9c72, #68d4a2);
+}
+
+.standing-fill-allied,
+.order-fill-positive {
+  background: linear-gradient(90deg, #c69632, #f4d176);
+}
+
+.tier-trusted {
+  color: #7ee2b0;
+}
+
+.tier-suspicious {
+  color: #f0ae64;
+}
+
+.faction-philosophy {
+  font-size: 11px;
+  color: #d6c8ae;
+  line-height: 1.35;
+}
+
+.faction-terms-note {
+  font-size: 10px;
+  color: var(--muted);
+}
+
+.regional-factions-box {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 10px;
+  border-radius: 5px;
+  border: 1px solid rgba(111, 91, 62, 0.35);
+  background: rgba(14, 12, 10, 0.65);
+}
+
+.choice-faction-req {
+  display: inline-block;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 3px;
+  margin-right: 6px;
+}
+
+.choice-faction-req-met {
+  border: 1px solid rgba(112, 212, 168, 0.65);
+  background: rgba(20, 56, 40, 0.7);
+  color: #a8f0cd;
+}
+
+.choice-faction-req-unmet {
+  border: 1px solid rgba(196, 98, 98, 0.55);
+  background: rgba(68, 26, 26, 0.65);
+  color: #e8aaaa;
+}
+
+.choice-shift-order {
+  border: 1px solid rgba(217, 180, 91, 0.7);
+  background: rgba(74, 56, 18, 0.62);
+  color: #f7e19c;
+}
+
+.choice-shift-allegiance {
+  border: 1px solid rgba(104, 184, 216, 0.78);
+  background: rgba(18, 52, 72, 0.72);
+  color: #bceeff;
+}
+
+.shop-standing-hostile {
+  border-color: rgba(214, 84, 84, 0.72);
+  background: rgba(78, 22, 22, 0.72);
+  color: #ffc4c4;
+}
+
+.shop-faction-tag {
+  font-size: 9px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 3px;
+  border: 1px solid rgba(104, 184, 216, 0.6);
+  background: rgba(20, 48, 66, 0.65);
+  color: #b8ecff;
+}
+
+.shop-faction-tag-locked {
+  border-color: rgba(214, 92, 92, 0.6);
+  background: rgba(68, 24, 24, 0.68);
+  color: #f0b0b0;
+}
+
+.shop-item-locked {
+  opacity: 0.78;
+}

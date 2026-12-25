@@ -11,5 +11,5 @@
   - Validation: `npm run check:hygiene`, `npx tsc --noEmit`, `npm test`, and `npm run build`
 
 ## Phase 3: Factions UI, Tests, Docs & Automated PR (`src/ui/`, `tests/`, `package.json`, `CHANGELOG.md`, `README.md`, `docs/GDD.md`)
-- [ ] Add a DOM-only Factions tab/panel in the Journal/Character modal (no `innerHTML`, no raw dice notation) + standing-change log messages + dialogue faction tags; add comprehensive `tests/factions.test.ts`; bump `package.json` to `0.27.0`, run `npm run docs:sync`, update `CHANGELOG.md`, `README.md`, and `docs/GDD.md`, check off `todos.md`, commit, push `0.27.0-factions-and-reputation`, and open the GitHub PR via `gh` CLI (deleting temp `--body-file` afterward). Print the live PR URL and **STOP — do NOT merge**.
+- [x] Add a DOM-only Factions tab/panel in the Journal/Character modal (no `innerHTML`, no raw dice notation) + standing-change log messages + dialogue faction tags; add comprehensive `tests/factions.test.ts`; bump `package.json` to `0.27.0`, run `npm run docs:sync`, update `CHANGELOG.md`, `README.md`, and `docs/GDD.md`, check off `todos.md`, commit, push `0.27.0-factions-and-reputation`, and open the GitHub PR via `gh` CLI (deleting temp `--body-file` afterward). Print the live PR URL and **STOP — do NOT merge**.
   - Validation: All checks green on final commit and live PR URL returned

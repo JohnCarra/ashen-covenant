@@ -2,6 +2,21 @@
 
 All notable changes to **Ashen Covenant** are documented in this file.
 
+## [0.27.0] — Factions, Reputation & Allegiance Engine
+### Headless Faction Core & Backwards-Compatible Save Migration
+- Extended `data/factions.json` with three major competing political powers — **The Iron Covenant** (`iron_covenant`, Order/Loyalist), **The Ashbound** (`ashbound`, Rebel/Outlands), and **The Free Artificers** (`free_artificers`, Pragmatist/Guild) — complete with philosophies, crest/color badges, cross-faction rival ripple weights, and formal allegiance rival lists while preserving all existing regional civil-war houses.
+- Upgraded headless `src/core/factions.ts` with clamped standing (`-100..100`), five reputation tiers (`Hostile` ≤ -50, `Suspicious` -49..-15, `Neutral` -14..14, `Trusted` 15..49, `Allied` ≥ 50), cross-faction ripple rules (`applyRipple`), global `orderAxis` (`-100` Rebel to `+100` Order), irreversible formal `allegiance` locking (`swearAllegiance`, requiring Trusted standing and turning rival factions permanently Hostile), vendor/trainer service terms (`getFactionVendorTerms`), formatted standing-shift log helpers (`formatReputationShiftLog`), and backwards-compatible save hydration (`hydrateFactionState` in `src/core/persistence.ts`).
+
+### Dialogue Gating, Mutually Exclusive Allegiance Quests & Faction Vendors/Trainers
+- Extended `src/core/dialogue.ts` with `minStanding`, `maxStanding`, `requiresAllegiance`, `forbidsAllegiance`, `minOrder`, and `maxOrder` conditions, `factionDelta`, `orderDelta`, and `setAllegiance` effects, plus structured requirement and consequence tags (`getChoiceRequirementTags`, `getChoiceConsequenceTags`).
+- Extended `src/core/quests.ts` and `data/quests.json` with `swear_allegiance` objectives, automatic rival allegiance lockouts (`forbidAllegianceOtherThan`), faction quest rewards (`factionDeltas`, `orderDelta`), and three mutually exclusive Outlands allegiance quests (*Oath of the Iron Covenant*, *Pact of the Ashbound*, *Charter of the Free Artificers*).
+- Wired tier-based vendor/trainer pricing (`Allied` -15%, `Trusted` -10%, `Neutral` 0%, `Suspicious` +20%), Hostile service refusal (`FACTION_HOSTILE`), and faction-gated stock/training into `src/core/trade.ts` and `src/core/towns.ts`.
+- Wired faction envoys, reputation encounters, Order-vs-Rebel choices, faction-aligned quartermasters/trainers, and Envoy Kaelen's formal Allegiance Hall across `ashfall_outpost` and `ash_gate_camp` (`data/dialogue.json`, `maps/ashfall_outpost.tmj`, `maps/ash_gate_camp.tmj`, re-imported via `npm run import:tiled`).
+
+### Factions UI, Event Log Feedback & Tests
+- Added a dedicated DOM-only **Factions & Allegiance** tab inside the Journal modal (`src/ui/hud.ts`, `src/styles.css`) displaying all three major factions with crest/color badges, `-100..+100` standing bars, current tier labels, philosophies, vendor terms, the **Order vs. Rebel** alignment meter, and the sworn Allegiance banner, plus faction requirement/impact tags on gated dialogue choices, faction-aware shop/trainer banners (`src/ui/shopModal.ts`), and standing-shift Chronicle log entries.
+- Expanded `tests/factions.test.ts` covering tier boundaries, clamping, rival ripples, `orderAxis`, allegiance locking, vendor/trainer pricing and hostile refusal, faction-gated stock/training, dialogue gating, end-to-end town allegiance play-throughs, and pre-`0.27.0` legacy save migration; bumped `package.json` to `0.27.0` and synced `README.md` (`npm run docs:sync`) and `docs/GDD.md`.
+
 ## [0.26.1] — NPC Dialogue Portraits & Non-Town Quest NPC Sprites
 ### Dialogue Portrait Resolution & Framing
 - Updated `src/ui/hud.ts` (`resolveSpeakerPortraitKey`, `resolveSpeakerPortraitPath`) to resolve every dialogue speaker in strict priority order: (a) explicit custom or bespoke character/prop artwork, (b) the NPC's pixel-art sprite at `public/assets/npcs/<spriteId>.png` (or `<role>.png`) via base-aware `getAssetPath`, and (c) fallback to the existing pixel-art elder PNG (`sprites/magister_veylan.png`) — eliminating blank/missing portraits for town and frontier NPCs (`alchemist`, `artisan`, `townsfolk`, `townsfolk_2`, `blacksmith`, `merchant`, `trainer`, `envoy`, `guard`, `guard_captain`).
