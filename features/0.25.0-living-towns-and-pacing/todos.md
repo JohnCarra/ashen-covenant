@@ -13,7 +13,7 @@
   - Validation: `npm run check:hygiene`, `npx tsc --noEmit`, and `npm run build`
 
 ## Phase 3: Sunlit Daylight Backdrop, Role-Distinct NPC Sprites, Floating Barks & "Continue Exploring" UI (`src/render/`, `src/ui/`, `src/main.ts`, `src/styles.css`)
-- [ ] Replace the dark cavern void on `lighting: "daylight"` maps with a warm sunlit outdoor backdrop and brighter daylight ambient framing in `canvasRenderer.ts`; implement distinct role-based NPC visuals (`blacksmith`, `merchant`, `trainer`, `guard`, `envoy`, `townsfolk`, `elder`) with `assetLoader.ts` PNG override hooks; restrict `!`/`?` quest markers strictly to NPCs with active/ready quests; render fading ambient speech-bark bubbles on canvas and add the plain-English **"Continue Exploring"** button on the Ending modal (zero `innerHTML`, zero raw dice notation)
+- [x] Replace the dark cavern void on `lighting: "daylight"` maps with a warm sunlit outdoor backdrop and brighter daylight ambient framing in `canvasRenderer.ts`; implement distinct role-based NPC visuals (`blacksmith`, `merchant`, `trainer`, `guard`, `envoy`, `townsfolk`, `elder`) with `assetLoader.ts` PNG override hooks; restrict `!`/`?` quest markers strictly to NPCs with active/ready quests; render fading ambient speech-bark bubbles on canvas and add the plain-English **"Continue Exploring"** button on the Ending modal (zero `innerHTML`, zero raw dice notation)
   - Validation: `npm run check:hygiene`, `npx tsc --noEmit`, and `npm run build`
 
 ## Phase 4: Tests, Docs Sync & Agent-Authored PR (`tests/`, `package.json`, `CHANGELOG.md`, `README.md`, `docs/GDD.md`)

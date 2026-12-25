@@ -1,5 +1,14 @@
-import type { FacingDirection } from "../core/session";
-import { BOSS_SPRITE_KEYS, getAsset } from "./assetLoader";
+import type {
+  FacingDirection,
+  NpcQuestMarker,
+  NpcRole,
+  ZoneNpc,
+} from "../core/session";
+import {
+  BOSS_SPRITE_KEYS,
+  getAsset,
+  requestNpcSpriteOverride,
+} from "./assetLoader";
 
 export type FigureKind =
   | "artificer"
@@ -644,22 +653,451 @@ function drawDropShadow(
   ctx.restore();
 }
 
-function drawQuestMarker(
+export function drawNpcQuestMarker(
   ctx: CanvasRenderingContext2D,
   x: number,
-  y: number
+  y: number,
+  marker: Exclude<NpcQuestMarker, null>,
+  zoom = 1,
+  time = 0
 ): void {
+  const glyph = marker === "turn_in" ? "?" : "!";
+  const fill = marker === "turn_in" ? "#ffe680" : "#ffd24d";
+  const bob = Math.floor(Math.sin(time * 4.5) * 2.5 * zoom);
+  const fontSize = Math.max(12, Math.round(14 * zoom));
+
   ctx.save();
-  ctx.font = '900 13px ui-monospace, "Cascadia Mono", Consolas, monospace';
+  ctx.font = `900 ${fontSize}px ui-monospace, "Cascadia Mono", Consolas, monospace`;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.lineJoin = "round";
-  ctx.lineWidth = 4;
+  ctx.lineWidth = Math.max(3.5, 4.2 * zoom);
   ctx.strokeStyle = "#09080c";
-  ctx.strokeText("?", x, y);
-  ctx.fillStyle = "#ffd966";
-  ctx.fillText("?", x, y);
+  ctx.strokeText(glyph, Math.round(x), Math.round(y + bob));
+  ctx.fillStyle = fill;
+  ctx.fillText(glyph, Math.round(x), Math.round(y + bob));
   ctx.restore();
+}
+
+export function inferNpcRole(
+  npc: Pick<ZoneNpc, "id" | "name" | "title" | "role" | "trainer">
+): NpcRole {
+  if (npc.role) {
+    return npc.role;
+  }
+  if (npc.trainer) {
+    return "trainer";
+  }
+  const text = `${npc.id} ${npc.name} ${npc.title}`.toLowerCase();
+  if (text.includes("smith") || text.includes("forge") || text.includes("anvil")) {
+    return "blacksmith";
+  }
+  if (
+    text.includes("merchant") ||
+    text.includes("quartermaster") ||
+    text.includes("trader") ||
+    text.includes("vendor")
+  ) {
+    return "merchant";
+  }
+  if (text.includes("trainer") || text.includes("instructor")) {
+    return "trainer";
+  }
+  if (
+    text.includes("guard") ||
+    text.includes("watch") ||
+    text.includes("sentry")
+  ) {
+    return "guard";
+  }
+  if (
+    text.includes("envoy") ||
+    text.includes("factor") ||
+    text.includes("hearth-keeper") ||
+    text.includes("herald")
+  ) {
+    return "envoy";
+  }
+  if (
+    text.includes("veylan") ||
+    text.includes("elder") ||
+    text.includes("magister") ||
+    text.includes("old ")
+  ) {
+    return "elder";
+  }
+  return "townsfolk";
+}
+
+function hashNpcVariant(id: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < id.length; i++) {
+    h ^= id.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+/**
+ * Draws a visually distinct procedural isometric sprite per NPC role
+ * (blacksmith, merchant, trainer, guard, envoy, townsfolk, elder), checking
+ * `public/assets/npcs/<spriteId>.png` overrides first and preserving Magister
+ * Veylan's dedicated portrait sprite.
+ */
+export function drawNpcSprite(
+  ctx: CanvasRenderingContext2D,
+  npc: Pick<ZoneNpc, "id" | "name" | "title" | "role" | "spriteId" | "trainer">,
+  screenX: number,
+  screenY: number,
+  zoom: number,
+  facing: FacingDirection,
+  time: number,
+  questMarker: NpcQuestMarker = null
+): void {
+  const anchorX = Math.floor(screenX);
+  const anchorY = Math.floor(screenY);
+  const facesLeft = facing === "nw" || facing === "sw";
+  const bobPx = Math.floor(Math.sin(time * 2.9 + (hashNpcVariant(npc.id) % 7)) * 0.8 * zoom);
+
+  // 1. Optional custom PNG override: public/assets/npcs/<spriteId>.png
+  const overrideImg = requestNpcSpriteOverride(npc.spriteId);
+  if (overrideImg) {
+    const targetH = HUMANOID_DRAW_HEIGHT * zoom;
+    const scale = targetH / overrideImg.height;
+    const drawW = Math.max(1, Math.round(overrideImg.width * scale));
+    const drawH = Math.max(1, Math.round(targetH));
+    ctx.save();
+    ctx.translate(anchorX, anchorY);
+    drawDropShadow(ctx, 15 * zoom, 6.5 * zoom, 0.42);
+    ctx.restore();
+
+    ctx.save();
+    ctx.translate(anchorX, Math.floor(anchorY + 2 * zoom + bobPx));
+    if (facesLeft) ctx.scale(-1, 1);
+    ctx.drawImage(overrideImg, Math.floor(-drawW / 2), -drawH, drawW, drawH);
+    ctx.restore();
+
+    if (questMarker) {
+      drawNpcQuestMarker(ctx, anchorX, anchorY - 67 * zoom, questMarker, zoom, time);
+    }
+    return;
+  }
+
+  // 2. Magister Veylan keeps his bespoke sprite sheet when no override is set
+  if (npc.id === "veylan") {
+    drawIsometricFigure(ctx, "veylan", screenX, screenY, zoom, facing, time);
+    if (questMarker) {
+      drawNpcQuestMarker(ctx, anchorX, anchorY - 67 * zoom, questMarker, zoom, time);
+    }
+    return;
+  }
+
+  const role = inferNpcRole(npc);
+  const variant = hashNpcVariant(npc.id);
+  const dir = facesLeft ? -1 : 1;
+
+  ctx.save();
+  ctx.translate(anchorX, anchorY);
+  drawDropShadow(ctx, 15 * zoom, 6.5 * zoom, 0.42);
+  ctx.translate(0, bobPx);
+  ctx.scale(zoom, zoom);
+
+  // Legs / boots (shared base silhouette)
+  ctx.fillStyle = role === "guard" || role === "trainer" ? "#2e3540" : "#3a2e25";
+  ctx.fillRect(-6, -12, 4.5, 12);
+  ctx.fillRect(1.5, -12, 4.5, 12);
+  ctx.fillStyle = "#1c1612";
+  ctx.fillRect(-7, -3, 5.5, 3);
+  ctx.fillRect(1.5, -3, 5.5, 3);
+
+  if (role === "blacksmith") {
+    // Broad soot-dark tunic + heavy leather smith apron + shoulder hammer
+    ctx.fillStyle = "#3f3834";
+    ctx.fillRect(-10, -34, 20, 22);
+    // Muscular bare forearms
+    ctx.fillStyle = "#c99770";
+    ctx.fillRect(-13, -31, 4, 12);
+    ctx.fillRect(9, -31, 4, 12);
+    // Heavy brown leather apron + brass buckle
+    ctx.fillStyle = "#6e4223";
+    ctx.beginPath();
+    ctx.moveTo(-8, -32);
+    ctx.lineTo(8, -32);
+    ctx.lineTo(10, -9);
+    ctx.lineTo(-10, -9);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = "#3b2211";
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+    ctx.fillStyle = "#d9a94e";
+    ctx.fillRect(-2, -23, 4, 3);
+    // Head + dark beard + leather headband
+    ctx.fillStyle = "#d4a37c";
+    ctx.beginPath();
+    ctx.arc(0, -40, 6.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#2d1f18";
+    ctx.beginPath();
+    ctx.arc(0, -37.5, 5.5, 0.15 * Math.PI, 0.85 * Math.PI);
+    ctx.fill();
+    ctx.fillStyle = "#6e4223";
+    ctx.fillRect(-7, -45, 14, 3);
+    // Smithing hammer held over shoulder
+    ctx.strokeStyle = "#6b4728";
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.moveTo(dir * 10, -21);
+    ctx.lineTo(dir * 15, -43);
+    ctx.stroke();
+    ctx.fillStyle = "#7a828c";
+    ctx.fillRect(dir * 15 - 5, -47, 10, 6);
+    ctx.fillStyle = "#ff8c38";
+    ctx.fillRect(dir * 15 - 3, -46, 2.5, 4);
+  } else if (role === "merchant") {
+    // Bulky leather rucksack behind shoulders
+    ctx.fillStyle = "#754c28";
+    ctx.fillRect(-dir * 13 - 2, -33, 9, 17);
+    ctx.strokeStyle = "#c99a42";
+    ctx.lineWidth = 1.2;
+    ctx.strokeRect(-dir * 13 - 2, -33, 9, 17);
+    // Emerald & ochre merchant coat
+    ctx.fillStyle = "#2e6448";
+    ctx.beginPath();
+    ctx.moveTo(-9, -34);
+    ctx.lineTo(9, -34);
+    ctx.lineTo(11, -10);
+    ctx.lineTo(-11, -10);
+    ctx.closePath();
+    ctx.fill();
+    // Ochre vest & brass coin sash
+    ctx.fillStyle = "#c9963c";
+    ctx.fillRect(-5, -33, 10, 17);
+    ctx.fillStyle = "#f2cc68";
+    ctx.fillRect(-9, -19, 18, 2.5);
+    // Head + wide-brimmed merchant cap/beret
+    ctx.fillStyle = "#deb18c";
+    ctx.beginPath();
+    ctx.arc(0, -40, 6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#204733";
+    ctx.beginPath();
+    ctx.ellipse(0, -45, 10, 3.6, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#d9a944";
+    ctx.beginPath();
+    ctx.ellipse(dir * 2, -47, 6.5, 3, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // Coin pouch / ledger in hand
+    ctx.fillStyle = "#e8c468";
+    ctx.beginPath();
+    ctx.arc(dir * 10, -21, 3.8, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (role === "trainer") {
+    // Armored veteran: crimson cape, steel lamellar breastplate, upright spear
+    ctx.fillStyle = "#7a232b";
+    ctx.beginPath();
+    ctx.moveTo(-9, -34);
+    ctx.lineTo(9, -34);
+    ctx.lineTo(12, -9);
+    ctx.lineTo(-12, -9);
+    ctx.closePath();
+    ctx.fill();
+    // Steel lamellar torso + pauldrons
+    ctx.fillStyle = "#7c8896";
+    ctx.fillRect(-8.5, -34, 17, 19);
+    ctx.fillStyle = "#9aa7b5";
+    ctx.fillRect(-12, -35, 5, 7);
+    ctx.fillRect(7, -35, 5, 7);
+    ctx.strokeStyle = "#3c444f";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(-8, -28);
+    ctx.lineTo(8, -28);
+    ctx.moveTo(-8, -22);
+    ctx.lineTo(8, -22);
+    ctx.stroke();
+    // Weathered veteran head + grey-streaked hair
+    ctx.fillStyle = "#d19f78";
+    ctx.beginPath();
+    ctx.arc(0, -41, 6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#8a8e94";
+    ctx.beginPath();
+    ctx.arc(0, -43.5, 6, Math.PI, Math.PI * 2);
+    ctx.fill();
+    // Upright steel spear planted beside trainer
+    ctx.strokeStyle = "#5c4028";
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(dir * 13, 0);
+    ctx.lineTo(dir * 13, -52);
+    ctx.stroke();
+    ctx.fillStyle = "#cfd9e4";
+    ctx.beginPath();
+    ctx.moveTo(dir * 13, -61);
+    ctx.lineTo(dir * 13 - 3.5, -50);
+    ctx.lineTo(dir * 13 + 3.5, -50);
+    ctx.closePath();
+    ctx.fill();
+  } else if (role === "guard") {
+    // Town Guard: Vigil blue-steel tabard, kettle helm, kite shield, upright halberd
+    ctx.fillStyle = "#394d66";
+    ctx.fillRect(-9, -34, 18, 22);
+    ctx.fillStyle = "#7b8a9b";
+    ctx.fillRect(-8, -34, 16, 11);
+    ctx.fillStyle = "#d9b45b";
+    ctx.fillRect(-2, -31, 4, 16);
+    // Steel kettle helm
+    ctx.fillStyle = "#d6a985";
+    ctx.beginPath();
+    ctx.arc(0, -40, 5.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#8c9aa8";
+    ctx.beginPath();
+    ctx.arc(0, -42.5, 6.8, Math.PI, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#a9b7c4";
+    ctx.beginPath();
+    ctx.ellipse(0, -42.5, 9.5, 2.4, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // Kite shield on off-hand
+    ctx.fillStyle = "#2b3d54";
+    ctx.beginPath();
+    ctx.moveTo(-dir * 10 - 5, -31);
+    ctx.lineTo(-dir * 10 + 5, -31);
+    ctx.lineTo(-dir * 10 + 4, -19);
+    ctx.lineTo(-dir * 10, -13);
+    ctx.lineTo(-dir * 10 - 4, -19);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = "#d9b45b";
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+    // Halberd on weapon hand
+    ctx.strokeStyle = "#543b24";
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(dir * 12, 0);
+    ctx.lineTo(dir * 12, -55);
+    ctx.stroke();
+    ctx.fillStyle = "#c5d1dc";
+    ctx.beginPath();
+    ctx.moveTo(dir * 12, -62);
+    ctx.lineTo(dir * 12 + dir * 6, -52);
+    ctx.lineTo(dir * 12, -46);
+    ctx.closePath();
+    ctx.fill();
+  } else if (role === "envoy") {
+    // Hooded faction cloak + gilt sash + wax-sealed scroll
+    const cloakMain = npc.id.includes("maren")
+      ? "#2b5c43"
+      : npc.id.includes("cassian")
+        ? "#2a4c6e"
+        : npc.id.includes("brenna")
+          ? "#6e2734"
+          : "#3e3366";
+    const cloakTrim = "#e0b85a";
+    ctx.fillStyle = cloakMain;
+    ctx.beginPath();
+    ctx.moveTo(-8, -39);
+    ctx.lineTo(8, -39);
+    ctx.lineTo(13, -7);
+    ctx.lineTo(-13, -7);
+    ctx.closePath();
+    ctx.fill();
+    // Gilt sash & medallion
+    ctx.strokeStyle = cloakTrim;
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(-6, -34);
+    ctx.lineTo(7, -14);
+    ctx.stroke();
+    ctx.fillStyle = cloakTrim;
+    ctx.beginPath();
+    ctx.arc(0, -29, 2.8, 0, Math.PI * 2);
+    ctx.fill();
+    // Hooded head
+    ctx.fillStyle = cloakMain;
+    ctx.beginPath();
+    ctx.arc(0, -42, 7.8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#dcb18c";
+    ctx.beginPath();
+    ctx.arc(dir * 1.2, -41, 4.6, 0, Math.PI * 2);
+    ctx.fill();
+    // Sealed parchment scroll
+    ctx.fillStyle = "#f2e5c6";
+    ctx.fillRect(dir * 9 - 2, -25, 4.5, 9);
+    ctx.fillStyle = "#c93b3b";
+    ctx.beginPath();
+    ctx.arc(dir * 9, -20.5, 1.6, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (role === "elder") {
+    // Russet shawl/robe + long silver beard + gnarled walking staff
+    ctx.fillStyle = "#6b4738";
+    ctx.beginPath();
+    ctx.moveTo(-8, -35);
+    ctx.lineTo(8, -35);
+    ctx.lineTo(11, -7);
+    ctx.lineTo(-11, -7);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = "#9e7c5a";
+    ctx.fillRect(-9, -35, 18, 8);
+    // Head + silver hair & beard
+    ctx.fillStyle = "#d9ad8a";
+    ctx.beginPath();
+    ctx.arc(0, -40, 6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#dce0e6";
+    ctx.beginPath();
+    ctx.arc(0, -42.5, 6.2, Math.PI, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(-4, -38);
+    ctx.lineTo(4, -38);
+    ctx.lineTo(0, -29);
+    ctx.closePath();
+    ctx.fill();
+    // Gnarled walking staff
+    ctx.strokeStyle = "#6e4b2a";
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.moveTo(dir * 11, 0);
+    ctx.lineTo(dir * 12, -46);
+    ctx.stroke();
+  } else {
+    // Plain-clothes townsfolk (varied earthy tunics & hair by NPC ID)
+    const shirtPalette = ["#b89f78", "#9e7e5c", "#7c8c68", "#8d7668"];
+    const vestPalette = ["#5c4a38", "#4d5940", "#69463c", "#4b5263"];
+    const hairPalette = ["#4a3324", "#6e4d2e", "#2b211b", "#8a6238"];
+    const shirt = shirtPalette[variant % shirtPalette.length];
+    const vest = vestPalette[(variant >>> 2) % vestPalette.length];
+    const hair = hairPalette[(variant >>> 4) % hairPalette.length];
+
+    ctx.fillStyle = shirt;
+    ctx.fillRect(-9, -33, 18, 21);
+    ctx.fillStyle = vest;
+    ctx.fillRect(-7, -33, 14, 15);
+    ctx.fillStyle = "#a67c52";
+    ctx.fillRect(-9, -19, 18, 2.5);
+    // Head + hair
+    ctx.fillStyle = "#deb38e";
+    ctx.beginPath();
+    ctx.arc(0, -40, 6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = hair;
+    ctx.beginPath();
+    ctx.arc(0, -42.5, 6.2, Math.PI * 0.9, Math.PI * 2.1);
+    ctx.fill();
+  }
+
+  ctx.restore();
+
+  if (questMarker) {
+    drawNpcQuestMarker(ctx, anchorX, anchorY - 62 * zoom, questMarker, zoom, time);
+  }
 }
 
 export function drawIsometricFigure(
@@ -855,15 +1293,6 @@ export function drawIsometricFigure(
     if (summonProgress !== null) {
       drawSummonRings(ctx, baseAnchorX, baseAnchorY, zoom, summonProgress, drawH);
     }
-
-    if (kind === "veylan") {
-      const qBob = Math.floor(Math.sin(time * 4.5) * 2.5 * zoom);
-      drawQuestMarker(
-        ctx,
-        anchorX,
-        Math.floor(anchorY - (spec.barHeight + 5) * zoom + qBob)
-      );
-    }
     return;
   }
 
@@ -908,11 +1337,6 @@ export function drawIsometricFigure(
       summonProgress,
       spec.drawHeight * zoom
     );
-  }
-
-  if (kind === "veylan") {
-    const qBob = Math.floor(Math.sin(time * 4.5) * 2.5 * zoom);
-    drawQuestMarker(ctx, anchorX, Math.floor(anchorY - 52 * zoom + qBob));
   }
 }
 

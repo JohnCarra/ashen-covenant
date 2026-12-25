@@ -3,6 +3,7 @@ import { isInBounds, manhattanDistance, type Position } from "../core/grid";
 import {
   getChestFlagId,
   type GameSessionState,
+  type NpcQuestMarker,
   type ReachableTile,
   type SurfaceType,
   type ZoneDoor,
@@ -51,6 +52,7 @@ import {
 } from "./isoProjection";
 import {
   drawIsometricFigure,
+  drawNpcSprite,
   getFigureBarHeight,
   inferFigureKind,
   type FigureKind,
@@ -67,6 +69,16 @@ export interface FloatingText {
   readonly gx: number;
   readonly gy: number;
   readonly color: string;
+  readonly startedAt: number;
+  readonly durationMs: number;
+}
+
+export interface FloatingNpcBark {
+  readonly id: number;
+  readonly npcId: string;
+  readonly text: string;
+  readonly gx: number;
+  readonly gy: number;
   readonly startedAt: number;
   readonly durationMs: number;
 }
@@ -100,6 +112,9 @@ export interface IsoRenderOptions {
   readonly hoveredTile: Position | null;
   readonly walkPath: readonly Position[];
   readonly unitRenderPos: ReadonlyMap<string, Position>;
+  readonly npcRenderPos?: ReadonlyMap<string, Position>;
+  readonly npcQuestMarkers?: ReadonlyMap<string, NpcQuestMarker>;
+  readonly npcBarks?: readonly FloatingNpcBark[];
   readonly actionAnimByUnitId?: ReadonlyMap<string, ActionAnimState>;
   readonly spellVfx: readonly SpellVfxEvent[];
   readonly floatingTexts: readonly FloatingText[];
@@ -119,6 +134,9 @@ const VOID_BG_COLOR = "#07080c";
 
 interface LightingPalette {
   readonly voidBg: string;
+  readonly horizonTop: string | null;
+  readonly horizonMid: string | null;
+  readonly horizonBottom: string | null;
   readonly fogExploredFill: string;
   readonly atmosphereGlaze: string | null;
   readonly vignetteAlpha: number;
@@ -127,23 +145,105 @@ interface LightingPalette {
 const LIGHTING_PALETTES: Readonly<Record<ZoneLighting, LightingPalette>> = {
   dungeon: {
     voidBg: VOID_BG_COLOR,
+    horizonTop: null,
+    horizonMid: null,
+    horizonBottom: null,
     fogExploredFill: "rgba(6, 7, 10, 0.56)",
     atmosphereGlaze: null,
     vignetteAlpha: 1.0,
   },
   twilight: {
-    voidBg: "#151926",
-    fogExploredFill: "rgba(18, 22, 34, 0.48)",
-    atmosphereGlaze: "rgba(146, 132, 210, 0.08)",
-    vignetteAlpha: 0.72,
+    voidBg: "#222536",
+    horizonTop: "#332e47",
+    horizonMid: "#282b3f",
+    horizonBottom: "#1d2130",
+    fogExploredFill: "rgba(22, 26, 40, 0.44)",
+    atmosphereGlaze: "rgba(176, 152, 224, 0.08)",
+    vignetteAlpha: 0.42,
   },
   daylight: {
-    voidBg: "#2c3638",
-    fogExploredFill: "rgba(38, 44, 42, 0.42)",
-    atmosphereGlaze: "rgba(255, 228, 170, 0.09)",
-    vignetteAlpha: 0.32,
+    voidBg: "#7b8c61",
+    horizonTop: "#bfd0a9",
+    horizonMid: "#8fa174",
+    horizonBottom: "#67794e",
+    fogExploredFill: "rgba(48, 56, 44, 0.34)",
+    atmosphereGlaze: "rgba(255, 240, 196, 0.11)",
+    vignetteAlpha: 0.14,
   },
 };
+
+function drawZoneBackdrop(
+  ctx: CanvasRenderingContext2D,
+  vw: number,
+  vh: number,
+  lighting: ZoneLighting,
+  palette: LightingPalette,
+  camera: CameraState
+): void {
+  if (!palette.horizonTop || !palette.horizonMid || !palette.horizonBottom) {
+    ctx.fillStyle = palette.voidBg;
+    ctx.fillRect(0, 0, vw, vh);
+    return;
+  }
+
+  const grad = ctx.createLinearGradient(0, 0, 0, vh);
+  grad.addColorStop(0, palette.horizonTop);
+  grad.addColorStop(0.45, palette.horizonMid);
+  grad.addColorStop(1, palette.horizonBottom);
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, vw, vh);
+
+  if (lighting === "daylight") {
+    // Warm sunlit upper-left glow + subtle distant meadow/hill contour lines
+    const sunGrad = ctx.createRadialGradient(
+      vw * 0.22,
+      vh * 0.12,
+      10,
+      vw * 0.22,
+      vh * 0.12,
+      Math.max(vw, vh) * 0.65
+    );
+    sunGrad.addColorStop(0, "rgba(255, 246, 206, 0.34)");
+    sunGrad.addColorStop(0.5, "rgba(255, 232, 174, 0.1)");
+    sunGrad.addColorStop(1, "rgba(255, 232, 174, 0)");
+    ctx.fillStyle = sunGrad;
+    ctx.fillRect(0, 0, vw, vh);
+
+    // Soft parallax sunlit terrain bands so edges read as open countryside
+    const px = -((camera.x * 0.15) % 160);
+    const py = -((camera.y * 0.15) % 90);
+    ctx.fillStyle = "rgba(86, 106, 62, 0.16)";
+    for (let y = py - 90; y < vh + 90; y += 90) {
+      ctx.beginPath();
+      ctx.moveTo(0, y + 36);
+      ctx.bezierCurveTo(
+        vw * 0.3 + px * 0.4,
+        y + 12,
+        vw * 0.7 - px * 0.4,
+        y + 58,
+        vw,
+        y + 28
+      );
+      ctx.lineTo(vw, y + 90);
+      ctx.lineTo(0, y + 90);
+      ctx.closePath();
+      ctx.fill();
+    }
+  } else if (lighting === "twilight") {
+    const duskGrad = ctx.createRadialGradient(
+      vw * 0.5,
+      vh * 0.15,
+      10,
+      vw * 0.5,
+      vh * 0.15,
+      Math.max(vw, vh) * 0.7
+    );
+    duskGrad.addColorStop(0, "rgba(224, 152, 108, 0.16)");
+    duskGrad.addColorStop(1, "rgba(224, 152, 108, 0)");
+    ctx.fillStyle = duskGrad;
+    ctx.fillRect(0, 0, vw, vh);
+  }
+}
 
 export interface OccluderActorPos {
   readonly x: number;
@@ -756,7 +856,7 @@ function drawWallBlock(
     ctx.fill();
 
     if (wallStyle === 2) {
-      // Timber beams & dark cross-brace accents
+      // Timber beams, dark cross-brace accents & subtle warm roof-eave cap highlight
       ctx.strokeStyle = dimmed ? "#1f150d" : "#3a2515";
       ctx.lineWidth = Math.max(1.2, 2.2 * zoom);
       ctx.beginPath();
@@ -767,6 +867,14 @@ function drawWallBlock(
       ctx.moveTo(cx - w, cy - h * 0.45);
       ctx.lineTo(cx, cy + d - h * 0.45);
       ctx.lineTo(cx + w, cy - h * 0.45);
+      ctx.stroke();
+
+      // Shingled timber eave cap along wall top
+      ctx.fillStyle = dimmed ? "#553b27" : "#ad7446";
+      traceDiamond(ctx, cx, cy - h - 2 * zoom, w * 0.88, d * 0.88);
+      ctx.fill();
+      ctx.strokeStyle = dimmed ? "#2d1d12" : "#5e381d";
+      ctx.lineWidth = Math.max(1, 1.3 * zoom);
       ctx.stroke();
     } else {
       // Ruined masonry course lines & moss highlight
@@ -1978,9 +2086,8 @@ export function renderIsometricCanvas(
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.imageSmoothingEnabled = false;
 
-  const palette = LIGHTING_PALETTES[session.zoneLighting ?? "dungeon"];
-  ctx.fillStyle = palette.voidBg;
-  ctx.fillRect(0, 0, vw, vh);
+  const lighting = session.zoneLighting ?? "dungeon";
+  const palette = LIGHTING_PALETTES[lighting];
 
   const { grid } = session.combat;
   const w = grid.width;
@@ -1995,6 +2102,7 @@ export function renderIsometricCanvas(
     shake && (shake.offsetX !== 0 || shake.offsetY !== 0)
       ? applyCameraShakeOffset(baseCamera, shake.offsetX, shake.offsetY)
       : baseCamera;
+  drawZoneBackdrop(ctx, vw, vh, lighting, palette, camera);
   const zoom = camera.zoom;
   const hw = HALF_TILE_W * zoom;
   const hh = HALF_TILE_H * zoom;
@@ -2701,15 +2809,16 @@ export function renderIsometricCanvas(
     const npc = session.npcs[i];
     const vis = session.fog[npc.position.y]?.[npc.position.x] ?? 0;
     if (vis === 0) continue;
+    const renderPos = options.npcRenderPos?.get(npc.id) ?? npc.position;
     pushVisibleActor(npc.position.x, npc.position.y);
-    const sx = (npc.position.x - npc.position.y) * hw - camera.x * zoom + vw / 2;
-    const sy = (npc.position.x + npc.position.y) * hh - camera.y * zoom + vh / 2;
+    const sx = (renderPos.x - renderPos.y) * hw - camera.x * zoom + vw / 2;
+    const sy = (renderPos.x + renderPos.y) * hh - camera.y * zoom + vh / 2;
     if (sx < cullLeft || sx > cullRight || sy < cullTop || sy > cullBottom) {
       continue;
     }
     pushDrawable(
       DrawableKind.Npc,
-      npc.position.x + npc.position.y + 0.4,
+      renderPos.x + renderPos.y + 0.4,
       sx,
       sy,
       vis,
@@ -2983,14 +3092,18 @@ export function renderIsometricCanvas(
       case DrawableKind.Npc:
         if (entry.npc) {
           if (entry.vis === 1) ctx.globalAlpha = 0.55;
-          drawIsometricFigure(
+          const npcFacing = session.facingByUnitId[entry.npc.id] ?? "se";
+          const questMarker =
+            options.npcQuestMarkers?.get(entry.npc.id) ?? null;
+          drawNpcSprite(
             ctx,
-            inferFigureKind(entry.npc.name, { isNpc: true }),
+            entry.npc,
             entry.sx,
             entry.sy,
             zoom,
-            "se",
-            timeSeconds
+            npcFacing,
+            timeSeconds,
+            questMarker
           );
           if (entry.vis === 1) ctx.globalAlpha = 1;
         }
@@ -3522,6 +3635,92 @@ export function renderIsometricCanvas(
     ctx.fillStyle = ft.color;
     ctx.fillText(ft.text, 0, 0);
     ctx.restore();
+  }
+
+  // Layer 4.2: Softly fading floating ambient NPC speech-bark bubbles
+  if (options.npcBarks && options.npcBarks.length > 0) {
+    for (let i = 0; i < options.npcBarks.length; i++) {
+      const bark = options.npcBarks[i];
+      const age = options.nowMs - bark.startedAt;
+      if (age < 0 || age > bark.durationMs) continue;
+      const liveNpc = session.npcs.find((n) => n.id === bark.npcId);
+      const anchor =
+        options.npcRenderPos?.get(bark.npcId) ??
+        liveNpc?.position ?? { x: bark.gx, y: bark.gy };
+      const vis =
+        session.fog[Math.round(anchor.y)]?.[Math.round(anchor.x)] ?? 0;
+      if (vis === 0) continue;
+
+      const t = age / bark.durationMs;
+      const fadeIn = t < 0.12 ? t / 0.12 : 1;
+      const fadeOut = t > 0.72 ? Math.max(0, 1 - (t - 0.72) / 0.28) : 1;
+      const alpha = Math.min(fadeIn, fadeOut) * 0.94;
+      if (alpha <= 0.02) continue;
+
+      const { sx, sy } = gridToScreen(anchor.x, anchor.y, camera, vw, vh);
+      const fontSize = Math.max(10, Math.round(11.5 * Math.max(0.85, Math.min(1.15, zoom))));
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.font = `600 ${fontSize}px Georgia, "Times New Roman", serif`;
+      const maxTextW = Math.round(210 * Math.max(0.9, zoom));
+      const padX = 10;
+      const padY = 6;
+      const lineHeight = Math.round(fontSize * 1.28);
+
+      // Simple word wrap (at most 2 lines)
+      const words = bark.text.split(/\s+/);
+      const lines: string[] = [];
+      let current = "";
+      for (const word of words) {
+        const candidate = current ? `${current} ${word}` : word;
+        if (ctx.measureText(candidate).width <= maxTextW || !current) {
+          current = candidate;
+        } else {
+          lines.push(current);
+          current = word;
+        }
+      }
+      if (current) lines.push(current);
+
+      let widest = 0;
+      for (const line of lines) {
+        widest = Math.max(widest, ctx.measureText(line).width);
+      }
+      const boxW = Math.ceil(widest + padX * 2);
+      const boxH = Math.ceil(lines.length * lineHeight + padY * 2);
+      const bx = Math.round(sx - boxW / 2);
+      const by = Math.round(sy - 78 * zoom - boxH - t * 6);
+      const radius = 6;
+
+      // Warm parchment-toned bubble with dark charcoal border & pointer tail
+      ctx.fillStyle = "rgba(25, 22, 18, 0.88)";
+      ctx.strokeStyle = "rgba(226, 196, 132, 0.78)";
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(bx + radius, by);
+      ctx.lineTo(bx + boxW - radius, by);
+      ctx.quadraticCurveTo(bx + boxW, by, bx + boxW, by + radius);
+      ctx.lineTo(bx + boxW, by + boxH - radius);
+      ctx.quadraticCurveTo(bx + boxW, by + boxH, bx + boxW - radius, by + boxH);
+      ctx.lineTo(sx + 5, by + boxH);
+      ctx.lineTo(sx, by + boxH + 6);
+      ctx.lineTo(sx - 5, by + boxH);
+      ctx.lineTo(bx + radius, by + boxH);
+      ctx.quadraticCurveTo(bx, by + boxH, bx, by + boxH - radius);
+      ctx.lineTo(bx, by + radius);
+      ctx.quadraticCurveTo(bx, by, bx + radius, by);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#f5e9cf";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "top";
+      for (let li = 0; li < lines.length; li++) {
+        ctx.fillText(lines[li], Math.round(sx), by + padY + li * lineHeight);
+      }
+      ctx.restore();
+    }
   }
 
   // Ambient daylight/twilight glaze & lighting-tuned edge vignette

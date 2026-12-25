@@ -12,11 +12,14 @@ import { soundEngine } from "./audio/soundEngine";
 import {
   STARTING_ATTRIBUTE_POINTS,
   STARTING_SKILL_COUNT,
+  advanceTownNpcs,
   buyMerchantItem,
+  canTriggerCampaignEnding,
   canUseSkill,
   chooseDialogueOptionInSession,
   closeDialogueInSession,
   closePedestalInSession,
+  continueExploringAfterEnding,
   craftRecipe,
   createClassCatalog,
   createConstructCatalog,
@@ -53,6 +56,7 @@ import {
   getFriendlyUnitsWithRemainingAp,
   getItemQuantity,
   getLeverAt,
+  getNpcQuestMarker,
   getPlayerMechanics,
   getReachableTiles,
   getSkillRangeTiles,
@@ -62,20 +66,20 @@ import {
   getWorldMapState,
   interactWithDoor,
   interactWithLever,
+  isCurrentTownFriendly,
   isTownHostile,
   manhattanDistance,
   moveUnitInSession,
   openLootChest,
   openPedestalInSession,
   positionsEqual,
-  resolveCampaignEnding,
   runEnemyTurn,
   sanitizeCharacterName,
   selectUnitInSession,
   sellInventoryItem,
   serializeSession,
-  setWorldFlag,
   shapeConstructInSession,
+  shouldAutoTriggerEndingOnQuestComplete,
   spendAttributePoint,
   startDialogueInSession,
   stepUnitInExploration,
@@ -83,6 +87,7 @@ import {
   trainSkill,
   travelToZone,
   travelViaExit,
+  triggerCampaignEnding,
   unequipSlot,
   usePotion,
   useSkill,
@@ -91,6 +96,8 @@ import {
   type CombatVisualEvent,
   type EquipmentSlot,
   type GameSessionState,
+  type NpcBarkEvent,
+  type NpcQuestMarker,
   type Position,
   type ReachableTile,
   type SkillDefinition,
@@ -122,6 +129,7 @@ import {
 import {
   renderIsometricCanvas,
   type ActionAnimState,
+  type FloatingNpcBark,
   type FloatingText,
   type SpellVfxEvent,
 } from "./render/canvasRenderer";
@@ -247,9 +255,19 @@ const unitRenderPos = new Map<string, { x: number; y: number }>();
 for (const unit of session.combat.units) {
   unitRenderPos.set(unit.id, { x: unit.position.x, y: unit.position.y });
 }
+const npcRenderPos = new Map<string, { x: number; y: number }>();
+for (const npc of session.npcs) {
+  npcRenderPos.set(npc.id, { x: npc.position.x, y: npc.position.y });
+}
 
 let floatingTexts: FloatingText[] = [];
+let npcBarks: FloatingNpcBark[] = [];
 let spellVfx: SpellVfxEvent[] = [];
+let nextBarkBubbleId = 1;
+let townIdleAccumMs = 0;
+const TOWN_IDLE_TICK_MS = 2800;
+const cachedNpcQuestMarkers = new Map<string, NpcQuestMarker>();
+let lastQuestMarkerSession: GameSessionState | null = null;
 const actionAnimByUnitId = new Map<string, ActionAnimState>();
 const combatAnim = createCombatAnimationTimeline();
 let toastTimer: number | null = null;
@@ -499,9 +517,11 @@ function emitProgressFeedback(
     }
     if (
       newlyCompleted.includes("shatter_the_crucible") &&
-      next.factions.flags.chapter_two_victory_shown !== true
+      !shouldAutoTriggerEndingOnQuestComplete("shatter_the_crucible")
     ) {
-      markAndOpenCampaignVictory();
+      showToast(
+        "Chapter 2 Complete! Ashfall Outpost & the Daylight Outlands are now unlocked on the World Map (M)."
+      );
     }
   }
 
@@ -569,21 +589,65 @@ function emitProgressFeedback(
   }
 }
 
-function markAndOpenCampaignVictory(): void {
-  if (session.factions.flags.chapter_two_victory_shown === true) {
+function maybeTriggerExplicitCampaignEnding(): void {
+  if (!canTriggerCampaignEnding(session)) {
     return;
   }
-  const flagged = setWorldFlag(
-    session.factions,
-    "chapter_two_victory_shown",
-    true
-  );
-  if (flagged.ok) {
-    session = { ...session, factions: flagged.state };
-  }
-  const ending = resolveCampaignEnding(session);
-  showToast(`Ending Unlocked: ${ending.title}`);
+  const triggered = triggerCampaignEnding(session);
+  session = triggered.session;
+  showToast(`Ending Unlocked: ${triggered.ending.title}`);
   campaignVictoryOpen = true;
+}
+
+function pushNpcBarks(events: readonly NpcBarkEvent[]): void {
+  if (events.length === 0) return;
+  const now = performance.now();
+  for (const ev of events) {
+    // Keep at most one active bubble per NPC so text never stacks
+    for (let i = npcBarks.length - 1; i >= 0; i--) {
+      if (npcBarks[i].npcId === ev.npcId) {
+        npcBarks.splice(i, 1);
+      }
+    }
+    npcBarks.push({
+      id: nextBarkBubbleId++,
+      npcId: ev.npcId,
+      text: ev.text,
+      gx: ev.x,
+      gy: ev.y,
+      startedAt: now,
+      durationMs: 3600,
+    });
+  }
+}
+
+function syncNpcRenderPositionsImmediate(): void {
+  npcRenderPos.clear();
+  for (const npc of session.npcs) {
+    npcRenderPos.set(npc.id, { x: npc.position.x, y: npc.position.y });
+  }
+  npcBarks = [];
+  townIdleAccumMs = 0;
+}
+
+function refreshNpcQuestMarkers(): ReadonlyMap<string, NpcQuestMarker> {
+  if (lastQuestMarkerSession === session) {
+    return cachedNpcQuestMarkers;
+  }
+  lastQuestMarkerSession = session;
+  cachedNpcQuestMarkers.clear();
+  for (const npc of session.npcs) {
+    const marker = getNpcQuestMarker(
+      session,
+      npc,
+      questCatalog,
+      dialogueCatalog
+    );
+    if (marker) {
+      cachedNpcQuestMarkers.set(npc.id, marker);
+    }
+  }
+  return cachedNpcQuestMarkers;
 }
 
 function clearEndTurnConfirm(shouldSync = false): void {
@@ -1073,6 +1137,7 @@ function applyZoneArrival(
   for (const unit of session.combat.units) {
     unitRenderPos.set(unit.id, { x: unit.position.x, y: unit.position.y });
   }
+  syncNpcRenderPositionsImmediate();
   recenterCamera();
   if (townRested) {
     soundEngine.play("town_rest");
@@ -1177,6 +1242,7 @@ function loadSavedRun(): boolean {
     for (const unit of session.combat.units) {
       unitRenderPos.set(unit.id, { ...unit.position });
     }
+    syncNpcRenderPositionsImmediate();
     recenterCamera();
     syncWorldMapOverlay();
     showToast("Saved game loaded.");
@@ -1328,6 +1394,7 @@ function syncFlow(): void {
         for (const unit of session.combat.units) {
           unitRenderPos.set(unit.id, { ...unit.position });
         }
+        syncNpcRenderPositionsImmediate();
         recenterCamera();
         appScreen = "intro";
         syncHud();
@@ -1581,6 +1648,7 @@ function syncHud(): void {
         if (player) {
           emitProgressFeedback(prev, session, player.position);
         }
+        maybeTriggerExplicitCampaignEnding();
         syncHud();
       },
       onUnequipSlot(slot) {
@@ -1768,6 +1836,7 @@ function syncHud(): void {
         if (player) {
           emitProgressFeedback(prev, session, player.position);
         }
+        maybeTriggerExplicitCampaignEnding();
         syncHud();
       },
       onCloseDialogue() {
@@ -1802,8 +1871,10 @@ function syncHud(): void {
         syncHud();
       },
       onCloseCampaignVictory() {
+        session = continueExploringAfterEnding(session);
         campaignVictoryOpen = false;
         soundEngine.play("ui_click");
+        showToast("Continuing your journey across The Ashen Marches.");
         syncHud();
       },
     }
@@ -2789,6 +2860,7 @@ window.addEventListener("keydown", (event) => {
       return;
     }
     if (campaignVictoryOpen) {
+      session = continueExploringAfterEnding(session);
       campaignVictoryOpen = false;
       syncHud();
       return;
@@ -3001,6 +3073,8 @@ function frame(nowMs: number): void {
         session = res.session;
         soundEngine.play("footstep");
         handleMoveTrapFeedback(res);
+        pushNpcBarks(res.npcBarks);
+        townIdleAccumMs = 0;
         const player = session.combat.units.find((u) => u.isPlayer === true);
         const steppedExit =
           player && session.exits.length > 0
@@ -3052,24 +3126,15 @@ function frame(nowMs: number): void {
           const malakorAlive = session.combat.units.some(
             (u) => u.id === "arch_warden_malakor" && u.hp > 0
           );
-          if (currentNode?.isVictoryZone && !malakorAlive) {
-            if (session.factions.flags.chapter_two_victory_shown !== true) {
-              markAndOpenCampaignVictory();
-            } else {
-              worldMapSelectedZoneId = session.zoneId;
-              worldMapOpen = true;
-            }
-            syncHud();
-            syncWorldMapOverlay();
-          } else {
-            if (currentNode?.isVictoryZone && malakorAlive) {
-              showToast("Arch-Warden Malakor still holds The Crucible Sanctum!");
-            }
-            worldMapSelectedZoneId = session.zoneId;
-            worldMapOpen = true;
-            syncHud();
-            syncWorldMapOverlay();
+          if (currentNode?.isVictoryZone && malakorAlive) {
+            showToast("Arch-Warden Malakor still holds The Crucible Sanctum!");
+          } else if (currentNode?.isVictoryZone && !malakorAlive) {
+            showToast("Ashfall Outpost & the Daylight Outlands await on the World Map!");
           }
+          worldMapSelectedZoneId = session.zoneId;
+          worldMapOpen = true;
+          syncHud();
+          syncWorldMapOverlay();
         } else if (walkPath.length === 0) {
           if (!tryOpenPendingInteraction()) {
             syncHud();
@@ -3081,7 +3146,27 @@ function frame(nowMs: number): void {
     }
   }
 
-  // Smooth interpolation of unit visual positions (in-place mutation, zero allocations)
+  // Gentle ambient town life tick while idling in a friendly town (paused in modals/combat)
+  if (
+    appScreen === "playing" &&
+    session.mode === "exploration" &&
+    walkPath.length === 0 &&
+    !isModalActive &&
+    isCurrentTownFriendly(session) &&
+    session.npcs.length > 0
+  ) {
+    townIdleAccumMs += dtSec * 1000;
+    if (townIdleAccumMs >= TOWN_IDLE_TICK_MS) {
+      townIdleAccumMs -= TOWN_IDLE_TICK_MS;
+      const townStep = advanceTownNpcs(session);
+      session = townStep.session;
+      pushNpcBarks(townStep.barks);
+    }
+  } else {
+    townIdleAccumMs = 0;
+  }
+
+  // Smooth interpolation of unit and NPC visual positions (in-place mutation, zero allocations)
   const lerpAlpha = 1 - Math.exp(-14 * dtSec);
   for (let i = 0; i < session.combat.units.length; i++) {
     const unit = session.combat.units[i];
@@ -3097,6 +3182,24 @@ function frame(nowMs: number): void {
       } else {
         cur.x += dx * lerpAlpha;
         cur.y += dy * lerpAlpha;
+      }
+    }
+  }
+  const npcLerpAlpha = 1 - Math.exp(-9 * dtSec);
+  for (let i = 0; i < session.npcs.length; i++) {
+    const npc = session.npcs[i];
+    const cur = npcRenderPos.get(npc.id);
+    if (!cur) {
+      npcRenderPos.set(npc.id, { x: npc.position.x, y: npc.position.y });
+    } else {
+      const dx = npc.position.x - cur.x;
+      const dy = npc.position.y - cur.y;
+      if (Math.abs(dx) < 0.002 && Math.abs(dy) < 0.002) {
+        cur.x = npc.position.x;
+        cur.y = npc.position.y;
+      } else {
+        cur.x += dx * npcLerpAlpha;
+        cur.y += dy * npcLerpAlpha;
       }
     }
   }
@@ -3147,8 +3250,9 @@ function frame(nowMs: number): void {
     playCombatAudioCues(audioCues);
   }
 
-  // Drop expired legacy floating texts, spell VFX & action poses in place
+  // Drop expired legacy floating texts, NPC barks, spell VFX & action poses in place
   pruneExpiredInPlace(floatingTexts, nowMs);
+  pruneExpiredInPlace(npcBarks, nowMs);
   pruneExpiredInPlace(spellVfx, nowMs);
   if (actionAnimByUnitId.size > 0) {
     for (const [uid, anim] of actionAnimByUnitId) {
@@ -3477,6 +3581,9 @@ function frame(nowMs: number): void {
     hoveredTile,
     walkPath,
     unitRenderPos,
+    npcRenderPos,
+    npcQuestMarkers: refreshNpcQuestMarkers(),
+    npcBarks,
     actionAnimByUnitId,
     spellVfx,
     floatingTexts,

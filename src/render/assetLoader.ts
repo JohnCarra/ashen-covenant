@@ -194,8 +194,47 @@ export function selectWallDrawSpecs(
 
 const loadedImages = new Map<string, HTMLImageElement>();
 const failedKeys = new Set<string>();
+const pendingDynamicKeys = new Set<string>();
 const manifestEntries = new Map<string, AssetManifestEntry>();
 const listeners = new Set<() => void>();
+
+export function getNpcSpriteOverrideKey(spriteId: string): string {
+  const clean = spriteId.trim().replace(/^\/+/, "").replace(/\.png$/i, "");
+  return `npcs/${clean}.png`;
+}
+
+/**
+ * Checks for an optional drop-in PNG override at `public/assets/npcs/<spriteId>.png`.
+ * Returns the loaded image if ready, or kicks off a one-time lazy browser load
+ * and returns `null` so procedural role sprites render seamlessly as fallback.
+ */
+export function requestNpcSpriteOverride(
+  spriteId: string | undefined
+): HTMLImageElement | null {
+  if (!spriteId || spriteId.trim().length === 0) {
+    return null;
+  }
+  const key = getNpcSpriteOverrideKey(spriteId);
+  const existing = getAsset(key);
+  if (existing) {
+    return existing;
+  }
+  if (
+    failedKeys.has(key) ||
+    pendingDynamicKeys.has(key) ||
+    typeof Image === "undefined"
+  ) {
+    return null;
+  }
+  pendingDynamicKeys.add(key);
+  void loadSingleImage(key).finally(() => {
+    pendingDynamicKeys.delete(key);
+    if (getAsset(key)) {
+      notifyListeners();
+    }
+  });
+  return null;
+}
 
 let preloadPromise: Promise<void> | null = null;
 let assetsFinishedLoading = false;
