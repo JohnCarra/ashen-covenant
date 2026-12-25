@@ -1,11 +1,13 @@
 import {
   bindConstruct,
   createBindingState,
+  dismissConstruct,
   killConstruct,
   restoreSoulBreath,
   setMaxSoulBreath,
   spendSoulBreath,
-  unbindConstruct,
+  syncBoundConstructsHp,
+  type ConstructLevelUpEvent,
 } from "./binding";
 import {
   attackArea,
@@ -333,6 +335,7 @@ export {
   deserializeSession,
   detectNearbyTraps,
   disarmTrap,
+  dismissConstruct,
   equipItem,
   evaluateQuests,
   findTheftWitnesses,
@@ -1517,59 +1520,11 @@ export function unbindConstructInSession(
   session: GameSessionState,
   instanceId: string
 ): SessionResult {
-  const unbound = unbindConstruct(session.combat.bindingState, instanceId);
-  if (!unbound.ok) {
-    return unbound;
+  const res = dismissConstruct(session, instanceId);
+  if (!res.ok) {
+    return res;
   }
-
-  const removedUnitIds = new Set(
-    session.combat.units
-      .filter((unit) => unit.boundInstanceId === instanceId)
-      .map((unit) => unit.id)
-  );
-  const nextUnits = session.combat.units.filter(
-    (unit) => unit.boundInstanceId !== instanceId
-  );
-  const nextSelected =
-    session.selectedUnitId === instanceId ? "player" : session.selectedUnitId;
-  const nextCooldowns: Record<string, Readonly<Record<string, number>>> = {};
-  for (const [id, map] of Object.entries(session.cooldownsByUnitId)) {
-    if (!removedUnitIds.has(id)) {
-      nextCooldowns[id] = map;
-    }
-  }
-  const nextDebuffs: Record<string, readonly ActiveDebuff[]> = {};
-  for (const [id, list] of Object.entries(session.debuffsByUnitId)) {
-    if (!removedUnitIds.has(id)) {
-      nextDebuffs[id] = list;
-    }
-  }
-  const nextBuffs: Record<string, readonly ActiveBuff[]> = {};
-  for (const [id, list] of Object.entries(session.buffsByUnitId)) {
-    if (!removedUnitIds.has(id)) {
-      nextBuffs[id] = list;
-    }
-  }
-
-  return {
-    ok: true,
-    session: recomputeFogOfWar({
-      ...session,
-      combat: {
-        ...session.combat,
-        bindingState: unbound.state,
-        units: nextUnits,
-      },
-      cooldownsByUnitId: nextCooldowns,
-      debuffsByUnitId: nextDebuffs,
-      buffsByUnitId: nextBuffs,
-      selectedUnitId: nextSelected,
-      log: appendLog(
-        session.log,
-        `Unbound ${instanceId} (+${unbound.refunded} Soul-Breath refunded).`
-      ),
-    }),
-  };
+  return { ok: true, session: res.session };
 }
 
 export function getReachableTiles(
@@ -1899,6 +1854,7 @@ export function useSkill(
   readonly skill: SkillDefinition;
   readonly effect: SkillEffectSummary;
   readonly combatEvent: CombatVisualEvent;
+  readonly constructLevelUps?: readonly ConstructLevelUpEvent[];
 }> {
   const initialCheck = canUseSkill(session, casterId, skillId, skillCatalog);
   if (!initialCheck.ok || !initialCheck.skill) {
@@ -2044,6 +2000,11 @@ export function useSkill(
       nextDebuffs,
       nextBuffs
     );
+    if (targetUnit.boundInstanceId && healAmount > 0) {
+      nextBinding = syncBoundConstructsHp(nextBinding, {
+        [targetUnit.boundInstanceId]: targetHpAfter,
+      });
+    }
 
     let nextCombat: CombatState = {
       ...workingSession.combat,
@@ -2180,18 +2141,28 @@ export function useSkill(
     }
 
     let nextDebuffs = workingSession.debuffsByUnitId;
+    let nextRngState = res.state.rngState;
     const debuffAppliedToIds: string[] = [];
     if (res.result.hit && !res.result.killed && skill.debuff) {
-      nextDebuffs = applyDebuffToUnit(nextDebuffs, targetUnit.id, {
-        id: skill.debuff.id,
-        name: skill.debuff.name,
-        bonusDamageTaken: skill.debuff.bonusDamageTaken,
-        remainingRounds: skill.debuff.durationRounds,
-        statusKind: skill.debuff.statusKind,
-        damagePerTurn: skill.debuff.damagePerTurn,
-        armorReduction: skill.debuff.armorReduction,
-      });
-      debuffAppliedToIds.push(targetUnit.id);
+      const debuffChance = skill.debuff.chance ?? 100;
+      let shouldApply = true;
+      if (debuffChance < 100) {
+        const roll = nextInt(nextRngState, 0, 99);
+        nextRngState = roll.state;
+        shouldApply = roll.value < debuffChance;
+      }
+      if (shouldApply) {
+        nextDebuffs = applyDebuffToUnit(nextDebuffs, targetUnit.id, {
+          id: skill.debuff.id,
+          name: skill.debuff.name,
+          bonusDamageTaken: skill.debuff.bonusDamageTaken,
+          remainingRounds: skill.debuff.durationRounds,
+          statusKind: skill.debuff.statusKind,
+          damagePerTurn: skill.debuff.damagePerTurn,
+          armorReduction: skill.debuff.armorReduction,
+        });
+        debuffAppliedToIds.push(targetUnit.id);
+      }
     }
 
     const nextUnits = syncUnitsWithStatuses(
@@ -2204,6 +2175,7 @@ export function useSkill(
       grid: workingSession.combat.grid,
       units: nextUnits,
       bindingState: nextBinding,
+      rngState: nextRngState,
     };
 
     const entries: string[] = [];
@@ -2312,6 +2284,7 @@ export function useSkill(
         outcome: res.outcome,
       },
       combatEvent: enemyCombatEvent,
+      constructLevelUps: rewarded.constructLevelUps,
       session: {
         ...rewarded.session,
         log: appendLog(workingSession.log, ...entries, ...rewarded.logEntries),
@@ -2505,6 +2478,7 @@ export function useSkill(
       outcome: res.outcome,
     },
     combatEvent: aoeCombatEvent,
+    constructLevelUps: rewarded.constructLevelUps,
     session: {
       ...rewarded.session,
       log: appendLog(workingSession.log, ...entries, ...rewarded.logEntries),
@@ -2672,6 +2646,7 @@ export function attackUnitInSession(
 ): SessionResult<{
   readonly session: GameSessionState;
   readonly combatEvent?: CombatVisualEvent;
+  readonly constructLevelUps?: readonly ConstructLevelUpEvent[];
 }> {
   const attacker = session.combat.units.find((u) => u.id === attackerId);
   const target = session.combat.units.find((u) => u.id === targetId);
@@ -2842,6 +2817,7 @@ export function attackUnitInSession(
       log: appendLog(combatSession.log, ...entries, ...rewarded.logEntries),
     },
     combatEvent,
+    constructLevelUps: rewarded.constructLevelUps,
   };
 }
 
@@ -3169,12 +3145,14 @@ function applyStartOfTurnStatusesForSide(
 ): {
   readonly session: GameSessionState;
   readonly events: readonly CombatVisualEvent[];
+  readonly constructLevelUps: readonly ConstructLevelUpEvent[];
 } {
   let nextUnits = [...session.combat.units];
   let nextBinding = session.combat.bindingState;
   const events: CombatVisualEvent[] = [];
   const logEntries: string[] = [];
   const killedEnemies: Combatant[] = [];
+  let constructLevelUps: readonly ConstructLevelUpEvent[] = [];
 
   for (let i = 0; i < nextUnits.length; i++) {
     const unit = nextUnits[i];
@@ -3285,7 +3263,7 @@ function applyStartOfTurnStatusesForSide(
   }
 
   if (logEntries.length === 0 && events.length === 0) {
-    return { session, events };
+    return { session, events, constructLevelUps };
   }
 
   const nextCombat: CombatState = {
@@ -3318,13 +3296,14 @@ function applyStartOfTurnStatusesForSide(
       itemCatalog,
       questCatalog
     );
+    constructLevelUps = rewarded.constructLevelUps;
     nextSession = {
       ...rewarded.session,
       log: appendLog(nextSession.log, ...rewarded.logEntries),
     };
   }
 
-  return { session: nextSession, events };
+  return { session: nextSession, events, constructLevelUps };
 }
 
 export function runEnemyTurn(
@@ -3334,6 +3313,7 @@ export function runEnemyTurn(
 ): SessionResult<{
   readonly session: GameSessionState;
   readonly events: readonly CombatVisualEvent[];
+  readonly constructLevelUps?: readonly ConstructLevelUpEvent[];
 }> {
   if (getCombatOutcome(session.combat) !== "ongoing") {
     return fail("COMBAT_ENDED", "Combat has already ended");
@@ -3372,6 +3352,7 @@ export function runEnemyTurn(
     activeDialogue: null,
   };
   const events: CombatVisualEvent[] = [];
+  const constructLevelUps: ConstructLevelUpEvent[] = [];
 
   // Process enemy start-of-turn statuses (Acid DoT + Stun turn-skip)
   const enemyTurnStatuses = applyStartOfTurnStatusesForSide(
@@ -3382,6 +3363,7 @@ export function runEnemyTurn(
   );
   current = enemyTurnStatuses.session;
   events.push(...enemyTurnStatuses.events);
+  constructLevelUps.push(...enemyTurnStatuses.constructLevelUps);
 
   // Track newly applied player-side debuffs during this enemy turn so they don't tick before player acts
   const freshlyAppliedPlayerDebuffKeys = new Set<string>();
@@ -3559,6 +3541,7 @@ export function runEnemyTurn(
       );
       current = playerTurnStatuses.session;
       events.push(...playerTurnStatuses.events);
+      constructLevelUps.push(...playerTurnStatuses.constructLevelUps);
     }
   }
 
@@ -3576,7 +3559,12 @@ export function runEnemyTurn(
     };
   }
 
-  return { ok: true, session: recomputeFogOfWar(current), events };
+  return {
+    ok: true,
+    session: recomputeFogOfWar(current),
+    events,
+    constructLevelUps,
+  };
 }
 
 

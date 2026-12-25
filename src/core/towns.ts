@@ -1,5 +1,6 @@
 import {
   getEffectiveMaxSoulBreath,
+  healAllBoundConstructs,
   restoreSoulBreath,
   setMaxSoulBreath,
 } from "./binding";
@@ -99,21 +100,28 @@ export function applyTownAutoRest(
     return { session, rested: false };
   }
 
+  const hasLivingConstructs = session.combat.units.some(
+    (unit) => unit.faction === "player" && !unit.isPlayer && unit.hp > 0
+  );
   const restedUnits = session.combat.units.map((unit) =>
     unit.faction === "player" && unit.hp > 0
       ? { ...unit, hp: unit.maxHp, currentAp: unit.maxAp }
       : unit
   );
+  const healedBinding = healAllBoundConstructs(session.combat.bindingState);
   const restedCombat = restoreBreathToEffectiveMax({
     ...session.combat,
     units: restedUnits,
+    bindingState: healedBinding,
   });
 
   const nextLog = options.suppressLog
     ? session.log
     : appendLog(
         session.log,
-        `Rested in ${session.zoneName} — Health and Soul-Breath fully restored.`
+        hasLivingConstructs
+          ? `Rested in ${session.zoneName} — Health, active constructs, and Soul-Breath fully restored.`
+          : `Rested in ${session.zoneName} — Health and Soul-Breath fully restored.`
       );
 
   return {

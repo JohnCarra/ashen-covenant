@@ -36,6 +36,7 @@ export const SkillDebuffSchema = z.object({
   statusKind: TacticalStatusKindSchema.optional(),
   damagePerTurn: z.number().int().min(0).optional(),
   armorReduction: z.number().int().min(0).optional(),
+  chance: z.number().int().min(1).max(100).optional(),
 });
 
 export const SkillBuffSchema = z.object({
@@ -263,11 +264,50 @@ export function getSortedPlayerSkills(
 export function getConstructPrimarySkill(unit: Combatant): SkillDefinition {
   const isRanged = unit.attack.range > 1;
   const apCost = unit.attack.apCost ?? 5;
-  const dmgLabel = formatDiceAsRange(unit.attack.damage);
+  const bonusDamage = Math.max(0, unit.bonusDamage ?? 0);
+  const dmgLabel = formatDiceAsRange(unit.attack.damage, bonusDamage);
   const rangeLabel = formatRangeLabel(unit.attack.range);
+  const statusSpec = unit.attack.statusEffect;
+  const debuff = statusSpec
+    ? {
+        id: statusSpec.kind,
+        name:
+          statusSpec.kind === "acid"
+            ? "Acid"
+            : statusSpec.kind === "stun"
+              ? "Stunned"
+              : "Snared",
+        bonusDamageTaken: 0,
+        durationRounds: statusSpec.durationRounds,
+        statusKind: statusSpec.kind,
+        damagePerTurn: statusSpec.damagePerTurn,
+        armorReduction: statusSpec.armorReduction,
+        chance: statusSpec.chance,
+      }
+    : undefined;
+  const statusNote = statusSpec
+    ? statusSpec.kind === "acid"
+      ? ` Inflicts Acid (${statusSpec.damagePerTurn} dmg/turn, -${statusSpec.armorReduction} Armor).`
+      : statusSpec.kind === "stun"
+        ? ` ${statusSpec.chance}% chance to Stun.`
+        : ` ${statusSpec.chance}% chance to Snare.`
+    : "";
+  const vfx: SkillVfx =
+    statusSpec?.kind === "acid" && isRanged
+      ? "blight_dart"
+      : isRanged
+        ? "ember_bolt"
+        : "melee";
   return {
     id: `primary_${unit.id}`,
-    name: isRanged ? "Ranged Spark" : "Primary Strike",
+    name:
+      statusSpec?.kind === "acid" && isRanged
+        ? "Caustic Bolt"
+        : statusSpec?.kind === "stun"
+          ? "Seismic Slam"
+          : isRanged
+            ? "Ranged Spark"
+            : "Primary Strike",
     slot: 1,
     targetType: "enemy",
     damageType: unit.attack.type,
@@ -278,8 +318,9 @@ export function getConstructPrimarySkill(unit: Combatant): SkillDefinition {
     damage: unit.attack.damage,
     aoeRadius: 0,
     requiresLoS: !unit.attack.ignoresWalls,
-    vfx: isRanged ? "ember_bolt" : "melee",
-    description: `${unit.name}'s primary attack: ${dmgLabel} ${unit.attack.type} · ${rangeLabel}.`,
+    debuff,
+    vfx,
+    description: `${unit.name}'s primary attack: ${dmgLabel} ${unit.attack.type} · ${rangeLabel}.${statusNote}`,
   };
 }
 

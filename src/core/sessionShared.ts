@@ -669,6 +669,11 @@ export function applyLevelUp(
   if (session.level < 2 && nextLevel >= 2) {
     logEntries.push("New construct unlocked: Ash Golem!");
   }
+  if (session.level < 3 && nextLevel >= 3) {
+    logEntries.push(
+      "New constructs unlocked: Obsidian Sentinel & Cinder Weaver!"
+    );
+  }
   return {
     level: nextLevel,
     unspentAttributePoints: session.unspentAttributePoints + gainedPoints,

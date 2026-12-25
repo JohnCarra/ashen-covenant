@@ -23,6 +23,8 @@ describe("createConstructCatalog", () => {
       "lantern_wisp",
       "ironback_boar",
       "ash_golem",
+      "obsidian_sentinel",
+      "cinder_weaver",
     ]);
     expect(catalog.clay_hound.bindingCost).toBe(25);
     expect(catalog.clay_hound.ap).toBe(9);

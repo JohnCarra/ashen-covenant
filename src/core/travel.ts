@@ -1,3 +1,4 @@
+import { syncBoundConstructsHp } from "./binding";
 import { getCombatOutcome, type CombatState, type Combatant } from "./combat";
 import { createGridMap, isWalkable, type Position } from "./grid";
 import { detectNearbyTraps } from "./interactivity";
@@ -7,6 +8,7 @@ import {
 } from "./patrol";
 import {
   appendLog,
+  buildEffectiveGrid,
   buildSurfaceGrid,
   countLivingHostiles,
   createEmptyFog,
@@ -516,6 +518,7 @@ export function travelToZone(
     }
   }
 
+  const arrivalGrid = buildEffectiveGrid(targetGrid, targetDoors);
   const arrivalAnchor: Position =
     options.targetSpawnId &&
     Object.hasOwn(targetSpawns, options.targetSpawnId)
@@ -529,7 +532,7 @@ export function travelToZone(
     .sort((a, b) => Number(Boolean(b.isPlayer)) - Number(Boolean(a.isPlayer)));
 
   for (const unit of livingParty) {
-    const spawnPos = findOpenSpawnTile(targetGrid, arrivalAnchor, blockedKeys);
+    const spawnPos = findOpenSpawnTile(arrivalGrid, arrivalAnchor, blockedKeys);
     blockedKeys.add(`${spawnPos.x},${spawnPos.y}`);
     nextFacing[unit.id] = "ne";
     carriedUnits.push({
@@ -548,12 +551,21 @@ export function travelToZone(
       .map((u) => u.boundInstanceId)
       .filter((id): id is string => typeof id === "string")
   );
-  const syncedBinding = {
-    ...session.combat.bindingState,
-    boundConstructs: session.combat.bindingState.boundConstructs.filter((c) =>
-      livingBoundIds.has(c.instanceId)
-    ),
-  };
+  const carriedHpByInstanceId: Record<string, number> = {};
+  for (const unit of carriedUnits) {
+    if (unit.boundInstanceId) {
+      carriedHpByInstanceId[unit.boundInstanceId] = unit.hp;
+    }
+  }
+  const syncedBinding = syncBoundConstructsHp(
+    {
+      ...session.combat.bindingState,
+      boundConstructs: session.combat.bindingState.boundConstructs.filter((c) =>
+        livingBoundIds.has(c.instanceId)
+      ),
+    },
+    carriedHpByInstanceId
+  );
   const baseArrivedCombat: CombatState = {
     ...session.combat,
     grid: targetGrid,

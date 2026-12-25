@@ -3,7 +3,7 @@
 *Agent: Full end-to-end autonomous execution is pre-approved. Execute all phases in order, validate after every item (`npm run check:hygiene`, `npx tsc --noEmit`, `npm test`, `npm run build`), check off `[x]`, commit per phase, push, and open/update the GitHub PR via `gh` CLI. Do NOT merge to `main`.*
 
 ## Phase 1: Pure Core Persistent Constructs, Leveling, Re-absorb & Late-Game Tiers (`src/core/`)
-- [ ] Extend construct state (`level`, `xp`, `xpToNextLevel`, scaled stats) in `src/core/binding.ts`, add 2 late-game construct archetypes, implement pure `dismissConstruct` (Soul-Breath refund), wire combat XP sharing + construct level-up, cross-zone construct carry-over with BFS nearest-walkable arrival placement in `src/core/travel.ts`, friendly town construct auto-heal in `src/core/towns.ts`, and backward-compatible Zod persistence in `src/core/persistence.ts` (keeping `src/core/` 100% pure headless TypeScript)
+- [x] Extend construct state (`level`, `xp`, `xpToNextLevel`, scaled stats) in `src/core/binding.ts`, add 2 late-game construct archetypes, implement pure `dismissConstruct` (Soul-Breath refund), wire combat XP sharing + construct level-up, cross-zone construct carry-over with BFS nearest-walkable arrival placement in `src/core/travel.ts`, friendly town construct auto-heal in `src/core/towns.ts`, and backward-compatible Zod persistence in `src/core/persistence.ts` (keeping `src/core/` 100% pure headless TypeScript)
   - Validation: `npm run check:hygiene`, `npx tsc --noEmit`, and `npm test`
 
 ## Phase 2: Pure Core Leadership Skill, Trainer Integration & Chapters 1–3 Dialogue Checks (`src/core/`, `data/`, `maps/`)

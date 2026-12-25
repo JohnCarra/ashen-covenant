@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { AttackStatusEffectSchema } from "./zoneSchema";
 
 const NonBlankStringSchema = z
   .string()
@@ -11,6 +12,7 @@ export const ConstructAttackSchema = z.object({
   damage: NonBlankStringSchema,
   range: z.number().int().min(0),
   apCost: z.number().int().min(0).optional(),
+  statusEffect: AttackStatusEffectSchema.optional(),
 });
 
 export const ConstructTemplateSchema = z.object({
