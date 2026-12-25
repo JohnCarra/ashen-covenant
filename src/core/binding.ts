@@ -1,12 +1,68 @@
 import type { ConstructCatalog } from "./constructs";
+import type { Position } from "./grid";
+import {
+  appendLog,
+  fail as sessionFail,
+  recomputeFogOfWar,
+  type GameSessionState,
+  type SessionResult,
+} from "./sessionShared";
+import type { ActiveBuff, ActiveDebuff } from "./skills";
 
 export const DEFAULT_MAX_SOUL_BREATH = 100;
 export const DEFAULT_MAX_BOUND_CONSTRUCTS = 10;
+export const CONSTRUCT_BASE_XP_TO_NEXT_LEVEL = 60;
+export const CONSTRUCT_XP_STEP_PER_LEVEL = 40;
+export const CONSTRUCT_XP_SHARE_RATIO = 0.75;
+export const CONSTRUCT_HP_PER_LEVEL = 12;
+export const CONSTRUCT_ATTACK_PER_LEVEL = 2;
+export const CONSTRUCT_DEFENSE_PER_LEVEL = 1;
 
 export interface BoundConstruct {
   readonly instanceId: string;
   readonly templateId: string;
   readonly lockedCost: number;
+  readonly level: number;
+  readonly xp: number;
+  readonly xpToNextLevel: number;
+  readonly maxHp: number;
+  readonly hp: number;
+  readonly attack: number;
+  readonly defense: number;
+}
+
+export interface ConstructLevelUpEvent {
+  readonly instanceId: string;
+  readonly unitId: string;
+  readonly name: string;
+  readonly previousLevel: number;
+  readonly newLevel: number;
+  readonly hpGained: number;
+  readonly attackGained: number;
+  readonly defenseGained: number;
+  readonly position: Position;
+}
+
+export function getConstructXpToNextLevel(level: number): number {
+  const safeLevel = Math.max(1, Math.floor(level));
+  return (
+    CONSTRUCT_BASE_XP_TO_NEXT_LEVEL +
+    (safeLevel - 1) * CONSTRUCT_XP_STEP_PER_LEVEL
+  );
+}
+
+export function calculateConstructXpShare(combatXp: number): number {
+  if (!Number.isFinite(combatXp) || combatXp <= 0) {
+    return 0;
+  }
+  return Math.max(1, Math.round(combatXp * CONSTRUCT_XP_SHARE_RATIO));
+}
+
+export function getBoundConstruct(
+  state: BindingState,
+  instanceId: string
+): BoundConstruct | undefined {
+  return state.boundConstructs.find((c) => c.instanceId === instanceId);
 }
 
 export interface BindingState {
@@ -194,6 +250,13 @@ export function bindConstruct(
     instanceId: `construct_${state.nextInstanceId}`,
     templateId: template.id,
     lockedCost,
+    level: 1,
+    xp: 0,
+    xpToNextLevel: getConstructXpToNextLevel(1),
+    maxHp: template.maxHp,
+    hp: template.maxHp,
+    attack: 0,
+    defense: template.armor ?? 0,
   };
 
   const nextBoundConstructs = [...state.boundConstructs, construct];
@@ -439,5 +502,249 @@ export function setMaxSoulBreath(
       maxSoulBreath: newMaxSoulBreath,
       currentSoulBreath: nextCurrent,
     },
+  };
+}
+
+export function grantConstructXp(
+  state: BindingState,
+  instanceId: string,
+  xpGain: number
+): BindingResult<{
+  readonly state: BindingState;
+  readonly construct: BoundConstruct;
+  readonly levelsGained: number;
+  readonly leveledUp: boolean;
+}> {
+  if (!isNonNegativeInteger(xpGain)) {
+    return fail(
+      "INVALID_AMOUNT",
+      `xpGain must be a non-negative integer, received: ${xpGain}`
+    );
+  }
+
+  const index = state.boundConstructs.findIndex(
+    (c) => c.instanceId === instanceId
+  );
+  if (index === -1) {
+    return fail(
+      "CONSTRUCT_NOT_FOUND",
+      `Bound construct "${instanceId}" was not found`
+    );
+  }
+
+  const current = state.boundConstructs[index];
+  if (xpGain === 0) {
+    return {
+      ok: true,
+      state,
+      construct: current,
+      levelsGained: 0,
+      leveledUp: false,
+    };
+  }
+
+  let level = current.level;
+  let xp = current.xp + xpGain;
+  let xpToNextLevel =
+    current.xpToNextLevel > 0
+      ? current.xpToNextLevel
+      : getConstructXpToNextLevel(level);
+  let maxHp = current.maxHp;
+  let hp = current.hp;
+  let attack = current.attack;
+  let defense = current.defense;
+  let levelsGained = 0;
+
+  while (xp >= xpToNextLevel) {
+    xp -= xpToNextLevel;
+    level += 1;
+    levelsGained += 1;
+    xpToNextLevel = getConstructXpToNextLevel(level);
+    maxHp += CONSTRUCT_HP_PER_LEVEL;
+    attack += CONSTRUCT_ATTACK_PER_LEVEL;
+    defense += CONSTRUCT_DEFENSE_PER_LEVEL;
+  }
+
+  const leveledUp = levelsGained > 0;
+  if (leveledUp) {
+    hp = maxHp;
+  }
+
+  const updated: BoundConstruct = {
+    ...current,
+    level,
+    xp,
+    xpToNextLevel,
+    maxHp,
+    hp,
+    attack,
+    defense,
+  };
+
+  const nextBoundConstructs = state.boundConstructs.map((c, idx) =>
+    idx === index ? updated : c
+  );
+
+  return {
+    ok: true,
+    state: {
+      ...state,
+      boundConstructs: nextBoundConstructs,
+    },
+    construct: updated,
+    levelsGained,
+    leveledUp,
+  };
+}
+
+export function syncBoundConstructsHp(
+  state: BindingState,
+  hpByInstanceId: Readonly<Record<string, number>>
+): BindingState {
+  let changed = false;
+  const nextBoundConstructs = state.boundConstructs.map((construct) => {
+    const unitHp = hpByInstanceId[construct.instanceId];
+    if (typeof unitHp !== "number" || !Number.isFinite(unitHp)) {
+      return construct;
+    }
+    const clampedHp = Math.max(0, Math.min(construct.maxHp, Math.floor(unitHp)));
+    if (clampedHp === construct.hp) {
+      return construct;
+    }
+    changed = true;
+    return { ...construct, hp: clampedHp };
+  });
+
+  return changed ? { ...state, boundConstructs: nextBoundConstructs } : state;
+}
+
+export function healAllBoundConstructs(state: BindingState): BindingState {
+  let changed = false;
+  const nextBoundConstructs = state.boundConstructs.map((construct) => {
+    if (construct.hp === construct.maxHp) {
+      return construct;
+    }
+    changed = true;
+    return { ...construct, hp: construct.maxHp };
+  });
+  return changed ? { ...state, boundConstructs: nextBoundConstructs } : state;
+}
+
+/**
+ * Pure Re-absorb / Dismiss action: removes a bound construct from the active
+ * session, refunds its locked Soul-Breath reserve (capped at effective max),
+ * clears its status/cooldown maps, recomputes Fog of War, and logs a Chronicle entry.
+ */
+export function dismissConstruct(
+  session: GameSessionState,
+  constructId: string
+): SessionResult<{
+  readonly session: GameSessionState;
+  readonly construct: BoundConstruct;
+  readonly constructName: string;
+  readonly constructPosition: Position | null;
+  readonly refunded: number;
+}> {
+  const playerDefeated = session.combat.units.some(
+    (unit) => unit.isPlayer === true && unit.hp <= 0
+  );
+  if (playerDefeated) {
+    return sessionFail(
+      "PLAYER_DEFEATED",
+      "Cannot re-absorb constructs while defeated."
+    );
+  }
+  if (session.mode === "combat" && session.combat.activeSide !== "player") {
+    return sessionFail(
+      "NOT_PLAYERS_TURN",
+      "Cannot re-absorb constructs during the enemy turn."
+    );
+  }
+
+  const normalizedId = typeof constructId === "string" ? constructId.trim() : "";
+  if (normalizedId.length === 0) {
+    return sessionFail(
+      "CONSTRUCT_NOT_FOUND",
+      "Construct id must not be empty."
+    );
+  }
+
+  const matchingUnit = session.combat.units.find(
+    (unit) =>
+      unit.boundInstanceId === normalizedId ||
+      (!unit.isPlayer && unit.id === normalizedId && unit.boundInstanceId !== undefined)
+  );
+  const instanceId = matchingUnit?.boundInstanceId ?? normalizedId;
+
+  const unbound = unbindConstruct(session.combat.bindingState, instanceId);
+  if (!unbound.ok) {
+    return unbound;
+  }
+
+  const removedUnitIds = new Set(
+    session.combat.units
+      .filter((unit) => unit.boundInstanceId === instanceId)
+      .map((unit) => unit.id)
+  );
+  const nextUnits = session.combat.units.filter(
+    (unit) => unit.boundInstanceId !== instanceId
+  );
+
+  const nextSelected =
+    session.selectedUnitId !== null && removedUnitIds.has(session.selectedUnitId)
+      ? "player"
+      : session.selectedUnitId;
+
+  const nextCooldowns: Record<string, Readonly<Record<string, number>>> = {};
+  for (const [id, map] of Object.entries(session.cooldownsByUnitId)) {
+    if (!removedUnitIds.has(id)) {
+      nextCooldowns[id] = map;
+    }
+  }
+  const nextDebuffs: Record<string, readonly ActiveDebuff[]> = {};
+  for (const [id, list] of Object.entries(session.debuffsByUnitId)) {
+    if (!removedUnitIds.has(id)) {
+      nextDebuffs[id] = list;
+    }
+  }
+  const nextBuffs: Record<string, readonly ActiveBuff[]> = {};
+  for (const [id, list] of Object.entries(session.buffsByUnitId)) {
+    if (!removedUnitIds.has(id)) {
+      nextBuffs[id] = list;
+    }
+  }
+  const nextFacing = { ...session.facingByUnitId };
+  for (const id of removedUnitIds) {
+    delete nextFacing[id];
+  }
+
+  const constructName = matchingUnit?.name ?? unbound.construct.templateId;
+  const constructPosition = matchingUnit
+    ? { x: matchingUnit.position.x, y: matchingUnit.position.y }
+    : null;
+
+  return {
+    ok: true,
+    construct: unbound.construct,
+    constructName,
+    constructPosition,
+    refunded: unbound.refunded,
+    session: recomputeFogOfWar({
+      ...session,
+      combat: {
+        ...session.combat,
+        bindingState: unbound.state,
+        units: nextUnits,
+      },
+      facingByUnitId: nextFacing,
+      cooldownsByUnitId: nextCooldowns,
+      debuffsByUnitId: nextDebuffs,
+      buffsByUnitId: nextBuffs,
+      selectedUnitId: nextSelected,
+      log: appendLog(
+        session.log,
+        `Re-absorbed ${constructName} (+${unbound.refunded} Soul-Breath reclaimed).`
+      ),
+    }),
   };
 }

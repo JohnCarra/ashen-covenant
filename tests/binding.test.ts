@@ -136,6 +136,13 @@ describe("bindConstruct", () => {
       instanceId: "construct_1",
       templateId: "clay_hound",
       lockedCost: 25,
+      level: 1,
+      xp: 0,
+      xpToNextLevel: 60,
+      maxHp: 40,
+      hp: 40,
+      attack: 0,
+      defense: 0,
     });
     expect(getReservedSoulBreath(res.state)).toBe(25);
     expect(getEffectiveMaxSoulBreath(res.state)).toBe(75);

@@ -1,17 +1,27 @@
 import {
+  CONSTRUCT_ATTACK_PER_LEVEL,
+  CONSTRUCT_DEFENSE_PER_LEVEL,
+  CONSTRUCT_HP_PER_LEVEL,
+  calculateConstructXpShare,
   getEffectiveMaxSoulBreath,
+  grantConstructXp,
   restoreSoulBreath,
   setMaxSoulBreath,
+  syncBoundConstructsHp,
+  type ConstructLevelUpEvent,
 } from "./binding";
 import {
+  BASE_LEADERSHIP_SKILL,
   BASE_LORE_SKILL,
   BASE_MECHANICS_SKILL,
   BASE_PERSUASION_SKILL,
   GUILE_CHECK_BONUS_PER_POINT,
+  GUILE_LEADERSHIP_BONUS_PER_POINT,
   GUILE_MECHANICS_BONUS_PER_POINT,
   POWER_DAMAGE_PER_POINT,
   SOUL_BREATH_PER_POINT,
   VITALITY_HP_PER_POINT,
+  getClassLeadershipBonus,
   getClassMechanicsBonus,
   type AttributeAllocation,
   type AttributeKey,
@@ -69,8 +79,10 @@ export function applyKillAndClearRewards(
 ): {
   readonly session: GameSessionState;
   readonly logEntries: readonly string[];
+  readonly constructLevelUps: readonly ConstructLevelUpEvent[];
 } {
   let xp = session.xp;
+  let earnedCombatXp = 0;
   let gold = session.gold;
   let clearedBonusZones = session.clearedBonusZones;
   let inventory = session.inventory;
@@ -82,6 +94,7 @@ export function applyKillAndClearRewards(
     const reward = getEnemyXpReward(enemy);
     const goldReward = getEnemyGoldReward(enemy);
     xp += reward;
+    earnedCombatXp += reward;
     gold += goldReward;
     logEntries.push(
       `+${reward} XP and +${goldReward} Gold for defeating ${enemy.name}.`
@@ -110,6 +123,7 @@ export function applyKillAndClearRewards(
     !clearedBonusZones.includes(session.zoneId)
   ) {
     xp += ZONE_CLEAR_XP_BONUS;
+    earnedCombatXp += ZONE_CLEAR_XP_BONUS;
     clearedBonusZones = [...clearedBonusZones, session.zoneId];
     logEntries.push(`Zone Clear Bonus: +${ZONE_CLEAR_XP_BONUS} XP!`);
   }
@@ -121,6 +135,96 @@ export function applyKillAndClearRewards(
   const levelResult = applyLevelUp(session, xp, baseCombat);
   logEntries.push(...levelResult.logEntries);
 
+  // Share earned combat XP with all living bound constructs & apply deterministic level-ups
+  const constructXpShare = calculateConstructXpShare(earnedCombatXp);
+  const constructLevelUps: ConstructLevelUpEvent[] = [];
+  let nextCombat = levelResult.combat;
+
+  const hpByInstanceId: Record<string, number> = {};
+  for (const unit of nextCombat.units) {
+    if (unit.boundInstanceId && unit.hp > 0) {
+      hpByInstanceId[unit.boundInstanceId] = unit.hp;
+    }
+  }
+  let nextBinding = syncBoundConstructsHp(
+    nextCombat.bindingState,
+    hpByInstanceId
+  );
+
+  if (constructXpShare > 0) {
+    const updatedUnitsById = new Map<string, Combatant>();
+    for (const unit of nextCombat.units) {
+      if (
+        unit.faction !== "player" ||
+        unit.isPlayer === true ||
+        unit.hp <= 0 ||
+        !unit.boundInstanceId
+      ) {
+        continue;
+      }
+      const prevBound = nextBinding.boundConstructs.find(
+        (c) => c.instanceId === unit.boundInstanceId
+      );
+      if (!prevBound) {
+        continue;
+      }
+      const xpRes = grantConstructXp(
+        nextBinding,
+        unit.boundInstanceId,
+        constructXpShare
+      );
+      if (!xpRes.ok) {
+        continue;
+      }
+      nextBinding = xpRes.state;
+      if (xpRes.leveledUp) {
+        const hpGained = xpRes.levelsGained * CONSTRUCT_HP_PER_LEVEL;
+        const attackGained = xpRes.levelsGained * CONSTRUCT_ATTACK_PER_LEVEL;
+        const defenseGained = xpRes.levelsGained * CONSTRUCT_DEFENSE_PER_LEVEL;
+        updatedUnitsById.set(unit.id, {
+          ...unit,
+          maxHp: xpRes.construct.maxHp,
+          hp: xpRes.construct.maxHp,
+          bonusDamage: xpRes.construct.attack,
+          armor: xpRes.construct.defense,
+        });
+        constructLevelUps.push({
+          instanceId: xpRes.construct.instanceId,
+          unitId: unit.id,
+          name: unit.name,
+          previousLevel: prevBound.level,
+          newLevel: xpRes.construct.level,
+          hpGained,
+          attackGained,
+          defenseGained,
+          position: { x: unit.position.x, y: unit.position.y },
+        });
+        logEntries.push(
+          `CONSTRUCT LEVEL UP! ${unit.name} reached Level ${xpRes.construct.level} (+${hpGained} Max HP, +${attackGained} Attack, +${defenseGained} Defense, HP restored).`
+        );
+      }
+    }
+
+    if (
+      updatedUnitsById.size > 0 ||
+      nextBinding !== nextCombat.bindingState
+    ) {
+      nextCombat = {
+        ...nextCombat,
+        bindingState: nextBinding,
+        units:
+          updatedUnitsById.size > 0
+            ? nextCombat.units.map((u) => updatedUnitsById.get(u.id) ?? u)
+            : nextCombat.units,
+      };
+    }
+  } else if (nextBinding !== nextCombat.bindingState) {
+    nextCombat = {
+      ...nextCombat,
+      bindingState: nextBinding,
+    };
+  }
+
   let nextSession: GameSessionState = {
     ...session,
     level: levelResult.level,
@@ -129,7 +233,7 @@ export function applyKillAndClearRewards(
     unspentAttributePoints: levelResult.unspentAttributePoints,
     clearedBonusZones,
     inventory,
-    combat: levelResult.combat,
+    combat: nextCombat,
   };
 
   if (questCatalog) {
@@ -141,6 +245,7 @@ export function applyKillAndClearRewards(
   return {
     session: nextSession,
     logEntries,
+    constructLevelUps,
   };
 }
 
@@ -298,6 +403,11 @@ export function spendAttributePoint(
       BASE_MECHANICS_SKILL +
         getClassMechanicsBonus(session.playerClassId) +
         session.attributes.guile * GUILE_MECHANICS_BONUS_PER_POINT;
+    const baseLeadership =
+      nextSkills.leadership ??
+      BASE_LEADERSHIP_SKILL +
+        getClassLeadershipBonus(session.playerClassId) +
+        session.attributes.guile * GUILE_LEADERSHIP_BONUS_PER_POINT;
     nextSkills = {
       ...nextSkills,
       persuasion:
@@ -305,8 +415,9 @@ export function spendAttributePoint(
         GUILE_CHECK_BONUS_PER_POINT,
       lore: (nextSkills.lore ?? BASE_LORE_SKILL) + GUILE_CHECK_BONUS_PER_POINT,
       mechanics: baseMechanics + GUILE_MECHANICS_BONUS_PER_POINT,
+      leadership: baseLeadership + GUILE_LEADERSHIP_BONUS_PER_POINT,
     };
-    message = `Guile increased (+${GUILE_CHECK_BONUS_PER_POINT} Persuasion & Lore, +${GUILE_MECHANICS_BONUS_PER_POINT} Mechanics).`;
+    message = `Guile increased (+${GUILE_CHECK_BONUS_PER_POINT} Persuasion & Lore, +${GUILE_MECHANICS_BONUS_PER_POINT} Mechanics, +${GUILE_LEADERSHIP_BONUS_PER_POINT} Leadership).`;
   } else {
     return fail("INVALID_ATTRIBUTE", `Unknown attribute: "${String(attrKey)}"`);
   }
@@ -377,6 +488,11 @@ function applyEquipmentDelta(
     BASE_MECHANICS_SKILL +
       getClassMechanicsBonus(session.playerClassId) +
       session.attributes.guile * GUILE_MECHANICS_BONUS_PER_POINT;
+  const baseLeadership =
+    session.skills.leadership ??
+    BASE_LEADERSHIP_SKILL +
+      getClassLeadershipBonus(session.playerClassId) +
+      session.attributes.guile * GUILE_LEADERSHIP_BONUS_PER_POINT;
   const nextSkills =
     guileDelta !== 0 || mechanicsDelta !== 0
       ? {
@@ -387,6 +503,7 @@ function applyEquipmentDelta(
           ),
           lore: Math.max(0, (session.skills.lore ?? BASE_LORE_SKILL) + guileDelta),
           mechanics: Math.max(0, baseMechanics + mechanicsDelta),
+          leadership: Math.max(0, baseLeadership + mechanicsDelta),
         }
       : session.skills;
 
@@ -643,6 +760,7 @@ export function useTacticalItem(
   readonly damageDealt: number;
   readonly appliedStatus: string | null;
   readonly combatEvent: CombatVisualEvent;
+  readonly constructLevelUps: readonly ConstructLevelUpEvent[];
 }> {
   if (!Object.hasOwn(itemCatalog, itemId)) {
     return fail("UNKNOWN_ITEM", `Unknown item "${itemId}".`);
@@ -847,6 +965,7 @@ export function useTacticalItem(
     damageDealt,
     appliedStatus,
     combatEvent,
+    constructLevelUps: rewarded.constructLevelUps,
     session: {
       ...rewarded.session,
       log: appendLog(workingSession.log, ...entries, ...rewarded.logEntries),

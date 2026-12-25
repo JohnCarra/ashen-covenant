@@ -3571,3 +3571,114 @@ canvas#minimap-canvas {
   gap: 4px;
   flex-shrink: 0;
 }
+
+/* --- 0.24.0 Construct Leveling, Re-absorb & Leadership Badges --- */
+.portrait-construct-level-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.portrait-level-pill {
+  font-size: 9.5px;
+  font-weight: 800;
+  padding: 0 5px;
+  border-radius: 3px;
+  border: 1px solid rgba(244, 204, 104, 0.62);
+  background: rgba(74, 54, 18, 0.72);
+  color: #ffe394;
+  letter-spacing: 0.02em;
+}
+
+.portrait-xp-label {
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 9.5px;
+  color: #9ed9e8;
+}
+
+.portrait-xp-track {
+  width: 100%;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(12, 14, 18, 0.9);
+  border: 1px solid rgba(90, 128, 148, 0.45);
+  overflow: hidden;
+}
+
+.portrait-xp-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #4eb8d6, #9ce8ff);
+  transition: width 180ms ease;
+}
+
+.portrait-reabsorb {
+  border-color: rgba(102, 206, 200, 0.55);
+  background: rgba(24, 62, 68, 0.72);
+  color: #b8f5ef;
+}
+
+.portrait-reabsorb:hover {
+  background: rgba(34, 92, 98, 0.9);
+  border-color: rgba(140, 238, 230, 0.85);
+}
+
+.choice-leadership-tag {
+  display: inline-block;
+  font-size: 10px;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 3px;
+  letter-spacing: 0.02em;
+  margin-right: 6px;
+}
+
+.choice-leadership-met {
+  border: 1px solid rgba(245, 208, 104, 0.82);
+  background: rgba(84, 62, 16, 0.76);
+  color: #ffea9c;
+}
+
+.choice-leadership-unmet {
+  border: 1px solid rgba(196, 98, 98, 0.55);
+  background: rgba(68, 26, 26, 0.65);
+  color: #e4a6a6;
+}
+
+.choice-btn-leadership-met {
+  border-color: rgba(235, 194, 92, 0.68);
+}
+
+.choice-shift-gold {
+  border: 1px solid rgba(244, 204, 104, 0.7);
+  background: rgba(84, 60, 14, 0.6);
+  color: #ffe38f;
+}
+
+.choice-shift-xp {
+  border: 1px solid rgba(128, 204, 238, 0.65);
+  background: rgba(20, 52, 72, 0.65);
+  color: #b6ecff;
+}
+
+.trainer-stats-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.trainer-stat-pill {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(163, 134, 86, 0.55);
+  background: rgba(24, 20, 16, 0.88);
+  color: #efe2c0;
+}
+
+.trainer-stat-pill-leadership {
+  border-color: rgba(245, 208, 104, 0.72);
+  background: rgba(74, 54, 16, 0.68);
+  color: #ffe89c;
+}

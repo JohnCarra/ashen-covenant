@@ -1,4 +1,5 @@
 import {
+  getBoundConstruct,
   getEffectiveMaxSoulBreath,
   getReservedSoulBreath,
 } from "../core/binding";
@@ -22,7 +23,10 @@ import {
   canUseSkill,
   getAvailableRecipes,
   getFriendlyUnitsWithRemainingAp,
+  getPlayerLeadership,
+  getPlayerMechanics,
   getQuestStates,
+  getSessionDialogueSkills,
   getTrainerSkillOffers,
   getUnitSkills,
   getUnlockedZoneIds,
@@ -690,23 +694,63 @@ export function renderHud(
         )
       );
     } else {
+      const boundInfo = unit.boundInstanceId
+        ? getBoundConstruct(binding, unit.boundInstanceId)
+        : undefined;
+      if (boundInfo) {
+        const levelRow = el("div", "portrait-construct-level-row");
+        levelRow.appendChild(
+          el("span", "portrait-level-pill", `Lv ${boundInfo.level}`)
+        );
+        levelRow.appendChild(
+          el(
+            "span",
+            "portrait-xp-label",
+            `XP ${boundInfo.xp}/${boundInfo.xpToNextLevel}`
+          )
+        );
+        meta.appendChild(levelRow);
+
+        const xpTrack = el("div", "portrait-xp-track");
+        xpTrack.title = `Level ${boundInfo.level} · XP ${boundInfo.xp}/${boundInfo.xpToNextLevel} · +${boundInfo.attack} Attack · ${boundInfo.defense} Armor`;
+        const xpFill = el("div", "portrait-xp-fill");
+        const xpPct = Math.max(
+          0,
+          Math.min(
+            100,
+            (boundInfo.xp / Math.max(1, boundInfo.xpToNextLevel)) * 100
+          )
+        );
+        xpFill.style.width = `${xpPct}%`;
+        xpTrack.appendChild(xpFill);
+        meta.appendChild(xpTrack);
+      }
+
       meta.appendChild(
         el(
           "div",
           `portrait-stat${session.mode === "combat" && isApPending ? " portrait-stat-ap-pending" : ""}`,
           session.mode === "combat"
             ? `AP ${unit.currentAp}/${unit.maxAp}`
-            : `${formatDiceAsRange(unit.attack.damage)} · ${formatRangeLabel(unit.attack.range)}`
+            : `${formatDiceAsRange(unit.attack.damage, unit.bonusDamage ?? 0)} · ${formatRangeLabel(unit.attack.range)}`
         )
       );
       if (unit.boundInstanceId) {
-        const unbindBtn = el("button", "portrait-unbind", "Unbind");
-        unbindBtn.type = "button";
-        unbindBtn.onclick = (event) => {
+        const refundText = boundInfo ? ` (+${boundInfo.lockedCost})` : "";
+        const reabsorbBtn = el(
+          "button",
+          "portrait-unbind portrait-reabsorb",
+          `Re-absorb${refundText}`
+        );
+        reabsorbBtn.type = "button";
+        reabsorbBtn.title = boundInfo
+          ? `Re-absorb ${unit.name} and reclaim ${boundInfo.lockedCost} locked Soul-Breath`
+          : `Re-absorb ${unit.name} to reclaim locked Soul-Breath`;
+        reabsorbBtn.onclick = (event) => {
           event.stopPropagation();
           callbacks.onUnbind(unit.boundInstanceId!);
         };
-        meta.appendChild(unbindBtn);
+        meta.appendChild(reabsorbBtn);
       }
     }
 
@@ -878,11 +922,18 @@ export function renderHud(
       const armorText =
         (template.armor ?? 0) > 0 ? ` · +${template.armor} Armor` : "";
       const attackAp = template.attack.apCost ?? 5;
+      const statusTrait = template.attack.statusEffect
+        ? template.attack.statusEffect.kind === "acid"
+          ? " · Acid"
+          : template.attack.statusEffect.kind === "stun"
+            ? " · Stun"
+            : " · Snare"
+        : "";
       left.appendChild(
         el(
           "div",
           "shape-meta",
-          `${template.maxHp} HP${armorText} · ${template.ap} AP (${attackAp} AP atk) · ${formatDiceAsRange(template.attack.damage)} · ${formatRangeLabel(template.attack.range)}`
+          `${template.maxHp} HP${armorText} · ${template.ap} AP (${attackAp} AP atk) · ${formatDiceAsRange(template.attack.damage)} · ${formatRangeLabel(template.attack.range)}${statusTrait}`
         )
       );
       identity.appendChild(left);
@@ -1310,7 +1361,7 @@ export function renderHud(
         session.activeDialogue.nodeId,
         {
           factionState: session.factions,
-          skills: session.skills,
+          skills: getSessionDialogueSkills(session),
           rngState: session.combat.rngState,
         },
         factionCatalog
@@ -1355,9 +1406,24 @@ export function renderHud(
           list.appendChild(close);
         } else {
           for (const item of evaluated.choices) {
-            const btn = el("button", "crpg-btn choice-btn");
+            const btn = el(
+              "button",
+              `crpg-btn choice-btn${item.leadershipRequirement ? (item.leadershipRequirement.met ? " choice-btn-leadership-met" : " choice-btn-leadership-unmet") : ""}`
+            );
             btn.type = "button";
             btn.disabled = !item.available;
+            if (item.leadershipRequirement) {
+              const req = item.leadershipRequirement;
+              const badge = el(
+                "span",
+                `choice-leadership-tag ${req.met ? "choice-leadership-met" : "choice-leadership-unmet"}`,
+                `[Leadership ${req.required}]`
+              );
+              badge.title = req.met
+                ? `Leadership requirement met (${req.current}/${req.required})`
+                : `Requires Leadership ${req.required} (current: ${req.current})`;
+              btn.appendChild(badge);
+            }
             if (item.skillCheckPreview) {
               const sc = item.skillCheckPreview;
               btn.appendChild(
@@ -1375,9 +1441,13 @@ export function renderHud(
                 const tagClass =
                   tag.kind === "corruption"
                     ? "choice-shift-tag choice-shift-corrupt"
-                    : tag.positive
-                      ? "choice-shift-tag choice-shift-pos"
-                      : "choice-shift-tag choice-shift-neg";
+                    : tag.kind === "gold"
+                      ? "choice-shift-tag choice-shift-gold"
+                      : tag.kind === "xp"
+                        ? "choice-shift-tag choice-shift-xp"
+                        : tag.positive
+                          ? "choice-shift-tag choice-shift-pos"
+                          : "choice-shift-tag choice-shift-neg";
                 shiftRow.appendChild(el("span", tagClass, tag.label));
               }
               btn.appendChild(shiftRow);
@@ -1655,6 +1725,19 @@ export function renderHud(
       );
     }
 
+    const trainerStatsStrip = el("div", "trainer-stats-strip");
+    trainerStatsStrip.appendChild(
+      el("span", "trainer-stat-pill", `Mechanics: ${getPlayerMechanics(session)}`)
+    );
+    trainerStatsStrip.appendChild(
+      el(
+        "span",
+        "trainer-stat-pill trainer-stat-pill-leadership",
+        `Leadership: ${getPlayerLeadership(session)}`
+      )
+    );
+    modal.appendChild(trainerStatsStrip);
+
     const offerList = el("div", "trainer-skill-list");
     const offers = getTrainerSkillOffers(session, trainer.id);
     for (const offer of offers) {
@@ -1751,7 +1834,7 @@ export function renderHud(
       el(
         "div",
         "shape-meta",
-        `Combat Breath Regen: +${session.combatBreathRegen}/turn · Persuasion ${session.skills.persuasion ?? 0} · Lore ${session.skills.lore ?? 0}`
+        `Combat Breath Regen: +${session.combatBreathRegen}/turn · Persuasion ${session.skills.persuasion ?? 0} · Lore ${session.skills.lore ?? 0} · Mechanics ${getPlayerMechanics(session)} · Leadership ${getPlayerLeadership(session)}`
       )
     );
 

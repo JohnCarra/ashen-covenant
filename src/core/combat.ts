@@ -184,12 +184,13 @@ export function createCombatantFromConstruct(
     faction: options.faction ?? "player",
     boundInstanceId: boundConstruct.instanceId,
     position: { x: options.position.x, y: options.position.y },
-    hp: template.maxHp,
-    maxHp: template.maxHp,
+    hp: Math.min(boundConstruct.maxHp, boundConstruct.hp),
+    maxHp: boundConstruct.maxHp,
     currentAp: template.ap,
     maxAp: template.ap,
     initiative: options.initiative ?? template.ap,
-    armor: options.armor ?? template.armor ?? 0,
+    armor: options.armor ?? boundConstruct.defense,
+    bonusDamage: boundConstruct.attack,
     accuracy: options.accuracy ?? 0,
     evasion: options.evasion ?? 0,
     critChance: options.critChance ?? DEFAULT_CRIT_CHANCE,
@@ -200,6 +201,9 @@ export function createCombatantFromConstruct(
       range: template.attack.range,
       apCost: options.attackApCost ?? template.attack.apCost ?? DEFAULT_ATTACK_AP_COST,
       ignoresWalls: options.ignoresWalls ?? false,
+      ...(template.attack.statusEffect
+        ? { statusEffect: { ...template.attack.statusEffect } }
+        : {}),
     },
   };
 }

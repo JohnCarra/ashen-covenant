@@ -38,6 +38,7 @@ import {
   describeTrapTooltip,
   deserializeSession,
   disarmTrap,
+  dismissConstruct,
   drinkVialPedestalInSession,
   equipItem,
   findExplorationPath,
@@ -82,7 +83,6 @@ import {
   trainSkill,
   travelToZone,
   travelViaExit,
-  unbindConstructInSession,
   unequipSlot,
   usePotion,
   useSkill,
@@ -131,6 +131,7 @@ import {
   createCombatAnimationTimeline,
   enqueueCombatEvent,
   enqueueCombatEvents,
+  enqueueConstructBurst,
   enqueueFloatingPopup,
   flushCombatAnimations,
   type CombatAudioCue,
@@ -504,6 +505,47 @@ function emitProgressFeedback(
     }
   }
 
+  // Detect construct level-ups across all combat & XP paths
+  const prevLevelByInstance = new Map<string, number>();
+  for (const bound of prev.combat.bindingState.boundConstructs) {
+    prevLevelByInstance.set(bound.instanceId, bound.level);
+  }
+  const leveledConstructs: { name: string; level: number; position: Position }[] = [];
+  for (const bound of next.combat.bindingState.boundConstructs) {
+    const beforeLv = prevLevelByInstance.get(bound.instanceId);
+    if (beforeLv !== undefined && bound.level > beforeLv) {
+      const unit = next.combat.units.find(
+        (u) => u.boundInstanceId === bound.instanceId
+      );
+      if (unit) {
+        leveledConstructs.push({
+          name: unit.name,
+          level: bound.level,
+          position: { x: unit.position.x, y: unit.position.y },
+        });
+      }
+    }
+  }
+  if (leveledConstructs.length > 0) {
+    const nowMs = performance.now();
+    soundEngine.play("construct_level_up");
+    for (const entry of leveledConstructs) {
+      enqueueConstructBurst(combatAnim, {
+        kind: "level_up",
+        gx: entry.position.x,
+        gy: entry.position.y,
+        label: `LEVEL UP! Lv ${entry.level}`,
+        nowMs,
+      });
+    }
+    if (next.level <= prev.level) {
+      const summary = leveledConstructs
+        .map((c) => `${c.name} (Lv ${c.level})`)
+        .join(", ");
+      showToast(`Construct Level Up: ${summary}!`);
+    }
+  }
+
   if (next.level > prev.level && player) {
     soundEngine.play("level_up");
     pushFloatingText(
@@ -512,8 +554,14 @@ function emitProgressFeedback(
       "#ffd966",
       2200
     );
-    const unlockNote =
-      prev.level < 2 && next.level >= 2 ? " Ash Golem unlocked!" : "";
+    const unlockParts: string[] = [];
+    if (prev.level < 2 && next.level >= 2) {
+      unlockParts.push("Ash Golem unlocked!");
+    }
+    if (prev.level < 3 && next.level >= 3) {
+      unlockParts.push("Obsidian Sentinel & Cinder Weaver unlocked!");
+    }
+    const unlockNote = unlockParts.length > 0 ? ` ${unlockParts.join(" ")}` : "";
     const gainedPts = (next.level - prev.level) * 2;
     showToast(
       `Level ${next.level}! +${gainedPts} Attribute Points (press I).${unlockNote}`
@@ -1398,7 +1446,7 @@ function syncHud(): void {
         syncHud();
       },
       onUnbind(instanceId) {
-        const res = unbindConstructInSession(session, instanceId);
+        const res = dismissConstruct(session, instanceId);
         if (!res.ok) {
           showToast(res.error.message);
           return;
@@ -1411,7 +1459,22 @@ function syncHud(): void {
           cameraFocusUnitId = null;
         }
         unitRenderPos.delete(instanceId);
-        soundEngine.play("ui_click");
+        soundEngine.play("construct_dismiss");
+        if (res.constructPosition) {
+          enqueueConstructBurst(combatAnim, {
+            kind: "dismiss",
+            gx: res.constructPosition.x,
+            gy: res.constructPosition.y,
+            label:
+              res.refunded > 0
+                ? `+${res.refunded} BREATH`
+                : "RE-ABSORBED",
+            nowMs: performance.now(),
+          });
+        }
+        showToast(
+          `Re-absorbed ${res.constructName} (+${res.refunded} Soul-Breath reclaimed).`
+        );
         syncHud();
       },
       onToggleShapeMenu() {
@@ -1681,8 +1744,20 @@ function syncHud(): void {
           return;
         }
         session = res.session;
-        soundEngine.play("ui_click");
+        if (res.leadershipSucceeded) {
+          soundEngine.play("leadership_success");
+        } else {
+          soundEngine.play("ui_click");
+        }
         const player = session.combat.units.find((u) => u.isPlayer);
+        if (res.leadershipSucceeded && player) {
+          pushFloatingText(
+            "LEADERSHIP!",
+            { x: player.position.x, y: player.position.y - 0.65 },
+            "#ffe082",
+            1700
+          );
+        }
         if (res.skillCheckResult && player) {
           pushFloatingText(
             res.skillCheckResult.outcome.toUpperCase(),

@@ -1,9 +1,16 @@
 import { z } from "zod";
 import {
+  getConstructXpToNextLevel,
+  type BoundConstruct,
+} from "./binding";
+import {
+  BASE_LEADERSHIP_SKILL,
   BASE_MECHANICS_SKILL,
   DEFAULT_EQUIPPED_SKILL_IDS,
   EMPTY_ATTRIBUTE_ALLOCATION,
+  GUILE_LEADERSHIP_BONUS_PER_POINT,
   GUILE_MECHANICS_BONUS_PER_POINT,
+  getClassLeadershipBonus,
   getClassMechanicsBonus,
 } from "./classes";
 import {
@@ -127,6 +134,13 @@ const BoundConstructSchema = z.object({
   instanceId: NonBlankStringSchema,
   templateId: NonBlankStringSchema,
   lockedCost: z.number().int().min(0),
+  level: z.number().int().min(1).optional(),
+  xp: z.number().int().min(0).optional(),
+  xpToNextLevel: z.number().int().min(1).optional(),
+  maxHp: z.number().int().min(1).optional(),
+  hp: z.number().int().min(0).optional(),
+  attack: z.number().int().min(0).optional(),
+  defense: z.number().int().min(0).optional(),
 });
 
 const BindingStateSchema = z
@@ -467,14 +481,74 @@ export function deserializeSession(rawJson: string): SessionResult {
     data.buffsByUnitId
   );
 
+  // Hydrate persistent construct stats with backward-compatible defaults for pre-0.24.0 saves
+  const hydratedBoundConstructs: BoundConstruct[] =
+    data.combat.bindingState.boundConstructs.map((raw) => {
+      const unit = syncedUnits.find((u) => u.boundInstanceId === raw.instanceId);
+      const level = raw.level ?? 1;
+      const xp = raw.xp ?? 0;
+      const xpToNextLevel =
+        raw.xpToNextLevel ?? getConstructXpToNextLevel(level);
+      const maxHp = raw.maxHp ?? unit?.maxHp ?? 40;
+      const hp = Math.max(0, Math.min(maxHp, raw.hp ?? unit?.hp ?? maxHp));
+      const attack = raw.attack ?? Math.max(0, unit?.bonusDamage ?? 0);
+      const defense = raw.defense ?? Math.max(0, unit?.armor ?? 0);
+      return {
+        instanceId: raw.instanceId,
+        templateId: raw.templateId,
+        lockedCost: raw.lockedCost,
+        level,
+        xp,
+        xpToNextLevel,
+        maxHp,
+        hp,
+        attack,
+        defense,
+      };
+    });
+
+  const hydratedByInstanceId = new Map(
+    hydratedBoundConstructs.map((c) => [c.instanceId, c])
+  );
+  const hydratedUnits = syncedUnits.map((unit) => {
+    if (!unit.boundInstanceId) {
+      return unit;
+    }
+    const bound = hydratedByInstanceId.get(unit.boundInstanceId);
+    if (!bound) {
+      return unit;
+    }
+    return {
+      ...unit,
+      maxHp: bound.maxHp,
+      hp: Math.max(0, Math.min(bound.maxHp, unit.hp)),
+      bonusDamage: bound.attack,
+      armor: bound.defense,
+    };
+  });
+
   const defaultMechanics =
     BASE_MECHANICS_SKILL +
     getClassMechanicsBonus(data.playerClassId) +
     data.attributes.guile * GUILE_MECHANICS_BONUS_PER_POINT;
-  const restoredSkills =
-    data.skills.mechanics === undefined
-      ? { ...data.skills, mechanics: defaultMechanics }
-      : data.skills;
+  const trainedLeadership =
+    typeof data.trainedSkillRanks.leadership === "number" &&
+    Number.isFinite(data.trainedSkillRanks.leadership) &&
+    data.trainedSkillRanks.leadership > 0
+      ? Math.floor(data.trainedSkillRanks.leadership)
+      : 0;
+  const defaultLeadership =
+    BASE_LEADERSHIP_SKILL +
+    getClassLeadershipBonus(data.playerClassId) +
+    data.attributes.guile * GUILE_LEADERSHIP_BONUS_PER_POINT +
+    trainedLeadership;
+  const restoredSkills: Record<string, number> = { ...data.skills };
+  if (restoredSkills.mechanics === undefined) {
+    restoredSkills.mechanics = defaultMechanics;
+  }
+  if (restoredSkills.leadership === undefined) {
+    restoredSkills.leadership = defaultLeadership;
+  }
 
   const restored: GameSessionState = {
     zoneId: data.zoneId,
@@ -494,8 +568,11 @@ export function deserializeSession(rawJson: string): SessionResult {
     zoneClearReason: data.zoneClearReason,
     combat: {
       grid: data.combat.grid,
-      units: syncedUnits,
-      bindingState: data.combat.bindingState,
+      units: hydratedUnits,
+      bindingState: {
+        ...data.combat.bindingState,
+        boundConstructs: hydratedBoundConstructs,
+      },
       startingSide: data.combat.startingSide,
       activeSide: data.combat.activeSide,
       round: data.combat.round,

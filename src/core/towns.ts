@@ -1,13 +1,17 @@
 import {
   getEffectiveMaxSoulBreath,
+  healAllBoundConstructs,
   restoreSoulBreath,
   setMaxSoulBreath,
 } from "./binding";
 import {
+  BASE_LEADERSHIP_SKILL,
   BASE_LORE_SKILL,
   BASE_MECHANICS_SKILL,
   BASE_PERSUASION_SKILL,
+  GUILE_LEADERSHIP_BONUS_PER_POINT,
   GUILE_MECHANICS_BONUS_PER_POINT,
+  getClassLeadershipBonus,
   getClassMechanicsBonus,
 } from "./classes";
 import { getCombatOutcome, type Combatant } from "./combat";
@@ -99,21 +103,28 @@ export function applyTownAutoRest(
     return { session, rested: false };
   }
 
+  const hasLivingConstructs = session.combat.units.some(
+    (unit) => unit.faction === "player" && !unit.isPlayer && unit.hp > 0
+  );
   const restedUnits = session.combat.units.map((unit) =>
     unit.faction === "player" && unit.hp > 0
       ? { ...unit, hp: unit.maxHp, currentAp: unit.maxAp }
       : unit
   );
+  const healedBinding = healAllBoundConstructs(session.combat.bindingState);
   const restedCombat = restoreBreathToEffectiveMax({
     ...session.combat,
     units: restedUnits,
+    bindingState: healedBinding,
   });
 
   const nextLog = options.suppressLog
     ? session.log
     : appendLog(
         session.log,
-        `Rested in ${session.zoneName} — Health and Soul-Breath fully restored.`
+        hasLivingConstructs
+          ? `Rested in ${session.zoneName} — Health, active constructs, and Soul-Breath fully restored.`
+          : `Rested in ${session.zoneName} — Health and Soul-Breath fully restored.`
       );
 
   return {
@@ -415,6 +426,16 @@ export function trainSkill(
           session.attributes.guile * GUILE_MECHANICS_BONUS_PER_POINT;
     nextSkills.mechanics = baseMechanics + 1;
     benefitText = "+1 Mechanics";
+  } else if (skillId === "leadership") {
+    const baseLeadership =
+      typeof nextSkills.leadership === "number" &&
+      Number.isFinite(nextSkills.leadership)
+        ? Math.floor(nextSkills.leadership)
+        : BASE_LEADERSHIP_SKILL +
+          getClassLeadershipBonus(session.playerClassId) +
+          session.attributes.guile * GUILE_LEADERSHIP_BONUS_PER_POINT;
+    nextSkills.leadership = baseLeadership + 1;
+    benefitText = "+1 Leadership";
   } else if (skillId === "combat_mastery") {
     nextUnits = nextUnits.map((unit) =>
       unit.isPlayer

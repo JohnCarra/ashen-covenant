@@ -50,5 +50,55 @@
     "attack": { "type": "melee", "damage": "3d6+5", "range": 1, "apCost": 4 },
     "tags": ["golem", "heavy"],
     "lore": "A towering colossus of slag and furnace ash, bound by crimson sigils. Unlocked at Level 2."
+  },
+  {
+    "id": "obsidian_sentinel",
+    "name": "Obsidian Sentinel",
+    "tier": 4,
+    "unlockLevel": 3,
+    "bindingCost": 75,
+    "maxHp": 145,
+    "ap": 8,
+    "armor": 5,
+    "attack": {
+      "type": "melee",
+      "damage": "3d6+7",
+      "range": 1,
+      "apCost": 4,
+      "statusEffect": {
+        "kind": "stun",
+        "chance": 35,
+        "durationRounds": 1,
+        "damagePerTurn": 0,
+        "armorReduction": 0
+      }
+    },
+    "tags": ["golem", "heavy", "warden"],
+    "lore": "An armored monolith of volcanic glass and bound iron that anchors the front line and staggers foes with seismic blows. Unlocked at Level 3."
+  },
+  {
+    "id": "cinder_weaver",
+    "name": "Cinder Weaver",
+    "tier": 4,
+    "unlockLevel": 3,
+    "bindingCost": 70,
+    "maxHp": 78,
+    "ap": 9,
+    "armor": 2,
+    "attack": {
+      "type": "ranged",
+      "damage": "2d8+5",
+      "range": 5,
+      "apCost": 4,
+      "statusEffect": {
+        "kind": "acid",
+        "chance": 100,
+        "durationRounds": 2,
+        "damagePerTurn": 4,
+        "armorReduction": 2
+      }
+    },
+    "tags": ["spirit", "caster", "ranged"],
+    "lore": "A floating loom of furnace-fire and caustic ichor that lobs armor-melting cinder bolts across the battlefield. Unlocked at Level 3."
   }
 ]

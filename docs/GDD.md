@@ -1,6 +1,6 @@
 # Ashen Covenant — Game Design Document
 
-*Synced with release `0.23.0`.*
+*Synced with release `0.24.0`.*
 
 ---
 
@@ -39,7 +39,7 @@ Character creation lets players choose a name, pick one of three archetypes, all
 - **Ash-Hexer (Agent):** 85 HP, 130 Max Soul-Breath, 6 AP/turn, +10 combat regen — +3 bonus spell damage and +2 Persuasion & Lore for dialogue checks.
 
 ### Progression, Gear, Gold, Quests & Civil War Endings
-- **Leveling & Mechanics Skill:** Defeating hostiles, disarming traps, and completing quests grant XP and levels (+2 Attribute Points per level). The player's **Mechanics** rating scales from class bonus, Guile attributes/relics, and level (+1 every 2 levels) to pick locked doors, passively spot nearby traps within 2 tiles, and disarm hazards for bonus XP (`src/core/interactivity.ts`).
+- **Leveling, Mechanics & Leadership Skills:** Defeating hostiles, disarming traps, and completing quests grant XP and levels (+2 Attribute Points per level). The player's **Mechanics** rating scales from class bonus, Guile attributes/relics, trained ranks, and level (+1 every 2 levels) to pick locked doors, passively spot nearby traps within 2 tiles, and disarm hazards for bonus XP (`src/core/interactivity.ts`). The player's **Leadership** rating scales similarly from class bonus (`Iron-Warden` +1, `Ash-Hexer` +1), Guile, level, and Master Torin's Skill Trainer ranks (`src/core/skills.ts`), unlocking 6 `[Leadership X]` diplomatic choices across Chapters 1–3 to pacify patrols peacefully, calm rogue constructs, and negotiate extra Gold/XP/standing.
 - **Gear, Forge Crafting & Paper-Doll Inventory:** 27 handcrafted items (18 equipment items across `weapon`, `armor`, and `relic` slots—including forgeable gear, Chapter 2 rares *Crucible Edge*, *Sanctum Aegis Plate*, *Heart of the Kiln*, and 3 exclusive faction reward items *Justiciar's Oath-Halberd*, *Hearthbound Ward-Mantle*, and *Arbiter's Silver Seal*—5 consumables including **Crimson Draught**, **Aether Vial**, and thrown tactical bombs, plus 4 crafting reagents), equipped via the visual Paper-Doll Character & Gear modal (`I`) or forged at interactive **Anvils/Forges** (`src/core/crafting.ts`, `data/recipes.json`).
 - **Gold & Standing-Aware Merchants:** Seeded enemy drops, loot chests, and a Buy/Sell Merchant modal (`src/core/trade.ts`, `src/ui/shopModal.ts`) applying **Silver Ledger** standing price modifiers (`-15%` allied, `-10%` friendly, `0%` neutral, `+10%` unfriendly, `+15%` hostile).
 - **Competing Faction Quests & Envoys:** 12 auto-tracking quests (`src/core/quests.ts`), including 4 competing civil-war decrees (*The Iron Decree*, *The Liberation Pact*, *The Silver Charter*, *The Ash Sovereign's Claim*) with mutually exclusive rival lockouts driven by 3 Faction Envoy NPCs (**Warden-Envoy Brenna**, **Hearth-Keeper Maren**, **Factor Cassian**) whose greetings and choice locks adapt dynamically to standing tiers, world flags, and Forbidden Vial corruption.
@@ -47,14 +47,16 @@ Character creation lets players choose a name, pick one of three archetypes, all
 
 ---
 
-## 4. Binding System & Targeted Summon Placement
+## 4. Persistent Leveling Constructs & Targeted Summon Placement
 
-- **Capacity Locking (`src/core/binding.ts`):** Every bound construct locks its Soul-Breath cost in `reservedSoulBreath` against `maxSoulBreath`, capped at `10` active constructs.
-- **Construct Roster (4 Custom Sprites):**
+- **Capacity Locking, Leveling & Re-absorb (`src/core/binding.ts`):** Every bound construct locks its Soul-Breath cost in `reservedSoulBreath` against `maxSoulBreath`, capped at `10` active constructs. Active constructs persist across multi-exit and World Map travel (spawning on nearest walkable open tiles via closed-door-safe BFS), share combat XP (`75%` share), level up deterministically (`+12 Max HP`, `+2 Attack`, `+1 Defense`, full HP restore), auto-heal in friendly Hub Towns, and can be cleanly **Re-absorbed** (`dismissConstruct`) to reclaim locked Soul-Breath.
+- **Construct Roster (6 Archetypes):**
   - **Hound of Clay** (25 Soul-Breath) — Agile melee striker.
   - **Lantern Wisp** (30 Soul-Breath) — Ranged cinder-caster.
   - **Ironback Boar** (50 Soul-Breath) — Armored frontline bruiser.
-  - **Ash Golem** (65 Soul-Breath, Level 2 unlock) — Heavy endgame siege construct with dedicated custom sprite.
+  - **Ash Golem** (65 Soul-Breath, Level 2 unlock) — Heavy siege construct with dedicated custom sprite.
+  - **Obsidian Sentinel** (75 Soul-Breath, Level 3 unlock) — Tier 4 armored monolith with Seismic Slam stun pressure.
+  - **Cinder Weaver** (70 Soul-Breath, Level 3 unlock) — Tier 4 ranged caster inflicting Acid via Caustic Bolt.
 - **Targeted Placement (`0.17.0`):** Selecting a construct to shape enters interactive placement mode, highlighting valid walkable summon tiles around the caster (`getValidSummonTiles`) so players click the exact tactical tile to spawn on (or cancel with Right-Click / `Esc`).
 
 ---
@@ -71,14 +73,14 @@ Character creation lets players choose a name, pick one of three archetypes, all
 
 ## 6. Architecture & Technical Guarantees
 
-- **Hub Towns, Crime/Theft & Skill Trainers (`0.23.0`, `src/core/towns.ts`):** Friendly `isTown: true` zones automatically restore HP and Soul-Breath on entry. Owned chests (`isOwned: true`) run a Line-of-Sight witness check across living town NPCs (respecting walls and closed doors): unseen theft loots quietly, while witnessed theft triggers persisted town-wide hostility (`hostileTowns`), applies a faction standing penalty, converts town NPCs into hostile combatants, and engages Combat Mode. Skill Trainers allow spending Gold in Peace Mode to train permanent skill ranks (`Mechanics`, `Combat Mastery`, `Shaping Focus`) up to each skill's cap.
+- **Hub Towns, Crime/Theft & Skill Trainers (`0.23.0`–`0.24.0`, `src/core/towns.ts`):** Friendly `isTown: true` zones automatically restore party HP, active construct HP, and Soul-Breath on entry. Owned chests (`isOwned: true`) run a Line-of-Sight witness check across living town NPCs (respecting walls and closed doors): unseen theft loots quietly, while witnessed theft triggers persisted town-wide hostility (`hostileTowns`), applies a faction standing penalty, converts town NPCs into hostile combatants, and engages Combat Mode. Skill Trainers allow spending Gold in Peace Mode to train permanent skill ranks (`Mechanics`, `Leadership`, `Combat Mastery`, `Shaping Focus`) up to each skill's cap.
 - **Modular Pure Core (`src/core/`):** 27 pure TypeScript modules (`session.ts`, `sessionShared.ts`, `binding.ts`, `classes.ts`, `combat.ts`, `constructs.ts`, `crafting.ts`, `dialogue.ts`, `dice.ts`, `endings.ts`, `factions.ts`, `grid.ts`, `interactivity.ts`, `items.ts`, `patrol.ts`, `persistence.ts`, `progression.ts`, `quests.ts`, `rng.ts`, `skills.ts`, `towns.ts`, `trade.ts`, `travel.ts`, `worldMap.ts`, `zoneRegistry.ts`, `zoneSchema.ts`, `index.ts`) with zero DOM, Canvas, `AudioContext`, or `localStorage` imports.
 - **Zod-Validated Data, Maps & Saves:** All `data/*.json`, per-zone `data/zones/*.json`, and `maps/*.tmj` files plus every `localStorage` save payload (`src/core/persistence.ts`) are validated via **Zod** (`safeParse` for saves), with automated unlock-aware BFS map-reachability, multi-exit target/spawn parity, and patrol-waypoint walkability checks in `tests/zoneIntegrity.test.ts`.
 - **Automated Quality Gates:** CI enforces `npm audit --audit-level=high`, `npm run check:hygiene` (core purity, zero-`innerHTML` & zero-raw-dice in `src/ui/`, no-BOM JSON, `CHANGELOG.md` version sync), `npx tsc --noEmit`, `npm test`, `npm run build`, and CodeQL SAST.
 
 ---
 
-## 7. Future Direction (`0.24.0`+)
+## 7. Future Direction (`0.25.0`+)
 
-- **Chapter 3 Expansion & Custom Outdoor Art:** New construct archetypes, Chapter 3 faction questlines, and drop-in hand-painted outdoor PNG tile sets.
-- **Tooling & Regression Coverage:** ESLint/Prettier CI formatting gates plus expanded save-migration regression fixtures.
+- **Chapter 3 Faction Questlines & Custom Outdoor Art:** Dedicated Chapter 3 Outlands faction questlines and drop-in hand-painted outdoor PNG tile sets.
+- **Tooling & Regression Coverage:** ESLint/Prettier CI formatting gates plus expanded end-to-end save-migration fixtures.

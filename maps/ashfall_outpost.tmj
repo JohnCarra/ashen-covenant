@@ -1656,7 +1656,7 @@
             {
               "name": "trainerSkills",
               "type": "string",
-              "value": "[{\"skillId\":\"mechanics\",\"label\":\"Mechanics\",\"description\":\"Improves lockpicking, trap detection, and trap disarming (+1 Mechanics per rank).\",\"costPerRank\":55,\"maxRank\":3},{\"skillId\":\"combat_mastery\",\"label\":\"Combat Mastery\",\"description\":\"Sharpens martial precision and weapon strikes (+2 Attack Damage, +3% Accuracy per rank).\",\"costPerRank\":75,\"maxRank\":3},{\"skillId\":\"shaping_focus\",\"label\":\"Shaping Focus\",\"description\":\"Expands Soul-Breath reserves and spell potency (+15 Max Soul-Breath, +1 Spell Damage per rank).\",\"costPerRank\":75,\"maxRank\":3}]"
+              "value": "[{\"skillId\":\"mechanics\",\"label\":\"Mechanics\",\"description\":\"Improves lockpicking, trap detection, and trap disarming (+1 Mechanics per rank).\",\"costPerRank\":55,\"maxRank\":3},{\"skillId\":\"leadership\",\"label\":\"Leadership\",\"description\":\"Commands authority in tense parleys, unlocking diplomatic rewards and peaceful resolutions (+1 Leadership per rank).\",\"costPerRank\":60,\"maxRank\":3},{\"skillId\":\"combat_mastery\",\"label\":\"Combat Mastery\",\"description\":\"Sharpens martial precision and weapon strikes (+2 Attack Damage, +3% Accuracy per rank).\",\"costPerRank\":75,\"maxRank\":3},{\"skillId\":\"shaping_focus\",\"label\":\"Shaping Focus\",\"description\":\"Expands Soul-Breath reserves and spell potency (+15 Max Soul-Breath, +1 Spell Damage per rank).\",\"costPerRank\":75,\"maxRank\":3}]"
             }
           ]
         },
