@@ -2,16 +2,20 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import rawDialogue from "../data/dialogue.json";
 import rawSkills from "../data/skills.json";
 import rawAshfallOutpost from "../data/zones/ashfall_outpost.json";
 import rawAshGateCamp from "../data/zones/ash_gate_camp.json";
 import rawAshenCauseway from "../data/zones/ashen_causeway.json";
 import rawCinderwoodRuins from "../data/zones/cinderwood_ruins.json";
+import rawZoneIndex from "../data/zones/index.json";
 import rawManifest from "../public/assets/manifest.json";
+import { ZoneDefinitionSchema } from "../src/core";
 import {
   ART_OVERHAUL_ASSET_KEYS,
   BOSS_SPRITE_KEYS,
   CREATURE_SPRITE_KEYS,
+  ELDER_NPC_SPRITE_KEY,
   FIRE_BURST_VFX_KEY,
   FLOOR_TILE_KEYS,
   NPC_SPRITE_KEYS,
@@ -29,6 +33,7 @@ import {
   selectWallDrawSpecs,
   shouldFlipExitArchway,
 } from "../src/render/assetLoader";
+import { resolveCanvasNpcForRender } from "../src/render/canvasRenderer";
 import {
   BOSS_DRAW_HEIGHT,
   CREATURE_BEAST_DRAW_HEIGHT,
@@ -37,8 +42,13 @@ import {
   GOLEM_DRAW_HEIGHT,
   inferFigureKind,
   resolveEntitySprite,
+  resolveNpcSpriteKey,
   type FigureKind,
 } from "../src/render/sprites";
+import {
+  resolveSpeakerPortraitKey,
+  resolveSpeakerPortraitPath,
+} from "../src/ui/hud";
 
 const TEST_DIR = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_ASSETS_DIR = path.resolve(TEST_DIR, "../public/assets");
@@ -341,5 +351,156 @@ describe("custom assets manifest & render mapping", () => {
     expect(outlandsEnemyKinds.has("ash_stalker")).toBe(true);
     expect(outlandsEnemyKinds.has("outlands_raider")).toBe(true);
     expect(outlandsEnemyKinds.has("bile_crawler")).toBe(true);
+  });
+
+  it("resolves every NPC across all zones to an existing PNG sprite and dialogue portrait on disk", () => {
+    const zonesDir = path.resolve(TEST_DIR, "../data/zones");
+    const pngSignature = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+
+    const assertValidAssetOnDisk = (assetKey: string, label: string): void => {
+      expect(manifest[assetKey], `${label}: missing manifest entry for ${assetKey}`).toBeDefined();
+      const filePath = path.join(PUBLIC_ASSETS_DIR, assetKey);
+      expect(fs.existsSync(filePath), `${label}: missing PNG on disk at ${filePath}`).toBe(true);
+      const header = Array.from(fs.readFileSync(filePath).subarray(0, 8));
+      expect(header, `${label}: ${assetKey} is not a valid PNG`).toEqual(pngSignature);
+    };
+
+    let totalNpcsChecked = 0;
+    for (const zoneId of rawZoneIndex.zones) {
+      const zonePath = path.join(zonesDir, `${zoneId}.json`);
+      const zone = ZoneDefinitionSchema.parse(JSON.parse(fs.readFileSync(zonePath, "utf8")));
+
+      for (const npc of zone.npcs) {
+        totalNpcsChecked++;
+        expect(
+          npc.spriteId && npc.spriteId.trim().length > 0,
+          `${zoneId}/${npc.id} must declare a non-empty spriteId`
+        ).toBe(true);
+
+        const renderNpc = resolveCanvasNpcForRender(npc);
+        const spriteKey = resolveNpcSpriteKey(renderNpc);
+        assertValidAssetOnDisk(spriteKey, `${zoneId}/${npc.id} map sprite`);
+
+        const speakerId = `${npc.id} ${npc.dialogueId}`;
+        const portraitKey = resolveSpeakerPortraitKey({
+          speakerId,
+          speakerName: npc.name,
+          npc,
+        });
+        assertValidAssetOnDisk(portraitKey, `${zoneId}/${npc.id} dialogue portrait`);
+        expect(
+          resolveSpeakerPortraitPath({
+            speakerId,
+            speakerName: npc.name,
+            npc,
+          })
+        ).toBe(getAssetPath(portraitKey));
+      }
+    }
+
+    // Sanity guard: every zone's NPCs were audited (town + non-town quest NPCs)
+    expect(totalNpcsChecked).toBeGreaterThanOrEqual(17);
+
+    // Every dialogue tree speaker (including non-NPC checkpoint dialogues) resolves to a real PNG
+    for (const tree of rawDialogue) {
+      for (const node of tree.nodes) {
+        const key = resolveSpeakerPortraitKey({
+          speakerId: tree.id,
+          speakerName: node.speaker,
+        });
+        assertValidAssetOnDisk(key, `dialogue ${tree.id} speaker ${node.speaker}`);
+      }
+    }
+  });
+
+  it("enforces portrait priority order and pixel-art elder fallbacks for elder/unset NPCs", () => {
+    const sampleNpc = {
+      id: "camp_merchant_cora",
+      name: "Quartermaster Cora",
+      title: "Field Supply Merchant",
+      position: { x: 1, y: 1 },
+      dialogueId: "ash_gate_merchant_cora",
+      role: "merchant" as const,
+      spriteId: "alchemist",
+    };
+
+    // (a) Explicit custom portrait takes precedence
+    expect(
+      resolveSpeakerPortraitKey({
+        speakerId: sampleNpc.id,
+        speakerName: sampleNpc.name,
+        npc: sampleNpc,
+        customPortrait: "./assets/sprites/gate_captain_varek.png",
+      })
+    ).toBe("sprites/gate_captain_varek.png");
+
+    // (b) NPC spriteId resolves to public/assets/npcs/<spriteId>.png
+    expect(
+      resolveSpeakerPortraitPath({
+        speakerId: sampleNpc.id,
+        speakerName: sampleNpc.name,
+        npc: sampleNpc,
+      })
+    ).toBe("./assets/npcs/alchemist.png");
+
+    // Role fallback when spriteId is unset (non-elder role -> npcs/<role>.png)
+    const unsetMerchant = {
+      id: "unconfigured_merchant",
+      name: "Wandering Peddler",
+      title: "Merchant",
+      position: { x: 2, y: 2 },
+      dialogueId: "test_dialog",
+      role: "merchant" as const,
+    };
+    expect(resolveCanvasNpcForRender(unsetMerchant).spriteId).toBe("merchant");
+    expect(resolveNpcSpriteKey(resolveCanvasNpcForRender(unsetMerchant))).toBe(
+      NPC_SPRITE_KEYS.merchant
+    );
+    expect(
+      resolveSpeakerPortraitKey({
+        speakerId: unsetMerchant.id,
+        speakerName: unsetMerchant.name,
+        npc: unsetMerchant,
+      })
+    ).toBe(NPC_SPRITE_KEYS.merchant);
+
+    // (c) Role "elder" or unset role + unset spriteId falls back to pixel-art elder PNG
+    const unsetElder = {
+      id: "nameless_elder",
+      name: "Village Sage",
+      title: "Elder",
+      position: { x: 3, y: 3 },
+      dialogueId: "test_elder",
+      role: "elder" as const,
+    };
+    expect(resolveCanvasNpcForRender(unsetElder).spriteId).toBe("elder");
+    expect(resolveNpcSpriteKey(resolveCanvasNpcForRender(unsetElder))).toBe(
+      ELDER_NPC_SPRITE_KEY
+    );
+    expect(
+      resolveSpeakerPortraitKey({
+        speakerId: unsetElder.id,
+        speakerName: unsetElder.name,
+        npc: unsetElder,
+      })
+    ).toBe(ELDER_NPC_SPRITE_KEY);
+
+    const completelyUnset = {
+      id: "mystery_npc",
+      name: "Cloaked Stranger",
+      title: "Traveler",
+      position: { x: 4, y: 4 },
+      dialogueId: "test_mystery",
+    };
+    expect(resolveCanvasNpcForRender(completelyUnset).spriteId).toBe("elder");
+    expect(resolveNpcSpriteKey(resolveCanvasNpcForRender(completelyUnset))).toBe(
+      ELDER_NPC_SPRITE_KEY
+    );
+    expect(
+      resolveSpeakerPortraitKey({
+        speakerId: "unknown_id",
+        speakerName: "Unknown Speaker",
+      })
+    ).toBe(ELDER_NPC_SPRITE_KEY);
   });
 });
