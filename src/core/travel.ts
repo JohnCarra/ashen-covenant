@@ -26,6 +26,7 @@ import {
   convertNpcToHostileCombatant,
   isTownHostile,
 } from "./towns";
+import { createInitialNpcRoutineStates } from "./townAI";
 import {
   DEFAULT_WORLD_MAP_CATALOG,
   type WorldMapCatalog,
@@ -106,6 +107,7 @@ function snapshotCurrentZone(session: GameSessionState): ZoneSnapshot {
     exitTile: { x: session.exitTile.x, y: session.exitTile.y },
     spawns: { ...session.spawns },
     exits: session.exits.map((exit) => ({ ...exit })),
+    interiorTiles: session.interiorTiles.map((pos) => ({ x: pos.x, y: pos.y })),
     zoneCleared: session.zoneCleared,
     zoneClearReason: session.zoneClearReason,
     grid: session.combat.grid,
@@ -119,6 +121,8 @@ function snapshotCurrentZone(session: GameSessionState): ZoneSnapshot {
       ...npc,
       position: { x: npc.position.x, y: npc.position.y },
     })),
+    npcRoutineStatesByNpcId: { ...session.npcRoutineStatesByNpcId },
+    townTick: session.townTick,
     enemies,
     doors: session.doors.map((door) => ({ ...door })),
     levers: session.levers.map((lever) => ({ ...lever })),
@@ -467,6 +471,9 @@ export function travelToZone(
   const targetExits = existingSnapshot?.exits
     ? existingSnapshot.exits.map((exit) => ({ ...exit }))
     : (targetZone.exits ?? []).map((exit) => ({ ...exit }));
+  const targetInteriorTiles = existingSnapshot?.interiorTiles
+    ? existingSnapshot.interiorTiles.map((pos) => ({ x: pos.x, y: pos.y }))
+    : (targetZone.interiorTiles ?? []).map((pos) => ({ x: pos.x, y: pos.y }));
   const targetIsHostileTown =
     targetIsTown && isTownHostile(session, targetZoneId);
 
@@ -478,6 +485,12 @@ export function travelToZone(
     targetEnemies = [...targetEnemies, ...converted];
     targetNpcs = [];
   }
+  const targetNpcRoutineStates = targetIsHostileTown
+    ? {}
+    : existingSnapshot?.npcRoutineStatesByNpcId
+      ? { ...existingSnapshot.npcRoutineStatesByNpcId }
+      : createInitialNpcRoutineStates(targetNpcs);
+  const targetTownTick = existingSnapshot?.townTick ?? 0;
 
   const blockedKeys = new Set<string>();
   for (const prop of targetProps) {
@@ -613,6 +626,7 @@ export function travelToZone(
       : { x: targetZone.exitTile.x, y: targetZone.exitTile.y },
     spawns: targetSpawns,
     exits: targetExits,
+    interiorTiles: targetInteriorTiles,
     zoneCleared: targetCleared,
     zoneClearReason: targetClearReason,
     combat: arrivedCombat,
@@ -624,6 +638,8 @@ export function travelToZone(
     forges: targetForges,
     patrolStatesByUnitId: targetPatrolStates,
     aggroRadiusByUnitId: targetAggroRadii,
+    npcRoutineStatesByNpcId: targetNpcRoutineStates,
+    townTick: targetTownTick,
     fog: targetFog,
     facingByUnitId: nextFacing,
     npcs: targetNpcs,

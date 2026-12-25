@@ -1,0 +1,1953 @@
+{
+  "id": "ash_gate_camp",
+  "name": "Ash-Gate Camp",
+  "description": "A sheltered twilight refuge tucked beside the Foundry Courtyard. Offers bonfire auto-rest, a field supply merchant, a salvaged field forge, a patrolling watchman, and fellow foundry survivors.",
+  "theme": "historic_daylight",
+  "isTown": true,
+  "lighting": "twilight",
+  "width": 14,
+  "height": 14,
+  "walls": [
+    {
+      "x": 0,
+      "y": 0
+    },
+    {
+      "x": 1,
+      "y": 0
+    },
+    {
+      "x": 2,
+      "y": 0
+    },
+    {
+      "x": 3,
+      "y": 0
+    },
+    {
+      "x": 4,
+      "y": 0
+    },
+    {
+      "x": 5,
+      "y": 0
+    },
+    {
+      "x": 6,
+      "y": 0
+    },
+    {
+      "x": 7,
+      "y": 0
+    },
+    {
+      "x": 8,
+      "y": 0
+    },
+    {
+      "x": 9,
+      "y": 0
+    },
+    {
+      "x": 10,
+      "y": 0
+    },
+    {
+      "x": 11,
+      "y": 0
+    },
+    {
+      "x": 12,
+      "y": 0
+    },
+    {
+      "x": 13,
+      "y": 0
+    },
+    {
+      "x": 0,
+      "y": 1
+    },
+    {
+      "x": 4,
+      "y": 1
+    },
+    {
+      "x": 13,
+      "y": 1
+    },
+    {
+      "x": 0,
+      "y": 2
+    },
+    {
+      "x": 4,
+      "y": 2
+    },
+    {
+      "x": 13,
+      "y": 2
+    },
+    {
+      "x": 0,
+      "y": 3
+    },
+    {
+      "x": 13,
+      "y": 3
+    },
+    {
+      "x": 0,
+      "y": 4
+    },
+    {
+      "x": 1,
+      "y": 4
+    },
+    {
+      "x": 2,
+      "y": 4
+    },
+    {
+      "x": 3,
+      "y": 4
+    },
+    {
+      "x": 4,
+      "y": 4
+    },
+    {
+      "x": 13,
+      "y": 4
+    },
+    {
+      "x": 0,
+      "y": 5
+    },
+    {
+      "x": 13,
+      "y": 5
+    },
+    {
+      "x": 0,
+      "y": 6
+    },
+    {
+      "x": 13,
+      "y": 6
+    },
+    {
+      "x": 0,
+      "y": 7
+    },
+    {
+      "x": 13,
+      "y": 7
+    },
+    {
+      "x": 0,
+      "y": 8
+    },
+    {
+      "x": 13,
+      "y": 8
+    },
+    {
+      "x": 0,
+      "y": 9
+    },
+    {
+      "x": 13,
+      "y": 9
+    },
+    {
+      "x": 0,
+      "y": 10
+    },
+    {
+      "x": 13,
+      "y": 10
+    },
+    {
+      "x": 0,
+      "y": 11
+    },
+    {
+      "x": 13,
+      "y": 11
+    },
+    {
+      "x": 0,
+      "y": 12
+    },
+    {
+      "x": 13,
+      "y": 12
+    },
+    {
+      "x": 0,
+      "y": 13
+    },
+    {
+      "x": 1,
+      "y": 13
+    },
+    {
+      "x": 2,
+      "y": 13
+    },
+    {
+      "x": 3,
+      "y": 13
+    },
+    {
+      "x": 4,
+      "y": 13
+    },
+    {
+      "x": 5,
+      "y": 13
+    },
+    {
+      "x": 7,
+      "y": 13
+    },
+    {
+      "x": 8,
+      "y": 13
+    },
+    {
+      "x": 9,
+      "y": 13
+    },
+    {
+      "x": 10,
+      "y": 13
+    },
+    {
+      "x": 11,
+      "y": 13
+    },
+    {
+      "x": 12,
+      "y": 13
+    },
+    {
+      "x": 13,
+      "y": 13
+    }
+  ],
+  "surfaces": [
+    {
+      "x": 0,
+      "y": 0,
+      "surface": "grass"
+    },
+    {
+      "x": 1,
+      "y": 0,
+      "surface": "grass"
+    },
+    {
+      "x": 2,
+      "y": 0,
+      "surface": "grass"
+    },
+    {
+      "x": 3,
+      "y": 0,
+      "surface": "grass"
+    },
+    {
+      "x": 4,
+      "y": 0,
+      "surface": "grass"
+    },
+    {
+      "x": 5,
+      "y": 0,
+      "surface": "grass"
+    },
+    {
+      "x": 6,
+      "y": 0,
+      "surface": "grass"
+    },
+    {
+      "x": 7,
+      "y": 0,
+      "surface": "grass"
+    },
+    {
+      "x": 8,
+      "y": 0,
+      "surface": "grass"
+    },
+    {
+      "x": 9,
+      "y": 0,
+      "surface": "grass"
+    },
+    {
+      "x": 10,
+      "y": 0,
+      "surface": "grass"
+    },
+    {
+      "x": 11,
+      "y": 0,
+      "surface": "grass"
+    },
+    {
+      "x": 12,
+      "y": 0,
+      "surface": "grass"
+    },
+    {
+      "x": 13,
+      "y": 0,
+      "surface": "grass"
+    },
+    {
+      "x": 0,
+      "y": 1,
+      "surface": "grass"
+    },
+    {
+      "x": 1,
+      "y": 1,
+      "surface": "flagstone"
+    },
+    {
+      "x": 2,
+      "y": 1,
+      "surface": "flagstone"
+    },
+    {
+      "x": 3,
+      "y": 1,
+      "surface": "flagstone"
+    },
+    {
+      "x": 4,
+      "y": 1,
+      "surface": "grass"
+    },
+    {
+      "x": 5,
+      "y": 1,
+      "surface": "grass"
+    },
+    {
+      "x": 6,
+      "y": 1,
+      "surface": "grass"
+    },
+    {
+      "x": 7,
+      "y": 1,
+      "surface": "grass"
+    },
+    {
+      "x": 8,
+      "y": 1,
+      "surface": "grass"
+    },
+    {
+      "x": 9,
+      "y": 1,
+      "surface": "grass"
+    },
+    {
+      "x": 10,
+      "y": 1,
+      "surface": "grass"
+    },
+    {
+      "x": 11,
+      "y": 1,
+      "surface": "grass"
+    },
+    {
+      "x": 12,
+      "y": 1,
+      "surface": "grass"
+    },
+    {
+      "x": 13,
+      "y": 1,
+      "surface": "grass"
+    },
+    {
+      "x": 0,
+      "y": 2,
+      "surface": "grass"
+    },
+    {
+      "x": 1,
+      "y": 2,
+      "surface": "flagstone"
+    },
+    {
+      "x": 2,
+      "y": 2,
+      "surface": "flagstone"
+    },
+    {
+      "x": 3,
+      "y": 2,
+      "surface": "flagstone"
+    },
+    {
+      "x": 4,
+      "y": 2,
+      "surface": "grass"
+    },
+    {
+      "x": 5,
+      "y": 2,
+      "surface": "grass"
+    },
+    {
+      "x": 6,
+      "y": 2,
+      "surface": "grass"
+    },
+    {
+      "x": 7,
+      "y": 2,
+      "surface": "grass"
+    },
+    {
+      "x": 8,
+      "y": 2,
+      "surface": "grass"
+    },
+    {
+      "x": 9,
+      "y": 2,
+      "surface": "grass"
+    },
+    {
+      "x": 10,
+      "y": 2,
+      "surface": "grass"
+    },
+    {
+      "x": 11,
+      "y": 2,
+      "surface": "grass"
+    },
+    {
+      "x": 12,
+      "y": 2,
+      "surface": "grass"
+    },
+    {
+      "x": 13,
+      "y": 2,
+      "surface": "grass"
+    },
+    {
+      "x": 0,
+      "y": 3,
+      "surface": "grass"
+    },
+    {
+      "x": 1,
+      "y": 3,
+      "surface": "flagstone"
+    },
+    {
+      "x": 2,
+      "y": 3,
+      "surface": "flagstone"
+    },
+    {
+      "x": 3,
+      "y": 3,
+      "surface": "flagstone"
+    },
+    {
+      "x": 4,
+      "y": 3,
+      "surface": "flagstone"
+    },
+    {
+      "x": 5,
+      "y": 3,
+      "surface": "grass"
+    },
+    {
+      "x": 6,
+      "y": 3,
+      "surface": "grass"
+    },
+    {
+      "x": 7,
+      "y": 3,
+      "surface": "grass"
+    },
+    {
+      "x": 8,
+      "y": 3,
+      "surface": "grass"
+    },
+    {
+      "x": 9,
+      "y": 3,
+      "surface": "grass"
+    },
+    {
+      "x": 10,
+      "y": 3,
+      "surface": "grass"
+    },
+    {
+      "x": 11,
+      "y": 3,
+      "surface": "grass"
+    },
+    {
+      "x": 12,
+      "y": 3,
+      "surface": "grass"
+    },
+    {
+      "x": 13,
+      "y": 3,
+      "surface": "grass"
+    },
+    {
+      "x": 0,
+      "y": 4,
+      "surface": "grass"
+    },
+    {
+      "x": 1,
+      "y": 4,
+      "surface": "grass"
+    },
+    {
+      "x": 2,
+      "y": 4,
+      "surface": "grass"
+    },
+    {
+      "x": 3,
+      "y": 4,
+      "surface": "grass"
+    },
+    {
+      "x": 4,
+      "y": 4,
+      "surface": "cobblestone"
+    },
+    {
+      "x": 5,
+      "y": 4,
+      "surface": "cobblestone"
+    },
+    {
+      "x": 6,
+      "y": 4,
+      "surface": "cobblestone"
+    },
+    {
+      "x": 7,
+      "y": 4,
+      "surface": "cobblestone"
+    },
+    {
+      "x": 8,
+      "y": 4,
+      "surface": "cobblestone"
+    },
+    {
+      "x": 9,
+      "y": 4,
+      "surface": "cobblestone"
+    },
+    {
+      "x": 10,
+      "y": 4,
+      "surface": "cobblestone"
+    },
+    {
+      "x": 11,
+      "y": 4,
+      "surface": "grass"
+    },
+    {
+      "x": 12,
+      "y": 4,
+      "surface": "grass"
+    },
+    {
+      "x": 13,
+      "y": 4,
+      "surface": "grass"
+    },
+    {
+      "x": 0,
+      "y": 5,
+      "surface": "grass"
+    },
+    {
+      "x": 1,
+      "y": 5,
+      "surface": "grass"
+    },
+    {
+      "x": 2,
+      "y": 5,
+      "surface": "grass"
+    },
+    {
+      "x": 3,
+      "y": 5,
+      "surface": "grass"
+    },
+    {
+      "x": 4,
+      "y": 5,
+      "surface": "cobblestone"
+    },
+    {
+      "x": 5,
+      "y": 5,
+      "surface": "ash"
+    },
+    {
+      "x": 6,
+      "y": 5,
+      "surface": "ash"
+    },
+    {
+      "x": 7,
+      "y": 5,
+      "surface": "ash"
+    },
+    {
+      "x": 8,
+      "y": 5,
+      "surface": "cobblestone"
+    },
+    {
+      "x": 9,
+      "y": 5,
+      "surface": "cobblestone"
+    },
+    {
+      "x": 10,
+      "y": 5,
+      "surface": "cobblestone"
+    },
+    {
+      "x": 11,
+      "y": 5,
+      "surface": "grass"
+    },
+    {
+      "x": 12,
+      "y": 5,
+      "surface": "grass"
+    },
+    {
+      "x": 13,
+      "y": 5,
+      "surface": "grass"
+    },
+    {
+      "x": 0,
+      "y": 6,
+      "surface": "grass"
+    },
+    {
+      "x": 1,
+      "y": 6,
+      "surface": "grass"
+    },
+    {
+      "x": 2,
+      "y": 6,
+      "surface": "grass"
+    },
+    {
+      "x": 3,
+      "y": 6,
+      "surface": "grass"
+    },
+    {
+      "x": 4,
+      "y": 6,
+      "surface": "cobblestone"
+    },
+    {
+      "x": 5,
+      "y": 6,
+      "surface": "ash"
+    },
+    {
+      "x": 6,
+      "y": 6,
+      "surface": "ash"
+    },
+    {
+      "x": 7,
+      "y": 6,
+      "surface": "ash"
+    },
+    {
+      "x": 8,
+      "y": 6,
+      "surface": "cobblestone"
+    },
+    {
+      "x": 9,
+      "y": 6,
+      "surface": "cobblestone"
+    },
+    {
+      "x": 10,
+      "y": 6,
+      "surface": "cobblestone"
+    },
+    {
+      "x": 11,
+      "y": 6,
+      "surface": "grass"
+    },
+    {
+      "x": 12,
+      "y": 6,
+      "surface": "grass"
+    },
+    {
+      "x": 13,
+      "y": 6,
+      "surface": "grass"
+    },
+    {
+      "x": 0,
+      "y": 7,
+      "surface": "grass"
+    },
+    {
+      "x": 1,
+      "y": 7,
+      "surface": "grass"
+    },
+    {
+      "x": 2,
+      "y": 7,
+      "surface": "grass"
+    },
+    {
+      "x": 3,
+      "y": 7,
+      "surface": "grass"
+    },
+    {
+      "x": 4,
+      "y": 7,
+      "surface": "cobblestone"
+    },
+    {
+      "x": 5,
+      "y": 7,
+      "surface": "ash"
+    },
+    {
+      "x": 6,
+      "y": 7,
+      "surface": "ash"
+    },
+    {
+      "x": 7,
+      "y": 7,
+      "surface": "ash"
+    },
+    {
+      "x": 8,
+      "y": 7,
+      "surface": "cobblestone"
+    },
+    {
+      "x": 9,
+      "y": 7,
+      "surface": "cobblestone"
+    },
+    {
+      "x": 10,
+      "y": 7,
+      "surface": "cobblestone"
+    },
+    {
+      "x": 11,
+      "y": 7,
+      "surface": "grass"
+    },
+    {
+      "x": 12,
+      "y": 7,
+      "surface": "grass"
+    },
+    {
+      "x": 13,
+      "y": 7,
+      "surface": "grass"
+    },
+    {
+      "x": 0,
+      "y": 8,
+      "surface": "grass"
+    },
+    {
+      "x": 1,
+      "y": 8,
+      "surface": "grass"
+    },
+    {
+      "x": 2,
+      "y": 8,
+      "surface": "grass"
+    },
+    {
+      "x": 3,
+      "y": 8,
+      "surface": "grass"
+    },
+    {
+      "x": 4,
+      "y": 8,
+      "surface": "cobblestone"
+    },
+    {
+      "x": 5,
+      "y": 8,
+      "surface": "cobblestone"
+    },
+    {
+      "x": 6,
+      "y": 8,
+      "surface": "cobblestone"
+    },
+    {
+      "x": 7,
+      "y": 8,
+      "surface": "cobblestone"
+    },
+    {
+      "x": 8,
+      "y": 8,
+      "surface": "cobblestone"
+    },
+    {
+      "x": 9,
+      "y": 8,
+      "surface": "cobblestone"
+    },
+    {
+      "x": 10,
+      "y": 8,
+      "surface": "cobblestone"
+    },
+    {
+      "x": 11,
+      "y": 8,
+      "surface": "grass"
+    },
+    {
+      "x": 12,
+      "y": 8,
+      "surface": "grass"
+    },
+    {
+      "x": 13,
+      "y": 8,
+      "surface": "grass"
+    },
+    {
+      "x": 0,
+      "y": 9,
+      "surface": "grass"
+    },
+    {
+      "x": 1,
+      "y": 9,
+      "surface": "grass"
+    },
+    {
+      "x": 2,
+      "y": 9,
+      "surface": "grass"
+    },
+    {
+      "x": 3,
+      "y": 9,
+      "surface": "grass"
+    },
+    {
+      "x": 4,
+      "y": 9,
+      "surface": "cobblestone"
+    },
+    {
+      "x": 5,
+      "y": 9,
+      "surface": "cobblestone"
+    },
+    {
+      "x": 6,
+      "y": 9,
+      "surface": "cobblestone"
+    },
+    {
+      "x": 7,
+      "y": 9,
+      "surface": "cobblestone"
+    },
+    {
+      "x": 8,
+      "y": 9,
+      "surface": "cobblestone"
+    },
+    {
+      "x": 9,
+      "y": 9,
+      "surface": "cobblestone"
+    },
+    {
+      "x": 10,
+      "y": 9,
+      "surface": "cobblestone"
+    },
+    {
+      "x": 11,
+      "y": 9,
+      "surface": "grass"
+    },
+    {
+      "x": 12,
+      "y": 9,
+      "surface": "grass"
+    },
+    {
+      "x": 13,
+      "y": 9,
+      "surface": "grass"
+    },
+    {
+      "x": 0,
+      "y": 10,
+      "surface": "grass"
+    },
+    {
+      "x": 1,
+      "y": 10,
+      "surface": "grass"
+    },
+    {
+      "x": 2,
+      "y": 10,
+      "surface": "grass"
+    },
+    {
+      "x": 3,
+      "y": 10,
+      "surface": "grass"
+    },
+    {
+      "x": 4,
+      "y": 10,
+      "surface": "cobblestone"
+    },
+    {
+      "x": 5,
+      "y": 10,
+      "surface": "cobblestone"
+    },
+    {
+      "x": 6,
+      "y": 10,
+      "surface": "cobblestone"
+    },
+    {
+      "x": 7,
+      "y": 10,
+      "surface": "cobblestone"
+    },
+    {
+      "x": 8,
+      "y": 10,
+      "surface": "cobblestone"
+    },
+    {
+      "x": 9,
+      "y": 10,
+      "surface": "cobblestone"
+    },
+    {
+      "x": 10,
+      "y": 10,
+      "surface": "cobblestone"
+    },
+    {
+      "x": 11,
+      "y": 10,
+      "surface": "grass"
+    },
+    {
+      "x": 12,
+      "y": 10,
+      "surface": "grass"
+    },
+    {
+      "x": 13,
+      "y": 10,
+      "surface": "grass"
+    },
+    {
+      "x": 0,
+      "y": 11,
+      "surface": "grass"
+    },
+    {
+      "x": 1,
+      "y": 11,
+      "surface": "grass"
+    },
+    {
+      "x": 2,
+      "y": 11,
+      "surface": "grass"
+    },
+    {
+      "x": 3,
+      "y": 11,
+      "surface": "grass"
+    },
+    {
+      "x": 4,
+      "y": 11,
+      "surface": "grass"
+    },
+    {
+      "x": 5,
+      "y": 11,
+      "surface": "dirt_road"
+    },
+    {
+      "x": 6,
+      "y": 11,
+      "surface": "dirt_road"
+    },
+    {
+      "x": 7,
+      "y": 11,
+      "surface": "dirt_road"
+    },
+    {
+      "x": 8,
+      "y": 11,
+      "surface": "grass"
+    },
+    {
+      "x": 9,
+      "y": 11,
+      "surface": "grass"
+    },
+    {
+      "x": 10,
+      "y": 11,
+      "surface": "grass"
+    },
+    {
+      "x": 11,
+      "y": 11,
+      "surface": "grass"
+    },
+    {
+      "x": 12,
+      "y": 11,
+      "surface": "grass"
+    },
+    {
+      "x": 13,
+      "y": 11,
+      "surface": "grass"
+    },
+    {
+      "x": 0,
+      "y": 12,
+      "surface": "grass"
+    },
+    {
+      "x": 1,
+      "y": 12,
+      "surface": "grass"
+    },
+    {
+      "x": 2,
+      "y": 12,
+      "surface": "grass"
+    },
+    {
+      "x": 3,
+      "y": 12,
+      "surface": "grass"
+    },
+    {
+      "x": 4,
+      "y": 12,
+      "surface": "grass"
+    },
+    {
+      "x": 5,
+      "y": 12,
+      "surface": "grass"
+    },
+    {
+      "x": 6,
+      "y": 12,
+      "surface": "dirt_road"
+    },
+    {
+      "x": 7,
+      "y": 12,
+      "surface": "grass"
+    },
+    {
+      "x": 8,
+      "y": 12,
+      "surface": "grass"
+    },
+    {
+      "x": 9,
+      "y": 12,
+      "surface": "grass"
+    },
+    {
+      "x": 10,
+      "y": 12,
+      "surface": "grass"
+    },
+    {
+      "x": 11,
+      "y": 12,
+      "surface": "grass"
+    },
+    {
+      "x": 12,
+      "y": 12,
+      "surface": "grass"
+    },
+    {
+      "x": 13,
+      "y": 12,
+      "surface": "grass"
+    },
+    {
+      "x": 0,
+      "y": 13,
+      "surface": "grass"
+    },
+    {
+      "x": 1,
+      "y": 13,
+      "surface": "grass"
+    },
+    {
+      "x": 2,
+      "y": 13,
+      "surface": "grass"
+    },
+    {
+      "x": 3,
+      "y": 13,
+      "surface": "grass"
+    },
+    {
+      "x": 4,
+      "y": 13,
+      "surface": "grass"
+    },
+    {
+      "x": 5,
+      "y": 13,
+      "surface": "grass"
+    },
+    {
+      "x": 6,
+      "y": 13,
+      "surface": "dirt_road"
+    },
+    {
+      "x": 7,
+      "y": 13,
+      "surface": "grass"
+    },
+    {
+      "x": 8,
+      "y": 13,
+      "surface": "grass"
+    },
+    {
+      "x": 9,
+      "y": 13,
+      "surface": "grass"
+    },
+    {
+      "x": 10,
+      "y": 13,
+      "surface": "grass"
+    },
+    {
+      "x": 11,
+      "y": 13,
+      "surface": "grass"
+    },
+    {
+      "x": 12,
+      "y": 13,
+      "surface": "grass"
+    },
+    {
+      "x": 13,
+      "y": 13,
+      "surface": "grass"
+    }
+  ],
+  "props": [
+    {
+      "id": "ash_gate_camp_timber_wall_0_0",
+      "type": "timber_wall",
+      "position": {
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "ash_gate_camp_timber_wall_1_0",
+      "type": "timber_wall",
+      "position": {
+        "x": 1,
+        "y": 0
+      }
+    },
+    {
+      "id": "ash_gate_camp_timber_wall_2_0",
+      "type": "timber_wall",
+      "position": {
+        "x": 2,
+        "y": 0
+      }
+    },
+    {
+      "id": "ash_gate_camp_timber_wall_3_0",
+      "type": "timber_wall",
+      "position": {
+        "x": 3,
+        "y": 0
+      }
+    },
+    {
+      "id": "ash_gate_camp_timber_wall_4_0",
+      "type": "timber_wall",
+      "position": {
+        "x": 4,
+        "y": 0
+      }
+    },
+    {
+      "id": "ash_gate_camp_timber_wall_5_0",
+      "type": "timber_wall",
+      "position": {
+        "x": 5,
+        "y": 0
+      }
+    },
+    {
+      "id": "ash_gate_camp_timber_wall_6_0",
+      "type": "timber_wall",
+      "position": {
+        "x": 6,
+        "y": 0
+      }
+    },
+    {
+      "id": "ash_gate_camp_timber_wall_7_0",
+      "type": "timber_wall",
+      "position": {
+        "x": 7,
+        "y": 0
+      }
+    },
+    {
+      "id": "ash_gate_camp_timber_wall_8_0",
+      "type": "timber_wall",
+      "position": {
+        "x": 8,
+        "y": 0
+      }
+    },
+    {
+      "id": "ash_gate_camp_timber_wall_9_0",
+      "type": "timber_wall",
+      "position": {
+        "x": 9,
+        "y": 0
+      }
+    },
+    {
+      "id": "ash_gate_camp_timber_wall_10_0",
+      "type": "timber_wall",
+      "position": {
+        "x": 10,
+        "y": 0
+      }
+    },
+    {
+      "id": "ash_gate_camp_timber_wall_11_0",
+      "type": "timber_wall",
+      "position": {
+        "x": 11,
+        "y": 0
+      }
+    },
+    {
+      "id": "ash_gate_camp_timber_wall_12_0",
+      "type": "timber_wall",
+      "position": {
+        "x": 12,
+        "y": 0
+      }
+    },
+    {
+      "id": "ash_gate_camp_timber_wall_13_0",
+      "type": "timber_wall",
+      "position": {
+        "x": 13,
+        "y": 0
+      }
+    },
+    {
+      "id": "ash_gate_camp_timber_wall_0_1",
+      "type": "timber_wall",
+      "position": {
+        "x": 0,
+        "y": 1
+      }
+    },
+    {
+      "id": "ash_gate_camp_timber_wall_4_1",
+      "type": "timber_wall",
+      "position": {
+        "x": 4,
+        "y": 1
+      }
+    },
+    {
+      "id": "ash_gate_camp_timber_wall_13_1",
+      "type": "timber_wall",
+      "position": {
+        "x": 13,
+        "y": 1
+      }
+    },
+    {
+      "id": "ash_gate_camp_timber_wall_0_2",
+      "type": "timber_wall",
+      "position": {
+        "x": 0,
+        "y": 2
+      }
+    },
+    {
+      "id": "ash_gate_camp_timber_wall_4_2",
+      "type": "timber_wall",
+      "position": {
+        "x": 4,
+        "y": 2
+      }
+    },
+    {
+      "id": "ash_gate_camp_timber_wall_13_2",
+      "type": "timber_wall",
+      "position": {
+        "x": 13,
+        "y": 2
+      }
+    },
+    {
+      "id": "ash_gate_camp_timber_wall_0_3",
+      "type": "timber_wall",
+      "position": {
+        "x": 0,
+        "y": 3
+      }
+    },
+    {
+      "id": "ash_gate_camp_timber_wall_13_3",
+      "type": "timber_wall",
+      "position": {
+        "x": 13,
+        "y": 3
+      }
+    },
+    {
+      "id": "ash_gate_camp_timber_wall_0_4",
+      "type": "timber_wall",
+      "position": {
+        "x": 0,
+        "y": 4
+      }
+    },
+    {
+      "id": "ash_gate_camp_timber_wall_1_4",
+      "type": "timber_wall",
+      "position": {
+        "x": 1,
+        "y": 4
+      }
+    },
+    {
+      "id": "ash_gate_camp_timber_wall_2_4",
+      "type": "timber_wall",
+      "position": {
+        "x": 2,
+        "y": 4
+      }
+    },
+    {
+      "id": "ash_gate_camp_timber_wall_3_4",
+      "type": "timber_wall",
+      "position": {
+        "x": 3,
+        "y": 4
+      }
+    },
+    {
+      "id": "ash_gate_camp_timber_wall_4_4",
+      "type": "timber_wall",
+      "position": {
+        "x": 4,
+        "y": 4
+      }
+    },
+    {
+      "id": "ash_gate_camp_timber_wall_13_4",
+      "type": "timber_wall",
+      "position": {
+        "x": 13,
+        "y": 4
+      }
+    },
+    {
+      "id": "ash_gate_camp_timber_wall_0_5",
+      "type": "timber_wall",
+      "position": {
+        "x": 0,
+        "y": 5
+      }
+    },
+    {
+      "id": "ash_gate_camp_timber_wall_13_5",
+      "type": "timber_wall",
+      "position": {
+        "x": 13,
+        "y": 5
+      }
+    },
+    {
+      "id": "ash_gate_camp_timber_wall_0_6",
+      "type": "timber_wall",
+      "position": {
+        "x": 0,
+        "y": 6
+      }
+    },
+    {
+      "id": "ash_gate_camp_timber_wall_13_6",
+      "type": "timber_wall",
+      "position": {
+        "x": 13,
+        "y": 6
+      }
+    },
+    {
+      "id": "ash_gate_camp_timber_wall_0_7",
+      "type": "timber_wall",
+      "position": {
+        "x": 0,
+        "y": 7
+      }
+    },
+    {
+      "id": "ash_gate_camp_timber_wall_13_7",
+      "type": "timber_wall",
+      "position": {
+        "x": 13,
+        "y": 7
+      }
+    },
+    {
+      "id": "ash_gate_camp_timber_wall_0_8",
+      "type": "timber_wall",
+      "position": {
+        "x": 0,
+        "y": 8
+      }
+    },
+    {
+      "id": "ash_gate_camp_timber_wall_13_8",
+      "type": "timber_wall",
+      "position": {
+        "x": 13,
+        "y": 8
+      }
+    },
+    {
+      "id": "ash_gate_camp_timber_wall_0_9",
+      "type": "timber_wall",
+      "position": {
+        "x": 0,
+        "y": 9
+      }
+    },
+    {
+      "id": "ash_gate_camp_timber_wall_13_9",
+      "type": "timber_wall",
+      "position": {
+        "x": 13,
+        "y": 9
+      }
+    },
+    {
+      "id": "ash_gate_camp_timber_wall_0_10",
+      "type": "timber_wall",
+      "position": {
+        "x": 0,
+        "y": 10
+      }
+    },
+    {
+      "id": "ash_gate_camp_timber_wall_13_10",
+      "type": "timber_wall",
+      "position": {
+        "x": 13,
+        "y": 10
+      }
+    },
+    {
+      "id": "ash_gate_camp_timber_wall_0_11",
+      "type": "timber_wall",
+      "position": {
+        "x": 0,
+        "y": 11
+      }
+    },
+    {
+      "id": "ash_gate_camp_timber_wall_13_11",
+      "type": "timber_wall",
+      "position": {
+        "x": 13,
+        "y": 11
+      }
+    },
+    {
+      "id": "ash_gate_camp_timber_wall_0_12",
+      "type": "timber_wall",
+      "position": {
+        "x": 0,
+        "y": 12
+      }
+    },
+    {
+      "id": "ash_gate_camp_timber_wall_13_12",
+      "type": "timber_wall",
+      "position": {
+        "x": 13,
+        "y": 12
+      }
+    },
+    {
+      "id": "ash_gate_camp_timber_wall_0_13",
+      "type": "timber_wall",
+      "position": {
+        "x": 0,
+        "y": 13
+      }
+    },
+    {
+      "id": "ash_gate_camp_timber_wall_1_13",
+      "type": "timber_wall",
+      "position": {
+        "x": 1,
+        "y": 13
+      }
+    },
+    {
+      "id": "ash_gate_camp_timber_wall_2_13",
+      "type": "timber_wall",
+      "position": {
+        "x": 2,
+        "y": 13
+      }
+    },
+    {
+      "id": "ash_gate_camp_timber_wall_3_13",
+      "type": "timber_wall",
+      "position": {
+        "x": 3,
+        "y": 13
+      }
+    },
+    {
+      "id": "ash_gate_camp_timber_wall_4_13",
+      "type": "timber_wall",
+      "position": {
+        "x": 4,
+        "y": 13
+      }
+    },
+    {
+      "id": "ash_gate_camp_timber_wall_5_13",
+      "type": "timber_wall",
+      "position": {
+        "x": 5,
+        "y": 13
+      }
+    },
+    {
+      "id": "ash_gate_camp_timber_wall_7_13",
+      "type": "timber_wall",
+      "position": {
+        "x": 7,
+        "y": 13
+      }
+    },
+    {
+      "id": "ash_gate_camp_timber_wall_8_13",
+      "type": "timber_wall",
+      "position": {
+        "x": 8,
+        "y": 13
+      }
+    },
+    {
+      "id": "ash_gate_camp_timber_wall_9_13",
+      "type": "timber_wall",
+      "position": {
+        "x": 9,
+        "y": 13
+      }
+    },
+    {
+      "id": "ash_gate_camp_timber_wall_10_13",
+      "type": "timber_wall",
+      "position": {
+        "x": 10,
+        "y": 13
+      }
+    },
+    {
+      "id": "ash_gate_camp_timber_wall_11_13",
+      "type": "timber_wall",
+      "position": {
+        "x": 11,
+        "y": 13
+      }
+    },
+    {
+      "id": "ash_gate_camp_timber_wall_12_13",
+      "type": "timber_wall",
+      "position": {
+        "x": 12,
+        "y": 13
+      }
+    },
+    {
+      "id": "ash_gate_camp_timber_wall_13_13",
+      "type": "timber_wall",
+      "position": {
+        "x": 13,
+        "y": 13
+      }
+    },
+    {
+      "id": "ash_gate_camp_ash_tree_11_2",
+      "type": "ash_tree",
+      "position": {
+        "x": 11,
+        "y": 2
+      }
+    },
+    {
+      "id": "ash_gate_camp_market_stall_9_4",
+      "type": "market_stall",
+      "position": {
+        "x": 9,
+        "y": 4
+      }
+    },
+    {
+      "id": "ash_gate_camp_boulder_12_5",
+      "type": "boulder",
+      "position": {
+        "x": 12,
+        "y": 5
+      }
+    },
+    {
+      "id": "ash_gate_camp_brazier_6_6",
+      "type": "brazier",
+      "position": {
+        "x": 6,
+        "y": 6
+      }
+    },
+    {
+      "id": "ash_gate_camp_ash_tree_2_7",
+      "type": "ash_tree",
+      "position": {
+        "x": 2,
+        "y": 7
+      }
+    },
+    {
+      "id": "ash_gate_camp_boulder_1_9",
+      "type": "boulder",
+      "position": {
+        "x": 1,
+        "y": 9
+      }
+    },
+    {
+      "id": "ash_gate_camp_ash_tree_2_11",
+      "type": "ash_tree",
+      "position": {
+        "x": 2,
+        "y": 11
+      }
+    },
+    {
+      "id": "ash_gate_camp_boulder_10_11",
+      "type": "boulder",
+      "position": {
+        "x": 10,
+        "y": 11
+      }
+    },
+    {
+      "id": "ash_gate_camp_ash_tree_11_11",
+      "type": "ash_tree",
+      "position": {
+        "x": 11,
+        "y": 11
+      }
+    },
+    {
+      "id": "ash_gate_camp_brazier_5_12",
+      "type": "brazier",
+      "position": {
+        "x": 5,
+        "y": 12
+      }
+    },
+    {
+      "id": "ash_gate_camp_brazier_7_12",
+      "type": "brazier",
+      "position": {
+        "x": 7,
+        "y": 12
+      }
+    },
+    {
+      "id": "camp_refugee_cache",
+      "type": "chest",
+      "position": {
+        "x": 2,
+        "y": 2
+      },
+      "flagId": "chest_opened_camp_refugee_cache",
+      "label": "Salvaged Supply Crate",
+      "gold": 20,
+      "loot": [
+        {
+          "itemId": "crimson_draught",
+          "quantity": 1
+        },
+        {
+          "itemId": "cinder_core",
+          "quantity": 1
+        }
+      ]
+    }
+  ],
+  "playerStart": {
+    "x": 6,
+    "y": 11
+  },
+  "exitTile": {
+    "x": 6,
+    "y": 13
+  },
+  "spawns": {
+    "from_courtyard": {
+      "x": 6,
+      "y": 11
+    }
+  },
+  "exits": [
+    {
+      "id": "ash_gate_to_courtyard",
+      "name": "Foundry Trail",
+      "x": 6,
+      "y": 13,
+      "targetZoneId": "foundry_courtyard"
+    }
+  ],
+  "npcs": [
+    {
+      "id": "camp_merchant_cora",
+      "name": "Quartermaster Cora",
+      "title": "Field Supply Merchant",
+      "position": {
+        "x": 8,
+        "y": 5
+      },
+      "dialogueId": "ash_gate_merchant_cora",
+      "role": "merchant",
+      "spriteId": "merchant_cora",
+      "barks": [
+        "Rest by the bonfire — it costs nothing.",
+        "Fresh draughts and field rations right here."
+      ]
+    },
+    {
+      "id": "camp_smith_hal",
+      "name": "Field Smith Hal",
+      "title": "Camp Blacksmith",
+      "position": {
+        "x": 10,
+        "y": 8
+      },
+      "dialogueId": "ash_gate_smith_hal",
+      "role": "blacksmith",
+      "spriteId": "smith_hal",
+      "townRoutine": {
+        "waypoints": [
+          {
+            "x": 10,
+            "y": 8
+          },
+          {
+            "x": 10,
+            "y": 9
+          }
+        ],
+        "pauseTurns": 2
+      },
+      "barks": [
+        "Coals are hot if you brought salvage.",
+        "Even a rough anvil beats bare knuckles."
+      ]
+    },
+    {
+      "id": "camp_guard_dorn",
+      "name": "Sentry Dorn",
+      "title": "Camp Watch",
+      "position": {
+        "x": 5,
+        "y": 10
+      },
+      "dialogueId": "ash_gate_guard_dorn",
+      "role": "guard",
+      "spriteId": "guard_dorn",
+      "townRoutine": {
+        "waypoints": [
+          {
+            "x": 5,
+            "y": 10
+          },
+          {
+            "x": 8,
+            "y": 10
+          },
+          {
+            "x": 8,
+            "y": 7
+          },
+          {
+            "x": 5,
+            "y": 7
+          }
+        ],
+        "pauseTurns": 2
+      },
+      "barks": [
+        "Foundry Trail looks quiet for now.",
+        "Stay warm by the fire, Artificer.",
+        "Varek's men won't find us in this dusk."
+      ]
+    },
+    {
+      "id": "camp_survivor_tessa",
+      "name": "Tessa",
+      "title": "Foundry Escapee",
+      "position": {
+        "x": 5,
+        "y": 5
+      },
+      "dialogueId": "ash_gate_survivor_tessa",
+      "role": "townsfolk",
+      "spriteId": "townsfolk_tessa",
+      "wanderRadius": 2,
+      "barks": [
+        "Glad to breathe night air without soot.",
+        "That fire is the warmest thing in miles."
+      ]
+    },
+    {
+      "id": "camp_survivor_bren",
+      "name": "Old Bren",
+      "title": "Ash-Scavenger",
+      "position": {
+        "x": 7,
+        "y": 4
+      },
+      "dialogueId": "ash_gate_survivor_bren",
+      "role": "elder",
+      "spriteId": "elder_bren",
+      "wanderRadius": 2,
+      "barks": [
+        "Thirty years in the kilns, and I'm still here.",
+        "Watch the shadows past the courtyard."
+      ]
+    }
+  ],
+  "enemies": [],
+  "doors": [
+    {
+      "id": "camp_shack_door",
+      "name": "Supply Shack Door",
+      "x": 4,
+      "y": 3,
+      "locked": false,
+      "lockDifficulty": 0,
+      "isOpen": false
+    }
+  ],
+  "levers": [],
+  "traps": [],
+  "forges": [
+    {
+      "id": "camp_field_forge",
+      "name": "Salvaged Field Forge",
+      "x": 11,
+      "y": 8
+    }
+  ]
+}

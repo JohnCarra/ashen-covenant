@@ -125,7 +125,14 @@ import {
   usePotion,
   useTacticalItem,
 } from "./progression";
-import { evaluateQuests, getQuestStates, type QuestCatalog } from "./quests";
+import {
+  evaluateQuests,
+  getNpcQuestMarker,
+  getQuestStates,
+  isChapterTwoComplete,
+  type NpcQuestMarker,
+  type QuestCatalog,
+} from "./quests";
 import { nextInt } from "./rng";
 import {
   COMBAT_BREATH_REGEN,
@@ -168,11 +175,21 @@ import {
   getTrainedSkillRank,
   getTrainerSkillOffers,
   isCurrentTownFriendly,
+  isFriendlyOutdoorTown,
   isTownHostile,
   trainSkill,
   triggerTownHostility,
   type TrainerSkillOfferView,
 } from "./towns";
+import {
+  DEFAULT_NPC_BARK_COOLDOWN,
+  DEFAULT_NPC_PAUSE_TURNS,
+  DEFAULT_NPC_TALK_PAUSE_TURNS,
+  NPC_BARK_HEAR_RADIUS,
+  advanceTownNpcs,
+  createInitialNpcRoutineStates,
+  pauseNpcRoutineForDialogue,
+} from "./townAI";
 import {
   canTravelToZone,
   getUnlockedZoneIds,
@@ -186,6 +203,8 @@ import {
 import {
   AttackStatusEffectSchema,
   ChestLootEntrySchema,
+  NpcRoleSchema,
+  NpcTownRoutineSchema,
   NpcTrainerConfigSchema,
   PEDESTAL_CORRUPTION_GAIN,
   PEDESTAL_DEFAULT_FLAG,
@@ -243,6 +262,10 @@ import {
   type FacingDirection,
   type GameMode,
   type GameSessionState,
+  type NpcBarkEvent,
+  type NpcRole,
+  type NpcRoutineState,
+  type NpcTownRoutine,
   type NpcTrainerConfig,
   type PropType,
   type ReachableTile,
@@ -278,6 +301,12 @@ export {
   COMBAT_MASTERY_ACCURACY_PER_RANK,
   COMBAT_MASTERY_DAMAGE_PER_RANK,
   LEVEL_MECHANICS_STEP,
+  DEFAULT_NPC_BARK_COOLDOWN,
+  DEFAULT_NPC_PAUSE_TURNS,
+  DEFAULT_NPC_TALK_PAUSE_TURNS,
+  NPC_BARK_HEAR_RADIUS,
+  NpcRoleSchema,
+  NpcTownRoutineSchema,
   NpcTrainerConfigSchema,
   PEDESTAL_CORRUPTION_GAIN,
   PEDESTAL_DEFAULT_FLAG,
@@ -316,6 +345,7 @@ export {
   RecipeListSchema,
   GameSessionSchema,
   advanceEnemyPatrols,
+  advanceTownNpcs,
   applyTownAutoRest,
   buildEffectiveGrid,
   buyMerchantItem,
@@ -326,6 +356,7 @@ export {
   convertNpcToHostileCombatant,
   craftRecipe,
   createInitialAggroRadii,
+  createInitialNpcRoutineStates,
   createInitialPatrolStates,
   createRecipeCatalog,
   createTacticalStatusDebuff,
@@ -360,6 +391,7 @@ export {
   getMerchantBuyPrice,
   getMerchantPriceModifier,
   getMerchantStock,
+  getNpcQuestMarker,
   getPlayerLeadership,
   getPlayerMechanics,
   getQuestStates,
@@ -373,11 +405,14 @@ export {
   hasHostileInSight,
   interactWithDoor,
   interactWithLever,
+  isChapterTwoComplete,
   isCurrentTownFriendly,
+  isFriendlyOutdoorTown,
   isPlayerNearForge,
   isTownHostile,
   isZoneCleared,
   openLootChest,
+  pauseNpcRoutineForDialogue,
   recomputeFogOfWar,
   sellInventoryItem,
   serializeSession,
@@ -409,6 +444,11 @@ export {
   type GameSessionState,
   type MerchantPriceModifier,
   type MerchantStockEntry,
+  type NpcBarkEvent,
+  type NpcQuestMarker,
+  type NpcRole,
+  type NpcRoutineState,
+  type NpcTownRoutine,
   type NpcTrainerConfig,
   type PropType,
   type ReachableTile,
@@ -815,6 +855,24 @@ export function createZoneCatalog(rawZones: unknown): ZoneCatalog {
       }
     }
 
+    for (const npc of zone.npcs) {
+      for (const wp of npc.townRoutine?.waypoints ?? []) {
+        if (!isWalkable(grid, wp)) {
+          throw new Error(
+            `NPC "${npc.id}" townRoutine waypoint (${wp.x}, ${wp.y}) in zone "${zone.id}" is on a wall or out of bounds`
+          );
+        }
+      }
+    }
+
+    for (const tile of zone.interiorTiles ?? []) {
+      if (!isInBounds(grid, tile)) {
+        throw new Error(
+          `Interior tile (${tile.x}, ${tile.y}) out of bounds in zone "${zone.id}"`
+        );
+      }
+    }
+
     for (const [spawnId, spawnPos] of Object.entries(zone.spawns ?? {})) {
       if (!isWalkable(grid, spawnPos)) {
         throw new Error(
@@ -1000,8 +1058,15 @@ export function createGameSession(
     exitTile: { x: zone.exitTile.x, y: zone.exitTile.y },
     spawns: { ...(zone.spawns ?? {}) },
     exits: (zone.exits ?? []).map((exit) => ({ ...exit })),
+    interiorTiles: (zone.interiorTiles ?? []).map((pos) => ({
+      x: pos.x,
+      y: pos.y,
+    })),
     zoneCleared: false,
     zoneClearReason: null,
+    endingTriggered: false,
+    continueAfterEnding: false,
+    resolvedEndingId: null,
     combat,
     factions,
     surfaces: buildSurfaceGrid(zone),
@@ -1015,6 +1080,8 @@ export function createGameSession(
     forges: (zone.forges ?? []).map((forge) => ({ ...forge })),
     patrolStatesByUnitId: createInitialPatrolStates(zone.enemies),
     aggroRadiusByUnitId: createInitialAggroRadii(zone.enemies),
+    npcRoutineStatesByNpcId: createInitialNpcRoutineStates(zone.npcs),
+    townTick: 0,
     fog: createEmptyFog(zone.width, zone.height),
     facingByUnitId,
     npcs: zone.npcs.map((npc) => ({
@@ -1124,6 +1191,8 @@ export function stepUnitInExploration(
   readonly detectedTraps: readonly ZoneTrap[];
   readonly trapEvent: CombatVisualEvent | null;
   readonly alertedEnemyIds: readonly string[];
+  readonly movedNpcIds: readonly string[];
+  readonly npcBarks: readonly NpcBarkEvent[];
 }> {
   if (session.mode !== "exploration") {
     return fail("NOT_EXPLORATION_MODE", "Cannot free-walk while in Combat Mode");
@@ -1292,6 +1361,8 @@ export function stepUnitInExploration(
   nextSession = immediateAggro.session;
   alertedEnemyIds = immediateAggro.alertedEnemyIds;
 
+  let movedNpcIds: readonly string[] = [];
+  let npcBarks: readonly NpcBarkEvent[] = [];
   if (unit.isPlayer && nextSession.mode === "exploration") {
     const patrolled = advanceEnemyPatrols(nextSession);
     if (patrolled.movedEnemyIds.length > 0) {
@@ -1301,6 +1372,13 @@ export function stepUnitInExploration(
       if (patrolAggro.alertedEnemyIds.length > 0) {
         alertedEnemyIds = patrolAggro.alertedEnemyIds;
       }
+    }
+
+    if (nextSession.mode === "exploration") {
+      const townStep = advanceTownNpcs(nextSession);
+      nextSession = townStep.session;
+      movedNpcIds = townStep.movedNpcIds;
+      npcBarks = townStep.barks;
     }
   }
 
@@ -1317,6 +1395,8 @@ export function stepUnitInExploration(
     detectedTraps: trapDetect.detectedTraps,
     trapEvent,
     alertedEnemyIds,
+    movedNpcIds,
+    npcBarks,
   };
 }
 
@@ -2957,10 +3037,11 @@ export function startDialogueInSession(
   }
 
   const tree = dialogueCatalog[npc.dialogueId];
+  const paused = pauseNpcRoutineForDialogue(session, npc.id);
   return {
     ok: true,
     session: {
-      ...session,
+      ...paused,
       activeDialogue: {
         dialogueId: tree.id,
         npcId: npc.id,
@@ -3180,8 +3261,11 @@ export function chooseDialogueOptionInSession(
 export function closeDialogueInSession(
   session: GameSessionState
 ): GameSessionState {
+  const paused = session.activeDialogue
+    ? pauseNpcRoutineForDialogue(session, session.activeDialogue.npcId)
+    : session;
   return {
-    ...session,
+    ...paused,
     activeDialogue: null,
   };
 }

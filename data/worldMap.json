@@ -24,7 +24,7 @@
       "description": "Cobblestone and ash-drifted outer yard bordered by ruined walls and iron braziers. Two Iron Wardens and a Vigil Arbalest guard a second Forbidden Vial pedestal and the North Gate.",
       "x": 0.33,
       "y": 0.54,
-      "neighbors": ["foundry_cellar", "wardens_gate", "smugglers_alcove"],
+      "neighbors": ["foundry_cellar", "ash_gate_camp", "wardens_gate", "smugglers_alcove"],
       "unlockedAtStart": true,
       "unlockRequiresVisited": [],
       "unlockRequiresClearedZoneId": "foundry_cellar",
@@ -135,6 +135,21 @@
       "unlockRequiresClearedZoneId": "crucible_sanctum",
       "unlockRequiresQuestId": null,
       "lockReason": "Clear The Crucible Sanctum and pass through Ashfall Outpost to explore Cinderwood Ruins.",
+      "isVictoryZone": false
+    },
+    {
+      "id": "ash_gate_camp",
+      "name": "Ash-Gate Camp",
+      "regionLabel": "Twilight Starter Hub",
+      "description": "A sheltered twilight refuge tucked just off Foundry Courtyard. Features bonfire auto-rest, a field supply merchant, a salvaged field forge, a patrolling watchman, and foundry survivors.",
+      "x": 0.26,
+      "y": 0.34,
+      "neighbors": ["foundry_courtyard"],
+      "unlockedAtStart": false,
+      "unlockRequiresVisited": ["foundry_courtyard"],
+      "unlockRequiresClearedZoneId": "foundry_cellar",
+      "unlockRequiresQuestId": "escape_cellar",
+      "lockReason": "Clear the Cellar Lockdown to reach Ash-Gate Camp.",
       "isVictoryZone": false
     }
   ]

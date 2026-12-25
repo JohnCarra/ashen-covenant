@@ -1407,11 +1407,55 @@
             ]
           },
           {
+            "id": "kaelen_final_decree",
+            "text": "I am ready to proclaim the Final Decree and decide the fate of The Ashen Marches.",
+            "nextNodeId": "kaelen_decree_confirm",
+            "conditions": [
+              {
+                "type": "flag",
+                "flag": "final_decree_confirmed",
+                "equals": false
+              }
+            ]
+          },
+          {
             "id": "kaelen_leave",
             "text": "I will see the Outlands with my own eyes.",
             "nextNodeId": "kaelen_end"
           }
         ]
+      },
+      {
+        "id": "kaelen_decree_confirm",
+        "speaker": "Envoy Kaelen",
+        "text": "Once your Final Decree is sealed, heralds will ride across every bridge and border fort to announce the end of the war. You may still continue exploring the Outlands afterward. Are you ready to proclaim your Decree?",
+        "isTerminal": false,
+        "choices": [
+          {
+            "id": "kaelen_confirm_final_decree",
+            "text": "Yes — seal the Final Decree and conclude the campaign.",
+            "nextNodeId": "kaelen_decree_proclaimed",
+            "effects": [
+              {
+                "type": "setFlag",
+                "flag": "final_decree_confirmed",
+                "value": true
+              }
+            ]
+          },
+          {
+            "id": "kaelen_defer_decree",
+            "text": "Not yet — I still have roads to walk in the Outlands.",
+            "nextNodeId": "kaelen_end"
+          }
+        ]
+      },
+      {
+        "id": "kaelen_decree_proclaimed",
+        "speaker": "Envoy Kaelen",
+        "text": "So be it. The wax is stamped and the couriers ride at dusk. History will remember what you shaped from the ashes.",
+        "isTerminal": true,
+        "choices": []
       },
       {
         "id": "kaelen_briefing",
@@ -1431,6 +1475,185 @@
         "id": "kaelen_end",
         "speaker": "Envoy Kaelen",
         "text": "Walk under daylight while it lasts.",
+        "isTerminal": true,
+        "choices": []
+      }
+    ]
+  },
+  {
+    "id": "ashfall_guard_watch",
+    "startNodeId": "guard_greeting",
+    "nodes": [
+      {
+        "id": "guard_greeting",
+        "speaker": "Outpost Watch",
+        "text": "Keep your weapons sheathed inside the timber palisade, traveler. Ashfall holds neutral ground so long as no one breaks into locked chests or draws steel in the square.",
+        "isTerminal": false,
+        "choices": [
+          {
+            "id": "guard_ask_roads",
+            "text": "How safe are the roads outside the gates?",
+            "nextNodeId": "guard_roads"
+          },
+          {
+            "id": "guard_leave",
+            "text": "Understood. Carry on.",
+            "nextNodeId": "guard_end"
+          }
+        ]
+      },
+      {
+        "id": "guard_roads",
+        "speaker": "Outpost Watch",
+        "text": "North along the Ashen Causeway you'll find patrol checkpoints and road snares. East in Cinderwood Ruins, scavengers pick over sunstone craters. Watch your step past the gatehouse.",
+        "isTerminal": true,
+        "choices": []
+      },
+      {
+        "id": "guard_end",
+        "speaker": "Outpost Watch",
+        "text": "Eyes open on the frontier.",
+        "isTerminal": true,
+        "choices": []
+      }
+    ]
+  },
+  {
+    "id": "ashfall_townsfolk_mira",
+    "startNodeId": "mira_greeting",
+    "nodes": [
+      {
+        "id": "mira_greeting",
+        "speaker": "Mira",
+        "text": "Feels strange seeing clear sky after a month of furnace smoke drifting from the Crucible. Half the village came out just to dry laundry in real sunlight.",
+        "isTerminal": false,
+        "choices": [
+          {
+            "id": "mira_ask_town",
+            "text": "Where can I find supplies in Ashfall?",
+            "nextNodeId": "mira_directions"
+          },
+          {
+            "id": "mira_leave",
+            "text": "Enjoy the sun, Mira.",
+            "nextNodeId": "mira_end"
+          }
+        ]
+      },
+      {
+        "id": "mira_directions",
+        "speaker": "Mira",
+        "text": "Smith Brann keeps the forge roaring in the northwest corner, Elara runs the Trading Post to the northeast, Envoy Kaelen holds court in the southwest hall, and Master Torin drills recruits by the southeastern gatehouse.",
+        "isTerminal": true,
+        "choices": []
+      },
+      {
+        "id": "mira_end",
+        "speaker": "Mira",
+        "text": "Fair weather to you, Artificer.",
+        "isTerminal": true,
+        "choices": []
+      }
+    ]
+  },
+  {
+    "id": "ashfall_townsfolk_owen",
+    "startNodeId": "owen_greeting",
+    "nodes": [
+      {
+        "id": "owen_greeting",
+        "speaker": "Owen",
+        "text": "Caravan wheels are creaking north again now that the Crucible chimneys stopped belching red ash. Mind the watch patrols if you poke into anyone's storeroom.",
+        "isTerminal": true,
+        "choices": []
+      }
+    ]
+  },
+  {
+    "id": "ash_gate_merchant_cora",
+    "startNodeId": "cora_greeting",
+    "nodes": [
+      {
+        "id": "cora_greeting",
+        "speaker": "Quartermaster Cora",
+        "text": "Welcome to Ash-Gate Camp, Artificer. We're only a stone's throw from the Foundry Courtyard, so rest by the bonfire whenever you need your strength back — and open the Trade Ledger (T) if you need draughts or field gear.",
+        "isTerminal": false,
+        "choices": [
+          {
+            "id": "cora_ask_camp",
+            "text": "How did this camp stay hidden from the Foundry wardens?",
+            "nextNodeId": "cora_camp_story"
+          },
+          {
+            "id": "cora_leave",
+            "text": "Thanks, Cora. I'll warm up by the fire.",
+            "nextNodeId": "cora_end"
+          }
+        ]
+      },
+      {
+        "id": "cora_camp_story",
+        "speaker": "Quartermaster Cora",
+        "text": "Low scrub, cinder mist, and Sentry Dorn watching the southern trail. The wardens are too busy locking down Warden's Gate to chase runaway shapers into the dusk.",
+        "isTerminal": true,
+        "choices": []
+      },
+      {
+        "id": "cora_end",
+        "speaker": "Quartermaster Cora",
+        "text": "Keep your vials full before heading back into the yard.",
+        "isTerminal": true,
+        "choices": []
+      }
+    ]
+  },
+  {
+    "id": "ash_gate_smith_hal",
+    "startNodeId": "hal_greeting",
+    "nodes": [
+      {
+        "id": "hal_greeting",
+        "speaker": "Field Smith Hal",
+        "text": "It isn't a royal foundry, just a bellows and a salvaged anvil, but the coals stay white-hot. Step up to the field forge whenever you've scavenged reagents and want to craft gear.",
+        "isTerminal": true,
+        "choices": []
+      }
+    ]
+  },
+  {
+    "id": "ash_gate_guard_dorn",
+    "startNodeId": "dorn_greeting",
+    "nodes": [
+      {
+        "id": "dorn_greeting",
+        "speaker": "Sentry Dorn",
+        "text": "Trail back to Foundry Courtyard is clear for now. Rest up by the camp bonfire — you'll want every drop of Soul-Breath before pushing north to Warden's Gate.",
+        "isTerminal": true,
+        "choices": []
+      }
+    ]
+  },
+  {
+    "id": "ash_gate_survivor_tessa",
+    "startNodeId": "tessa_greeting",
+    "nodes": [
+      {
+        "id": "tessa_greeting",
+        "speaker": "Tessa",
+        "text": "I slipped out of the foundry kiln two nights ago with nothing but a lantern. If you're heading back toward the gatehouse, watch out for Captain Varek's crossbowmen.",
+        "isTerminal": true,
+        "choices": []
+      }
+    ]
+  },
+  {
+    "id": "ash_gate_survivor_bren",
+    "startNodeId": "bren_greeting",
+    "nodes": [
+      {
+        "id": "bren_greeting",
+        "speaker": "Old Bren",
+        "text": "Thirty years I shoveled marrow-ash for the Crown, and never saw a shaper walk out of the cellar alive. Good to have a warm fire and a friendly face at dusk.",
         "isTerminal": true,
         "choices": []
       }

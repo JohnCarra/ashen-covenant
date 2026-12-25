@@ -1,7 +1,7 @@
 {
   "id": "ashfall_outpost",
   "name": "Ashfall Outpost",
-  "description": "A sunlit timber-and-stone frontier haven beyond the Crucible. Offers full auto-rest, a Skill Trainer, Blacksmith Forge, Silver Ledger Quartermaster, and border roads into the Outlands.",
+  "description": "A sunlit timber-and-stone frontier settlement beyond the Crucible with a Smithy, Trading Post, Envoy Hall, Gatehouse Training Yard, patrolling watch, and border roads into the Outlands.",
   "theme": "historic_daylight",
   "isTown": true,
   "lighting": "daylight",
@@ -89,7 +89,15 @@
       "y": 1
     },
     {
-      "x": 5,
+      "x": 4,
+      "y": 1
+    },
+    {
+      "x": 7,
+      "y": 1
+    },
+    {
+      "x": 13,
       "y": 1
     },
     {
@@ -105,7 +113,15 @@
       "y": 2
     },
     {
-      "x": 5,
+      "x": 4,
+      "y": 2
+    },
+    {
+      "x": 7,
+      "y": 2
+    },
+    {
+      "x": 13,
       "y": 2
     },
     {
@@ -121,7 +137,15 @@
       "y": 3
     },
     {
-      "x": 5,
+      "x": 4,
+      "y": 3
+    },
+    {
+      "x": 7,
+      "y": 3
+    },
+    {
+      "x": 13,
       "y": 3
     },
     {
@@ -130,6 +154,14 @@
     },
     {
       "x": 0,
+      "y": 4
+    },
+    {
+      "x": 7,
+      "y": 4
+    },
+    {
+      "x": 13,
       "y": 4
     },
     {
@@ -157,7 +189,7 @@
       "y": 5
     },
     {
-      "x": 5,
+      "x": 7,
       "y": 5
     },
     {
@@ -169,11 +201,59 @@
       "y": 6
     },
     {
+      "x": 4,
+      "y": 6
+    },
+    {
+      "x": 7,
+      "y": 6
+    },
+    {
+      "x": 13,
+      "y": 6
+    },
+    {
       "x": 19,
       "y": 6
     },
     {
       "x": 0,
+      "y": 7
+    },
+    {
+      "x": 4,
+      "y": 7
+    },
+    {
+      "x": 6,
+      "y": 7
+    },
+    {
+      "x": 7,
+      "y": 7
+    },
+    {
+      "x": 13,
+      "y": 7
+    },
+    {
+      "x": 14,
+      "y": 7
+    },
+    {
+      "x": 15,
+      "y": 7
+    },
+    {
+      "x": 16,
+      "y": 7
+    },
+    {
+      "x": 17,
+      "y": 7
+    },
+    {
+      "x": 18,
       "y": 7
     },
     {
@@ -213,6 +293,58 @@
       "y": 12
     },
     {
+      "x": 1,
+      "y": 12
+    },
+    {
+      "x": 2,
+      "y": 12
+    },
+    {
+      "x": 3,
+      "y": 12
+    },
+    {
+      "x": 4,
+      "y": 12
+    },
+    {
+      "x": 5,
+      "y": 12
+    },
+    {
+      "x": 6,
+      "y": 12
+    },
+    {
+      "x": 7,
+      "y": 12
+    },
+    {
+      "x": 13,
+      "y": 12
+    },
+    {
+      "x": 14,
+      "y": 12
+    },
+    {
+      "x": 15,
+      "y": 12
+    },
+    {
+      "x": 16,
+      "y": 12
+    },
+    {
+      "x": 17,
+      "y": 12
+    },
+    {
+      "x": 18,
+      "y": 12
+    },
+    {
       "x": 19,
       "y": 12
     },
@@ -221,6 +353,22 @@
       "y": 13
     },
     {
+      "x": 1,
+      "y": 13
+    },
+    {
+      "x": 7,
+      "y": 13
+    },
+    {
+      "x": 13,
+      "y": 13
+    },
+    {
+      "x": 18,
+      "y": 13
+    },
+    {
       "x": 19,
       "y": 13
     },
@@ -229,6 +377,22 @@
       "y": 14
     },
     {
+      "x": 1,
+      "y": 14
+    },
+    {
+      "x": 7,
+      "y": 14
+    },
+    {
+      "x": 13,
+      "y": 14
+    },
+    {
+      "x": 18,
+      "y": 14
+    },
+    {
       "x": 19,
       "y": 14
     },
@@ -237,6 +401,14 @@
       "y": 15
     },
     {
+      "x": 1,
+      "y": 15
+    },
+    {
+      "x": 18,
+      "y": 15
+    },
+    {
       "x": 19,
       "y": 15
     },
@@ -245,6 +417,22 @@
       "y": 16
     },
     {
+      "x": 1,
+      "y": 16
+    },
+    {
+      "x": 7,
+      "y": 16
+    },
+    {
+      "x": 13,
+      "y": 16
+    },
+    {
+      "x": 18,
+      "y": 16
+    },
+    {
       "x": 19,
       "y": 16
     },
@@ -253,11 +441,79 @@
       "y": 17
     },
     {
+      "x": 1,
+      "y": 17
+    },
+    {
+      "x": 7,
+      "y": 17
+    },
+    {
+      "x": 13,
+      "y": 17
+    },
+    {
+      "x": 18,
+      "y": 17
+    },
+    {
       "x": 19,
       "y": 17
     },
     {
       "x": 0,
+      "y": 18
+    },
+    {
+      "x": 1,
+      "y": 18
+    },
+    {
+      "x": 2,
+      "y": 18
+    },
+    {
+      "x": 3,
+      "y": 18
+    },
+    {
+      "x": 4,
+      "y": 18
+    },
+    {
+      "x": 5,
+      "y": 18
+    },
+    {
+      "x": 6,
+      "y": 18
+    },
+    {
+      "x": 7,
+      "y": 18
+    },
+    {
+      "x": 13,
+      "y": 18
+    },
+    {
+      "x": 14,
+      "y": 18
+    },
+    {
+      "x": 15,
+      "y": 18
+    },
+    {
+      "x": 16,
+      "y": 18
+    },
+    {
+      "x": 17,
+      "y": 18
+    },
+    {
+      "x": 18,
       "y": 18
     },
     {
@@ -465,7 +721,7 @@
     {
       "x": 4,
       "y": 1,
-      "surface": "flagstone"
+      "surface": "grass"
     },
     {
       "x": 5,
@@ -480,12 +736,12 @@
     {
       "x": 7,
       "y": 1,
-      "surface": "flagstone"
+      "surface": "grass"
     },
     {
       "x": 8,
       "y": 1,
-      "surface": "flagstone"
+      "surface": "grass"
     },
     {
       "x": 9,
@@ -515,27 +771,27 @@
     {
       "x": 14,
       "y": 1,
-      "surface": "grass"
+      "surface": "flagstone"
     },
     {
       "x": 15,
       "y": 1,
-      "surface": "grass"
+      "surface": "flagstone"
     },
     {
       "x": 16,
       "y": 1,
-      "surface": "grass"
+      "surface": "flagstone"
     },
     {
       "x": 17,
       "y": 1,
-      "surface": "grass"
+      "surface": "flagstone"
     },
     {
       "x": 18,
       "y": 1,
-      "surface": "grass"
+      "surface": "flagstone"
     },
     {
       "x": 19,
@@ -565,7 +821,7 @@
     {
       "x": 4,
       "y": 2,
-      "surface": "flagstone"
+      "surface": "grass"
     },
     {
       "x": 5,
@@ -580,12 +836,12 @@
     {
       "x": 7,
       "y": 2,
-      "surface": "flagstone"
+      "surface": "grass"
     },
     {
       "x": 8,
       "y": 2,
-      "surface": "flagstone"
+      "surface": "grass"
     },
     {
       "x": 9,
@@ -615,27 +871,27 @@
     {
       "x": 14,
       "y": 2,
-      "surface": "grass"
+      "surface": "flagstone"
     },
     {
       "x": 15,
       "y": 2,
-      "surface": "grass"
+      "surface": "flagstone"
     },
     {
       "x": 16,
       "y": 2,
-      "surface": "grass"
+      "surface": "flagstone"
     },
     {
       "x": 17,
       "y": 2,
-      "surface": "grass"
+      "surface": "flagstone"
     },
     {
       "x": 18,
       "y": 2,
-      "surface": "grass"
+      "surface": "flagstone"
     },
     {
       "x": 19,
@@ -665,7 +921,7 @@
     {
       "x": 4,
       "y": 3,
-      "surface": "flagstone"
+      "surface": "grass"
     },
     {
       "x": 5,
@@ -680,12 +936,12 @@
     {
       "x": 7,
       "y": 3,
-      "surface": "flagstone"
+      "surface": "grass"
     },
     {
       "x": 8,
       "y": 3,
-      "surface": "flagstone"
+      "surface": "grass"
     },
     {
       "x": 9,
@@ -715,27 +971,27 @@
     {
       "x": 14,
       "y": 3,
-      "surface": "grass"
+      "surface": "flagstone"
     },
     {
       "x": 15,
       "y": 3,
-      "surface": "grass"
+      "surface": "flagstone"
     },
     {
       "x": 16,
       "y": 3,
-      "surface": "grass"
+      "surface": "flagstone"
     },
     {
       "x": 17,
       "y": 3,
-      "surface": "grass"
+      "surface": "flagstone"
     },
     {
       "x": 18,
       "y": 3,
-      "surface": "grass"
+      "surface": "flagstone"
     },
     {
       "x": 19,
@@ -780,62 +1036,62 @@
     {
       "x": 7,
       "y": 4,
-      "surface": "flagstone"
+      "surface": "grass"
     },
     {
       "x": 8,
+      "y": 4,
+      "surface": "grass"
+    },
+    {
+      "x": 9,
+      "y": 4,
+      "surface": "dirt_road"
+    },
+    {
+      "x": 10,
+      "y": 4,
+      "surface": "dirt_road"
+    },
+    {
+      "x": 11,
+      "y": 4,
+      "surface": "dirt_road"
+    },
+    {
+      "x": 12,
+      "y": 4,
+      "surface": "grass"
+    },
+    {
+      "x": 13,
+      "y": 4,
+      "surface": "grass"
+    },
+    {
+      "x": 14,
       "y": 4,
       "surface": "flagstone"
     },
     {
-      "x": 9,
-      "y": 4,
-      "surface": "dirt_road"
-    },
-    {
-      "x": 10,
-      "y": 4,
-      "surface": "dirt_road"
-    },
-    {
-      "x": 11,
-      "y": 4,
-      "surface": "dirt_road"
-    },
-    {
-      "x": 12,
-      "y": 4,
-      "surface": "grass"
-    },
-    {
-      "x": 13,
-      "y": 4,
-      "surface": "grass"
-    },
-    {
-      "x": 14,
-      "y": 4,
-      "surface": "grass"
-    },
-    {
       "x": 15,
       "y": 4,
-      "surface": "grass"
+      "surface": "flagstone"
     },
     {
       "x": 16,
       "y": 4,
-      "surface": "grass"
+      "surface": "flagstone"
     },
     {
       "x": 17,
       "y": 4,
-      "surface": "grass"
+      "surface": "flagstone"
     },
     {
       "x": 18,
       "y": 4,
-      "surface": "grass"
+      "surface": "flagstone"
     },
     {
       "x": 19,
@@ -850,22 +1106,22 @@
     {
       "x": 1,
       "y": 5,
-      "surface": "flagstone"
+      "surface": "grass"
     },
     {
       "x": 2,
       "y": 5,
-      "surface": "flagstone"
+      "surface": "grass"
     },
     {
       "x": 3,
       "y": 5,
-      "surface": "flagstone"
+      "surface": "grass"
     },
     {
       "x": 4,
       "y": 5,
-      "surface": "flagstone"
+      "surface": "grass"
     },
     {
       "x": 5,
@@ -880,62 +1136,62 @@
     {
       "x": 7,
       "y": 5,
-      "surface": "flagstone"
+      "surface": "grass"
     },
     {
       "x": 8,
+      "y": 5,
+      "surface": "grass"
+    },
+    {
+      "x": 9,
+      "y": 5,
+      "surface": "dirt_road"
+    },
+    {
+      "x": 10,
+      "y": 5,
+      "surface": "dirt_road"
+    },
+    {
+      "x": 11,
+      "y": 5,
+      "surface": "dirt_road"
+    },
+    {
+      "x": 12,
+      "y": 5,
+      "surface": "grass"
+    },
+    {
+      "x": 13,
       "y": 5,
       "surface": "flagstone"
     },
     {
-      "x": 9,
-      "y": 5,
-      "surface": "dirt_road"
-    },
-    {
-      "x": 10,
-      "y": 5,
-      "surface": "dirt_road"
-    },
-    {
-      "x": 11,
-      "y": 5,
-      "surface": "dirt_road"
-    },
-    {
-      "x": 12,
-      "y": 5,
-      "surface": "grass"
-    },
-    {
-      "x": 13,
-      "y": 5,
-      "surface": "grass"
-    },
-    {
       "x": 14,
       "y": 5,
-      "surface": "grass"
+      "surface": "flagstone"
     },
     {
       "x": 15,
       "y": 5,
-      "surface": "grass"
+      "surface": "flagstone"
     },
     {
       "x": 16,
       "y": 5,
-      "surface": "grass"
+      "surface": "flagstone"
     },
     {
       "x": 17,
       "y": 5,
-      "surface": "grass"
+      "surface": "flagstone"
     },
     {
       "x": 18,
       "y": 5,
-      "surface": "grass"
+      "surface": "flagstone"
     },
     {
       "x": 19,
@@ -970,72 +1226,72 @@
     {
       "x": 5,
       "y": 6,
-      "surface": "grass"
+      "surface": "flagstone"
     },
     {
       "x": 6,
       "y": 6,
-      "surface": "cobblestone"
+      "surface": "flagstone"
     },
     {
       "x": 7,
       "y": 6,
-      "surface": "cobblestone"
+      "surface": "grass"
     },
     {
       "x": 8,
       "y": 6,
-      "surface": "cobblestone"
+      "surface": "grass"
     },
     {
       "x": 9,
       "y": 6,
-      "surface": "cobblestone"
+      "surface": "dirt_road"
     },
     {
       "x": 10,
       "y": 6,
-      "surface": "cobblestone"
+      "surface": "dirt_road"
     },
     {
       "x": 11,
       "y": 6,
-      "surface": "cobblestone"
+      "surface": "dirt_road"
     },
     {
       "x": 12,
       "y": 6,
-      "surface": "cobblestone"
+      "surface": "grass"
     },
     {
       "x": 13,
       "y": 6,
-      "surface": "cobblestone"
+      "surface": "grass"
     },
     {
       "x": 14,
       "y": 6,
-      "surface": "cobblestone"
+      "surface": "flagstone"
     },
     {
       "x": 15,
       "y": 6,
-      "surface": "grass"
+      "surface": "flagstone"
     },
     {
       "x": 16,
       "y": 6,
-      "surface": "grass"
+      "surface": "flagstone"
     },
     {
       "x": 17,
       "y": 6,
-      "surface": "grass"
+      "surface": "flagstone"
     },
     {
       "x": 18,
       "y": 6,
-      "surface": "grass"
+      "surface": "flagstone"
     },
     {
       "x": 19,
@@ -1070,52 +1326,52 @@
     {
       "x": 5,
       "y": 7,
-      "surface": "grass"
+      "surface": "flagstone"
     },
     {
       "x": 6,
       "y": 7,
-      "surface": "cobblestone"
+      "surface": "grass"
     },
     {
       "x": 7,
       "y": 7,
-      "surface": "cobblestone"
+      "surface": "grass"
     },
     {
       "x": 8,
       "y": 7,
-      "surface": "cobblestone"
+      "surface": "grass"
     },
     {
       "x": 9,
       "y": 7,
-      "surface": "cobblestone"
+      "surface": "dirt_road"
     },
     {
       "x": 10,
       "y": 7,
-      "surface": "cobblestone"
+      "surface": "dirt_road"
     },
     {
       "x": 11,
       "y": 7,
-      "surface": "cobblestone"
+      "surface": "dirt_road"
     },
     {
       "x": 12,
       "y": 7,
-      "surface": "cobblestone"
+      "surface": "grass"
     },
     {
       "x": 13,
       "y": 7,
-      "surface": "cobblestone"
+      "surface": "grass"
     },
     {
       "x": 14,
       "y": 7,
-      "surface": "cobblestone"
+      "surface": "grass"
     },
     {
       "x": 15,
@@ -1175,47 +1431,47 @@
     {
       "x": 6,
       "y": 8,
-      "surface": "cobblestone"
+      "surface": "grass"
     },
     {
       "x": 7,
       "y": 8,
-      "surface": "cobblestone"
+      "surface": "grass"
     },
     {
       "x": 8,
       "y": 8,
-      "surface": "cobblestone"
+      "surface": "flagstone"
     },
     {
       "x": 9,
       "y": 8,
-      "surface": "cobblestone"
+      "surface": "flagstone"
     },
     {
       "x": 10,
       "y": 8,
-      "surface": "cobblestone"
+      "surface": "flagstone"
     },
     {
       "x": 11,
       "y": 8,
-      "surface": "cobblestone"
+      "surface": "flagstone"
     },
     {
       "x": 12,
       "y": 8,
-      "surface": "cobblestone"
+      "surface": "flagstone"
     },
     {
       "x": 13,
       "y": 8,
-      "surface": "cobblestone"
+      "surface": "grass"
     },
     {
       "x": 14,
       "y": 8,
-      "surface": "cobblestone"
+      "surface": "grass"
     },
     {
       "x": 15,
@@ -1250,72 +1506,72 @@
     {
       "x": 1,
       "y": 9,
-      "surface": "grass"
+      "surface": "dirt_road"
     },
     {
       "x": 2,
       "y": 9,
-      "surface": "grass"
+      "surface": "dirt_road"
     },
     {
       "x": 3,
       "y": 9,
-      "surface": "grass"
+      "surface": "dirt_road"
     },
     {
       "x": 4,
       "y": 9,
-      "surface": "grass"
+      "surface": "dirt_road"
     },
     {
       "x": 5,
       "y": 9,
-      "surface": "grass"
+      "surface": "dirt_road"
     },
     {
       "x": 6,
       "y": 9,
-      "surface": "cobblestone"
+      "surface": "dirt_road"
     },
     {
       "x": 7,
       "y": 9,
-      "surface": "cobblestone"
+      "surface": "dirt_road"
     },
     {
       "x": 8,
       "y": 9,
-      "surface": "cobblestone"
+      "surface": "flagstone"
     },
     {
       "x": 9,
       "y": 9,
-      "surface": "cobblestone"
+      "surface": "flagstone"
     },
     {
       "x": 10,
       "y": 9,
-      "surface": "cobblestone"
+      "surface": "flagstone"
     },
     {
       "x": 11,
       "y": 9,
-      "surface": "cobblestone"
+      "surface": "flagstone"
     },
     {
       "x": 12,
       "y": 9,
-      "surface": "cobblestone"
+      "surface": "flagstone"
     },
     {
       "x": 13,
       "y": 9,
-      "surface": "cobblestone"
+      "surface": "dirt_road"
     },
     {
       "x": 14,
       "y": 9,
-      "surface": "cobblestone"
+      "surface": "dirt_road"
     },
     {
       "x": 15,
@@ -1350,72 +1606,72 @@
     {
       "x": 1,
       "y": 10,
-      "surface": "grass"
+      "surface": "dirt_road"
     },
     {
       "x": 2,
       "y": 10,
-      "surface": "grass"
+      "surface": "dirt_road"
     },
     {
       "x": 3,
       "y": 10,
-      "surface": "grass"
+      "surface": "dirt_road"
     },
     {
       "x": 4,
       "y": 10,
-      "surface": "grass"
+      "surface": "dirt_road"
     },
     {
       "x": 5,
       "y": 10,
-      "surface": "grass"
+      "surface": "dirt_road"
     },
     {
       "x": 6,
       "y": 10,
-      "surface": "cobblestone"
+      "surface": "dirt_road"
     },
     {
       "x": 7,
       "y": 10,
-      "surface": "cobblestone"
+      "surface": "dirt_road"
     },
     {
       "x": 8,
       "y": 10,
-      "surface": "cobblestone"
+      "surface": "flagstone"
     },
     {
       "x": 9,
       "y": 10,
-      "surface": "cobblestone"
+      "surface": "flagstone"
     },
     {
       "x": 10,
       "y": 10,
-      "surface": "cobblestone"
+      "surface": "flagstone"
     },
     {
       "x": 11,
       "y": 10,
-      "surface": "cobblestone"
+      "surface": "flagstone"
     },
     {
       "x": 12,
       "y": 10,
-      "surface": "cobblestone"
+      "surface": "flagstone"
     },
     {
       "x": 13,
       "y": 10,
-      "surface": "cobblestone"
+      "surface": "dirt_road"
     },
     {
       "x": 14,
       "y": 10,
-      "surface": "cobblestone"
+      "surface": "dirt_road"
     },
     {
       "x": 15,
@@ -1450,72 +1706,72 @@
     {
       "x": 1,
       "y": 11,
-      "surface": "grass"
+      "surface": "dirt_road"
     },
     {
       "x": 2,
       "y": 11,
-      "surface": "grass"
+      "surface": "dirt_road"
     },
     {
       "x": 3,
       "y": 11,
-      "surface": "grass"
+      "surface": "dirt_road"
     },
     {
       "x": 4,
       "y": 11,
-      "surface": "grass"
+      "surface": "dirt_road"
     },
     {
       "x": 5,
       "y": 11,
-      "surface": "grass"
+      "surface": "dirt_road"
     },
     {
       "x": 6,
       "y": 11,
-      "surface": "cobblestone"
+      "surface": "dirt_road"
     },
     {
       "x": 7,
       "y": 11,
-      "surface": "cobblestone"
+      "surface": "dirt_road"
     },
     {
       "x": 8,
       "y": 11,
-      "surface": "cobblestone"
+      "surface": "flagstone"
     },
     {
       "x": 9,
       "y": 11,
-      "surface": "cobblestone"
+      "surface": "flagstone"
     },
     {
       "x": 10,
       "y": 11,
-      "surface": "cobblestone"
+      "surface": "flagstone"
     },
     {
       "x": 11,
       "y": 11,
-      "surface": "cobblestone"
+      "surface": "flagstone"
     },
     {
       "x": 12,
       "y": 11,
-      "surface": "cobblestone"
+      "surface": "flagstone"
     },
     {
       "x": 13,
       "y": 11,
-      "surface": "cobblestone"
+      "surface": "dirt_road"
     },
     {
       "x": 14,
       "y": 11,
-      "surface": "cobblestone"
+      "surface": "dirt_road"
     },
     {
       "x": 15,
@@ -1575,47 +1831,47 @@
     {
       "x": 6,
       "y": 12,
-      "surface": "cobblestone"
+      "surface": "grass"
     },
     {
       "x": 7,
       "y": 12,
-      "surface": "cobblestone"
+      "surface": "grass"
     },
     {
       "x": 8,
       "y": 12,
-      "surface": "cobblestone"
+      "surface": "flagstone"
     },
     {
       "x": 9,
       "y": 12,
-      "surface": "cobblestone"
+      "surface": "flagstone"
     },
     {
       "x": 10,
       "y": 12,
-      "surface": "cobblestone"
+      "surface": "flagstone"
     },
     {
       "x": 11,
       "y": 12,
-      "surface": "cobblestone"
+      "surface": "flagstone"
     },
     {
       "x": 12,
       "y": 12,
-      "surface": "cobblestone"
+      "surface": "flagstone"
     },
     {
       "x": 13,
       "y": 12,
-      "surface": "cobblestone"
+      "surface": "grass"
     },
     {
       "x": 14,
       "y": 12,
-      "surface": "cobblestone"
+      "surface": "grass"
     },
     {
       "x": 15,
@@ -1655,22 +1911,22 @@
     {
       "x": 2,
       "y": 13,
-      "surface": "grass"
+      "surface": "cobblestone"
     },
     {
       "x": 3,
       "y": 13,
-      "surface": "grass"
+      "surface": "cobblestone"
     },
     {
       "x": 4,
       "y": 13,
-      "surface": "grass"
+      "surface": "cobblestone"
     },
     {
       "x": 5,
       "y": 13,
-      "surface": "grass"
+      "surface": "cobblestone"
     },
     {
       "x": 6,
@@ -1680,57 +1936,57 @@
     {
       "x": 7,
       "y": 13,
-      "surface": "cobblestone"
+      "surface": "grass"
     },
     {
       "x": 8,
       "y": 13,
-      "surface": "cobblestone"
+      "surface": "flagstone"
     },
     {
       "x": 9,
       "y": 13,
-      "surface": "cobblestone"
+      "surface": "dirt_road"
     },
     {
       "x": 10,
       "y": 13,
-      "surface": "cobblestone"
+      "surface": "dirt_road"
     },
     {
       "x": 11,
       "y": 13,
-      "surface": "cobblestone"
+      "surface": "dirt_road"
     },
     {
       "x": 12,
       "y": 13,
-      "surface": "cobblestone"
+      "surface": "grass"
     },
     {
       "x": 13,
       "y": 13,
-      "surface": "cobblestone"
+      "surface": "grass"
     },
     {
       "x": 14,
       "y": 13,
-      "surface": "cobblestone"
+      "surface": "flagstone"
     },
     {
       "x": 15,
       "y": 13,
-      "surface": "grass"
+      "surface": "flagstone"
     },
     {
       "x": 16,
       "y": 13,
-      "surface": "grass"
+      "surface": "flagstone"
     },
     {
       "x": 17,
       "y": 13,
-      "surface": "grass"
+      "surface": "flagstone"
     },
     {
       "x": 18,
@@ -1755,22 +2011,22 @@
     {
       "x": 2,
       "y": 14,
-      "surface": "grass"
+      "surface": "cobblestone"
     },
     {
       "x": 3,
       "y": 14,
-      "surface": "grass"
+      "surface": "cobblestone"
     },
     {
       "x": 4,
       "y": 14,
-      "surface": "grass"
+      "surface": "cobblestone"
     },
     {
       "x": 5,
       "y": 14,
-      "surface": "grass"
+      "surface": "cobblestone"
     },
     {
       "x": 6,
@@ -1780,57 +2036,57 @@
     {
       "x": 7,
       "y": 14,
-      "surface": "cobblestone"
+      "surface": "grass"
     },
     {
       "x": 8,
       "y": 14,
-      "surface": "cobblestone"
+      "surface": "flagstone"
     },
     {
       "x": 9,
       "y": 14,
-      "surface": "cobblestone"
+      "surface": "dirt_road"
     },
     {
       "x": 10,
       "y": 14,
-      "surface": "cobblestone"
+      "surface": "dirt_road"
     },
     {
       "x": 11,
       "y": 14,
-      "surface": "cobblestone"
+      "surface": "dirt_road"
     },
     {
       "x": 12,
       "y": 14,
-      "surface": "cobblestone"
+      "surface": "grass"
     },
     {
       "x": 13,
       "y": 14,
-      "surface": "cobblestone"
+      "surface": "grass"
     },
     {
       "x": 14,
       "y": 14,
-      "surface": "cobblestone"
+      "surface": "flagstone"
     },
     {
       "x": 15,
       "y": 14,
-      "surface": "grass"
+      "surface": "flagstone"
     },
     {
       "x": 16,
       "y": 14,
-      "surface": "grass"
+      "surface": "flagstone"
     },
     {
       "x": 17,
       "y": 14,
-      "surface": "grass"
+      "surface": "flagstone"
     },
     {
       "x": 18,
@@ -1855,37 +2111,37 @@
     {
       "x": 2,
       "y": 15,
-      "surface": "grass"
+      "surface": "cobblestone"
     },
     {
       "x": 3,
       "y": 15,
-      "surface": "grass"
+      "surface": "cobblestone"
     },
     {
       "x": 4,
       "y": 15,
-      "surface": "grass"
+      "surface": "cobblestone"
     },
     {
       "x": 5,
       "y": 15,
-      "surface": "grass"
+      "surface": "cobblestone"
     },
     {
       "x": 6,
       "y": 15,
-      "surface": "grass"
+      "surface": "cobblestone"
     },
     {
       "x": 7,
       "y": 15,
-      "surface": "grass"
+      "surface": "cobblestone"
     },
     {
       "x": 8,
       "y": 15,
-      "surface": "grass"
+      "surface": "flagstone"
     },
     {
       "x": 9,
@@ -1910,27 +2166,27 @@
     {
       "x": 13,
       "y": 15,
-      "surface": "grass"
+      "surface": "flagstone"
     },
     {
       "x": 14,
       "y": 15,
-      "surface": "grass"
+      "surface": "flagstone"
     },
     {
       "x": 15,
       "y": 15,
-      "surface": "grass"
+      "surface": "flagstone"
     },
     {
       "x": 16,
       "y": 15,
-      "surface": "grass"
+      "surface": "flagstone"
     },
     {
       "x": 17,
       "y": 15,
-      "surface": "grass"
+      "surface": "flagstone"
     },
     {
       "x": 18,
@@ -1955,27 +2211,27 @@
     {
       "x": 2,
       "y": 16,
-      "surface": "grass"
+      "surface": "cobblestone"
     },
     {
       "x": 3,
       "y": 16,
-      "surface": "grass"
+      "surface": "cobblestone"
     },
     {
       "x": 4,
       "y": 16,
-      "surface": "grass"
+      "surface": "cobblestone"
     },
     {
       "x": 5,
       "y": 16,
-      "surface": "grass"
+      "surface": "cobblestone"
     },
     {
       "x": 6,
       "y": 16,
-      "surface": "grass"
+      "surface": "cobblestone"
     },
     {
       "x": 7,
@@ -1985,7 +2241,7 @@
     {
       "x": 8,
       "y": 16,
-      "surface": "grass"
+      "surface": "flagstone"
     },
     {
       "x": 9,
@@ -2015,22 +2271,22 @@
     {
       "x": 14,
       "y": 16,
-      "surface": "grass"
+      "surface": "flagstone"
     },
     {
       "x": 15,
       "y": 16,
-      "surface": "grass"
+      "surface": "flagstone"
     },
     {
       "x": 16,
       "y": 16,
-      "surface": "grass"
+      "surface": "flagstone"
     },
     {
       "x": 17,
       "y": 16,
-      "surface": "grass"
+      "surface": "flagstone"
     },
     {
       "x": 18,
@@ -2055,27 +2311,27 @@
     {
       "x": 2,
       "y": 17,
-      "surface": "grass"
+      "surface": "cobblestone"
     },
     {
       "x": 3,
       "y": 17,
-      "surface": "grass"
+      "surface": "cobblestone"
     },
     {
       "x": 4,
       "y": 17,
-      "surface": "grass"
+      "surface": "cobblestone"
     },
     {
       "x": 5,
       "y": 17,
-      "surface": "grass"
+      "surface": "cobblestone"
     },
     {
       "x": 6,
       "y": 17,
-      "surface": "grass"
+      "surface": "cobblestone"
     },
     {
       "x": 7,
@@ -2115,22 +2371,22 @@
     {
       "x": 14,
       "y": 17,
-      "surface": "grass"
+      "surface": "flagstone"
     },
     {
       "x": 15,
       "y": 17,
-      "surface": "grass"
+      "surface": "flagstone"
     },
     {
       "x": 16,
       "y": 17,
-      "surface": "grass"
+      "surface": "flagstone"
     },
     {
       "x": 17,
       "y": 17,
-      "surface": "grass"
+      "surface": "flagstone"
     },
     {
       "x": 18,
@@ -2345,32 +2601,32 @@
   ],
   "props": [
     {
-      "id": "ashfall_outpost_ruined_wall_0_0",
-      "type": "ruined_wall",
+      "id": "ashfall_outpost_timber_wall_0_0",
+      "type": "timber_wall",
       "position": {
         "x": 0,
         "y": 0
       }
     },
     {
-      "id": "ashfall_outpost_ruined_wall_1_0",
-      "type": "ruined_wall",
+      "id": "ashfall_outpost_timber_wall_1_0",
+      "type": "timber_wall",
       "position": {
         "x": 1,
         "y": 0
       }
     },
     {
-      "id": "ashfall_outpost_ruined_wall_2_0",
-      "type": "ruined_wall",
+      "id": "ashfall_outpost_timber_wall_2_0",
+      "type": "timber_wall",
       "position": {
         "x": 2,
         "y": 0
       }
     },
     {
-      "id": "ashfall_outpost_ruined_wall_3_0",
-      "type": "ruined_wall",
+      "id": "ashfall_outpost_timber_wall_3_0",
+      "type": "timber_wall",
       "position": {
         "x": 3,
         "y": 0
@@ -2465,120 +2721,128 @@
       }
     },
     {
-      "id": "ashfall_outpost_ruined_wall_16_0",
-      "type": "ruined_wall",
+      "id": "ashfall_outpost_timber_wall_16_0",
+      "type": "timber_wall",
       "position": {
         "x": 16,
         "y": 0
       }
     },
     {
-      "id": "ashfall_outpost_ruined_wall_17_0",
-      "type": "ruined_wall",
+      "id": "ashfall_outpost_timber_wall_17_0",
+      "type": "timber_wall",
       "position": {
         "x": 17,
         "y": 0
       }
     },
     {
-      "id": "ashfall_outpost_ruined_wall_18_0",
-      "type": "ruined_wall",
+      "id": "ashfall_outpost_timber_wall_18_0",
+      "type": "timber_wall",
       "position": {
         "x": 18,
         "y": 0
       }
     },
     {
-      "id": "ashfall_outpost_ruined_wall_19_0",
-      "type": "ruined_wall",
+      "id": "ashfall_outpost_timber_wall_19_0",
+      "type": "timber_wall",
       "position": {
         "x": 19,
         "y": 0
       }
     },
     {
-      "id": "ashfall_outpost_ruined_wall_0_1",
-      "type": "ruined_wall",
+      "id": "ashfall_outpost_timber_wall_0_1",
+      "type": "timber_wall",
       "position": {
         "x": 0,
         "y": 1
       }
     },
     {
-      "id": "ashfall_outpost_timber_wall_5_1",
+      "id": "ashfall_outpost_timber_wall_7_1",
       "type": "timber_wall",
       "position": {
-        "x": 5,
+        "x": 7,
         "y": 1
       }
     },
     {
-      "id": "ashfall_outpost_ruined_wall_19_1",
-      "type": "ruined_wall",
+      "id": "ashfall_outpost_timber_wall_13_1",
+      "type": "timber_wall",
+      "position": {
+        "x": 13,
+        "y": 1
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_19_1",
+      "type": "timber_wall",
       "position": {
         "x": 19,
         "y": 1
       }
     },
     {
-      "id": "ashfall_outpost_ruined_wall_0_2",
-      "type": "ruined_wall",
+      "id": "ashfall_outpost_timber_wall_0_2",
+      "type": "timber_wall",
       "position": {
         "x": 0,
         "y": 2
       }
     },
     {
-      "id": "ashfall_outpost_timber_wall_3_2",
+      "id": "ashfall_outpost_timber_wall_7_2",
       "type": "timber_wall",
       "position": {
-        "x": 3,
+        "x": 7,
         "y": 2
       }
     },
     {
-      "id": "ashfall_outpost_timber_wall_5_2",
+      "id": "ashfall_outpost_timber_wall_13_2",
       "type": "timber_wall",
       "position": {
-        "x": 5,
+        "x": 13,
         "y": 2
       }
     },
     {
-      "id": "ashfall_outpost_ruined_wall_19_2",
-      "type": "ruined_wall",
+      "id": "ashfall_outpost_timber_wall_19_2",
+      "type": "timber_wall",
       "position": {
         "x": 19,
         "y": 2
       }
     },
     {
-      "id": "ashfall_outpost_ruined_wall_0_3",
-      "type": "ruined_wall",
+      "id": "ashfall_outpost_timber_wall_0_3",
+      "type": "timber_wall",
       "position": {
         "x": 0,
         "y": 3
       }
     },
     {
-      "id": "ashfall_outpost_timber_wall_3_3",
+      "id": "ashfall_outpost_timber_wall_7_3",
       "type": "timber_wall",
       "position": {
-        "x": 3,
+        "x": 7,
         "y": 3
       }
     },
     {
-      "id": "ashfall_outpost_timber_wall_5_3",
+      "id": "ashfall_outpost_timber_wall_13_3",
       "type": "timber_wall",
       "position": {
-        "x": 5,
+        "x": 13,
         "y": 3
       }
     },
     {
-      "id": "ashfall_outpost_ruined_wall_19_3",
-      "type": "ruined_wall",
+      "id": "ashfall_outpost_timber_wall_19_3",
+      "type": "timber_wall",
       "position": {
         "x": 19,
         "y": 3
@@ -2589,6 +2853,22 @@
       "type": "timber_wall",
       "position": {
         "x": 0,
+        "y": 4
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_7_4",
+      "type": "timber_wall",
+      "position": {
+        "x": 7,
+        "y": 4
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_13_4",
+      "type": "timber_wall",
+      "position": {
+        "x": 13,
         "y": 4
       }
     },
@@ -2609,42 +2889,10 @@
       }
     },
     {
-      "id": "ashfall_outpost_timber_wall_1_5",
+      "id": "ashfall_outpost_timber_wall_7_5",
       "type": "timber_wall",
       "position": {
-        "x": 1,
-        "y": 5
-      }
-    },
-    {
-      "id": "ashfall_outpost_timber_wall_2_5",
-      "type": "timber_wall",
-      "position": {
-        "x": 2,
-        "y": 5
-      }
-    },
-    {
-      "id": "ashfall_outpost_timber_wall_3_5",
-      "type": "timber_wall",
-      "position": {
-        "x": 3,
-        "y": 5
-      }
-    },
-    {
-      "id": "ashfall_outpost_timber_wall_4_5",
-      "type": "timber_wall",
-      "position": {
-        "x": 4,
-        "y": 5
-      }
-    },
-    {
-      "id": "ashfall_outpost_timber_wall_5_5",
-      "type": "timber_wall",
-      "position": {
-        "x": 5,
+        "x": 7,
         "y": 5
       }
     },
@@ -2665,6 +2913,30 @@
       }
     },
     {
+      "id": "ashfall_outpost_timber_wall_4_6",
+      "type": "timber_wall",
+      "position": {
+        "x": 4,
+        "y": 6
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_7_6",
+      "type": "timber_wall",
+      "position": {
+        "x": 7,
+        "y": 6
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_13_6",
+      "type": "timber_wall",
+      "position": {
+        "x": 13,
+        "y": 6
+      }
+    },
+    {
       "id": "ashfall_outpost_timber_wall_19_6",
       "type": "timber_wall",
       "position": {
@@ -2677,6 +2949,78 @@
       "type": "timber_wall",
       "position": {
         "x": 0,
+        "y": 7
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_4_7",
+      "type": "timber_wall",
+      "position": {
+        "x": 4,
+        "y": 7
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_6_7",
+      "type": "timber_wall",
+      "position": {
+        "x": 6,
+        "y": 7
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_7_7",
+      "type": "timber_wall",
+      "position": {
+        "x": 7,
+        "y": 7
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_13_7",
+      "type": "timber_wall",
+      "position": {
+        "x": 13,
+        "y": 7
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_14_7",
+      "type": "timber_wall",
+      "position": {
+        "x": 14,
+        "y": 7
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_15_7",
+      "type": "timber_wall",
+      "position": {
+        "x": 15,
+        "y": 7
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_16_7",
+      "type": "timber_wall",
+      "position": {
+        "x": 16,
+        "y": 7
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_17_7",
+      "type": "timber_wall",
+      "position": {
+        "x": 17,
+        "y": 7
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_18_7",
+      "type": "timber_wall",
+      "position": {
+        "x": 18,
         "y": 7
       }
     },
@@ -2753,6 +3097,110 @@
       }
     },
     {
+      "id": "ashfall_outpost_timber_wall_1_12",
+      "type": "timber_wall",
+      "position": {
+        "x": 1,
+        "y": 12
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_2_12",
+      "type": "timber_wall",
+      "position": {
+        "x": 2,
+        "y": 12
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_3_12",
+      "type": "timber_wall",
+      "position": {
+        "x": 3,
+        "y": 12
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_4_12",
+      "type": "timber_wall",
+      "position": {
+        "x": 4,
+        "y": 12
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_5_12",
+      "type": "timber_wall",
+      "position": {
+        "x": 5,
+        "y": 12
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_6_12",
+      "type": "timber_wall",
+      "position": {
+        "x": 6,
+        "y": 12
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_7_12",
+      "type": "timber_wall",
+      "position": {
+        "x": 7,
+        "y": 12
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_13_12",
+      "type": "timber_wall",
+      "position": {
+        "x": 13,
+        "y": 12
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_14_12",
+      "type": "timber_wall",
+      "position": {
+        "x": 14,
+        "y": 12
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_15_12",
+      "type": "timber_wall",
+      "position": {
+        "x": 15,
+        "y": 12
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_16_12",
+      "type": "timber_wall",
+      "position": {
+        "x": 16,
+        "y": 12
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_17_12",
+      "type": "timber_wall",
+      "position": {
+        "x": 17,
+        "y": 12
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_18_12",
+      "type": "timber_wall",
+      "position": {
+        "x": 18,
+        "y": 12
+      }
+    },
+    {
       "id": "ashfall_outpost_timber_wall_19_12",
       "type": "timber_wall",
       "position": {
@@ -2765,6 +3213,38 @@
       "type": "timber_wall",
       "position": {
         "x": 0,
+        "y": 13
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_1_13",
+      "type": "timber_wall",
+      "position": {
+        "x": 1,
+        "y": 13
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_7_13",
+      "type": "timber_wall",
+      "position": {
+        "x": 7,
+        "y": 13
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_13_13",
+      "type": "timber_wall",
+      "position": {
+        "x": 13,
+        "y": 13
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_18_13",
+      "type": "timber_wall",
+      "position": {
+        "x": 18,
         "y": 13
       }
     },
@@ -2785,6 +3265,38 @@
       }
     },
     {
+      "id": "ashfall_outpost_timber_wall_1_14",
+      "type": "timber_wall",
+      "position": {
+        "x": 1,
+        "y": 14
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_7_14",
+      "type": "timber_wall",
+      "position": {
+        "x": 7,
+        "y": 14
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_13_14",
+      "type": "timber_wall",
+      "position": {
+        "x": 13,
+        "y": 14
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_18_14",
+      "type": "timber_wall",
+      "position": {
+        "x": 18,
+        "y": 14
+      }
+    },
+    {
       "id": "ashfall_outpost_timber_wall_19_14",
       "type": "timber_wall",
       "position": {
@@ -2801,6 +3313,22 @@
       }
     },
     {
+      "id": "ashfall_outpost_timber_wall_1_15",
+      "type": "timber_wall",
+      "position": {
+        "x": 1,
+        "y": 15
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_18_15",
+      "type": "timber_wall",
+      "position": {
+        "x": 18,
+        "y": 15
+      }
+    },
+    {
       "id": "ashfall_outpost_timber_wall_19_15",
       "type": "timber_wall",
       "position": {
@@ -2809,80 +3337,248 @@
       }
     },
     {
-      "id": "ashfall_outpost_ruined_wall_0_16",
-      "type": "ruined_wall",
+      "id": "ashfall_outpost_timber_wall_0_16",
+      "type": "timber_wall",
       "position": {
         "x": 0,
         "y": 16
       }
     },
     {
-      "id": "ashfall_outpost_ruined_wall_19_16",
-      "type": "ruined_wall",
+      "id": "ashfall_outpost_timber_wall_1_16",
+      "type": "timber_wall",
+      "position": {
+        "x": 1,
+        "y": 16
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_7_16",
+      "type": "timber_wall",
+      "position": {
+        "x": 7,
+        "y": 16
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_13_16",
+      "type": "timber_wall",
+      "position": {
+        "x": 13,
+        "y": 16
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_18_16",
+      "type": "timber_wall",
+      "position": {
+        "x": 18,
+        "y": 16
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_19_16",
+      "type": "timber_wall",
       "position": {
         "x": 19,
         "y": 16
       }
     },
     {
-      "id": "ashfall_outpost_ruined_wall_0_17",
-      "type": "ruined_wall",
+      "id": "ashfall_outpost_timber_wall_0_17",
+      "type": "timber_wall",
       "position": {
         "x": 0,
         "y": 17
       }
     },
     {
-      "id": "ashfall_outpost_ruined_wall_19_17",
-      "type": "ruined_wall",
+      "id": "ashfall_outpost_timber_wall_1_17",
+      "type": "timber_wall",
+      "position": {
+        "x": 1,
+        "y": 17
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_7_17",
+      "type": "timber_wall",
+      "position": {
+        "x": 7,
+        "y": 17
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_13_17",
+      "type": "timber_wall",
+      "position": {
+        "x": 13,
+        "y": 17
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_18_17",
+      "type": "timber_wall",
+      "position": {
+        "x": 18,
+        "y": 17
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_19_17",
+      "type": "timber_wall",
       "position": {
         "x": 19,
         "y": 17
       }
     },
     {
-      "id": "ashfall_outpost_ruined_wall_0_18",
-      "type": "ruined_wall",
+      "id": "ashfall_outpost_timber_wall_0_18",
+      "type": "timber_wall",
       "position": {
         "x": 0,
         "y": 18
       }
     },
     {
-      "id": "ashfall_outpost_ruined_wall_19_18",
-      "type": "ruined_wall",
+      "id": "ashfall_outpost_timber_wall_1_18",
+      "type": "timber_wall",
+      "position": {
+        "x": 1,
+        "y": 18
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_2_18",
+      "type": "timber_wall",
+      "position": {
+        "x": 2,
+        "y": 18
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_3_18",
+      "type": "timber_wall",
+      "position": {
+        "x": 3,
+        "y": 18
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_4_18",
+      "type": "timber_wall",
+      "position": {
+        "x": 4,
+        "y": 18
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_5_18",
+      "type": "timber_wall",
+      "position": {
+        "x": 5,
+        "y": 18
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_6_18",
+      "type": "timber_wall",
+      "position": {
+        "x": 6,
+        "y": 18
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_7_18",
+      "type": "timber_wall",
+      "position": {
+        "x": 7,
+        "y": 18
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_13_18",
+      "type": "timber_wall",
+      "position": {
+        "x": 13,
+        "y": 18
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_14_18",
+      "type": "timber_wall",
+      "position": {
+        "x": 14,
+        "y": 18
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_15_18",
+      "type": "timber_wall",
+      "position": {
+        "x": 15,
+        "y": 18
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_16_18",
+      "type": "timber_wall",
+      "position": {
+        "x": 16,
+        "y": 18
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_17_18",
+      "type": "timber_wall",
+      "position": {
+        "x": 17,
+        "y": 18
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_18_18",
+      "type": "timber_wall",
+      "position": {
+        "x": 18,
+        "y": 18
+      }
+    },
+    {
+      "id": "ashfall_outpost_timber_wall_19_18",
+      "type": "timber_wall",
       "position": {
         "x": 19,
         "y": 18
       }
     },
     {
-      "id": "ashfall_outpost_ruined_wall_0_19",
-      "type": "ruined_wall",
+      "id": "ashfall_outpost_timber_wall_0_19",
+      "type": "timber_wall",
       "position": {
         "x": 0,
         "y": 19
       }
     },
     {
-      "id": "ashfall_outpost_ruined_wall_1_19",
-      "type": "ruined_wall",
+      "id": "ashfall_outpost_timber_wall_1_19",
+      "type": "timber_wall",
       "position": {
         "x": 1,
         "y": 19
       }
     },
     {
-      "id": "ashfall_outpost_ruined_wall_2_19",
-      "type": "ruined_wall",
+      "id": "ashfall_outpost_timber_wall_2_19",
+      "type": "timber_wall",
       "position": {
         "x": 2,
         "y": 19
       }
     },
     {
-      "id": "ashfall_outpost_ruined_wall_3_19",
-      "type": "ruined_wall",
+      "id": "ashfall_outpost_timber_wall_3_19",
+      "type": "timber_wall",
       "position": {
         "x": 3,
         "y": 19
@@ -2977,147 +3673,227 @@
       }
     },
     {
-      "id": "ashfall_outpost_ruined_wall_16_19",
-      "type": "ruined_wall",
+      "id": "ashfall_outpost_timber_wall_16_19",
+      "type": "timber_wall",
       "position": {
         "x": 16,
         "y": 19
       }
     },
     {
-      "id": "ashfall_outpost_ruined_wall_17_19",
-      "type": "ruined_wall",
+      "id": "ashfall_outpost_timber_wall_17_19",
+      "type": "timber_wall",
       "position": {
         "x": 17,
         "y": 19
       }
     },
     {
-      "id": "ashfall_outpost_ruined_wall_18_19",
-      "type": "ruined_wall",
+      "id": "ashfall_outpost_timber_wall_18_19",
+      "type": "timber_wall",
       "position": {
         "x": 18,
         "y": 19
       }
     },
     {
-      "id": "ashfall_outpost_ruined_wall_19_19",
-      "type": "ruined_wall",
+      "id": "ashfall_outpost_timber_wall_19_19",
+      "type": "timber_wall",
       "position": {
         "x": 19,
         "y": 19
       }
     },
     {
-      "id": "ashfall_outpost_ash_tree_16_2",
+      "id": "ashfall_outpost_brazier_9_1",
+      "type": "brazier",
+      "position": {
+        "x": 9,
+        "y": 1
+      }
+    },
+    {
+      "id": "ashfall_outpost_ash_tree_12_1",
       "type": "ash_tree",
+      "position": {
+        "x": 12,
+        "y": 1
+      }
+    },
+    {
+      "id": "ashfall_outpost_brazier_18_1",
+      "type": "brazier",
+      "position": {
+        "x": 18,
+        "y": 1
+      }
+    },
+    {
+      "id": "ashfall_outpost_ash_tree_8_2",
+      "type": "ash_tree",
+      "position": {
+        "x": 8,
+        "y": 2
+      }
+    },
+    {
+      "id": "ashfall_outpost_market_stall_16_2",
+      "type": "market_stall",
       "position": {
         "x": 16,
         "y": 2
       }
     },
     {
-      "id": "ashfall_outpost_ash_tree_17_4",
-      "type": "ash_tree",
-      "position": {
-        "x": 17,
-        "y": 4
-      }
-    },
-    {
-      "id": "ashfall_outpost_brazier_7_7",
-      "type": "brazier",
-      "position": {
-        "x": 7,
-        "y": 7
-      }
-    },
-    {
-      "id": "ashfall_outpost_brazier_13_7",
-      "type": "brazier",
-      "position": {
-        "x": 13,
-        "y": 7
-      }
-    },
-    {
-      "id": "ashfall_outpost_market_stall_13_8",
+      "id": "ashfall_outpost_market_stall_17_2",
       "type": "market_stall",
       "position": {
-        "x": 13,
+        "x": 17,
+        "y": 2
+      }
+    },
+    {
+      "id": "ashfall_outpost_market_stall_12_3",
+      "type": "market_stall",
+      "position": {
+        "x": 12,
+        "y": 3
+      }
+    },
+    {
+      "id": "ashfall_outpost_ash_tree_2_6",
+      "type": "ash_tree",
+      "position": {
+        "x": 2,
+        "y": 6
+      }
+    },
+    {
+      "id": "ashfall_outpost_market_stall_12_6",
+      "type": "market_stall",
+      "position": {
+        "x": 12,
+        "y": 6
+      }
+    },
+    {
+      "id": "ashfall_outpost_ash_tree_1_8",
+      "type": "ash_tree",
+      "position": {
+        "x": 1,
         "y": 8
       }
     },
     {
-      "id": "ashfall_outpost_boulder_2_11",
+      "id": "ashfall_outpost_boulder_3_8",
       "type": "boulder",
       "position": {
-        "x": 2,
+        "x": 3,
+        "y": 8
+      }
+    },
+    {
+      "id": "ashfall_outpost_brazier_4_8",
+      "type": "brazier",
+      "position": {
+        "x": 4,
+        "y": 8
+      }
+    },
+    {
+      "id": "ashfall_outpost_ash_tree_15_8",
+      "type": "ash_tree",
+      "position": {
+        "x": 15,
+        "y": 8
+      }
+    },
+    {
+      "id": "ashfall_outpost_boulder_17_8",
+      "type": "boulder",
+      "position": {
+        "x": 17,
+        "y": 8
+      }
+    },
+    {
+      "id": "ashfall_outpost_ash_tree_1_11",
+      "type": "ash_tree",
+      "position": {
+        "x": 1,
         "y": 11
       }
     },
     {
-      "id": "ashfall_outpost_market_stall_13_12",
-      "type": "market_stall",
-      "position": {
-        "x": 13,
-        "y": 12
-      }
-    },
-    {
-      "id": "ashfall_outpost_brazier_7_13",
+      "id": "ashfall_outpost_brazier_2_13",
       "type": "brazier",
       "position": {
-        "x": 7,
+        "x": 2,
         "y": 13
       }
     },
     {
-      "id": "ashfall_outpost_ash_tree_17_15",
-      "type": "ash_tree",
+      "id": "ashfall_outpost_brazier_8_16",
+      "type": "brazier",
       "position": {
-        "x": 17,
-        "y": 15
+        "x": 8,
+        "y": 16
       }
     },
     {
-      "id": "ashfall_outpost_ash_tree_2_16",
-      "type": "ash_tree",
+      "id": "ashfall_outpost_brazier_12_16",
+      "type": "brazier",
+      "position": {
+        "x": 12,
+        "y": 16
+      }
+    },
+    {
+      "id": "ashfall_outpost_brazier_2_17",
+      "type": "brazier",
       "position": {
         "x": 2,
-        "y": 16
-      }
-    },
-    {
-      "id": "ashfall_outpost_ash_tree_16_16",
-      "type": "ash_tree",
-      "position": {
-        "x": 16,
-        "y": 16
-      }
-    },
-    {
-      "id": "ashfall_outpost_ash_tree_4_17",
-      "type": "ash_tree",
-      "position": {
-        "x": 4,
         "y": 17
       }
     },
     {
-      "id": "ashfall_outpost_boulder_14_17",
+      "id": "ashfall_outpost_ash_tree_8_17",
+      "type": "ash_tree",
+      "position": {
+        "x": 8,
+        "y": 17
+      }
+    },
+    {
+      "id": "ashfall_outpost_ash_tree_12_17",
+      "type": "ash_tree",
+      "position": {
+        "x": 12,
+        "y": 17
+      }
+    },
+    {
+      "id": "ashfall_outpost_brazier_17_17",
+      "type": "brazier",
+      "position": {
+        "x": 17,
+        "y": 17
+      }
+    },
+    {
+      "id": "ashfall_outpost_boulder_12_18",
       "type": "boulder",
       "position": {
-        "x": 14,
-        "y": 17
+        "x": 12,
+        "y": 18
       }
     },
     {
       "id": "ashfall_ledger_strongbox",
       "type": "chest",
       "position": {
-        "x": 12,
-        "y": 11
+        "x": 17,
+        "y": 4
       },
       "flagId": "chest_opened_ashfall_ledger_strongbox",
       "label": "Ledger Quartermaster's Strongbox",
@@ -3140,7 +3916,7 @@
       "type": "chest",
       "position": {
         "x": 2,
-        "y": 2
+        "y": 1
       },
       "flagId": "chest_opened_ashfall_backroom_coffer",
       "label": "Smith's Backroom Coffer",
@@ -3157,6 +3933,29 @@
       ],
       "isOwned": true,
       "ownerFaction": "free_hearth"
+    },
+    {
+      "id": "ashfall_envoy_records_chest",
+      "type": "chest",
+      "position": {
+        "x": 17,
+        "y": 13
+      },
+      "flagId": "chest_opened_ashfall_envoy_records_chest",
+      "label": "Envoy's Sealed Records Chest",
+      "gold": 50,
+      "loot": [
+        {
+          "itemId": "crimson_draught",
+          "quantity": 1
+        },
+        {
+          "itemId": "cinder_core",
+          "quantity": 1
+        }
+      ],
+      "isOwned": true,
+      "ownerFaction": "crowns_vigil"
     }
   ],
   "playerStart": {
@@ -3216,6 +4015,12 @@
         "y": 12
       },
       "dialogueId": "ashfall_trainer_torin",
+      "role": "trainer",
+      "spriteId": "trainer_torin",
+      "barks": [
+        "Step up to the yard if you want sharper discipline.",
+        "Coin buys lessons; practice keeps you alive."
+      ],
       "trainer": {
         "skills": [
           {
@@ -3254,39 +4059,254 @@
       "name": "Smith Brann",
       "title": "Outpost Blacksmith",
       "position": {
-        "x": 7,
-        "y": 5
+        "x": 6,
+        "y": 3
       },
-      "dialogueId": "ashfall_smith_brann"
+      "dialogueId": "ashfall_smith_brann",
+      "role": "blacksmith",
+      "spriteId": "smith_brann",
+      "townRoutine": {
+        "waypoints": [
+          {
+            "x": 6,
+            "y": 3
+          },
+          {
+            "x": 5,
+            "y": 5
+          }
+        ],
+        "pauseTurns": 2
+      },
+      "barks": [
+        "Strike true while the cinder holds.",
+        "Best frontier steel north of the Crucible.",
+        "Bring sunstone slag for the finer blades."
+      ]
     },
     {
       "id": "outpost_quartermaster_elara",
       "name": "Quartermaster Elara",
       "title": "Silver Ledger Quartermaster",
       "position": {
-        "x": 12,
-        "y": 9
+        "x": 15,
+        "y": 4
       },
-      "dialogueId": "ashfall_quartermaster_elara"
+      "dialogueId": "ashfall_quartermaster_elara",
+      "role": "merchant",
+      "spriteId": "merchant_elara",
+      "townRoutine": {
+        "waypoints": [
+          {
+            "x": 15,
+            "y": 4
+          },
+          {
+            "x": 15,
+            "y": 2
+          }
+        ],
+        "pauseTurns": 2
+      },
+      "barks": [
+        "Silver Ledger wares — fair coin, honest weight.",
+        "Caravans are rolling again from the north.",
+        "Mind your hands around the strongbox."
+      ]
     },
     {
       "id": "outpost_envoy_kaelen",
       "name": "Envoy Kaelen",
       "title": "Border Faction Envoy",
       "position": {
-        "x": 10,
+        "x": 15,
+        "y": 15
+      },
+      "dialogueId": "ashfall_envoy_kaelen",
+      "role": "envoy",
+      "spriteId": "envoy_kaelen",
+      "townRoutine": {
+        "waypoints": [
+          {
+            "x": 15,
+            "y": 15
+          },
+          {
+            "x": 15,
+            "y": 14
+          }
+        ],
+        "pauseTurns": 3
+      },
+      "barks": [
+        "The Outlands watch which banner you carry.",
+        "Heralds await your Final Decree when you are ready.",
+        "Peace holds inside these timber walls."
+      ]
+    },
+    {
+      "id": "outpost_guard_garret",
+      "name": "Guard Garret",
+      "title": "Outpost Watch",
+      "position": {
+        "x": 11,
+        "y": 16
+      },
+      "dialogueId": "ashfall_guard_watch",
+      "role": "guard",
+      "spriteId": "guard_garret",
+      "townRoutine": {
+        "waypoints": [
+          {
+            "x": 11,
+            "y": 16
+          },
+          {
+            "x": 11,
+            "y": 12
+          },
+          {
+            "x": 9,
+            "y": 12
+          }
+        ],
+        "pauseTurns": 2
+      },
+      "barks": [
+        "Keep steel sheathed inside Ashfall.",
+        "South Arch leads back to the Crucible.",
+        "Stay clear of private storerooms."
+      ]
+    },
+    {
+      "id": "outpost_guard_lyra",
+      "name": "Guard Lyra",
+      "title": "Border Watch",
+      "position": {
+        "x": 9,
+        "y": 6
+      },
+      "dialogueId": "ashfall_guard_watch",
+      "role": "guard",
+      "spriteId": "guard_lyra",
+      "townRoutine": {
+        "waypoints": [
+          {
+            "x": 9,
+            "y": 6
+          },
+          {
+            "x": 9,
+            "y": 3
+          },
+          {
+            "x": 11,
+            "y": 9
+          },
+          {
+            "x": 15,
+            "y": 10
+          }
+        ],
+        "pauseTurns": 2
+      },
+      "barks": [
+        "North Road is clear as far as the Causeway.",
+        "East Trail runs straight into Cinderwood.",
+        "Eyes sharp, Artificer."
+      ]
+    },
+    {
+      "id": "outpost_villager_mira",
+      "name": "Mira",
+      "title": "Outpost Townsfolk",
+      "position": {
+        "x": 9,
         "y": 10
       },
-      "dialogueId": "ashfall_envoy_kaelen"
+      "dialogueId": "ashfall_townsfolk_mira",
+      "role": "townsfolk",
+      "spriteId": "townsfolk_mira",
+      "wanderRadius": 2,
+      "barks": [
+        "Nothing beats real daylight after the smoke.",
+        "Smith Brann's hammer never stops ringing.",
+        "Did you see the caravans arrive?"
+      ]
+    },
+    {
+      "id": "outpost_villager_owen",
+      "name": "Owen",
+      "title": "Caravan Hand",
+      "position": {
+        "x": 8,
+        "y": 8
+      },
+      "dialogueId": "ashfall_townsfolk_owen",
+      "role": "townsfolk",
+      "spriteId": "townsfolk_owen",
+      "townRoutine": {
+        "waypoints": [
+          {
+            "x": 8,
+            "y": 8
+          },
+          {
+            "x": 11,
+            "y": 8
+          }
+        ],
+        "pauseTurns": 2
+      },
+      "barks": [
+        "Quartermaster Elara pays fair for salvage.",
+        "Warm sun, dry roads — could be worse."
+      ]
     }
   ],
   "enemies": [],
   "doors": [
     {
+      "id": "ashfall_smithy_door",
+      "name": "Smithy Door",
+      "x": 5,
+      "y": 7,
+      "locked": false,
+      "lockDifficulty": 0,
+      "isOpen": false
+    },
+    {
       "id": "ashfall_storeroom_door",
       "name": "Smithy Storeroom Door",
-      "x": 5,
+      "x": 4,
       "y": 4,
+      "locked": false,
+      "lockDifficulty": 0,
+      "isOpen": false
+    },
+    {
+      "id": "ashfall_trading_post_door",
+      "name": "Trading Post Door",
+      "x": 13,
+      "y": 5,
+      "locked": false,
+      "lockDifficulty": 0,
+      "isOpen": false
+    },
+    {
+      "id": "ashfall_gatehouse_door",
+      "name": "Gatehouse Door",
+      "x": 7,
+      "y": 15,
+      "locked": false,
+      "lockDifficulty": 0,
+      "isOpen": false
+    },
+    {
+      "id": "ashfall_envoy_hall_door",
+      "name": "Envoy Hall Door",
+      "x": 13,
+      "y": 15,
       "locked": false,
       "lockDifficulty": 0,
       "isOpen": false
@@ -3298,8 +4318,8 @@
     {
       "id": "ashfall_outpost_forge",
       "name": "Ashfall Outpost Forge",
-      "x": 7,
-      "y": 4
+      "x": 6,
+      "y": 2
     }
   ]
 }

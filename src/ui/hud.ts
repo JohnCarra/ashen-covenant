@@ -384,6 +384,21 @@ function getSpeakerSubtitle(speakerId: string, speakerName: string): string {
   if (key.includes("brenna")) return "Crown's Vigil Justiciar";
   if (key.includes("maren")) return "Free-Hearth Emissary";
   if (key.includes("cassian")) return "Silver Ledger Arbiter";
+  if (key.includes("kaelen")) return "Border Faction Envoy";
+  if (key.includes("torin")) return "Outpost Skill Trainer";
+  if (key.includes("brann") || key.includes("smith") || key.includes("hal")) {
+    return "Frontier Blacksmith";
+  }
+  if (key.includes("elara") || key.includes("cora") || key.includes("quartermaster")) {
+    return "Quartermaster";
+  }
+  if (key.includes("dorn") || key.includes("garret") || key.includes("lyra")) {
+    return "Town Watch";
+  }
+  if (key.includes("mira") || key.includes("owen") || key.includes("tessa")) {
+    return "Frontier Resident";
+  }
+  if (key.includes("bren")) return "Ash-Scavenger Elder";
   if (key.includes("malakor")) return "Crucible Sanctum Commander";
   if (key.includes("varek")) return "Warden's Gate Commander";
   if (
@@ -1336,6 +1351,14 @@ export function renderHud(
     }
     modal.appendChild(factionBox);
 
+    modal.appendChild(
+      el(
+        "p",
+        "modal-text",
+        "Dismiss this epilogue to continue roaming towns, side zones, and unfinished quests on this save, or begin a fresh campaign."
+      )
+    );
+
     const actions = el("div", "campaign-victory-actions");
     const continueBtn = el(
       "button",
@@ -1343,6 +1366,7 @@ export function renderHud(
       "Continue Exploring"
     );
     continueBtn.type = "button";
+    continueBtn.title = "Return to exploration on this save without losing progress";
     continueBtn.onclick = callbacks.onCloseCampaignVictory;
 
     const newRunBtn = el("button", "crpg-btn", "Start New Run");

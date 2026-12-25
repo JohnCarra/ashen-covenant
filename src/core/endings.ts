@@ -1,9 +1,11 @@
-import type { GameSessionState } from "./sessionShared";
+import { setWorldFlag } from "./factions";
+import { appendLog, type GameSessionState } from "./sessionShared";
 
 export const CORRUPTION_TAINTED_THRESHOLD = 25;
 export const CORRUPTION_CLAIM_THRESHOLD = 40;
 export const CORRUPTION_ASCENDANCY_THRESHOLD = 50;
 export const FACTION_DOMINANCE_MIN_REP = 20;
+export const FINAL_DECREE_FLAG = "final_decree_confirmed";
 
 export type CampaignEndingId =
   | "ash_tyrant"
@@ -239,5 +241,131 @@ export function resolveCampaignEnding(session: GameSessionState): CampaignEnding
         body: `Crown's Vigil, Free-Hearth, and the Silver Ledger are left to negotiate an uneasy truce on equal footing while you vanish into the frontier, unbound and unbroken.${taintedNote(corruptionTier)}`,
       },
     ],
+  };
+}
+
+/**
+ * Returns true once Chapter 2 (The Crucible Sanctum / Arch-Warden Malakor) has
+ * been overcome, unlocking Chapter 3's Outlands and making the explicit Final
+ * Decree endgame choice available when the player chooses to conclude their run.
+ */
+export function isFinalDecreeAvailable(
+  session: Pick<
+    GameSessionState,
+    | "zoneId"
+    | "completedQuestIds"
+    | "clearedBonusZones"
+    | "zoneStatesById"
+    | "combat"
+  >
+): boolean {
+  if (
+    session.completedQuestIds.includes("shatter_the_crucible") ||
+    session.clearedBonusZones.includes("crucible_sanctum")
+  ) {
+    return true;
+  }
+  if (session.zoneId === "crucible_sanctum") {
+    const malakor = session.combat.units.find(
+      (u) => u.id === "arch_warden_malakor"
+    );
+    if (malakor && malakor.hp <= 0) {
+      return true;
+    }
+  }
+  const sanctumSnap = session.zoneStatesById.crucible_sanctum;
+  if (sanctumSnap) {
+    const malakor = sanctumSnap.enemies.find(
+      (u) => u.id === "arch_warden_malakor"
+    );
+    if (malakor && malakor.hp <= 0) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Completing Chapter 1 or Chapter 2 quests (including `shatter_the_crucible`)
+ * must NEVER force the Campaign Ending prematurely — Chapter 2 transitions
+ * cleanly into Chapter 3 (Ashfall Outpost & the Daylight Outlands).
+ */
+export function shouldAutoTriggerEndingOnQuestComplete(
+  _questId: string
+): boolean {
+  return false;
+}
+
+/**
+ * Returns true ONLY when the player has explicitly confirmed their Final Decree
+ * (late-game climax choice) and has not already dismissed the epilogue to
+ * continue exploring.
+ */
+export function canTriggerCampaignEnding(
+  session: Pick<
+    GameSessionState,
+    "factions" | "endingTriggered" | "continueAfterEnding"
+  >
+): boolean {
+  if (session.continueAfterEnding) {
+    return false;
+  }
+  if (session.endingTriggered) {
+    return false;
+  }
+  return session.factions.flags[FINAL_DECREE_FLAG] === true;
+}
+
+/**
+ * Explicitly triggers the Campaign Ending resolution on the session state,
+ * recording the resolved ending ID and Chronicle entry.
+ */
+export function triggerCampaignEnding(session: GameSessionState): {
+  readonly session: GameSessionState;
+  readonly ending: CampaignEnding;
+} {
+  const flagged = setWorldFlag(session.factions, FINAL_DECREE_FLAG, true);
+  const nextFactions = flagged.ok ? flagged.state : session.factions;
+  const prepared: GameSessionState = {
+    ...session,
+    factions: nextFactions,
+  };
+  const ending = resolveCampaignEnding(prepared);
+  return {
+    ending,
+    session: {
+      ...prepared,
+      endingTriggered: true,
+      continueAfterEnding: false,
+      resolvedEndingId: ending.id,
+      activeDialogue: null,
+      log: appendLog(
+        prepared.log,
+        `Final Decree Proclaimed: ${ending.title}.`
+      ),
+    },
+  };
+}
+
+/**
+ * Dismisses the Campaign Ending cleanly so the player can keep roaming towns,
+ * side zones, and unfinished quests on the same save without re-triggering the
+ * epilogue modal.
+ */
+export function continueExploringAfterEnding(
+  session: GameSessionState
+): GameSessionState {
+  if (session.continueAfterEnding) {
+    return session;
+  }
+  return {
+    ...session,
+    endingTriggered: true,
+    continueAfterEnding: true,
+    activeDialogue: null,
+    log: appendLog(
+      session.log,
+      "Epilogue closed — continuing your journey across The Ashen Marches."
+    ),
   };
 }

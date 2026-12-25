@@ -345,6 +345,225 @@ describe("convertTiledMapToZone — Chapter 3 Daylight Outlands .tmj maps", () =
       )
     ).toThrow(/placed on a wall/);
   });
+
+  it("parses NPC role, spriteId, townRoutine, pauseTurns, wanderRadius, and barks and rejects invalid values", () => {
+    const zone = convert(
+      makeMap((map) => {
+        map.layers.push({
+          type: "objectgroup",
+          name: "npcs",
+          objects: [
+            {
+              id: 201,
+              name: "Town Smith",
+              type: "npc",
+              ...at(2, 1),
+              properties: [
+                prop("id", "npc_smith"),
+                prop("title", "Blacksmith"),
+                prop("dialogueId", "ashfall_smith_brann"),
+                prop("role", "blacksmith"),
+                prop("spriteId", "smith_custom"),
+                prop("townRoutine", "2,1;3,1"),
+                prop("pauseTurns", 2),
+                prop("wanderRadius", 0),
+                prop("barks", "Strike true!|Hot coals today."),
+              ],
+            },
+            {
+              id: 202,
+              name: "Town Villager",
+              type: "npc",
+              ...at(2, 2),
+              properties: [
+                prop("id", "npc_villager"),
+                prop("title", "Townsfolk"),
+                prop("dialogueId", "ashfall_townsfolk_mira"),
+                prop("role", "townsfolk"),
+                prop("wanderRadius", 2),
+                prop("barks", "Clear skies."),
+              ],
+            },
+          ],
+        });
+      })
+    );
+
+    expect(zone.npcs).toEqual([
+      {
+        id: "npc_smith",
+        name: "Town Smith",
+        title: "Blacksmith",
+        position: { x: 2, y: 1 },
+        dialogueId: "ashfall_smith_brann",
+        role: "blacksmith",
+        spriteId: "smith_custom",
+        townRoutine: {
+          waypoints: [
+            { x: 2, y: 1 },
+            { x: 3, y: 1 },
+          ],
+          pauseTurns: 2,
+        },
+        wanderRadius: 0,
+        barks: ["Strike true!", "Hot coals today."],
+      },
+      {
+        id: "npc_villager",
+        name: "Town Villager",
+        title: "Townsfolk",
+        position: { x: 2, y: 2 },
+        dialogueId: "ashfall_townsfolk_mira",
+        role: "townsfolk",
+        wanderRadius: 2,
+        barks: ["Clear skies."],
+      },
+    ]);
+
+    // Invalid role
+    expect(() =>
+      convert(
+        makeMap((map) => {
+          map.layers.push({
+            type: "objectgroup",
+            name: "npcs",
+            objects: [
+              {
+                id: 203,
+                name: "Bad Role",
+                type: "npc",
+                ...at(2, 1),
+                properties: [
+                  prop("id", "bad_role"),
+                  prop("title", "Unknown"),
+                  prop("dialogueId", "ashfall_smith_brann"),
+                  prop("role", "pirate"),
+                ],
+              },
+            ],
+          });
+        })
+      )
+    ).toThrow(/invalid role "pirate"/);
+
+    // townRoutine waypoint placed on wall
+    expect(() =>
+      convert(
+        makeMap((map) => {
+          map.layers.push({
+            type: "objectgroup",
+            name: "npcs",
+            objects: [
+              {
+                id: 204,
+                name: "Wall Routine",
+                type: "npc",
+                ...at(2, 1),
+                properties: [
+                  prop("id", "wall_routine"),
+                  prop("title", "Guard"),
+                  prop("dialogueId", "ashfall_guard_watch"),
+                  prop("townRoutine", "2,1;0,0"),
+                ],
+              },
+            ],
+          });
+        })
+      )
+    ).toThrow(/townRoutine waypoint.*placed on a wall/);
+
+    // pauseTurns without townRoutine
+    expect(() =>
+      convert(
+        makeMap((map) => {
+          map.layers.push({
+            type: "objectgroup",
+            name: "npcs",
+            objects: [
+              {
+                id: 205,
+                name: "Orphan Pause",
+                type: "npc",
+                ...at(2, 1),
+                properties: [
+                  prop("id", "orphan_pause"),
+                  prop("title", "Guard"),
+                  prop("dialogueId", "ashfall_guard_watch"),
+                  prop("pauseTurns", 2),
+                ],
+              },
+            ],
+          });
+        })
+      )
+    ).toThrow(/requires "townRoutine"/);
+
+    // Negative wanderRadius
+    expect(() =>
+      convert(
+        makeMap((map) => {
+          map.layers.push({
+            type: "objectgroup",
+            name: "npcs",
+            objects: [
+              {
+                id: 206,
+                name: "Bad Wander",
+                type: "npc",
+                ...at(2, 1),
+                properties: [
+                  prop("id", "bad_wander"),
+                  prop("title", "Villager"),
+                  prop("dialogueId", "ashfall_townsfolk_mira"),
+                  prop("wanderRadius", -1),
+                ],
+              },
+            ],
+          });
+        })
+      )
+    ).toThrow(/wanderRadius/);
+
+    // Empty barks
+    expect(() =>
+      convert(
+        makeMap((map) => {
+          map.layers.push({
+            type: "objectgroup",
+            name: "npcs",
+            objects: [
+              {
+                id: 207,
+                name: "Empty Barks",
+                type: "npc",
+                ...at(2, 1),
+                properties: [
+                  prop("id", "empty_barks"),
+                  prop("title", "Villager"),
+                  prop("dialogueId", "ashfall_townsfolk_mira"),
+                  prop("barks", " | | "),
+                ],
+              },
+            ],
+          });
+        })
+      )
+    ).toThrow(/barks/);
+  });
+
+  it("keeps maps/ash_gate_camp.tmj in exact parity with data/zones/ash_gate_camp.json", () => {
+    const rawTmj = parseTiledJson(
+      fs.readFileSync(path.resolve(ROOT, "maps/ash_gate_camp.tmj"), "utf8")
+    );
+    const imported = convertTiledMapToZone(rawTmj, { zoneId: "ash_gate_camp" });
+    const committed = JSON.parse(
+      fs.readFileSync(path.resolve(ROOT, "data/zones/ash_gate_camp.json"), "utf8")
+    );
+    expect(imported).toEqual(committed);
+    expect(imported.isTown).toBe(true);
+    expect(imported.lighting).toBe("twilight");
+    expect(imported.npcs.length).toBe(5);
+  });
 });
 
 describe("convertTiledMapToZone — mapping rules", () => {

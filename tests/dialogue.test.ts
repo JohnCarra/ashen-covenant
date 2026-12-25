@@ -28,6 +28,14 @@ describe("createDialogueCatalog", () => {
       "ashfall_smith_brann",
       "ashfall_quartermaster_elara",
       "ashfall_envoy_kaelen",
+      "ashfall_guard_watch",
+      "ashfall_townsfolk_mira",
+      "ashfall_townsfolk_owen",
+      "ash_gate_merchant_cora",
+      "ash_gate_smith_hal",
+      "ash_gate_guard_dorn",
+      "ash_gate_survivor_tessa",
+      "ash_gate_survivor_bren",
     ]);
     expect(checkpoint.startNodeId).toBe("gate_arrival");
     expect(Object.isFrozen(dialogueCatalog)).toBe(true);

@@ -248,6 +248,8 @@ describe.each(diskZones.map((zone) => [zone.id, zone] as const))("zone %s", (_id
       ...zone.npcs.map((npc) => npc.position),
       ...zone.enemies.map((enemy) => enemy.position),
       ...zone.enemies.flatMap((enemy) => enemy.patrolRoute ?? []),
+      ...zone.npcs.flatMap((npc) => npc.townRoutine?.waypoints ?? []),
+      ...(zone.interiorTiles ?? []),
       ...zone.doors,
       ...zone.levers,
       ...zone.traps,
@@ -273,6 +275,14 @@ describe.each(diskZones.map((zone) => [zone.id, zone] as const))("zone %s", (_id
         expect(
           walls.has(key(wp)),
           `enemy ${enemy.id} patrol waypoint (${wp.x}, ${wp.y}) placed on wall`
+        ).toBe(false);
+      }
+    }
+    for (const npc of zone.npcs) {
+      for (const wp of npc.townRoutine?.waypoints ?? []) {
+        expect(
+          walls.has(key(wp)),
+          `NPC ${npc.id} townRoutine waypoint (${wp.x}, ${wp.y}) placed on wall`
         ).toBe(false);
       }
     }
@@ -322,6 +332,12 @@ describe.each(diskZones.map((zone) => [zone.id, zone] as const))("zone %s", (_id
     }
     for (const npc of zone.npcs) {
       expect(reached.has(key(npc.position)), `NPC ${npc.id} is trapped`).toBe(true);
+      for (const wp of npc.townRoutine?.waypoints ?? []) {
+        expect(
+          reached.has(key(wp)),
+          `NPC ${npc.id} townRoutine waypoint (${wp.x}, ${wp.y}) is unreachable`
+        ).toBe(true);
+      }
     }
     for (const enemy of zone.enemies) {
       expect(reached.has(key(enemy.position)), `enemy ${enemy.id} is trapped`).toBe(true);
