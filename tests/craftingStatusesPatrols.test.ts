@@ -142,14 +142,17 @@ function makeHexerCombatSession(zone: ZoneDefinition): GameSessionState {
 }
 
 describe("Forge Crafting: Zod recipe validation, availability, and atomic craftRecipe", () => {
-  it("validates data/recipes.json with all 5 recipes and rejects malformed/duplicate recipes", () => {
-    expect(recipeCatalog.list).toHaveLength(5);
+  it("validates data/recipes.json with all 8 recipes and rejects malformed/duplicate recipes", () => {
+    expect(recipeCatalog.list).toHaveLength(8);
     expect(recipeCatalog.list.map((r) => r.id)).toEqual([
       "craft_forgefire_blade",
       "craft_ashscale_hauberk",
       "craft_ember_signet",
       "craft_acid_flask",
       "craft_concussion_bomb",
+      "craft_sunforged_halberd",
+      "craft_cinderwood_brigandine",
+      "craft_outlands_binding_prism",
     ]);
 
     expect(() =>

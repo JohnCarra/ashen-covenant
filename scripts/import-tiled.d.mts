@@ -7,10 +7,18 @@ export type TerrainTileMapping =
   | {
       readonly layer: "ground";
       readonly kind: "surface";
-      readonly surface: "cobblestone" | "flagstone" | "ash" | "water";
+      readonly surface: "cobblestone" | "flagstone" | "ash" | "water" | "grass" | "dirt_road";
     }
-  | { readonly layer: "walls"; readonly kind: "wall" }
-  | { readonly layer: "props"; readonly kind: "prop"; readonly prop: "brazier" | "pillar" | "doorway" };
+  | {
+      readonly layer: "walls";
+      readonly kind: "wall";
+      readonly wallProp?: "ruined_wall" | "timber_wall";
+    }
+  | {
+      readonly layer: "props";
+      readonly kind: "prop";
+      readonly prop: "brazier" | "pillar" | "doorway" | "ash_tree" | "boulder" | "market_stall";
+    };
 
 export declare const TERRAIN_TILE_MAP: Readonly<Record<number, TerrainTileMapping>>;
 export declare const SUPPORTED_TILE_LAYERS: readonly string[];

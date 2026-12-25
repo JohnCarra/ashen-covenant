@@ -52,6 +52,9 @@ describe("World Map catalog validation & 20x20 zones", () => {
       "sunken_cistern",
       "crucible_sanctum",
       "smugglers_alcove",
+      "ashfall_outpost",
+      "ashen_causeway",
+      "cinderwood_ruins",
     ]);
     expect(worldMap.nodesById.foundry_cellar.unlockedAtStart).toBe(true);
     expect(worldMap.nodesById.foundry_courtyard.unlockedAtStart).toBe(true);

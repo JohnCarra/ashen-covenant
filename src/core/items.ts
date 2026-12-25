@@ -152,6 +152,8 @@ export const MERCHANT_REAGENT_IDS: readonly string[] = Object.freeze([
   "cinder_core",
   "tempered_ash_steel",
   "corrosive_bile_vial",
+  "sunstone_slag",
+  "outlands_marrow_crystal",
 ]);
 
 export const MERCHANT_GEAR_IDS: readonly string[] = Object.freeze([

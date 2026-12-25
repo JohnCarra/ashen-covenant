@@ -986,5 +986,179 @@
         "choices": []
       }
     ]
+  },
+  {
+    "id": "ashfall_trainer_torin",
+    "startNodeId": "torin_greeting",
+    "nodes": [
+      {
+        "id": "torin_greeting",
+        "speaker": "Master Torin",
+        "text": "Fresh air suits a survivor of the foundry. Bring coin and patience, and I will sharpen your Mechanics, Combat Mastery, or Shaping Focus before you march into the Outlands.",
+        "isTerminal": false,
+        "choices": [
+          {
+            "id": "torin_ask_outlands",
+            "text": "What waits along the Ashen Causeway and Cinderwood Ruins?",
+            "nextNodeId": "torin_outlands_info"
+          },
+          {
+            "id": "torin_farewell",
+            "text": "I will step up to the training yard when I am ready.",
+            "nextNodeId": "torin_end"
+          }
+        ]
+      },
+      {
+        "id": "torin_outlands_info",
+        "speaker": "Master Torin",
+        "text": "North lies the Ashen Causeway — guarded by border patrols, road traps, and a latched checkpoint gate. East lie the Cinderwood Ruins, where alchemists and ravagers fight over Sunstone Slag.",
+        "isTerminal": true,
+        "choices": []
+      },
+      {
+        "id": "torin_end",
+        "speaker": "Master Torin",
+        "text": "Keep your edge keen and your hands off the town's locked coffers.",
+        "isTerminal": true,
+        "choices": []
+      }
+    ]
+  },
+  {
+    "id": "ashfall_smith_brann",
+    "startNodeId": "brann_greeting",
+    "nodes": [
+      {
+        "id": "brann_greeting",
+        "speaker": "Smith Brann",
+        "text": "My anvil burns hot from dawn to dusk. Haul Sunstone Slag or Marrow Crystals back from the ruins and use the forge beside me whenever you need frontier-grade steel.",
+        "isTerminal": false,
+        "choices": [
+          {
+            "id": "brann_ask_recipes",
+            "text": "What can I temper with outlands reagents?",
+            "nextNodeId": "brann_recipes_info"
+          },
+          {
+            "id": "brann_leave",
+            "text": "Thank you, Brann. I will check the forge.",
+            "nextNodeId": "brann_end"
+          }
+        ]
+      },
+      {
+        "id": "brann_recipes_info",
+        "speaker": "Smith Brann",
+        "text": "Sunforged Halberds, Cinderwood War-Plate, and Outlands Binding Prisms. Just stay out of my backroom storeroom — those coffers are private property.",
+        "isTerminal": true,
+        "choices": []
+      },
+      {
+        "id": "brann_end",
+        "speaker": "Smith Brann",
+        "text": "Strike true while the cinder holds.",
+        "isTerminal": true,
+        "choices": []
+      }
+    ]
+  },
+  {
+    "id": "ashfall_quartermaster_elara",
+    "startNodeId": "elara_greeting",
+    "nodes": [
+      {
+        "id": "elara_greeting",
+        "speaker": "Quartermaster Elara",
+        "text": "Ashfall Outpost keeps the frontier supplied under Silver Ledger seal. Open the Trade Ledger (T) if you need Sunstone Slag, Marrow Crystals, or restorative draughts — and keep clear of our strongbox.",
+        "isTerminal": false,
+        "choices": [
+          {
+            "id": "elara_ask_supply",
+            "text": "How is the supply line holding up since the foundry fell?",
+            "nextNodeId": "elara_supply_info"
+          },
+          {
+            "id": "elara_leave",
+            "text": "Fair enough. I will browse your wares.",
+            "nextNodeId": "elara_end"
+          }
+        ]
+      },
+      {
+        "id": "elara_supply_info",
+        "speaker": "Quartermaster Elara",
+        "text": "Caravans still crawl down from the north, though Cinderwood scavengers have doubled our reagent prices. Good standing with the Ledger still earns you a fair discount.",
+        "isTerminal": true,
+        "choices": []
+      },
+      {
+        "id": "elara_end",
+        "speaker": "Quartermaster Elara",
+        "text": "Safe roads, Artificer.",
+        "isTerminal": true,
+        "choices": []
+      }
+    ]
+  },
+  {
+    "id": "ashfall_envoy_kaelen",
+    "startNodeId": "kaelen_greeting",
+    "nodes": [
+      {
+        "id": "kaelen_greeting",
+        "speaker": "Envoy Kaelen",
+        "text": "Word of your climb out of the Crucible reached Ashfall before noon. The Outlands are watching which banner you carry across the border.",
+        "conditionalText": [
+          {
+            "text": "The Crown's Vigil heralds already know your name, Artificer. Maintain order along the Causeway and Ashfall will hold firm.",
+            "conditions": [
+              {
+                "type": "flag",
+                "flag": "decreed_vigil_order",
+                "equals": true
+              }
+            ]
+          },
+          {
+            "text": "Free-Hearth messengers lit signal fires along the ridge when they heard of your defiance. The Causeway sentries will not greet you warmly.",
+            "conditions": [
+              {
+                "type": "flag",
+                "flag": "decreed_hearth_rebellion",
+                "equals": true
+              }
+            ]
+          }
+        ],
+        "isTerminal": false,
+        "choices": [
+          {
+            "id": "kaelen_report_outlands",
+            "text": "Give me a briefing on the border zones.",
+            "nextNodeId": "kaelen_briefing"
+          },
+          {
+            "id": "kaelen_leave",
+            "text": "I will see the Outlands with my own eyes.",
+            "nextNodeId": "kaelen_end"
+          }
+        ]
+      },
+      {
+        "id": "kaelen_briefing",
+        "speaker": "Envoy Kaelen",
+        "text": "Take the North Road to reach The Ashen Causeway, or follow the East Trail into Cinderwood Ruins. Return here whenever you need rest — Ashfall's gates welcome any Artificer who keeps the peace.",
+        "isTerminal": true,
+        "choices": []
+      },
+      {
+        "id": "kaelen_end",
+        "speaker": "Envoy Kaelen",
+        "text": "Walk under daylight while it lasts.",
+        "isTerminal": true,
+        "choices": []
+      }
+    ]
   }
 ]

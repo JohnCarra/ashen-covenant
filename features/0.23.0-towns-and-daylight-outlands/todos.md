@@ -7,7 +7,7 @@
   - Validation: `npm run check:hygiene`, `npx tsc --noEmit`, and `npm test`
 
 ## Phase 2: Daylight/Town Palette, Tiled Importer & 3 Chapter 3 `.tmj` Zones (`scripts/`, `maps/`, `data/`)
-- [ ] Extend `scripts/import-tiled.mjs` and `maps/README.md` with daylight/town terrain & prop GIDs, `isTown`/`lighting` properties, named `spawns`, multi-`exits`, owned chests, and trainer NPCs; author `maps/ashfall_outpost.tmj`, `maps/ashen_causeway.tmj`, and `maps/cinderwood_ruins.tmj`, import all 3 via `npm run import:tiled` into `data/zones/`, wire them into `data/worldMap.json` and `data/zones/index.json`, and add Chapter 3 enemies/reagents/recipes
+- [x] Extend `scripts/import-tiled.mjs` and `maps/README.md` with daylight/town terrain & prop GIDs, `isTown`/`lighting` properties, named `spawns`, multi-`exits`, owned chests, and trainer NPCs; author `maps/ashfall_outpost.tmj`, `maps/ashen_causeway.tmj`, and `maps/cinderwood_ruins.tmj`, import all 3 via `npm run import:tiled` into `data/zones/`, wire them into `data/worldMap.json` and `data/zones/index.json`, and add Chapter 3 enemies/reagents/recipes
   - Validation: `npm run check:hygiene`, `npx tsc --noEmit`, and `npm run build`
 
 ## Phase 3: Daylight Canvas Renderer, Skill Trainer Modal, Crime Feedback & SFX (`src/render/`, `src/ui/`, `src/main.ts`, `src/styles.css`)
