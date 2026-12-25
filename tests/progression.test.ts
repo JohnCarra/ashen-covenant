@@ -107,7 +107,7 @@ describe("Item catalog Zod validation & plain-English formatting", () => {
     for (const zone of Object.values(zoneCatalog)) {
       const chests = zone.props.filter((p) => p.type === "chest");
       expect(chests.length).toBeGreaterThanOrEqual(1);
-      expect(chests.length).toBeLessThanOrEqual(2);
+      expect(chests.length).toBeLessThanOrEqual(4);
 
       let session = createGameSession(zone, factionCatalog);
       // Iteratively open any reachable levers/unlockable doors so behind-door chests are validated

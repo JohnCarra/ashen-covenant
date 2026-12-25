@@ -46,6 +46,8 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { z } from "zod";
 import {
+  NpcRoleSchema,
+  NpcTownRoutineSchema,
   NpcTrainerConfigSchema,
   TacticalStatusKindSchema,
   TrapEffectSchema,
@@ -316,11 +318,11 @@ function parseLoot(value, context) {
   return entries.length > 0 ? entries : undefined;
 }
 
-function parsePatrolRoute(value, map, wallKeys, context) {
+function parseWaypointRoute(value, map, wallKeys, context, propName = "patrolRoute") {
   if (value === undefined) return undefined;
   if (typeof value !== "string" || value.trim().length === 0) {
     throw new TiledImportError(
-      `${context}: property "patrolRoute" must be a non-empty string like "x,y;x,y"`
+      `${context}: property "${propName}" must be a non-empty string like "x,y;x,y"`
     );
   }
   const parts = value.split(";");
@@ -330,23 +332,42 @@ function parsePatrolRoute(value, map, wallKeys, context) {
     const match = raw.match(/^(\d+)\s*,\s*(\d+)$/);
     if (!match) {
       throw new TiledImportError(
-        `${context}: invalid patrolRoute waypoint "${raw}" at index ${i} (expected "x,y;x,y")`
+        `${context}: invalid ${propName} waypoint "${raw}" at index ${i} (expected "x,y;x,y")`
       );
     }
     const wp = { x: Number(match[1]), y: Number(match[2]) };
     if (wp.x < 0 || wp.y < 0 || wp.x >= map.width || wp.y >= map.height) {
       throw new TiledImportError(
-        `${context}: patrolRoute waypoint (${wp.x}, ${wp.y}) is out of bounds for a ${map.width}x${map.height} map`
+        `${context}: ${propName} waypoint (${wp.x}, ${wp.y}) is out of bounds for a ${map.width}x${map.height} map`
       );
     }
     if (wallKeys.has(posKey(wp))) {
       throw new TiledImportError(
-        `${context}: patrolRoute waypoint (${wp.x}, ${wp.y}) is placed on a wall`
+        `${context}: ${propName} waypoint (${wp.x}, ${wp.y}) is placed on a wall`
       );
     }
     waypoints.push(wp);
   }
   return waypoints.length > 0 ? waypoints : undefined;
+}
+
+function parseNpcBarks(value, context) {
+  if (value === undefined) return undefined;
+  if (typeof value !== "string" || value.trim().length === 0) {
+    throw new TiledImportError(
+      `${context}: property "barks" must be a non-empty pipe-separated string like "Line 1|Line 2"`
+    );
+  }
+  const lines = value
+    .split("|")
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0);
+  if (lines.length === 0) {
+    throw new TiledImportError(
+      `${context}: property "barks" must contain at least one non-empty line`
+    );
+  }
+  return lines;
 }
 
 function parseTrainerSkills(value, context) {
@@ -564,11 +585,23 @@ export function convertTiledMapToZone(tiledJson, options) {
   }
 
   // npcs
+  const npcProps = [
+    "id",
+    "title",
+    "dialogueId",
+    "role",
+    "spriteId",
+    "townRoutine",
+    "pauseTurns",
+    "wanderRadius",
+    "barks",
+    "trainerSkills",
+  ];
   const npcs = [];
   for (const object of objectLayers.npcs?.objects ?? []) {
     const context = `NPC object ${JSON.stringify(object.name)}`;
     const record = propertiesToRecord(object.properties, context);
-    assertKnownProperties(record, ["id", "title", "dialogueId", "trainerSkills"], context);
+    assertKnownProperties(record, npcProps, context);
     const position = objectToTile(object, map, context);
     assertWalkable(position, context);
     if (!object.name.trim()) throw new TiledImportError(`${context}: NPC objects need a name`);
@@ -579,6 +612,66 @@ export function convertTiledMapToZone(tiledJson, options) {
       position,
       dialogueId: requireString(record, "dialogueId", context),
     };
+    const roleRaw = optionalString(record, "role", context);
+    if (roleRaw !== undefined) {
+      const roleCheck = NpcRoleSchema.safeParse(roleRaw);
+      if (!roleCheck.success) {
+        throw new TiledImportError(
+          `${context}: invalid role "${roleRaw}" (expected blacksmith, merchant, trainer, guard, envoy, townsfolk, or elder)`
+        );
+      }
+      npc.role = roleCheck.data;
+    }
+    const spriteId = optionalString(record, "spriteId", context);
+    if (spriteId !== undefined) npc.spriteId = spriteId;
+
+    const pauseTurns = optionalNumber(record, "pauseTurns", context);
+    if (pauseTurns !== undefined) {
+      if (!Number.isInteger(pauseTurns) || pauseTurns < 0) {
+        throw new TiledImportError(
+          `${context}: property "pauseTurns" must be an integer >= 0`
+        );
+      }
+      if (!Object.hasOwn(record, "townRoutine")) {
+        throw new TiledImportError(
+          `${context}: property "pauseTurns" requires "townRoutine" to be set`
+        );
+      }
+    }
+    if (Object.hasOwn(record, "townRoutine")) {
+      const waypoints = parseWaypointRoute(
+        record.townRoutine,
+        map,
+        wallKeys,
+        context,
+        "townRoutine"
+      );
+      const routineCheck = NpcTownRoutineSchema.safeParse({
+        waypoints,
+        ...(pauseTurns !== undefined ? { pauseTurns } : {}),
+      });
+      if (!routineCheck.success) {
+        throw new TiledImportError(
+          `${context}: invalid townRoutine schema: ${formatZodIssues(routineCheck.error)}`
+        );
+      }
+      npc.townRoutine = routineCheck.data;
+    }
+
+    const wanderRadius = optionalNumber(record, "wanderRadius", context);
+    if (wanderRadius !== undefined) {
+      if (!Number.isInteger(wanderRadius) || wanderRadius < 0) {
+        throw new TiledImportError(
+          `${context}: property "wanderRadius" must be an integer >= 0`
+        );
+      }
+      npc.wanderRadius = wanderRadius;
+    }
+
+    if (Object.hasOwn(record, "barks")) {
+      npc.barks = parseNpcBarks(record.barks, context);
+    }
+
     const trainer = parseTrainerSkills(record.trainerSkills, context);
     if (trainer) npc.trainer = trainer;
     npcs.push(npc);
@@ -683,7 +776,7 @@ export function convertTiledMapToZone(tiledJson, options) {
       enemy.aggroRadius = aggroRadius;
     }
     if (Object.hasOwn(record, "patrolRoute")) {
-      enemy.patrolRoute = parsePatrolRoute(record.patrolRoute, map, wallKeys, context);
+      enemy.patrolRoute = parseWaypointRoute(record.patrolRoute, map, wallKeys, context, "patrolRoute");
     }
     enemy.attack = attack;
     enemies.push(enemy);

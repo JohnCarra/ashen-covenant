@@ -9,7 +9,7 @@
   - Validation: `npm run check:hygiene`, `npx tsc --noEmit`, and `npm test`
 
 ## Phase 2: Tiled Importer Upgrade, Rebuilt Multi-Building *Ashfall Outpost* & Early *Ash-Gate Camp* (`scripts/`, `maps/`, `data/`)
-- [ ] Extend `scripts/import-tiled.mjs` and `maps/README.md` to parse NPC `role`, `spriteId`, `townRoutine`, `pauseTurns`, `wanderRadius`, and `barks` with Zod validation; rebuild `maps/ashfall_outpost.tmj` into a 4-building sunlit settlement (Smithy, Trading Post, Envoy Hall, Gatehouse) and author early starter hub `maps/ash_gate_camp.tmj` (connected off `foundry_courtyard`), import both via `npm run import:tiled` into `data/zones/`, and update `data/worldMap.json` and `data/zones/index.json`
+- [x] Extend `scripts/import-tiled.mjs` and `maps/README.md` to parse NPC `role`, `spriteId`, `townRoutine`, `pauseTurns`, `wanderRadius`, and `barks` with Zod validation; rebuild `maps/ashfall_outpost.tmj` into a 4-building sunlit settlement (Smithy, Trading Post, Envoy Hall, Gatehouse) and author early starter hub `maps/ash_gate_camp.tmj` (connected off `foundry_courtyard`), import both via `npm run import:tiled` into `data/zones/`, and update `data/worldMap.json` and `data/zones/index.json`
   - Validation: `npm run check:hygiene`, `npx tsc --noEmit`, and `npm run build`
 
 ## Phase 3: Sunlit Daylight Backdrop, Role-Distinct NPC Sprites, Floating Barks & "Continue Exploring" UI (`src/render/`, `src/ui/`, `src/main.ts`, `src/styles.css`)

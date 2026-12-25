@@ -55,6 +55,7 @@ describe("World Map catalog validation & 20x20 zones", () => {
       "ashfall_outpost",
       "ashen_causeway",
       "cinderwood_ruins",
+      "ash_gate_camp",
     ]);
     expect(worldMap.nodesById.foundry_cellar.unlockedAtStart).toBe(true);
     expect(worldMap.nodesById.foundry_courtyard.unlockedAtStart).toBe(true);

@@ -1,0 +1,1275 @@
+{
+  "compressionlevel": -1,
+  "width": 14,
+  "height": 14,
+  "infinite": false,
+  "orientation": "isometric",
+  "renderorder": "right-down",
+  "tilewidth": 64,
+  "tileheight": 32,
+  "tiledversion": "1.11.2",
+  "type": "map",
+  "version": "1.10",
+  "nextlayerid": 11,
+  "nextobjectid": 40,
+  "properties": [
+    {
+      "name": "name",
+      "type": "string",
+      "value": "Ash-Gate Camp"
+    },
+    {
+      "name": "description",
+      "type": "string",
+      "value": "A sheltered twilight refuge tucked beside the Foundry Courtyard. Offers bonfire auto-rest, a field supply merchant, a salvaged field forge, a patrolling watchman, and fellow foundry survivors."
+    },
+    {
+      "name": "theme",
+      "type": "string",
+      "value": "historic_daylight"
+    },
+    {
+      "name": "isTown",
+      "type": "bool",
+      "value": true
+    },
+    {
+      "name": "lighting",
+      "type": "string",
+      "value": "twilight"
+    }
+  ],
+  "tilesets": [
+    {
+      "firstgid": 1,
+      "name": "ashen_terrain",
+      "class": "",
+      "tilewidth": 64,
+      "tileheight": 32,
+      "spacing": 0,
+      "margin": 0,
+      "tilecount": 16,
+      "columns": 16,
+      "image": "ashen_terrain.png",
+      "imagewidth": 1024,
+      "imageheight": 32,
+      "tiles": [
+        {
+          "id": 0,
+          "properties": [
+            {
+              "name": "terrain",
+              "type": "string",
+              "value": "floor"
+            }
+          ]
+        },
+        {
+          "id": 1,
+          "properties": [
+            {
+              "name": "terrain",
+              "type": "string",
+              "value": "cobblestone"
+            }
+          ]
+        },
+        {
+          "id": 2,
+          "properties": [
+            {
+              "name": "terrain",
+              "type": "string",
+              "value": "flagstone"
+            }
+          ]
+        },
+        {
+          "id": 3,
+          "properties": [
+            {
+              "name": "terrain",
+              "type": "string",
+              "value": "ash"
+            }
+          ]
+        },
+        {
+          "id": 4,
+          "properties": [
+            {
+              "name": "terrain",
+              "type": "string",
+              "value": "water"
+            }
+          ]
+        },
+        {
+          "id": 5,
+          "properties": [
+            {
+              "name": "terrain",
+              "type": "string",
+              "value": "wall"
+            }
+          ]
+        },
+        {
+          "id": 6,
+          "properties": [
+            {
+              "name": "prop",
+              "type": "string",
+              "value": "brazier"
+            }
+          ]
+        },
+        {
+          "id": 7,
+          "properties": [
+            {
+              "name": "prop",
+              "type": "string",
+              "value": "pillar"
+            }
+          ]
+        },
+        {
+          "id": 8,
+          "properties": [
+            {
+              "name": "prop",
+              "type": "string",
+              "value": "doorway"
+            }
+          ]
+        },
+        {
+          "id": 9,
+          "properties": [
+            {
+              "name": "terrain",
+              "type": "string",
+              "value": "grass"
+            }
+          ]
+        },
+        {
+          "id": 10,
+          "properties": [
+            {
+              "name": "terrain",
+              "type": "string",
+              "value": "dirt_road"
+            }
+          ]
+        },
+        {
+          "id": 11,
+          "properties": [
+            {
+              "name": "terrain",
+              "type": "string",
+              "value": "ruined_wall"
+            }
+          ]
+        },
+        {
+          "id": 12,
+          "properties": [
+            {
+              "name": "terrain",
+              "type": "string",
+              "value": "timber_wall"
+            }
+          ]
+        },
+        {
+          "id": 13,
+          "properties": [
+            {
+              "name": "prop",
+              "type": "string",
+              "value": "ash_tree"
+            }
+          ]
+        },
+        {
+          "id": 14,
+          "properties": [
+            {
+              "name": "prop",
+              "type": "string",
+              "value": "boulder"
+            }
+          ]
+        },
+        {
+          "id": 15,
+          "properties": [
+            {
+              "name": "prop",
+              "type": "string",
+              "value": "market_stall"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "layers": [
+    {
+      "id": 1,
+      "name": "ground",
+      "type": "tilelayer",
+      "width": 14,
+      "height": 14,
+      "x": 0,
+      "y": 0,
+      "opacity": 1,
+      "visible": true,
+      "data": [
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        3,
+        3,
+        3,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        3,
+        3,
+        3,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        3,
+        3,
+        3,
+        3,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        2,
+        4,
+        4,
+        4,
+        2,
+        2,
+        2,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        2,
+        4,
+        4,
+        4,
+        2,
+        2,
+        2,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        2,
+        4,
+        4,
+        4,
+        2,
+        2,
+        2,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        11,
+        11,
+        11,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        11,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        11,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10
+      ]
+    },
+    {
+      "id": 2,
+      "name": "walls",
+      "type": "tilelayer",
+      "width": 14,
+      "height": 14,
+      "x": 0,
+      "y": 0,
+      "opacity": 1,
+      "visible": true,
+      "data": [
+        13,
+        13,
+        13,
+        13,
+        13,
+        13,
+        13,
+        13,
+        13,
+        13,
+        13,
+        13,
+        13,
+        13,
+        13,
+        0,
+        0,
+        0,
+        13,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        13,
+        13,
+        0,
+        0,
+        0,
+        13,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        13,
+        13,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        13,
+        13,
+        13,
+        13,
+        13,
+        13,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        13,
+        13,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        13,
+        13,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        13,
+        13,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        13,
+        13,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        13,
+        13,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        13,
+        13,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        13,
+        13,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        13,
+        13,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        13,
+        13,
+        13,
+        13,
+        13,
+        13,
+        13,
+        0,
+        13,
+        13,
+        13,
+        13,
+        13,
+        13,
+        13
+      ]
+    },
+    {
+      "id": 3,
+      "name": "props",
+      "type": "tilelayer",
+      "width": 14,
+      "height": 14,
+      "x": 0,
+      "y": 0,
+      "opacity": 1,
+      "visible": true,
+      "data": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        14,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        16,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        15,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        7,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        14,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        15,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        14,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        15,
+        14,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        7,
+        0,
+        7,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": 4,
+      "name": "spawns",
+      "type": "objectgroup",
+      "opacity": 1,
+      "visible": true,
+      "objects": [
+        {
+          "id": 1,
+          "name": "player_start",
+          "type": "",
+          "class": "player_start",
+          "x": 192,
+          "y": 352,
+          "width": 32,
+          "height": 32,
+          "properties": []
+        },
+        {
+          "id": 2,
+          "name": "exit",
+          "type": "",
+          "class": "exit",
+          "x": 192,
+          "y": 416,
+          "width": 32,
+          "height": 32,
+          "properties": []
+        },
+        {
+          "id": 3,
+          "name": "from_courtyard",
+          "type": "",
+          "class": "spawn",
+          "x": 192,
+          "y": 352,
+          "width": 32,
+          "height": 32,
+          "properties": [
+            {
+              "name": "id",
+              "type": "string",
+              "value": "from_courtyard"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "name": "exits",
+      "type": "objectgroup",
+      "opacity": 1,
+      "visible": true,
+      "objects": [
+        {
+          "id": 4,
+          "name": "Foundry Trail",
+          "type": "",
+          "class": "",
+          "x": 192,
+          "y": 416,
+          "width": 32,
+          "height": 32,
+          "properties": [
+            {
+              "name": "id",
+              "type": "string",
+              "value": "ash_gate_to_courtyard"
+            },
+            {
+              "name": "targetZoneId",
+              "type": "string",
+              "value": "foundry_courtyard"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "name": "npcs",
+      "type": "objectgroup",
+      "opacity": 1,
+      "visible": true,
+      "objects": [
+        {
+          "id": 5,
+          "name": "Quartermaster Cora",
+          "type": "",
+          "class": "",
+          "x": 256,
+          "y": 160,
+          "width": 32,
+          "height": 32,
+          "properties": [
+            {
+              "name": "id",
+              "type": "string",
+              "value": "camp_merchant_cora"
+            },
+            {
+              "name": "title",
+              "type": "string",
+              "value": "Field Supply Merchant"
+            },
+            {
+              "name": "dialogueId",
+              "type": "string",
+              "value": "ash_gate_merchant_cora"
+            },
+            {
+              "name": "role",
+              "type": "string",
+              "value": "merchant"
+            },
+            {
+              "name": "spriteId",
+              "type": "string",
+              "value": "merchant_cora"
+            },
+            {
+              "name": "barks",
+              "type": "string",
+              "value": "Rest by the bonfire — it costs nothing.|Fresh draughts and field rations right here."
+            }
+          ]
+        },
+        {
+          "id": 6,
+          "name": "Field Smith Hal",
+          "type": "",
+          "class": "",
+          "x": 320,
+          "y": 256,
+          "width": 32,
+          "height": 32,
+          "properties": [
+            {
+              "name": "id",
+              "type": "string",
+              "value": "camp_smith_hal"
+            },
+            {
+              "name": "title",
+              "type": "string",
+              "value": "Camp Blacksmith"
+            },
+            {
+              "name": "dialogueId",
+              "type": "string",
+              "value": "ash_gate_smith_hal"
+            },
+            {
+              "name": "role",
+              "type": "string",
+              "value": "blacksmith"
+            },
+            {
+              "name": "spriteId",
+              "type": "string",
+              "value": "smith_hal"
+            },
+            {
+              "name": "townRoutine",
+              "type": "string",
+              "value": "10,8;10,9"
+            },
+            {
+              "name": "pauseTurns",
+              "type": "int",
+              "value": 2
+            },
+            {
+              "name": "barks",
+              "type": "string",
+              "value": "Coals are hot if you brought salvage.|Even a rough anvil beats bare knuckles."
+            }
+          ]
+        },
+        {
+          "id": 7,
+          "name": "Sentry Dorn",
+          "type": "",
+          "class": "",
+          "x": 160,
+          "y": 320,
+          "width": 32,
+          "height": 32,
+          "properties": [
+            {
+              "name": "id",
+              "type": "string",
+              "value": "camp_guard_dorn"
+            },
+            {
+              "name": "title",
+              "type": "string",
+              "value": "Camp Watch"
+            },
+            {
+              "name": "dialogueId",
+              "type": "string",
+              "value": "ash_gate_guard_dorn"
+            },
+            {
+              "name": "role",
+              "type": "string",
+              "value": "guard"
+            },
+            {
+              "name": "spriteId",
+              "type": "string",
+              "value": "guard_dorn"
+            },
+            {
+              "name": "townRoutine",
+              "type": "string",
+              "value": "5,10;8,10;8,7;5,7"
+            },
+            {
+              "name": "pauseTurns",
+              "type": "int",
+              "value": 2
+            },
+            {
+              "name": "barks",
+              "type": "string",
+              "value": "Foundry Trail looks quiet for now.|Stay warm by the fire, Artificer.|Varek's men won't find us in this dusk."
+            }
+          ]
+        },
+        {
+          "id": 8,
+          "name": "Tessa",
+          "type": "",
+          "class": "",
+          "x": 160,
+          "y": 160,
+          "width": 32,
+          "height": 32,
+          "properties": [
+            {
+              "name": "id",
+              "type": "string",
+              "value": "camp_survivor_tessa"
+            },
+            {
+              "name": "title",
+              "type": "string",
+              "value": "Foundry Escapee"
+            },
+            {
+              "name": "dialogueId",
+              "type": "string",
+              "value": "ash_gate_survivor_tessa"
+            },
+            {
+              "name": "role",
+              "type": "string",
+              "value": "townsfolk"
+            },
+            {
+              "name": "spriteId",
+              "type": "string",
+              "value": "townsfolk_tessa"
+            },
+            {
+              "name": "wanderRadius",
+              "type": "int",
+              "value": 2
+            },
+            {
+              "name": "barks",
+              "type": "string",
+              "value": "Glad to breathe night air without soot.|That fire is the warmest thing in miles."
+            }
+          ]
+        },
+        {
+          "id": 9,
+          "name": "Old Bren",
+          "type": "",
+          "class": "",
+          "x": 224,
+          "y": 128,
+          "width": 32,
+          "height": 32,
+          "properties": [
+            {
+              "name": "id",
+              "type": "string",
+              "value": "camp_survivor_bren"
+            },
+            {
+              "name": "title",
+              "type": "string",
+              "value": "Ash-Scavenger"
+            },
+            {
+              "name": "dialogueId",
+              "type": "string",
+              "value": "ash_gate_survivor_bren"
+            },
+            {
+              "name": "role",
+              "type": "string",
+              "value": "elder"
+            },
+            {
+              "name": "spriteId",
+              "type": "string",
+              "value": "elder_bren"
+            },
+            {
+              "name": "wanderRadius",
+              "type": "int",
+              "value": 2
+            },
+            {
+              "name": "barks",
+              "type": "string",
+              "value": "Thirty years in the kilns, and I'm still here.|Watch the shadows past the courtyard."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "name": "chests",
+      "type": "objectgroup",
+      "opacity": 1,
+      "visible": true,
+      "objects": [
+        {
+          "id": 10,
+          "name": "Salvaged Supply Crate",
+          "type": "",
+          "class": "",
+          "x": 64,
+          "y": 64,
+          "width": 32,
+          "height": 32,
+          "properties": [
+            {
+              "name": "id",
+              "type": "string",
+              "value": "camp_refugee_cache"
+            },
+            {
+              "name": "gold",
+              "type": "int",
+              "value": 20
+            },
+            {
+              "name": "loot",
+              "type": "string",
+              "value": "crimson_draught:1, cinder_core:1"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "name": "doors",
+      "type": "objectgroup",
+      "opacity": 1,
+      "visible": true,
+      "objects": [
+        {
+          "id": 11,
+          "name": "Supply Shack Door",
+          "type": "",
+          "class": "",
+          "x": 128,
+          "y": 96,
+          "width": 32,
+          "height": 32,
+          "properties": [
+            {
+              "name": "id",
+              "type": "string",
+              "value": "camp_shack_door"
+            },
+            {
+              "name": "locked",
+              "type": "bool",
+              "value": false
+            },
+            {
+              "name": "isOpen",
+              "type": "bool",
+              "value": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "name": "forges",
+      "type": "objectgroup",
+      "opacity": 1,
+      "visible": true,
+      "objects": [
+        {
+          "id": 12,
+          "name": "Salvaged Field Forge",
+          "type": "",
+          "class": "",
+          "x": 352,
+          "y": 256,
+          "width": 32,
+          "height": 32,
+          "properties": [
+            {
+              "name": "id",
+              "type": "string",
+              "value": "camp_field_forge"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
