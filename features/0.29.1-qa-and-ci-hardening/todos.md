@@ -7,7 +7,7 @@
   - Validation: `npm run check:hygiene`, `npx tsc --noEmit`, and `npm test`
 
 ## Phase 2: Playwright Headless Browser E2E & Vitest V8 Coverage (`playwright.config.ts`, `tests/e2e/`, `package.json`)
-- [ ] Install `@playwright/test` and `@vitest/coverage-v8`, configure `playwright.config.ts` (`vite preview`, Chromium, CI `github` + `html` reporters) and V8 coverage (`npm run test:coverage`), and implement deterministic browser smoke tests in `tests/e2e/smoke.spec.ts` (new game -> prologue -> intro room -> cellar Exit Gate -> zero console/page errors)
+- [x] Install `@playwright/test` and `@vitest/coverage-v8`, configure `playwright.config.ts` (`vite preview`, Chromium, CI `github` + `html` reporters) and V8 coverage (`npm run test:coverage`), and implement deterministic browser smoke tests in `tests/e2e/smoke.spec.ts` (new game -> prologue -> intro room -> cellar Exit Gate -> zero console/page errors)
   - Validation: `npm run check:hygiene`, `npx tsc --noEmit`, `npm run test:coverage`, `npm run build`, and `npm run test:e2e`
 
 ## Phase 3: Hardened Free GitHub Actions CI/CD, Docs & Automated PR (`.github/workflows/`, `package.json`, `CHANGELOG.md`, `README.md`)

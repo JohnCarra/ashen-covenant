@@ -1,5 +1,5 @@
 import { z } from "zod";
-import rawWorldMap from "../../data/worldMap.json";
+import rawWorldMap from "../../data/worldMap.json" with { type: "json" };
 import type { ZoneCatalog } from "./sessionShared";
 
 const NonBlankStringSchema = z
