@@ -1779,7 +1779,9 @@
         "x": 7,
         "y": 17
       },
-      "dialogueId": "envoy_vigil_brenna"
+      "dialogueId": "envoy_vigil_brenna",
+      "role": "envoy",
+      "spriteId": "envoy"
     }
   ],
   "enemies": [

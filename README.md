@@ -31,7 +31,7 @@ A medieval fantasy turn-based isometric CRPG featuring construct binding, five-w
 <!-- AUTO-STATS:START -->
 | Metric | Count |
 | --- | --- |
-| Release Version | `0.26.0` |
+| Release Version | `0.26.1` |
 | Playable Zones | 10 (17 NPCs) |
 | Factions / Dialogues | 5 factions · 17 dialogue trees |
 | Quests & Items | 12 quests · 32 items |

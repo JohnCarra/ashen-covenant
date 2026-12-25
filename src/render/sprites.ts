@@ -7,7 +7,11 @@ import type {
 import {
   BOSS_SPRITE_KEYS,
   CREATURE_SPRITE_KEYS,
+  ELDER_NPC_SPRITE_KEY,
+  NPC_SPRITE_KEYS,
   getAsset,
+  getNpcSpriteOverrideKey,
+  isKnownNpcSpriteId,
   requestNpcSpriteOverride,
 } from "./assetLoader";
 
@@ -831,10 +835,43 @@ function hashNpcVariant(id: string): number {
 }
 
 /**
- * Draws a visually distinct procedural isometric sprite per NPC role
- * (blacksmith, merchant, trainer, guard, envoy, townsfolk, elder), checking
- * `public/assets/npcs/<spriteId>.png` overrides first and preserving Magister
- * Veylan's dedicated portrait sprite.
+ * Resolves an NPC's isometric sprite asset key:
+ * 1. Explicit `spriteId` ("elder" / "magister_veylan" -> pixel-art elder PNG;
+ *    known overhaul spriteId -> `npcs/<spriteId>.png`; custom drop-in -> `npcs/<spriteId>.png`).
+ * 2. Legacy `veylan` id -> pixel-art elder PNG.
+ * 3. Explicit `role` ("elder" -> pixel-art elder PNG; other known roles -> `npcs/<role>.png`).
+ * 4. Fallback to the existing pixel-art elder PNG (`sprites/magister_veylan.png`) when unset.
+ */
+export function resolveNpcSpriteKey(
+  npc: Pick<ZoneNpc, "id" | "name" | "title" | "role" | "spriteId" | "trainer">
+): string {
+  const rawSpriteId = npc.spriteId?.trim();
+  if (rawSpriteId) {
+    const clean = rawSpriteId.replace(/^\/+/, "").replace(/\.png$/i, "");
+    if (clean === "elder" || clean === "magister_veylan") {
+      return ELDER_NPC_SPRITE_KEY;
+    }
+    if (isKnownNpcSpriteId(clean)) {
+      return NPC_SPRITE_KEYS[clean];
+    }
+    return getNpcSpriteOverrideKey(clean);
+  }
+  if (npc.id === "veylan") {
+    return ELDER_NPC_SPRITE_KEY;
+  }
+  if (npc.role === "elder") {
+    return ELDER_NPC_SPRITE_KEY;
+  }
+  if (npc.role && isKnownNpcSpriteId(npc.role)) {
+    return NPC_SPRITE_KEYS[npc.role];
+  }
+  return ELDER_NPC_SPRITE_KEY;
+}
+
+/**
+ * Draws an isometric NPC sprite using preloaded pixel-art PNGs from `public/assets/npcs/<spriteId>.png`
+ * or the pixel-art elder sprite (`sprites/magister_veylan.png`) for `"elder"` / unset `spriteId`,
+ * falling back to the pixel-art elder PNG before ever touching procedural silhouettes.
  */
 export function drawNpcSprite(
   ctx: CanvasRenderingContext2D,
@@ -851,8 +888,23 @@ export function drawNpcSprite(
   const facesLeft = facing === "nw" || facing === "sw";
   const bobPx = Math.floor(Math.sin(time * 2.9 + (hashNpcVariant(npc.id) % 7)) * 0.8 * zoom);
 
-  // 1. Preloaded or custom PNG override: public/assets/npcs/<spriteId>.png
-  const overrideImg = requestNpcSpriteOverride(npc.spriteId);
+  const resolvedKey = resolveNpcSpriteKey(npc);
+
+  // 1. Elder / Magister Veylan pixel-art sprite
+  if (resolvedKey === ELDER_NPC_SPRITE_KEY) {
+    drawIsometricFigure(ctx, "veylan", screenX, screenY, zoom, facing, time);
+    if (questMarker) {
+      drawNpcQuestMarker(ctx, anchorX, anchorY - 67 * zoom, questMarker, zoom, time);
+    }
+    return;
+  }
+
+  // 2. Preloaded or drop-in PNG sprite: public/assets/npcs/<spriteId>.png
+  const overrideImg =
+    getAsset(resolvedKey) ??
+    requestNpcSpriteOverride(
+      npc.spriteId ?? resolvedKey.replace(/^npcs\//, "")
+    );
   if (overrideImg) {
     const targetH = NPC_SPRITE_DRAW_HEIGHT * zoom;
     const scale = targetH / overrideImg.height;
@@ -875,8 +927,8 @@ export function drawNpcSprite(
     return;
   }
 
-  // 2. Magister Veylan keeps his bespoke sprite sheet when no override is set
-  if (npc.id === "veylan") {
+  // 3. Pixel-art elder PNG fallback whenever an NPC sprite hasn't loaded or failed
+  if (getAsset(ELDER_NPC_SPRITE_KEY)) {
     drawIsometricFigure(ctx, "veylan", screenX, screenY, zoom, facing, time);
     if (questMarker) {
       drawNpcQuestMarker(ctx, anchorX, anchorY - 67 * zoom, questMarker, zoom, time);

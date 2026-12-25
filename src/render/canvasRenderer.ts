@@ -246,6 +246,22 @@ function drawZoneBackdrop(
   }
 }
 
+/**
+ * Normalizes an NPC before isometric rendering so role `"elder"` or an unset `spriteId`
+ * always resolves to a pixel-art sprite (falling back to `"elder"` -> pixel-art elder PNG)
+ * rather than a flat procedural silhouette.
+ */
+export function resolveCanvasNpcForRender(npc: ZoneNpc): ZoneNpc {
+  const rawSpriteId = npc.spriteId?.trim();
+  if (rawSpriteId && rawSpriteId.length > 0) {
+    return npc;
+  }
+  if (npc.role && npc.role !== "elder") {
+    return { ...npc, spriteId: npc.role };
+  }
+  return { ...npc, spriteId: "elder" };
+}
+
 export interface OccluderActorPos {
   readonly x: number;
   readonly y: number;
@@ -3395,12 +3411,13 @@ export function renderIsometricCanvas(
       case DrawableKind.Npc:
         if (entry.npc) {
           if (entry.vis === 1) ctx.globalAlpha = 0.55;
-          const npcFacing = session.facingByUnitId[entry.npc.id] ?? "se";
+          const renderNpc = resolveCanvasNpcForRender(entry.npc);
+          const npcFacing = session.facingByUnitId[renderNpc.id] ?? "se";
           const questMarker =
-            options.npcQuestMarkers?.get(entry.npc.id) ?? null;
+            options.npcQuestMarkers?.get(renderNpc.id) ?? null;
           drawNpcSprite(
             ctx,
-            entry.npc,
+            renderNpc,
             entry.sx,
             entry.sy,
             zoom,

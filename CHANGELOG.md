@@ -2,6 +2,18 @@
 
 All notable changes to **Ashen Covenant** are documented in this file.
 
+## [0.26.1] — NPC Dialogue Portraits & Non-Town Quest NPC Sprites
+### Dialogue Portrait Resolution & Framing
+- Updated `src/ui/hud.ts` (`resolveSpeakerPortraitKey`, `resolveSpeakerPortraitPath`) to resolve every dialogue speaker in strict priority order: (a) explicit custom or bespoke character/prop artwork, (b) the NPC's pixel-art sprite at `public/assets/npcs/<spriteId>.png` (or `<role>.png`) via base-aware `getAssetPath`, and (c) fallback to the existing pixel-art elder PNG (`sprites/magister_veylan.png`) — eliminating blank/missing portraits for town and frontier NPCs (`alchemist`, `artisan`, `townsfolk`, `townsfolk_2`, `blacksmith`, `merchant`, `trainer`, `envoy`, `guard`, `guard_captain`).
+- Added top-aligned bust framing (`.dialogue-portrait-img-npc` in `src/styles.css`) so `64×96` pixel-art NPC portraits frame cleanly without clipping hair, hats, or helmets, plus an automatic elder-PNG `onerror` fallback before initials.
+
+### Non-Town Quest NPC Sprites & Pixel-Art Elder Fallback
+- Audited all 17 NPCs across all 10 `data/zones/*.json` files and 5 `maps/*.tmj` sources; assigned explicit `role` and valid pixel-art `spriteId` values to the 4 non-town NPCs (`foundry_courtyard` `envoy_brenna` → `envoy`, `sunken_cistern` `envoy_cassian` → `merchant`, `wardens_gate` `envoy_maren` → `artisan`, `foundry_cellar` `veylan` → `elder`).
+- Updated `src/render/sprites.ts` (`resolveNpcSpriteKey`, `drawNpcSprite`) and `src/render/canvasRenderer.ts` (`resolveCanvasNpcForRender`) so NPCs with role `"elder"` or an unset `spriteId` fall back to the pixel-art elder PNG (`sprites/magister_veylan.png`) instead of rendering flat procedural silhouettes.
+
+### Regression Tests & Release Hygiene
+- Expanded `tests/assets.test.ts` to assert that every NPC across all 10 zones resolves to an existing PNG sprite AND a valid dialogue portrait PNG on disk (plus dialogue speaker coverage, priority order, and elder/unset fallback checks), bumped `package.json` to `0.26.1`, and synced `README.md` via `npm run docs:sync`.
+
 ## [0.26.0] — Pixel-Art Overhaul (10 Town NPCs, 7 Daylight/Town Props & 5 Constructs/Enemies)
 ### Asset Loader, Manifest & Isometric Canvas Integration
 - Registered and preloaded all 22 new isometric PNGs in `public/assets/manifest.json` and `src/render/assetLoader.ts` (`NPC_SPRITE_KEYS`: 10 `64×96` town NPCs; `TOWN_PROP_KEYS`: 7 `96×96` daylight/town props; `CREATURE_SPRITE_KEYS`: 5 `96×96` construct/creature sprites).

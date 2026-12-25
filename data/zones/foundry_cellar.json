@@ -2899,7 +2899,9 @@
         "x": 3,
         "y": 15
       },
-      "dialogueId": "foundry_veylan"
+      "dialogueId": "foundry_veylan",
+      "role": "elder",
+      "spriteId": "elder"
     }
   ],
   "enemies": [
