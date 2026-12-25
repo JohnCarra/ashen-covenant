@@ -76,9 +76,13 @@ export const TrainerSkillOfferSchema = z.object({
   description: z.string(),
   costPerRank: z.number().int().min(0),
   maxRank: z.number().int().min(1),
+  requiredFactionId: NonBlankStringSchema.optional(),
+  minStanding: z.number().int().min(-100).max(100).optional(),
+  requiresAllegiance: NonBlankStringSchema.optional(),
 });
 
 export const NpcTrainerConfigSchema = z.object({
+  factionId: NonBlankStringSchema.optional(),
   skills: z.array(TrainerSkillOfferSchema).min(1),
 });
 
@@ -103,6 +107,7 @@ export const ZoneNpcSchema = z.object({
   title: NonBlankStringSchema,
   position: PositionSchema,
   dialogueId: NonBlankStringSchema,
+  factionId: NonBlankStringSchema.optional(),
   role: NpcRoleSchema.optional(),
   spriteId: NonBlankStringSchema.optional(),
   townRoutine: NpcTownRoutineSchema.optional(),

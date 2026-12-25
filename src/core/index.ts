@@ -171,6 +171,7 @@ export {
   getLikelihoodLabel,
   evaluateCondition,
   resolveDialogueNodeText,
+  getChoiceRequirementTags,
   getChoiceConsequenceTags,
   evaluateDialogueChoices,
   selectDialogueChoice,
@@ -185,6 +186,7 @@ export {
   type LikelihoodLabel,
   type DialogueContext,
   type EvaluatedSkillCheck,
+  type ChoiceRequirementTag,
   type ChoiceConsequenceTag,
   type LeadershipRequirementView,
   type EvaluatedChoice,
@@ -543,7 +545,13 @@ export {
 } from "./worldMap";
 
 export {
+  FACTION_GATED_STOCK,
+  type FactionGatedStockRule,
+} from "./trade";
+
+export {
   QuestRewardItemSchema,
+  QuestRewardFactionDeltaSchema,
   QuestRewardsSchema,
   QuestObjectiveSchema,
   QuestDefinitionSchema,
@@ -552,6 +560,7 @@ export {
   formatQuestRewards,
   isQuestLockedOut,
   type QuestRewardItem,
+  type QuestRewardFactionDelta,
   type QuestRewards,
   type QuestObjective,
   type QuestDefinition,

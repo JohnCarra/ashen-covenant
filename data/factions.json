@@ -24,8 +24,8 @@
     "alignment": "rebel",
     "crest": "✹",
     "color": "#e06d53",
-    "philosophy": "Exiled shapers and outlands insurgents breaking the Covenant monopoly.",
-    "description": "Exiled shapers and outlands insurgents fighting to shatter the Iron Covenant's monopoly over Soul-Breath and bound constructs.",
+    "philosophy": "Exiled binders and outlands insurgents breaking the Covenant monopoly.",
+    "description": "Exiled binders and outlands insurgents fighting to shatter the Iron Covenant's monopoly over Soul-Breath and bound constructs.",
     "initialReputation": 0,
     "rivals": {
       "iron_covenant": 0.5,

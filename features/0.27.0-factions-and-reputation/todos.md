@@ -7,7 +7,7 @@
   - Validation: `npm run check:hygiene`, `npx tsc --noEmit`, and `npm test`
 
 ## Phase 2: Dialogue, Quest & Vendor/Trainer Gating (`src/core/`, `data/`, `maps/`)
-- [ ] Add faction/order conditions and effects to the dialogue & quest engines, wire tier-based vendor/trainer pricing and hostile refusal, and add faction envoys, reputation choices, and an allegiance-lock quest across `ashfall_outpost` and `ash_gate_camp` (re-importing any updated `.tmj` maps via `npm run import:tiled` without reading `data/zones.json` in full)
+- [x] Add faction/order conditions and effects to the dialogue & quest engines, wire tier-based vendor/trainer pricing and hostile refusal, and add faction envoys, reputation choices, and an allegiance-lock quest across `ashfall_outpost` and `ash_gate_camp` (re-importing any updated `.tmj` maps via `npm run import:tiled` without reading `data/zones.json` in full)
   - Validation: `npm run check:hygiene`, `npx tsc --noEmit`, `npm test`, and `npm run build`
 
 ## Phase 3: Factions UI, Tests, Docs & Automated PR (`src/ui/`, `tests/`, `package.json`, `CHANGELOG.md`, `README.md`, `docs/GDD.md`)

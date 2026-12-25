@@ -4031,6 +4031,7 @@
         "y": 12
       },
       "dialogueId": "ashfall_trainer_torin",
+      "factionId": "iron_covenant",
       "role": "trainer",
       "spriteId": "trainer",
       "barks": [
@@ -4079,6 +4080,7 @@
         "y": 3
       },
       "dialogueId": "ashfall_smith_brann",
+      "factionId": "free_artificers",
       "role": "blacksmith",
       "spriteId": "blacksmith",
       "townRoutine": {
@@ -4109,6 +4111,7 @@
         "y": 4
       },
       "dialogueId": "ashfall_quartermaster_elara",
+      "factionId": "free_artificers",
       "role": "merchant",
       "spriteId": "merchant",
       "townRoutine": {

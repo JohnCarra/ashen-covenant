@@ -1,11 +1,17 @@
 import { z } from "zod";
 import {
+  HOSTILE_ENTER_THRESHOLD,
   StandingTierSchema,
+  canSwearAllegiance,
   changeCorruption,
+  changeOrderAxis,
   changeReputation,
+  formatReputationTier,
+  getReputationTier,
   getStandingTier,
   setFactionHostile,
   setWorldFlag,
+  swearAllegiance,
   type FactionCatalog,
   type FactionErrorCode,
   type FactionState,
@@ -79,6 +85,32 @@ export const DialogueConditionSchema = z.discriminatedUnion("type", [
     factionId: NonBlankStringSchema,
     equals: z.boolean(),
   }),
+  z.object({
+    type: z.literal("minStanding"),
+    factionId: NonBlankStringSchema,
+    value: z.number().int().min(-100).max(100),
+  }),
+  z.object({
+    type: z.literal("maxStanding"),
+    factionId: NonBlankStringSchema,
+    value: z.number().int().min(-100).max(100),
+  }),
+  z.object({
+    type: z.literal("requiresAllegiance"),
+    factionId: NonBlankStringSchema,
+  }),
+  z.object({
+    type: z.literal("forbidsAllegiance"),
+    factionId: NonBlankStringSchema.optional(),
+  }),
+  z.object({
+    type: z.literal("minOrder"),
+    value: z.number().int().min(-100).max(100),
+  }),
+  z.object({
+    type: z.literal("maxOrder"),
+    value: z.number().int().min(-100).max(100),
+  }),
 ]);
 
 export const DialogueEffectSchema = z.discriminatedUnion("type", [
@@ -87,6 +119,20 @@ export const DialogueEffectSchema = z.discriminatedUnion("type", [
     factionId: NonBlankStringSchema,
     delta: z.number().int(),
     applySpillover: z.boolean().optional(),
+  }),
+  z.object({
+    type: z.literal("factionDelta"),
+    factionId: NonBlankStringSchema,
+    delta: z.number().int(),
+    applyRipple: z.boolean().optional(),
+  }),
+  z.object({
+    type: z.literal("orderDelta"),
+    delta: z.number().int(),
+  }),
+  z.object({
+    type: z.literal("setAllegiance"),
+    factionId: NonBlankStringSchema,
   }),
   z.object({
     type: z.literal("setFlag"),
@@ -202,10 +248,23 @@ export interface EvaluatedSkillCheck {
 }
 
 export interface ChoiceConsequenceTag {
-  readonly kind: "reputation" | "corruption" | "hostile" | "gold" | "xp";
+  readonly kind:
+    | "reputation"
+    | "corruption"
+    | "hostile"
+    | "gold"
+    | "xp"
+    | "order"
+    | "allegiance";
   readonly label: string;
   readonly positive: boolean;
   readonly spillover?: boolean;
+}
+
+export interface ChoiceRequirementTag {
+  readonly kind: "standing" | "allegiance" | "order";
+  readonly label: string;
+  readonly met: boolean;
 }
 
 export interface LeadershipRequirementView {
@@ -220,6 +279,7 @@ export interface EvaluatedChoice {
   readonly failedReasons: readonly string[];
   readonly leadershipRequirement: LeadershipRequirementView | null;
   readonly skillCheckPreview: EvaluatedSkillCheck | null;
+  readonly requirementTags: readonly ChoiceRequirementTag[];
   readonly consequenceTags: readonly ChoiceConsequenceTag[];
 }
 
@@ -311,7 +371,19 @@ export function createDialogueCatalog(
           if (
             condition.type === "reputation" ||
             condition.type === "standing" ||
-            condition.type === "hostile"
+            condition.type === "hostile" ||
+            condition.type === "minStanding" ||
+            condition.type === "maxStanding" ||
+            condition.type === "requiresAllegiance"
+          ) {
+            assertFactionExists(
+              factionCatalog,
+              condition.factionId,
+              `Text variant condition in node "${node.id}"`
+            );
+          } else if (
+            condition.type === "forbidsAllegiance" &&
+            condition.factionId !== undefined
           ) {
             assertFactionExists(
               factionCatalog,
@@ -354,7 +426,19 @@ export function createDialogueCatalog(
           if (
             condition.type === "reputation" ||
             condition.type === "standing" ||
-            condition.type === "hostile"
+            condition.type === "hostile" ||
+            condition.type === "minStanding" ||
+            condition.type === "maxStanding" ||
+            condition.type === "requiresAllegiance"
+          ) {
+            assertFactionExists(
+              factionCatalog,
+              condition.factionId,
+              `Condition in choice "${choice.id}"`
+            );
+          } else if (
+            condition.type === "forbidsAllegiance" &&
+            condition.factionId !== undefined
           ) {
             assertFactionExists(
               factionCatalog,
@@ -370,7 +454,12 @@ export function createDialogueCatalog(
           ...(choice.skillCheck?.failureEffects ?? []),
         ];
         for (const effect of allEffects) {
-          if (effect.type === "reputation" || effect.type === "setHostile") {
+          if (
+            effect.type === "reputation" ||
+            effect.type === "factionDelta" ||
+            effect.type === "setAllegiance" ||
+            effect.type === "setHostile"
+          ) {
             assertFactionExists(
               factionCatalog,
               effect.factionId,
@@ -520,6 +609,113 @@ export function evaluateCondition(
             reason: `Requires ${condition.factionId} hostile=${condition.equals} (current: ${hostile})`,
           };
     }
+    case "minStanding": {
+      if (
+        !Object.hasOwn(factionCatalog, condition.factionId) ||
+        !Object.hasOwn(factionState.standings, condition.factionId)
+      ) {
+        return {
+          passed: false,
+          reason: `Unknown faction "${condition.factionId}"`,
+        };
+      }
+      const standing = factionState.standings[condition.factionId];
+      const factionName = factionCatalog[condition.factionId].name;
+      if (standing.hostile && condition.value > HOSTILE_ENTER_THRESHOLD) {
+        return {
+          passed: false,
+          reason: `${factionName} is hostile`,
+        };
+      }
+      if (standing.reputation < condition.value) {
+        const reqTier = formatReputationTier(getReputationTier(condition.value));
+        return {
+          passed: false,
+          reason: `Requires ${factionName} standing ${condition.value}+ (${reqTier}, current: ${standing.reputation})`,
+        };
+      }
+      return { passed: true, reason: null };
+    }
+    case "maxStanding": {
+      if (
+        !Object.hasOwn(factionCatalog, condition.factionId) ||
+        !Object.hasOwn(factionState.standings, condition.factionId)
+      ) {
+        return {
+          passed: false,
+          reason: `Unknown faction "${condition.factionId}"`,
+        };
+      }
+      const standing = factionState.standings[condition.factionId];
+      const factionName = factionCatalog[condition.factionId].name;
+      if (standing.reputation > condition.value) {
+        return {
+          passed: false,
+          reason: `Requires ${factionName} standing <= ${condition.value} (current: ${standing.reputation})`,
+        };
+      }
+      return { passed: true, reason: null };
+    }
+    case "requiresAllegiance": {
+      if (!Object.hasOwn(factionCatalog, condition.factionId)) {
+        return {
+          passed: false,
+          reason: `Unknown faction "${condition.factionId}"`,
+        };
+      }
+      const factionName = factionCatalog[condition.factionId].name;
+      return factionState.allegiance === condition.factionId
+        ? { passed: true, reason: null }
+        : {
+            passed: false,
+            reason: `Requires sworn allegiance to ${factionName}`,
+          };
+    }
+    case "forbidsAllegiance": {
+      if (condition.factionId === undefined) {
+        if (factionState.allegiance === null) {
+          return { passed: true, reason: null };
+        }
+        const swornName =
+          factionCatalog[factionState.allegiance]?.name ??
+          factionState.allegiance;
+        return {
+          passed: false,
+          reason: `Unavailable after swearing allegiance to ${swornName}`,
+        };
+      }
+      if (!Object.hasOwn(factionCatalog, condition.factionId)) {
+        return {
+          passed: false,
+          reason: `Unknown faction "${condition.factionId}"`,
+        };
+      }
+      const factionName = factionCatalog[condition.factionId].name;
+      return factionState.allegiance !== condition.factionId
+        ? { passed: true, reason: null }
+        : {
+            passed: false,
+            reason: `Blocked by sworn allegiance to ${factionName}`,
+          };
+    }
+    case "minOrder": {
+      const orderAxis = factionState.orderAxis ?? 0;
+      return orderAxis >= condition.value
+        ? { passed: true, reason: null }
+        : {
+            passed: false,
+            reason: `Requires Order alignment ${condition.value}+ (current: ${orderAxis})`,
+          };
+    }
+    case "maxOrder": {
+      const orderAxis = factionState.orderAxis ?? 0;
+      return orderAxis <= condition.value
+        ? { passed: true, reason: null }
+        : {
+            passed: false,
+            reason: `Requires Rebel alignment <= ${condition.value} (current: ${orderAxis})`,
+          };
+    }
   }
 }
 
@@ -539,6 +735,73 @@ export function resolveDialogueNodeText(
   return node.text;
 }
 
+export function getChoiceRequirementTags(
+  choice: DialogueChoice,
+  context: DialogueContext,
+  factionCatalog: FactionCatalog
+): readonly ChoiceRequirementTag[] {
+  const tags: ChoiceRequirementTag[] = [];
+
+  for (const condition of choice.conditions) {
+    const met = evaluateCondition(condition, context, factionCatalog).passed;
+    if (condition.type === "minStanding") {
+      const name = factionCatalog[condition.factionId]?.name ?? condition.factionId;
+      const tierLabel = formatReputationTier(getReputationTier(condition.value));
+      tags.push({
+        kind: "standing",
+        label:
+          condition.value >= 15
+            ? `${name}: ${tierLabel}+`
+            : `${name} ${condition.value >= 0 ? "+" : ""}${condition.value}+`,
+        met,
+      });
+    } else if (condition.type === "maxStanding") {
+      const name = factionCatalog[condition.factionId]?.name ?? condition.factionId;
+      tags.push({
+        kind: "standing",
+        label: `${name} <= ${condition.value}`,
+        met,
+      });
+    } else if (condition.type === "requiresAllegiance") {
+      const name = factionCatalog[condition.factionId]?.name ?? condition.factionId;
+      tags.push({
+        kind: "allegiance",
+        label: `Sworn: ${name}`,
+        met,
+      });
+    } else if (condition.type === "forbidsAllegiance") {
+      if (condition.factionId === undefined) {
+        tags.push({
+          kind: "allegiance",
+          label: "Unaligned",
+          met,
+        });
+      } else {
+        const name = factionCatalog[condition.factionId]?.name ?? condition.factionId;
+        tags.push({
+          kind: "allegiance",
+          label: `Not ${name}`,
+          met,
+        });
+      }
+    } else if (condition.type === "minOrder") {
+      tags.push({
+        kind: "order",
+        label: `Order ${condition.value}+`,
+        met,
+      });
+    } else if (condition.type === "maxOrder") {
+      tags.push({
+        kind: "order",
+        label: `Rebel <= ${condition.value}`,
+        met,
+      });
+    }
+  }
+
+  return tags;
+}
+
 export function getChoiceConsequenceTags(
   choice: DialogueChoice,
   factionCatalog: FactionCatalog
@@ -546,7 +809,7 @@ export function getChoiceConsequenceTags(
   const tags: ChoiceConsequenceTag[] = [];
 
   for (const effect of choice.effects) {
-    if (effect.type === "reputation") {
+    if (effect.type === "reputation" || effect.type === "factionDelta") {
       const faction = factionCatalog[effect.factionId];
       const name = faction?.name ?? effect.factionId;
       const sign = effect.delta >= 0 ? "+" : "";
@@ -557,7 +820,10 @@ export function getChoiceConsequenceTags(
       });
 
       const shouldSpillover =
-        effect.delta > 0 && (effect.applySpillover ?? true);
+        effect.delta > 0 &&
+        (effect.type === "factionDelta"
+          ? (effect.applyRipple ?? true)
+          : (effect.applySpillover ?? true));
       if (shouldSpillover && faction) {
         for (const [rivalId, multiplier] of Object.entries(faction.rivals)) {
           const rivalDelta = -Math.trunc(effect.delta * multiplier);
@@ -566,6 +832,33 @@ export function getChoiceConsequenceTags(
           tags.push({
             kind: "reputation",
             label: `${rivalDelta} ${rivalName}`,
+            positive: false,
+            spillover: true,
+          });
+        }
+      }
+    } else if (effect.type === "orderDelta" && effect.delta !== 0) {
+      const towardOrder = effect.delta > 0;
+      const magnitude = Math.abs(effect.delta);
+      tags.push({
+        kind: "order",
+        label: towardOrder ? `+${magnitude} Order` : `+${magnitude} Rebel`,
+        positive: towardOrder,
+      });
+    } else if (effect.type === "setAllegiance") {
+      const faction = factionCatalog[effect.factionId];
+      const name = faction?.name ?? effect.factionId;
+      tags.push({
+        kind: "allegiance",
+        label: `Swear Allegiance: ${name}`,
+        positive: true,
+      });
+      if (faction) {
+        for (const rivalId of faction.allegianceRivals) {
+          const rivalName = factionCatalog[rivalId]?.name ?? rivalId;
+          tags.push({
+            kind: "hostile",
+            label: `${rivalName} Hostile`,
             positive: false,
             spillover: true,
           });
@@ -653,6 +946,19 @@ export function evaluateDialogueChoices(
       }
     }
 
+    for (const effect of choice.effects) {
+      if (effect.type === "setAllegiance") {
+        const check = canSwearAllegiance(
+          context.factionState,
+          factionCatalog,
+          effect.factionId
+        );
+        if (!check.ok && check.reason !== null && !failedReasons.includes(check.reason)) {
+          failedReasons.push(check.reason);
+        }
+      }
+    }
+
     const available = failedReasons.length === 0;
     if (!available && choice.hideWhenLocked) {
       continue;
@@ -681,6 +987,7 @@ export function evaluateDialogueChoices(
       failedReasons,
       leadershipRequirement,
       skillCheckPreview,
+      requirementTags: getChoiceRequirementTags(choice, context, factionCatalog),
       consequenceTags: getChoiceConsequenceTags(choice, factionCatalog),
     });
   }
@@ -697,11 +1004,15 @@ function applyEffects(
   readonly shifts: readonly ReputationShift[];
   readonly goldDelta: number;
   readonly xpDelta: number;
+  readonly orderDelta: number;
+  readonly swornAllegiance: string | null;
 }> {
   let factionState = initialState;
   const shifts: ReputationShift[] = [];
   let goldDelta = 0;
   let xpDelta = 0;
+  let orderDelta = 0;
+  let swornAllegiance: string | null = null;
 
   for (const effect of effects) {
     switch (effect.type) {
@@ -719,6 +1030,46 @@ function applyEffects(
           return res;
         }
         factionState = res.state;
+        shifts.push(...res.shifts);
+        break;
+      }
+      case "factionDelta": {
+        const res = changeReputation(
+          factionState,
+          factionCatalog,
+          effect.factionId,
+          effect.delta,
+          effect.applyRipple === undefined
+            ? undefined
+            : { applyRipple: effect.applyRipple }
+        );
+        if (!res.ok) {
+          return res;
+        }
+        factionState = res.state;
+        shifts.push(...res.shifts);
+        break;
+      }
+      case "orderDelta": {
+        const res = changeOrderAxis(factionState, effect.delta);
+        if (!res.ok) {
+          return res;
+        }
+        factionState = res.state;
+        orderDelta += res.next - res.previous;
+        break;
+      }
+      case "setAllegiance": {
+        const res = swearAllegiance(
+          factionState,
+          factionCatalog,
+          effect.factionId
+        );
+        if (!res.ok) {
+          return res;
+        }
+        factionState = res.state;
+        swornAllegiance = res.allegiance;
         shifts.push(...res.shifts);
         break;
       }
@@ -763,7 +1114,15 @@ function applyEffects(
     }
   }
 
-  return { ok: true, factionState, shifts, goldDelta, xpDelta };
+  return {
+    ok: true,
+    factionState,
+    shifts,
+    goldDelta,
+    xpDelta,
+    orderDelta,
+    swornAllegiance,
+  };
 }
 
 export function selectDialogueChoice(
@@ -781,6 +1140,8 @@ export function selectDialogueChoice(
   readonly shifts: readonly ReputationShift[];
   readonly goldDelta: number;
   readonly xpDelta: number;
+  readonly orderDelta: number;
+  readonly swornAllegiance: string | null;
   readonly leadershipSucceeded: boolean;
   readonly skillCheckResult: SkillCheckOutcome | null;
 }> {
@@ -824,6 +1185,18 @@ export function selectDialogueChoice(
       failedReasons.push(evaluated.reason);
     }
   }
+  for (const effect of choice.effects) {
+    if (effect.type === "setAllegiance") {
+      const check = canSwearAllegiance(
+        context.factionState,
+        factionCatalog,
+        effect.factionId
+      );
+      if (!check.ok && check.reason !== null && !failedReasons.includes(check.reason)) {
+        failedReasons.push(check.reason);
+      }
+    }
+  }
   if (failedReasons.length > 0) {
     return fail(
       "CHOICE_LOCKED",
@@ -844,6 +1217,8 @@ export function selectDialogueChoice(
   const shifts: ReputationShift[] = [...baseApplied.shifts];
   let goldDelta = baseApplied.goldDelta;
   let xpDelta = baseApplied.xpDelta;
+  let orderDelta = baseApplied.orderDelta;
+  let swornAllegiance = baseApplied.swornAllegiance;
   let rngState = context.rngState;
   let nextNodeId: string;
   let skillCheckResult: SkillCheckOutcome | null = null;
@@ -880,6 +1255,10 @@ export function selectDialogueChoice(
     shifts.push(...branchApplied.shifts);
     goldDelta += branchApplied.goldDelta;
     xpDelta += branchApplied.xpDelta;
+    orderDelta += branchApplied.orderDelta;
+    if (branchApplied.swornAllegiance !== null) {
+      swornAllegiance = branchApplied.swornAllegiance;
+    }
 
     skillCheckResult = {
       skill: choice.skillCheck.skill,
@@ -916,6 +1295,8 @@ export function selectDialogueChoice(
     shifts,
     goldDelta,
     xpDelta,
+    orderDelta,
+    swornAllegiance,
     leadershipSucceeded,
     skillCheckResult,
   };

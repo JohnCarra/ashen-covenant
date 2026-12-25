@@ -78,6 +78,13 @@
           "itemId": "crimson_draught",
           "quantity": 1
         }
+      ],
+      "factionDeltas": [
+        {
+          "factionId": "iron_covenant",
+          "delta": 10,
+          "applyRipple": false
+        }
       ]
     }
   },
@@ -112,6 +119,13 @@
           "itemId": "aether_vial",
           "quantity": 1
         }
+      ],
+      "factionDeltas": [
+        {
+          "factionId": "free_artificers",
+          "delta": 10,
+          "applyRipple": false
+        }
       ]
     }
   },
@@ -127,7 +141,14 @@
     "rewards": {
       "xp": 200,
       "gold": 150,
-      "items": []
+      "items": [],
+      "factionDeltas": [
+        {
+          "factionId": "ashbound",
+          "delta": 10,
+          "applyRipple": false
+        }
+      ]
     }
   },
   {
@@ -235,6 +256,72 @@
         {
           "itemId": "aether_vial",
           "quantity": 2
+        }
+      ]
+    }
+  },
+  {
+    "id": "oath_iron_covenant",
+    "title": "Oath of the Iron Covenant",
+    "description": "Earn Trusted standing with The Iron Covenant and swear formal allegiance before Envoy Kaelen in Ashfall Outpost (locks out rival allegiances).",
+    "factionId": "iron_covenant",
+    "forbidAllegianceOtherThan": "iron_covenant",
+    "lockoutReason": "Locked out: You swore formal allegiance to a rival faction.",
+    "objective": {
+      "type": "swear_allegiance",
+      "factionId": "iron_covenant"
+    },
+    "rewards": {
+      "xp": 120,
+      "gold": 100,
+      "items": [
+        {
+          "itemId": "crimson_draught",
+          "quantity": 1
+        }
+      ]
+    }
+  },
+  {
+    "id": "oath_ashbound",
+    "title": "Pact of the Ashbound",
+    "description": "Earn Trusted standing with The Ashbound and swear formal allegiance before Envoy Kaelen in Ashfall Outpost (locks out rival allegiances).",
+    "factionId": "ashbound",
+    "forbidAllegianceOtherThan": "ashbound",
+    "lockoutReason": "Locked out: You swore formal allegiance to a rival faction.",
+    "objective": {
+      "type": "swear_allegiance",
+      "factionId": "ashbound"
+    },
+    "rewards": {
+      "xp": 120,
+      "gold": 100,
+      "items": [
+        {
+          "itemId": "aether_vial",
+          "quantity": 1
+        }
+      ]
+    }
+  },
+  {
+    "id": "oath_free_artificers",
+    "title": "Charter of the Free Artificers",
+    "description": "Earn Trusted standing with The Free Artificers and swear formal allegiance before Envoy Kaelen in Ashfall Outpost (locks out rival allegiances).",
+    "factionId": "free_artificers",
+    "forbidAllegianceOtherThan": "free_artificers",
+    "lockoutReason": "Locked out: You swore formal allegiance to a rival faction.",
+    "objective": {
+      "type": "swear_allegiance",
+      "factionId": "free_artificers"
+    },
+    "rewards": {
+      "xp": 120,
+      "gold": 100,
+      "items": [
+        {
+          "itemId": "runed_band",
+          "quantity": 1
         }
       ]
     }
