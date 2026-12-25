@@ -2,6 +2,20 @@
 
 All notable changes to **Ashen Covenant** are documented in this file.
 
+## [0.29.0] — Cellar Exit Gate Fix, Camp Performance & Chatter Throttle, Unstable Ash Relics & Modular Epilogue
+### Cellar Exit Gate Restoration & Camp Performance Optimization
+- Restored the missing visible, clickable Exit Gate (`cellar_exit_gate` at `(29, 15)`) in `data/zones/foundry_cellar.json` leading cleanly into *Foundry Courtyard* alongside the existing *Apprentice Quarters* stairs, and hardened `src/render/canvasRenderer.ts` and `src/main.ts` so primary `exitTile` archways and click/hover interactions remain visible and responsive even in multi-exit zones.
+- Throttled camp/town ambient NPC speech barks in pure headless `src/core/townAI.ts` (`filterThrottledNpcBarks`, `getNpcBarkCooldownMs`, `MIN_NPC_BARK_COOLDOWN_MS`–`MAX_NPC_BARK_COOLDOWN_MS` 18–30s per-NPC cooldown, global cap of at most `2` active bubbles, `6`-tile proximity gating, global minimum gap, and zero Chronicle log spam) and eliminated Peace-mode frame drops in *Ash-Gate Camp* and *Ashfall Outpost* by caching wrapped bark text layouts, caching daylight/twilight backdrop canvases, reusing drawable/death-fade pools, fast-pathing straight-corridor NPC movement, throttling continuous-walk town AI ticks, and skipping redundant full-HUD DOM rebuilds when exploration movement does not change HUD state.
+
+### Unstable Ash Relics & Corruption Dialogue Reactivity
+- Created `data/relics.json` (6 inspectable **Unstable Ash Relics** across *The Ash-Foundry Cellar*, *Foundry Courtyard*, *Warden's Gate*, *The Sunken Cistern*, *The Ashen Causeway*, and *Cinderwood Ruins* using existing `vial_pedestal` and `brazier` sprites) and pure headless `src/core/relics.ts` implementing 4 Corruption Tiers (`unblemished` 0–14, `ashen` 15–39, `frayed` 40–69, `consumed` 70–100) and **Absorb** (permanent Soul-Breath, attribute, skill, or damage rewards + `+15` to `+25` Corruption) vs. **Seal** (`+5` Order, XP, and faction standing with `0` Corruption) with backwards-compatible `consumedRelics`/`sealedRelics`/`activeRelicId` save migration in `src/core/persistence.ts`.
+- Extended `src/core/dialogue.ts` and `data/dialogue.json` with `minCorruption`, `maxCorruption`, and `corruptionHijack` metadata so key NPCs (*Magister Veylan*, *Warden-Envoy Brenna*, *Hearth-Keeper Maren*, *Quartermaster Cora*, *Envoy Kaelen*, *Master Torin*) react to high Corruption and select calm/diplomatic dialogue choices visibly warp into `[Ash-Warped]` volatile outbursts.
+
+### Ash Relic & Modular Epilogue UI, Tests & Release Sync
+- Created `data/epilogue.json` and pure headless `src/core/epilogue.ts` (`assembleModularEpilogue`) dynamically assembling a 4–5 slide ending sequence from sworn faction allegiance, Indenture Seal fate, Corruption tier, Marches outcomes, and Unstable Ash Relic choices using existing art assets.
+- Built strictly DOM-only **Ash Relic Inspection Modal** and interactive **Modular Epilogue Slide Deck** (Previous / Next / progress dots / Arrow-key navigation / Continue Exploring / Return to Title) plus `[Ash-Warped]` dialogue badges and Corruption tier readouts in `src/ui/hud.ts`, `src/render/canvasRenderer.ts`, `src/main.ts`, and `src/styles.css` (zero `innerHTML`, zero raw dice notation).
+- Added `tests/relicsCorruptionAndFixes.test.ts` (10 tests covering the cellar Exit Gate, bark cooldown/cap/proximity rules, relic absorption/sealing, Corruption tier boundaries, dialogue corruption hijacks, legacy save safety, and modular epilogue assembly); bumped `package.json` to `0.29.0` and synced `README.md` (`npm run docs:sync`) and `docs/GDD.md`.
+
 ## [0.28.0] — Prologue, Indentured Apprentice Intro Room, Zone Transitions & Main Storyline
 ### Story Data, Zone Transitions & Apprentice Quarters Intro Room
 - Created `data/story.json` (3-slide Indentured Apprentice prologue — *The Debt & The Seal*, *The Foundry Indenture*, *The Night the Kilns Broke* — with class-flavored lines for Artificer, Iron-Warden, and Ash-Hexer plus 3 Act chapter headers) and `data/transitions.json` mapping all 11 zones to display titles, Act/region subtitles, and atmospheric lore blurbs.

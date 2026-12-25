@@ -9,7 +9,15 @@ import {
   evaluateDialogueChoices,
   type DialogueCatalog,
 } from "../core/dialogue";
-import { resolveCampaignEnding } from "../core/endings";
+import {
+  assembleModularEpilogue,
+  type EpilogueCatalog,
+} from "../core/epilogue";
+import {
+  formatAshCorruptionTier,
+  getAshCorruptionTierInfo,
+  type RelicCatalog,
+} from "../core/relics";
 import {
   formatReputationTier,
   getFactionVendorTerms,
@@ -102,6 +110,9 @@ export interface HudCallbacks {
   readonly onCloseDialogue: () => void;
   readonly onDrinkPedestal: () => void;
   readonly onClosePedestal: () => void;
+  readonly onAbsorbRelic: (relicId: string) => void;
+  readonly onSealRelic: (relicId: string) => void;
+  readonly onCloseRelic: () => void;
   readonly onSpendAttribute: (key: AttributeKey) => void;
   readonly onEquipItem: (itemId: string) => void;
   readonly onUnequipSlot: (slot: EquipmentSlot) => void;
@@ -114,6 +125,9 @@ export interface HudCallbacks {
   readonly onOpenTrainerFromDialogue: (npcId: string) => void;
   readonly onTalkToTrainer: (npcId: string) => void;
   readonly onCloseTrainer: () => void;
+  readonly onEpiloguePrev: () => void;
+  readonly onEpilogueNext: () => void;
+  readonly onEpilogueSelectSlide: (index: number) => void;
   readonly onCloseCampaignVictory: () => void;
 }
 
@@ -127,6 +141,9 @@ export interface HudViewState {
   readonly recipeCatalog: RecipeCatalog;
   readonly questCatalog: QuestCatalog;
   readonly zoneCatalog: ZoneCatalog;
+  readonly relicCatalog: RelicCatalog;
+  readonly epilogueCatalog: EpilogueCatalog;
+  readonly epilogueSlideIndex: number;
   readonly armedSkillId: string | null;
   readonly armedBombId: string | null;
   readonly pendingSummonName: string | null;
@@ -591,6 +608,7 @@ function createDialoguePortraitStage(options: {
     "id" | "name" | "title" | "role" | "spriteId" | "trainer"
   >;
   readonly speakerIsProp?: boolean;
+  readonly customPortrait?: string;
 }): HTMLElement {
   const stage = el("div", "dialogue-portrait-stage");
   stage.dataset.activeSpeaker = "npc";
@@ -609,6 +627,7 @@ function createDialoguePortraitStage(options: {
     speakerId: options.speakerId,
     speakerName: options.speakerName,
     npc: options.speakerNpc,
+    customPortrait: options.customPortrait,
   });
   const npcCard = createDialoguePortraitCard({
     side: "npc",
@@ -1409,7 +1428,18 @@ export function renderHud(
   roots.modalSlot.replaceChildren();
 
   if (view.campaignVictoryOpen) {
-    const ending = resolveCampaignEnding(session);
+    const modular = assembleModularEpilogue(session, view.epilogueCatalog);
+    const ending = modular.ending;
+    const slides = modular.slides;
+    const safeIdx = Math.max(
+      0,
+      Math.min(slides.length - 1, view.epilogueSlideIndex)
+    );
+    const activeSlide = slides[safeIdx];
+    const isFirstSlide = safeIdx === 0;
+    const isLastSlide = safeIdx === slides.length - 1;
+    const corruptionInfo = getAshCorruptionTierInfo(session.factions.corruption);
+
     const backdrop = el("div", "modal-backdrop");
     backdrop.setAttribute("role", "dialog");
     backdrop.setAttribute("aria-modal", "true");
@@ -1417,89 +1447,117 @@ export function renderHud(
 
     const modal = el(
       "div",
-      `modal campaign-victory-modal ending-theme-${ending.id} crpg-frame`
+      `modal campaign-victory-modal epilogue-deck-modal ending-theme-${ending.id} crpg-frame`
     );
-    modal.style.setProperty("--ending-accent", ending.accentColor);
+    modal.style.setProperty("--ending-accent", activeSlide.accentColor);
+
+    const deckTop = el("div", "epilogue-deck-header");
+    deckTop.appendChild(el("span", "epilogue-kicker", activeSlide.kicker));
+    deckTop.appendChild(
+      el("span", "epilogue-counter", `Slide ${safeIdx + 1} of ${slides.length}`)
+    );
+    modal.appendChild(deckTop);
+
     modal.appendChild(el("div", "title-crest ending-crest", ending.crest));
     modal.appendChild(
-      el("h2", "modal-title campaign-victory-title", ending.title)
+      el("h2", "modal-title campaign-victory-title", activeSlide.title)
     );
-    modal.appendChild(el("div", "ending-subtitle", ending.subtitle));
     modal.appendChild(
-      el("p", "modal-text campaign-victory-text", ending.bannerSummary)
+      el("div", "ending-subtitle", `${ending.title} · ${ending.subtitle}`)
     );
 
-    const slidesBox = el("div", "ending-slides");
-    for (const slide of ending.slides) {
-      const card = el("div", "ending-slide");
-      card.appendChild(el("div", "ending-slide-heading", slide.heading));
-      card.appendChild(el("p", "ending-slide-body", slide.body));
-      slidesBox.appendChild(card);
-    }
-    modal.appendChild(slidesBox);
+    const slideStage = el("div", "epilogue-slide-stage");
+    const artWrap = el("div", "epilogue-art-wrap");
+    const artImg = document.createElement("img");
+    artImg.className = "epilogue-art-img";
+    artImg.src = getAssetPath(activeSlide.assetKey);
+    artImg.alt = activeSlide.title;
+    artWrap.appendChild(artImg);
 
-    const statsGrid = el("div", "campaign-victory-stats");
-    const completedCount = session.completedQuestIds.length;
-    const totalQuests = view.questCatalog.list.length;
-    const summaryPairs: readonly [string, string][] = [
-      ["Class", session.playerClassName],
-      ["Level", `Level ${session.level}`],
-      ["Day", `Day ${session.day}`],
-      ["Gold", `${session.gold} Gold`],
-      ["Quests Completed", `${completedCount} / ${totalQuests}`],
-      ["Corruption", `${session.factions.corruption} / 100`],
-    ];
-    for (const [label, value] of summaryPairs) {
-      const cell = el("div", "campaign-victory-stat");
-      cell.appendChild(el("span", "campaign-victory-stat-label", label));
-      cell.appendChild(el("span", "campaign-victory-stat-value", value));
-      statsGrid.appendChild(cell);
-    }
-    modal.appendChild(statsGrid);
-
-    const factionBox = el("div", "campaign-victory-factions");
-    factionBox.appendChild(
-      el("div", "gear-section-title", "Faction Standings")
+    const textWrap = el("div", "epilogue-text-wrap");
+    textWrap.appendChild(
+      el("p", "modal-text epilogue-slide-copy", activeSlide.body)
     );
-    for (const faction of Object.values(factionCatalog)) {
-      const standing = session.factions.standings[faction.id];
-      const tier = getStandingTier(standing.reputation);
-      const row = el("div", "faction-row");
-      row.appendChild(el("span", undefined, faction.name));
-      row.appendChild(
-        el(
-          "span",
-          `tier-${standing.hostile ? "hostile" : tier}`,
-          `${standing.reputation >= 0 ? "+" : ""}${standing.reputation} (${standing.hostile ? "Hostile" : tier.charAt(0).toUpperCase() + tier.slice(1)})`
-        )
+    if (activeSlide.detailLine) {
+      textWrap.appendChild(
+        el("div", "epilogue-detail-pill", activeSlide.detailLine)
       );
-      factionBox.appendChild(row);
     }
-    modal.appendChild(factionBox);
+    slideStage.append(artWrap, textWrap);
+    modal.appendChild(slideStage);
 
-    modal.appendChild(
-      el(
-        "p",
-        "modal-text",
-        "Dismiss this epilogue to continue roaming towns, side zones, and unfinished quests on this save, or begin a fresh campaign."
-      )
-    );
+    const dotsRow = el("div", "epilogue-dots");
+    for (let i = 0; i < slides.length; i++) {
+      const dotBtn = el(
+        "button",
+        `epilogue-dot${i === safeIdx ? " epilogue-dot-active" : ""}`
+      );
+      dotBtn.type = "button";
+      dotBtn.setAttribute(
+        "aria-label",
+        `Slide ${i + 1}: ${slides[i].title}`
+      );
+      dotBtn.title = slides[i].title;
+      dotBtn.onclick = () => callbacks.onEpilogueSelectSlide(i);
+      dotsRow.appendChild(dotBtn);
+    }
+    modal.appendChild(dotsRow);
 
-    const actions = el("div", "campaign-victory-actions");
-    const continueBtn = el(
+    if (isLastSlide) {
+      const statsGrid = el("div", "campaign-victory-stats");
+      const completedCount = session.completedQuestIds.length;
+      const totalQuests = view.questCatalog.list.length;
+      const summaryPairs: readonly [string, string][] = [
+        ["Class", session.playerClassName],
+        ["Level", `Level ${session.level}`],
+        ["Day", `Day ${session.day}`],
+        ["Quests", `${completedCount} / ${totalQuests}`],
+        [
+          "Corruption",
+          `${session.factions.corruption} (${corruptionInfo.label})`,
+        ],
+        [
+          "Ash Relics",
+          `${session.consumedRelics.length} Absorbed · ${session.sealedRelics.length} Sealed`,
+        ],
+      ];
+      for (const [label, value] of summaryPairs) {
+        const cell = el("div", "campaign-victory-stat");
+        cell.appendChild(el("span", "campaign-victory-stat-label", label));
+        cell.appendChild(el("span", "campaign-victory-stat-value", value));
+        statsGrid.appendChild(cell);
+      }
+      modal.appendChild(statsGrid);
+    }
+
+    const actions = el("div", "campaign-victory-actions epilogue-nav-actions");
+    const prevBtn = el("button", "crpg-btn", "Previous");
+    prevBtn.type = "button";
+    prevBtn.disabled = isFirstSlide;
+    prevBtn.onclick = callbacks.onEpiloguePrev;
+
+    const nextBtn = el(
       "button",
       "crpg-btn title-primary-btn",
-      "Continue Exploring"
+      isLastSlide ? "Continue Exploring" : "Next Slide"
     );
-    continueBtn.type = "button";
-    continueBtn.title = "Return to exploration on this save without losing progress";
-    continueBtn.onclick = callbacks.onCloseCampaignVictory;
+    nextBtn.type = "button";
+    nextBtn.onclick = isLastSlide
+      ? callbacks.onCloseCampaignVictory
+      : callbacks.onEpilogueNext;
 
-    const newRunBtn = el("button", "crpg-btn", "Start New Run");
-    newRunBtn.type = "button";
-    newRunBtn.onclick = callbacks.onNewGame;
+    const returnBtn = el("button", "crpg-btn", "Return to Title");
+    returnBtn.type = "button";
+    returnBtn.onclick = callbacks.onNewGame;
 
-    actions.append(continueBtn, newRunBtn);
+    if (!isLastSlide) {
+      const skipBtn = el("button", "crpg-btn crpg-btn-sm", "Continue Exploring");
+      skipBtn.type = "button";
+      skipBtn.onclick = callbacks.onCloseCampaignVictory;
+      actions.append(prevBtn, nextBtn, skipBtn, returnBtn);
+    } else {
+      actions.append(prevBtn, nextBtn, returnBtn);
+    }
     modal.appendChild(actions);
     backdrop.appendChild(modal);
     roots.modalSlot.appendChild(backdrop);
@@ -1560,10 +1618,20 @@ export function renderHud(
           for (const item of evaluated.choices) {
             const btn = el(
               "button",
-              `crpg-btn choice-btn${item.leadershipRequirement ? (item.leadershipRequirement.met ? " choice-btn-leadership-met" : " choice-btn-leadership-unmet") : ""}`
+              `crpg-btn choice-btn${item.hijacked ? " choice-btn-hijacked" : ""}${item.leadershipRequirement ? (item.leadershipRequirement.met ? " choice-btn-leadership-met" : " choice-btn-leadership-unmet") : ""}`
             );
             btn.type = "button";
             btn.disabled = !item.available;
+            if (item.hijacked) {
+              const hijackBadge = el(
+                "span",
+                "choice-hijack-tag",
+                `[${item.hijackTag ?? "Ash-Warped"}]`
+              );
+              hijackBadge.title =
+                "High Corruption warped your intended calm response into a volatile outburst.";
+              btn.appendChild(hijackBadge);
+            }
             if (item.leadershipRequirement) {
               const req = item.leadershipRequirement;
               const badge = el(
@@ -1710,6 +1778,100 @@ export function renderHud(
     leave.onclick = callbacks.onClosePedestal;
 
     list.append(drink, leave);
+    modal.appendChild(list);
+    backdrop.appendChild(modal);
+    roots.modalSlot.appendChild(backdrop);
+  } else if (
+    session.activeRelicId &&
+    Object.hasOwn(view.relicCatalog.byId, session.activeRelicId)
+  ) {
+    const relic = view.relicCatalog.byId[session.activeRelicId];
+    const currentCorruption = session.factions.corruption;
+    const currentTierInfo = getAshCorruptionTierInfo(currentCorruption);
+    const projectedCorruption = Math.min(
+      100,
+      currentCorruption + relic.corruptionGain
+    );
+    const projectedTierInfo = getAshCorruptionTierInfo(projectedCorruption);
+
+    const backdrop = el("div", "modal-backdrop");
+    backdrop.onclick = (event) => {
+      if (event.target === backdrop) callbacks.onCloseRelic();
+    };
+    const modal = el("div", "modal dialogue-modal relic-modal crpg-frame");
+    modal.setAttribute("role", "dialog");
+    modal.setAttribute("aria-modal", "true");
+    modal.setAttribute("aria-label", relic.name);
+
+    const portraitStage = createDialoguePortraitStage({
+      playerName: playerUnit?.name ?? session.playerClassName,
+      playerClassId: session.playerClassId,
+      playerClassName: session.playerClassName,
+      speakerId: `relic_${relic.id}`,
+      speakerName: relic.name,
+      speakerSubtitle: relic.title,
+      speakerIsProp: true,
+      customPortrait:
+        relic.propSprite === "brazier"
+          ? "tiles/prop_brazier.png"
+          : "tiles/prop_vial_glowing.png",
+    });
+    modal.appendChild(portraitStage);
+    modal.appendChild(
+      el("h3", "modal-title modal-vial-title", relic.name)
+    );
+
+    const tierStrip = el("div", "relic-corruption-strip");
+    const curPill = el(
+      "span",
+      "relic-tier-pill",
+      `Corruption: ${currentCorruption} / 100 (${currentTierInfo.label})`
+    );
+    curPill.style.borderColor = currentTierInfo.accentColor;
+    curPill.style.color = currentTierInfo.accentColor;
+    tierStrip.appendChild(curPill);
+    const projPill = el(
+      "span",
+      "relic-tier-pill relic-tier-projected",
+      `If Absorbed: ${projectedCorruption} (${formatAshCorruptionTier(projectedTierInfo.tier)})`
+    );
+    tierStrip.appendChild(projPill);
+    modal.appendChild(tierStrip);
+
+    modal.appendChild(el("p", "modal-text", relic.description));
+    modal.appendChild(
+      el("p", "modal-text relic-whisper", `"${relic.whisper}"`)
+    );
+
+    const list = el("div", "modal-list");
+    const absorbBtn = el("button", "crpg-btn btn-vial choice-btn");
+    absorbBtn.type = "button";
+    absorbBtn.appendChild(el("span", undefined, "Absorb the Ash-Core"));
+    absorbBtn.appendChild(
+      el(
+        "span",
+        "choice-tag",
+        `${relic.absorbReward.summary} · +${relic.corruptionGain} Corruption`
+      )
+    );
+    wireChoiceSpeakerFocus(absorbBtn, portraitStage);
+    absorbBtn.onclick = () => callbacks.onAbsorbRelic(relic.id);
+
+    const sealBtn = el("button", "crpg-btn choice-btn relic-seal-btn");
+    sealBtn.type = "button";
+    sealBtn.appendChild(el("span", undefined, "Seal Behind a Restraint Ward"));
+    sealBtn.appendChild(
+      el("span", "choice-tag", relic.sealReward.summary)
+    );
+    wireChoiceSpeakerFocus(sealBtn, portraitStage);
+    sealBtn.onclick = () => callbacks.onSealRelic(relic.id);
+
+    const leaveBtn = el("button", "crpg-btn crpg-btn-sm", "Step Away");
+    leaveBtn.type = "button";
+    wireChoiceSpeakerFocus(leaveBtn, portraitStage);
+    leaveBtn.onclick = callbacks.onCloseRelic;
+
+    list.append(absorbBtn, sealBtn, leaveBtn);
     modal.appendChild(list);
     backdrop.appendChild(modal);
     roots.modalSlot.appendChild(backdrop);
@@ -2040,11 +2202,14 @@ export function renderHud(
       reserved > 0
         ? `${binding.currentSoulBreath}/${effectiveMax} (${reserved} Locked of ${binding.maxSoulBreath} Max)`
         : `${binding.currentSoulBreath}/${binding.maxSoulBreath}`;
+    const journalCorruptTier = getAshCorruptionTierInfo(
+      session.factions.corruption
+    );
     modal.appendChild(
       el(
         "p",
         "modal-text",
-        `Day ${session.day} · ${session.zoneName} · Gold: ${session.gold}g · Class: ${session.playerClassName} · Corruption: ${session.factions.corruption} / 100 · Breath: ${breathSummary}`
+        `Day ${session.day} · ${session.zoneName} · Gold: ${session.gold}g · Class: ${session.playerClassName} · Corruption: ${session.factions.corruption} / 100 (${journalCorruptTier.label}) · Ash Relics: ${session.consumedRelics.length} Absorbed, ${session.sealedRelics.length} Sealed · Breath: ${breathSummary}`
       )
     );
     modal.appendChild(

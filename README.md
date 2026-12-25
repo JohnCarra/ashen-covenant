@@ -23,7 +23,7 @@ A medieval fantasy turn-based isometric CRPG featuring construct binding, five-w
 
 ---
 
-## Current State (`0.28.0`)
+## Current State (`0.29.0`)
 
 `main` ships a playable **3-Act / Chapters 1–3** branching campaign across **The Ashen Marches** and the **Daylight Outlands**, opening with a 3-slide Indentured Apprentice prologue, playable *Apprentice Quarters* intro room, lore-backed Zone/Act transitions, and the main quest spine **"The Indenture & The Fractured Seal"**:
 
@@ -31,13 +31,13 @@ A medieval fantasy turn-based isometric CRPG featuring construct binding, five-w
 <!-- AUTO-STATS:START -->
 | Metric | Count |
 | --- | --- |
-| Release Version | `0.28.0` |
+| Release Version | `0.29.0` |
 | Playable Zones | 11 (18 NPCs) |
 | Factions / Dialogues | 8 factions · 18 dialogue trees |
 | Quests & Items | 18 quests · 32 items |
-| Pure Core Modules | 29 modules (`src/core/`) · 23 Zod JSON files |
+| Pure Core Modules | 31 modules (`src/core/`) · 25 Zod JSON files |
 | Bundled Art Assets | 69 PNGs (36 sprites) |
-| Automated Test Suites | 32 Vitest suites (`tests/`) |
+| Automated Test Suites | 33 Vitest suites (`tests/`) |
 <!-- AUTO-STATS:END -->
 
 - **11 Playable Zones (Intro Quarters + Chapters 1–2 Under-Foundry + Early Starter Camp + Optional Side Vault + Chapter 3 Daylight Outlands):**
@@ -70,6 +70,7 @@ A medieval fantasy turn-based isometric CRPG featuring construct binding, five-w
 - **Progression, Gear, Gold & Quests:** XP leveling (+2 Attribute Points per level), **27 handcrafted items** (18 equipment items across `weapon`, `armor`, and `relic` slots—including forgeable gear, Chapter 2 rares *Crucible Edge*, *Sanctum Aegis Plate*, *Heart of the Kiln*, and 3 exclusive faction rewards *Justiciar's Oath-Halberd*, *Hearthbound Ward-Mantle*, and *Arbiter's Silver Seal*—5 consumables including **Crimson Draught**, **Aether Vial**, and throwable tactical bombs, plus 4 crafting reagents), visual **Paper-Doll Character & Gear** modal, loot chests, seeded enemy drops, Gold economy with faction-standing merchant discounts/markups (`-15%` allied to `+15%` hostile), and **12 auto-tracking quests** including 4 competing, mutually exclusive civil-war decrees.
 - **Prologue, Zone/Act Transitions & 3-Act Main Quest Spine (`0.28.0`, `src/core/story.ts`, `data/story.json`, `data/transitions.json`):** Post-character-creation 3-slide dark-ember **Prologue** with class-flavored narration, progress dots, and keyboard navigation (`Enter`/`Space`/`Escape`), lore-backed **Zone & Act Transition** overlays (first-visit readable with **Continue**, repeat-visit fast 650ms auto-fade with click-to-skip), and the 3-Act main storyline **"The Indenture & The Fractured Seal"** (*Act I: The Broken Kilns*, *Act II: The Price of Freedom*, *Act III: The Outlands Threshold*) tracked stage-by-stage in the Journal and tied directly into faction envoys and formal allegiance.
 - **Factions, Reputation & Allegiance Engine (`0.27.0`, `src/core/factions.ts`, `data/factions.json`):** Three rival political powers (**The Iron Covenant** — Order/Loyalist, **The Ashbound** — Rebel/Outlands, **The Free Artificers** — Pragmatist/Guild) alongside five regional civil-war houses, with `-100..+100` standing, five reputation tiers (*Hostile*, *Suspicious*, *Neutral*, *Trusted*, *Allied*), cross-faction rival ripples, a global **Order vs. Rebel** axis (`-100..+100`), irreversible formal allegiance locking before Envoy Kaelen in *Ashfall Outpost*, tier-based vendor/trainer price modifiers (`-15%` Allied to `+20%` Suspicious) with Hostile refusal and faction-gated stock/training, three mutually exclusive allegiance quests, subtle faction tags on gated dialogue choices, a DOM-only **Factions & Allegiance** Journal tab, and **5 corruption-aware campaign endings** (`src/core/endings.ts`) rendered as multi-slide Victory Epilogues.
+- **Unstable Ash Relics, 4-Tier Corruption Reactivity & Modular Epilogue Slide Deck (`0.29.0`, `src/core/relics.ts`, `src/core/epilogue.ts`, `data/relics.json`, `data/epilogue.json`):** Six hidden **Unstable Ash Relics** across exploration/combat zones offer a permanent **Absorb** (Soul-Breath, Power, skills, or damage at `+15`–`+25` Corruption) vs. **Seal** (`+5` Order, XP, and faction respect at `0` Corruption) choice in a DOM-only inspection modal. Four Corruption tiers (**Unblemished** `0–14`, **Ashen** `15–39`, **Frayed** `40–69`, **Consumed** `70–100`) unlock NPC reactivity (`minCorruption`/`maxCorruption`) and warp select calm dialogue choices into `[Ash-Warped]` outbursts (`corruptionHijack`). Completing the Final Decree launches a data-driven 4–5 slide **Modular Epilogue Slide Deck** assembled from sworn allegiance, Indenture Seal fate, Corruption tier, Marches outcomes, and relic legacy.
 - **Custom Art & Procedural Audio:** 69 manifest-driven PNGs (`21` core character/boss/guard sprites normalized to uniform `128×104` / `84px` standing humanoid height, `10` distinct `64×96` town NPC sprites, `7` `96×96` daylight/town props, `5` `96×96` late-game construct & Outlands creature sprites, `14` dungeon tiles/walls/props, `6` skill icons, `6` VFX sprites) with procedural fallbacks, paired with a zero-asset Web Audio SFX synthesizer and persistent mute toggle (`localStorage`).
 - **Hardened Local Saves:** Backward-compatible `localStorage` Save / Load / New Game protected by strict **Zod `safeParse`** schema validation (`src/core/persistence.ts`).
 
@@ -110,12 +111,13 @@ See [CHANGELOG.md](CHANGELOG.md) for detailed release notes across every version
 | `0.26.1` | NPC dialogue portrait resolution & top-aligned bust framing for all 17 town and frontier NPCs plus pixel-art elder fallbacks for non-town quest NPCs |
 | `0.27.0` | Factions, Reputation & Allegiance Engine (`src/core/factions.ts`, `data/factions.json`): 3 rival political factions (**The Iron Covenant**, **The Ashbound**, **The Free Artificers**), `-100..+100` standing with 5 reputation tiers (*Hostile*/*Suspicious*/*Neutral*/*Trusted*/*Allied*), cross-faction rival ripples, global **Order vs. Rebel** axis, irreversible formal allegiance locking, faction-gated dialogue/quests/vendors/trainers with tier pricing & Hostile refusal across *Ashfall Outpost* & *Ash-Gate Camp*, DOM-only **Factions & Allegiance** Journal tab, standing-shift log feedback, and backwards-compatible save migration |
 | `0.28.0` | Prologue, Intro Room, Zone Transitions & 3-Act Main Storyline (`src/core/story.ts`, `data/story.json`, `data/transitions.json`, `maps/foundry_quarters.tmj`): 3-slide Indentured Apprentice prologue with class-flavored lines, playable *Apprentice Quarters* starting room with **Taskmaster Brann** (class-reactive greeting + first 3-way faction/order choice) and Apprentice Footlocker, lore-backed Zone/Act transition overlays (first-visit Continue + repeat-visit quick fade), 3-Act main quest **"The Indenture & The Fractured Seal"** with stage checklists, and backwards-compatible `seenPrologue`/`visitedZones` save migration |
+| `0.29.0` | Cellar Exit Gate fix, camp chatter/perf optimization, Unstable Ash Relics & Modular Epilogue (`src/core/relics.ts`, `src/core/epilogue.ts`, `data/relics.json`, `data/epilogue.json`): restored clickable `foundry_cellar` Exit Gate to *Foundry Courtyard*; enforced 18–30s per-NPC bark cooldowns, max 2 active bubbles, proximity gating, and backdrop/text-layout/HUD-sync optimizations in *Ash-Gate Camp* & *Ashfall Outpost*; added 6 Unstable Ash Relics (Absorb vs. Seal), 4 Corruption tiers, `minCorruption`/`maxCorruption`/`corruptionHijack` dialogue warping, and a 4–5 slide Modular Epilogue Slide Deck with backwards-compatible save migration |
 
 ---
 
 ## Roadmap
 
-### Planned Next (`0.29.0`+)
+### Planned Next (`0.30.0`+)
 - **Custom Outdoor Terrain Tiles:** Drop-in hand-painted outdoor terrain PNG tiles (`grass`, `dirt_road`, `timber_wall`, `ruined_wall`) into `public/assets/tiles/`.
 - **Tooling & QA:** Introduce ESLint/Prettier formatting gates in CI plus expanded end-to-end save-migration fixtures.
 
@@ -146,15 +148,16 @@ See [CHANGELOG.md](CHANGELOG.md) for detailed release notes across every version
 ```text
 ashen-covenant/
 ├── src/
-│   ├── core/               # Pure headless TypeScript simulation (29 modules; ZERO DOM/Canvas/Audio/Storage)
+│   ├── core/               # Pure headless TypeScript simulation (31 modules; ZERO DOM/Canvas/Audio/Storage)
 │   │   ├── binding.ts          # Soul-Breath capacity locking, bind/unbind/kill rules
 │   │   ├── classes.ts          # Playable classes, attribute allocation, stat computation
 │   │   ├── combat.ts           # Grid combat, AP, turns, LoS, AoE, Acid/Stun/Snare & hit/crit/armor math
 │   │   ├── constructs.ts       # Zod schema & catalog for construct templates
 │   │   ├── crafting.ts         # Zod recipe catalog, forge eligibility & atomic anvil crafting
-│   │   ├── dialogue.ts         # Branching graph evaluator, conditional greetings, consequence tags, skill checks
+│   │   ├── dialogue.ts         # Branching graph evaluator, corruption reactivity/hijacks, consequence tags & skill checks
 │   │   ├── dice.ts             # Dice formula parser & deterministic roller
 │   │   ├── endings.ts          # Deterministic corruption- & faction-aware campaign ending resolver
+│   │   ├── epilogue.ts         # Modular 4–5 slide epilogue deck assembler (allegiance, indenture, corruption, marches, relics)
 │   │   ├── factions.ts         # Reputation tiers, rival ripples, Order-vs-Rebel axis, allegiance lock & vendor terms
 │   │   ├── grid.ts             # Coordinates, Manhattan distance, BFS pathing, Bresenham LoS
 │   │   ├── interactivity.ts    # Doors, levers, traps, Mechanics skill checks, LoS/movement blocking & tooltips
@@ -163,6 +166,7 @@ ashen-covenant/
 │   │   ├── persistence.ts      # Strict Zod safeParse save serialization & migration defaults
 │   │   ├── progression.ts      # XP, leveling, attribute allocation, equipment, potions & tactical bombs
 │   │   ├── quests.ts           # Quest schemas, rival lockout rules, tracking & reward formatting
+│   │   ├── relics.ts           # Unstable Ash Relics catalog, 4 Corruption tiers & Absorb vs. Seal mechanics
 │   │   ├── rng.ts              # Deterministic Mulberry32 PRNG
 │   │   ├── session.ts          # Top-level GameSession orchestration & targeted summon placement
 │   │   ├── sessionShared.ts    # Shared session types, snapshots, and pure helper utilities
@@ -186,8 +190,8 @@ ashen-covenant/
 │   ├── main.ts             # Application loop, input wiring, save/load integration
 │   └── styles.css          # Medieval wrought-iron & parchment UI styling
 ├── data/                   # Zod-validated UTF-8 (no BOM) JSON game data
-│   ├── classes.json, constructs.json, dialogue.json, factions.json,
-│   ├── items.json, quests.json, recipes.json, skills.json, story.json, transitions.json, worldMap.json
+│   ├── classes.json, constructs.json, dialogue.json, epilogue.json, factions.json,
+│   ├── items.json, quests.json, recipes.json, relics.json, skills.json, story.json, transitions.json, worldMap.json
 │   └── zones/              # Modular per-zone JSON files (<zoneId>.json) + ordered index.json manifest
 ├── maps/                   # Tiled isometric JSON source maps (*.tmj) & tileset mapping guide (README.md)
 ├── public/assets/          # 69 bundled PNGs + manifest.json (creatures, icons, npcs, props, sprites, tiles, vfx)

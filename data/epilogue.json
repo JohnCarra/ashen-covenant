@@ -1,0 +1,145 @@
+{
+  "allegianceSlides": {
+    "iron_covenant": {
+      "kicker": "I · Sworn Banner",
+      "title": "The Iron Covenant Endures",
+      "assetKey": "npcs/guard_captain.png",
+      "accentColor": "#d9b45b",
+      "body": "Under your sworn oath, The Iron Covenant reclaims the Foundry kilns and restores strict charter law across the border garrisons. Every Binding Circle is catalogued, every road patrol drilled, and peace is kept with a heavy iron stamp."
+    },
+    "ashbound": {
+      "kicker": "I · Sworn Banner",
+      "title": "The Ashbound Banner Rises",
+      "assetKey": "npcs/artisan.png",
+      "accentColor": "#62c486",
+      "body": "Standing beside The Ashbound, you shatter the old Foundry monopoly. Signal fires burn from Ash-Gate Camp to the Cinderwood ridge as freed apprentices and village hearths claim their own right to shape and govern the Marches."
+    },
+    "free_artificers": {
+      "kicker": "I · Sworn Banner",
+      "title": "The Free Artificers Compact",
+      "assetKey": "npcs/merchant.png",
+      "accentColor": "#76b8e8",
+      "body": "Backed by the Free Artificers, the frontier trades halberds for ledgers and open workshops. Caravans roll safely through Ashfall Outpost while Binders of every craft bargain as equals rather than subjects."
+    },
+    "unaligned": {
+      "kicker": "I · Sworn Banner",
+      "title": "An Unsworn Road",
+      "assetKey": "npcs/envoy.png",
+      "accentColor": "#e6a95c",
+      "body": "Refusing every banner offered in Envoy Kaelen's hall, you leave the three powers to measure one another across an uneasy border. None can claim you as champion, yet none dare cross the Binder who walked out of the Crucible alone."
+    }
+  },
+  "indentureSlides": {
+    "pardoned": {
+      "kicker": "II · The Indenture Seal",
+      "title": "Debt Struck from the Ledger",
+      "assetKey": "props/town_gate.png",
+      "accentColor": "#d9b45b",
+      "body": "A waxed Covenant writ formally cancels your Foundry indenture. The soot-scarred ledger page bearing your name is struck with a gilded bar, naming you a Free Binder of standing across the royal roads."
+    },
+    "shattered": {
+      "kicker": "II · The Indenture Seal",
+      "title": "The Seal Broken in Ash",
+      "assetKey": "props/bonfire.png",
+      "accentColor": "#62c486",
+      "body": "Your indenture mark is burned from the Foundry rolls in open rebellion. Former apprentices gather around Ash-Gate Camp's bonfire to cast their own brass tallies into the coals, swearing never to serve a closed kiln again."
+    },
+    "bought_out": {
+      "kicker": "II · The Indenture Seal",
+      "title": "Bought Out in Coin and Ink",
+      "assetKey": "props/market_stall.png",
+      "accentColor": "#76b8e8",
+      "body": "Silver Ledger countersignatures and Free Artificer coin settle your remaining winters on paper. No warden can raise a warrant against a cleared charter, and your workshop bench now answers only to your own signature."
+    },
+    "still_bound": {
+      "kicker": "II · The Indenture Seal",
+      "title": "An Unclosed Ledger",
+      "assetKey": "tiles/prop_exit_archway.png",
+      "accentColor": "#b8a894",
+      "body": "No formal pardon or charter ever closed your old Foundry tally. Yet out beyond the Ashfall palisade, a debt written in the under-kilns holds little weight against a Binder who has already survived the Crucible Sanctum."
+    }
+  },
+  "corruptionSlides": {
+    "unblemished": {
+      "kicker": "III · Soul-Breath & Restraint",
+      "title": "Unblemished Breath",
+      "assetKey": "props/bonfire.png",
+      "accentColor": "#7de0a8",
+      "body": "Through vaults of forbidden fuel and whispering relics, you kept your Soul-Breath clean. Young Binders at Ashfall Outpost study your restraint as proof that power need not hollow out the hand that shapes it."
+    },
+    "ashen": {
+      "kicker": "III · Soul-Breath & Restraint",
+      "title": "Marked by the Ash",
+      "assetKey": "tiles/prop_brazier.png",
+      "accentColor": "#d9b45b",
+      "body": "A faint violet haze still follows your exhale on cold mornings. You drank just enough unstable ash to survive the dark — carrying a quiet reminder of what sleeps beneath the Foundry's stones."
+    },
+    "frayed": {
+      "kicker": "III · Soul-Breath & Restraint",
+      "title": "A Frayed Covenant",
+      "assetKey": "tiles/prop_vial_glowing.png",
+      "accentColor": "#d580ff",
+      "body": "Unstable ash crackles behind your voice and makes frontier candles lean when you pass. Envoys speak to you in clipped, cautious tones, aware that your temper burns hotter than any kiln-gate."
+    },
+    "consumed": {
+      "kicker": "III · Soul-Breath & Restraint",
+      "title": "Consumed by the Core",
+      "assetKey": "sprites/arch_warden_malakor.png",
+      "accentColor": "#ff5c8a",
+      "body": "Saturated with forbidden ash-cores, you emerge from the Marches less apprentice than living furnace. Constructs kneel without a spoken syllable, and even veteran Wardens clear the road when violet cinders drift ahead of your boots."
+    }
+  },
+  "marchesSlides": {
+    "order_restored": {
+      "kicker": "IV · The Ashen Marches",
+      "title": "Watchtowers Along the Causeway",
+      "assetKey": "props/town_gate.png",
+      "accentColor": "#d9b45b",
+      "body": "From Ash-Gate Camp to Ashfall Outpost, timber gates are reinforced and the Ashen Causeway is patrolled by disciplined squads. Order holds along the border, bought at the price of rigid oversight."
+    },
+    "ashbound_uprising": {
+      "kicker": "IV · The Ashen Marches",
+      "title": "Lanterns in the Cinderwood",
+      "assetKey": "props/ash_tree.png",
+      "accentColor": "#62c486",
+      "body": "Refugees from the old Foundry settle along the sunny clearings outside Ashfall Outpost. Unbound constructs haul timber and clear collapsed aqueducts while folk songs remember the night the kilns broke."
+    },
+    "guild_roads": {
+      "kicker": "IV · The Ashen Marches",
+      "title": "Open Roads & Full Ledgers",
+      "assetKey": "props/forge.png",
+      "accentColor": "#76b8e8",
+      "body": "Smiths at Ash-Gate Camp and Ashfall Outpost hammer sunstone slag into tools for a booming frontier. Toll disputes are settled over neutral tables, keeping the Outlands prosperous even when envoys glare."
+    },
+    "frontier_truce": {
+      "kicker": "IV · The Ashen Marches",
+      "title": "A Quiet Frontier Truce",
+      "assetKey": "props/bonfire.png",
+      "accentColor": "#e6a95c",
+      "body": "With Arch-Warden Malakor fallen and the Crucible cooled, the exhausted camps of the Ashen Marches settle into an uneasy peace. Travellers still warm their hands by the dusk fires, wondering what you will shape next."
+    }
+  },
+  "relicLegacySlides": {
+    "absorbed_majority": {
+      "kicker": "V · Echoes of the Ash Relics",
+      "title": "Drained Reliquaries",
+      "assetKey": "tiles/prop_vial_drained.png",
+      "accentColor": "#d580ff",
+      "body": "Across the cellars, cisterns, and Outlands ruins, hollowed ash-relics sit cold where you drew their power into your own veins. Scholars whisper that whatever force once slept in those vessels now walks inside you."
+    },
+    "sealed_majority": {
+      "kicker": "V · Echoes of the Ash Relics",
+      "title": "Warded Reliquaries",
+      "assetKey": "tiles/prop_vial_glowing.png",
+      "accentColor": "#7de0a8",
+      "body": "Every unstable ash-core you chose to seal now rests beneath steady binding wards. Patrols pass the quiet pedestals without fear, grateful that someone refused easy ruin when temptation burned brightest."
+    },
+    "balanced_relics": {
+      "kicker": "V · Echoes of the Ash Relics",
+      "title": "Measured by Fire and Ward",
+      "assetKey": "tiles/prop_brazier.png",
+      "accentColor": "#e6a95c",
+      "body": "Some unstable relics were drained for survival while others were sealed behind careful wards. Your path across the Marches proved neither saintly nor reckless — only determined to endure on your own terms."
+    }
+  }
+}

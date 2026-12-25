@@ -625,6 +625,25 @@ export {
 } from "./relics";
 
 export {
+  EpilogueCatalogSchema,
+  EpilogueSlideTemplateSchema,
+  assembleModularEpilogue,
+  createEpilogueCatalog,
+  resolveAllegianceKey,
+  resolveIndentureFate,
+  resolveMarchesOutcome,
+  resolveRelicLegacy,
+  type EpilogueAllegianceKey,
+  type EpilogueCatalog,
+  type EpilogueSlide,
+  type EpilogueSlideTemplate,
+  type IndentureFateId,
+  type MarchesOutcomeId,
+  type ModularEpilogue,
+  type RelicLegacyId,
+} from "./epilogue";
+
+export {
   CORRUPTION_TAINTED_THRESHOLD,
   CORRUPTION_CLAIM_THRESHOLD,
   CORRUPTION_ASCENDANCY_THRESHOLD,
