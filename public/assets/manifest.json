@@ -195,6 +195,38 @@
     "width": 45,
     "height": 63
   },
+  "tiles/grass.png": {
+    "width": 64,
+    "height": 37
+  },
+  "tiles/dirt_road.png": {
+    "width": 64,
+    "height": 37
+  },
+  "tiles/timber_wall.png": {
+    "width": 66,
+    "height": 66
+  },
+  "tiles/ruined_wall.png": {
+    "width": 64,
+    "height": 64
+  },
+  "props/ash_tree.png": {
+    "width": 96,
+    "height": 96
+  },
+  "props/pine_tree.png": {
+    "width": 96,
+    "height": 96
+  },
+  "props/oak_tree.png": {
+    "width": 96,
+    "height": 96
+  },
+  "props/cinder_snag.png": {
+    "width": 96,
+    "height": 96
+  },
   "icons/icon_melee_strike.png": {
     "width": 48,
     "height": 48
@@ -281,10 +313,6 @@
   },
   "npcs/trainer.png": {
     "width": 64,
-    "height": 96
-  },
-  "props/ash_tree.png": {
-    "width": 96,
     "height": 96
   },
   "props/bonfire.png": {
