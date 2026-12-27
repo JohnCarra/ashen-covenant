@@ -31,40 +31,40 @@ export interface LightingPalette {
 
 export const LIGHTING_PALETTES: Readonly<Record<ZoneLighting, LightingPalette>> = {
   dungeon: {
-    voidBg: "#06080f",
-    voidBgHex: 0x06080f,
+    voidBg: "#04060c",
+    voidBgHex: 0x04060c,
     horizonTop: null,
     horizonMid: null,
     horizonBottom: null,
-    fogExploredFill: 0x0b101d,
-    fogExploredAlpha: 0.6,
+    fogExploredFill: 0x070b15,
+    fogExploredAlpha: 0.68,
     atmosphereGlazeColor: null,
     atmosphereGlazeAlpha: 0,
-    vignetteAlpha: 1.0,
+    vignetteAlpha: 0.88,
   },
   twilight: {
-    voidBg: "#1b2033",
-    voidBgHex: 0x1b2033,
-    horizonTop: "#2c2a44",
-    horizonMid: "#22273c",
-    horizonBottom: "#171c2c",
-    fogExploredFill: 0x111728,
-    fogExploredAlpha: 0.48,
-    atmosphereGlazeColor: 0xa492dc,
-    atmosphereGlazeAlpha: 0.07,
-    vignetteAlpha: 0.44,
+    voidBg: "#121626",
+    voidBgHex: 0x121626,
+    horizonTop: "#202036",
+    horizonMid: "#181d30",
+    horizonBottom: "#101422",
+    fogExploredFill: 0x0c1120,
+    fogExploredAlpha: 0.56,
+    atmosphereGlazeColor: 0x7e72b8,
+    atmosphereGlazeAlpha: 0.06,
+    vignetteAlpha: 0.56,
   },
   daylight: {
-    voidBg: "#7b8c61",
-    voidBgHex: 0x7b8c61,
-    horizonTop: "#bfd0a9",
-    horizonMid: "#8fa174",
-    horizonBottom: "#67794e",
-    fogExploredFill: 0x30382c,
-    fogExploredAlpha: 0.34,
-    atmosphereGlazeColor: 0xfff0c4,
-    atmosphereGlazeAlpha: 0.11,
-    vignetteAlpha: 0.16,
+    voidBg: "#5d684f",
+    voidBgHex: 0x5d684f,
+    horizonTop: "#9aa58a",
+    horizonMid: "#778366",
+    horizonBottom: "#556046",
+    fogExploredFill: 0x222820,
+    fogExploredAlpha: 0.42,
+    atmosphereGlazeColor: 0xd8cdb2,
+    atmosphereGlazeAlpha: 0.08,
+    vignetteAlpha: 0.24,
   },
 };
 
@@ -181,57 +181,69 @@ function drawWaterInnerLip2D(
   traceDiamond2D(ctx, cx, cy, hw, hh);
   ctx.clip();
 
-  // Deepen recessed water interior subtly toward edges
+  // Deepen recessed water interior strongly along stone shoreline edges
   if (shoreW) {
-    // Top-left shore (x - 1, y) casts the strongest recessed lip shadow
+    // Top-left shore (x - 1, y) casts the strongest recessed stone lip shadow
     ctx.beginPath();
     ctx.moveTo(leftX, leftY);
     ctx.lineTo(topX, topY);
-    ctx.lineTo(topX, topY + 6);
-    ctx.lineTo(leftX + 10, leftY + 1);
+    ctx.lineTo(topX, topY + 8.5);
+    ctx.lineTo(leftX + 13, leftY + 1.5);
     ctx.closePath();
-    ctx.fillStyle = "rgba(4, 10, 18, 0.54)";
+    ctx.fillStyle = "rgba(2, 6, 12, 0.74)";
     ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(leftX, leftY);
+    ctx.lineTo(topX, topY);
+    ctx.strokeStyle = "rgba(2, 4, 9, 0.88)";
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
   }
   if (shoreN) {
-    // Top-right shore (x, y - 1) casts recessed lip shadow
+    // Top-right shore (x, y - 1) casts recessed stone lip shadow
     ctx.beginPath();
     ctx.moveTo(topX, topY);
     ctx.lineTo(rightX, rightY);
-    ctx.lineTo(rightX - 10, rightY + 1);
-    ctx.lineTo(topX, topY + 6);
+    ctx.lineTo(rightX - 13, rightY + 1.5);
+    ctx.lineTo(topX, topY + 8.5);
     ctx.closePath();
-    ctx.fillStyle = "rgba(4, 10, 18, 0.48)";
+    ctx.fillStyle = "rgba(2, 6, 12, 0.68)";
     ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(topX, topY);
+    ctx.lineTo(rightX, rightY);
+    ctx.strokeStyle = "rgba(2, 4, 9, 0.84)";
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
   }
   if (shoreE) {
-    // Bottom-right shore (x + 1, y) subtle rim shadow
+    // Bottom-right shore (x + 1, y) darkened recessed rim
     ctx.beginPath();
     ctx.moveTo(rightX, rightY);
     ctx.lineTo(bottomX, bottomY);
-    ctx.lineTo(bottomX, bottomY - 3.5);
-    ctx.lineTo(rightX - 7, rightY);
+    ctx.lineTo(bottomX, bottomY - 4.8);
+    ctx.lineTo(rightX - 9, rightY);
     ctx.closePath();
-    ctx.fillStyle = "rgba(6, 14, 24, 0.34)";
+    ctx.fillStyle = "rgba(3, 9, 16, 0.5)";
     ctx.fill();
   }
   if (shoreS) {
-    // Bottom-left shore (x, y + 1) subtle rim shadow
+    // Bottom-left shore (x, y + 1) darkened recessed rim
     ctx.beginPath();
     ctx.moveTo(bottomX, bottomY);
     ctx.lineTo(leftX, leftY);
-    ctx.lineTo(leftX + 7, leftY);
-    ctx.lineTo(bottomX, bottomY - 3.5);
+    ctx.lineTo(leftX + 9, leftY);
+    ctx.lineTo(bottomX, bottomY - 4.8);
     ctx.closePath();
-    ctx.fillStyle = "rgba(6, 14, 24, 0.34)";
+    ctx.fillStyle = "rgba(3, 9, 16, 0.5)";
     ctx.fill();
   }
   ctx.restore();
 }
 
 /**
- * Bakes subtle ambient occlusion strips along floor tile edges touching walls
- * and a soft contact base shadow beneath pillars.
+ * Bakes deepened ambient occlusion strips along floor tile edges touching walls
+ * and a rich contact base shadow beneath pillars so architecture pops in low light.
  */
 function drawWallAndPillarBaseAo2D(
   ctx: CanvasRenderingContext2D,
@@ -250,13 +262,13 @@ function drawWallAndPillarBaseAo2D(
     ctx.save();
     ctx.translate(cx, cy + 2);
     ctx.scale(1, 0.5);
-    const grad = ctx.createRadialGradient(0, 0, 4, 0, 0, 26);
-    grad.addColorStop(0, "rgba(4, 7, 14, 0.48)");
-    grad.addColorStop(0.6, "rgba(4, 7, 14, 0.2)");
-    grad.addColorStop(1, "rgba(4, 7, 14, 0)");
+    const grad = ctx.createRadialGradient(0, 0, 4, 0, 0, 29);
+    grad.addColorStop(0, "rgba(2, 4, 10, 0.68)");
+    grad.addColorStop(0.55, "rgba(2, 4, 10, 0.3)");
+    grad.addColorStop(1, "rgba(2, 4, 10, 0)");
     ctx.fillStyle = grad;
     ctx.beginPath();
-    ctx.arc(0, 0, 26, 0, Math.PI * 2);
+    ctx.arc(0, 0, 29, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
     return;
@@ -278,16 +290,16 @@ function drawWallAndPillarBaseAo2D(
   ctx.clip();
 
   if (wallW) {
-    // Wall to top-left casts soft inward AO strip
+    // Wall to top-left casts deepened inward AO strip
     const grad = ctx.createLinearGradient(
       (leftX + topX) / 2,
       (leftY + topY) / 2,
       cx,
       cy
     );
-    grad.addColorStop(0, "rgba(5, 8, 16, 0.36)");
-    grad.addColorStop(0.55, "rgba(5, 8, 16, 0.1)");
-    grad.addColorStop(1, "rgba(5, 8, 16, 0)");
+    grad.addColorStop(0, "rgba(3, 5, 12, 0.54)");
+    grad.addColorStop(0.58, "rgba(3, 5, 12, 0.18)");
+    grad.addColorStop(1, "rgba(3, 5, 12, 0)");
     ctx.fillStyle = grad;
     ctx.beginPath();
     ctx.moveTo(leftX, leftY);
@@ -297,16 +309,16 @@ function drawWallAndPillarBaseAo2D(
     ctx.fill();
   }
   if (wallN) {
-    // Wall to top-right casts soft inward AO strip
+    // Wall to top-right casts deepened inward AO strip
     const grad = ctx.createLinearGradient(
       (topX + rightX) / 2,
       (topY + rightY) / 2,
       cx,
       cy
     );
-    grad.addColorStop(0, "rgba(5, 8, 16, 0.34)");
-    grad.addColorStop(0.55, "rgba(5, 8, 16, 0.09)");
-    grad.addColorStop(1, "rgba(5, 8, 16, 0)");
+    grad.addColorStop(0, "rgba(3, 5, 12, 0.5)");
+    grad.addColorStop(0.58, "rgba(3, 5, 12, 0.16)");
+    grad.addColorStop(1, "rgba(3, 5, 12, 0)");
     ctx.fillStyle = grad;
     ctx.beginPath();
     ctx.moveTo(topX, topY);
@@ -322,8 +334,8 @@ function drawWallAndPillarBaseAo2D(
       cx,
       cy
     );
-    grad.addColorStop(0, "rgba(5, 8, 16, 0.24)");
-    grad.addColorStop(0.45, "rgba(5, 8, 16, 0)");
+    grad.addColorStop(0, "rgba(3, 5, 12, 0.36)");
+    grad.addColorStop(0.5, "rgba(3, 5, 12, 0)");
     ctx.fillStyle = grad;
     ctx.beginPath();
     ctx.moveTo(rightX, rightY);
@@ -339,8 +351,8 @@ function drawWallAndPillarBaseAo2D(
       cx,
       cy
     );
-    grad.addColorStop(0, "rgba(5, 8, 16, 0.24)");
-    grad.addColorStop(0.45, "rgba(5, 8, 16, 0)");
+    grad.addColorStop(0, "rgba(3, 5, 12, 0.36)");
+    grad.addColorStop(0.5, "rgba(3, 5, 12, 0)");
     ctx.fillStyle = grad;
     ctx.beginPath();
     ctx.moveTo(bottomX, bottomY);
@@ -390,8 +402,27 @@ function drawStaticFloorTile2D(
       drawW,
       drawH
     );
-    if (lighting === "daylight" && (surface === "cobblestone" || surface === "flagstone")) {
-      ctx.fillStyle = "rgba(255, 232, 184, 0.14)";
+    if (surface === "water") {
+      // Shift bright aqua water assets into dark murky slate-teal basins
+      ctx.save();
+      traceDiamond2D(ctx, cx, cy, hw, hh);
+      ctx.clip();
+      ctx.fillStyle =
+        lighting === "daylight"
+          ? "rgba(12, 32, 40, 0.44)"
+          : "rgba(6, 18, 26, 0.62)";
+      ctx.fillRect(cx - hw - 1, cy - hh - 1, hw * 2 + 2, hh * 2 + 2);
+      const depthGrad = ctx.createRadialGradient(cx, cy, 2, cx, cy, hw * 0.9);
+      depthGrad.addColorStop(
+        0,
+        lighting === "daylight" ? "rgba(8, 22, 30, 0.14)" : "rgba(4, 10, 16, 0.24)"
+      );
+      depthGrad.addColorStop(1, "rgba(3, 8, 14, 0.04)");
+      ctx.fillStyle = depthGrad;
+      ctx.fillRect(cx - hw - 1, cy - hh - 1, hw * 2 + 2, hh * 2 + 2);
+      ctx.restore();
+    } else if (lighting === "daylight" && (surface === "cobblestone" || surface === "flagstone")) {
+      ctx.fillStyle = "rgba(255, 232, 184, 0.1)";
       traceDiamond2D(ctx, cx, cy, hw, hh);
       ctx.fill();
     }
@@ -455,7 +486,7 @@ function drawStaticFloorTile2D(
   }
 
   if (surface === "water") {
-    ctx.fillStyle = lighting === "daylight" ? "#2e6478" : "#1a3442";
+    ctx.fillStyle = lighting === "daylight" ? "#1e424e" : "#10242e";
   } else if (surface === "ash") {
     ctx.fillStyle =
       lighting === "daylight"
@@ -487,7 +518,7 @@ function drawStaticFloorTile2D(
   traceDiamond2D(ctx, cx, cy, hw, hh);
   ctx.fill();
   ctx.strokeStyle =
-    surface === "water" ? "rgba(110, 185, 200, 0.28)" : "rgba(14, 12, 10, 0.35)";
+    surface === "water" ? "rgba(44, 86, 98, 0.22)" : "rgba(14, 12, 10, 0.35)";
   ctx.lineWidth = 1;
   ctx.stroke();
 
@@ -871,6 +902,17 @@ export class PixiTextureAtlas {
       }
     }
 
+    // Subtly darken wall cutaway tops so architecture silhouettes read crisply in low light
+    ctx.save();
+    ctx.globalCompositeOperation = "source-atop";
+    const capGrad = ctx.createLinearGradient(0, 10, 0, anchorY - 12);
+    capGrad.addColorStop(0, "rgba(6, 9, 16, 0.38)");
+    capGrad.addColorStop(0.38, "rgba(6, 9, 16, 0.16)");
+    capGrad.addColorStop(1, "rgba(6, 9, 16, 0)");
+    ctx.fillStyle = capGrad;
+    ctx.fillRect(0, 0, w, h);
+    ctx.restore();
+
     const entry: BakedWallTextureEntry = {
       texture: makeCanvasTexture(c, "nearest"),
       anchorX,
@@ -927,11 +969,11 @@ export class PixiTextureAtlas {
         const topFill =
           wallStyle === 2
             ? dimmed
-              ? "#4b3827"
-              : "#99704b"
+              ? "#3b2c1e"
+              : "#7a5738"
             : dimmed
-              ? "#46423c"
-              : "#968f80";
+              ? "#34302b"
+              : "#706a5e";
 
         ctx.fillStyle = leftFill;
         ctx.beginPath();
@@ -1015,7 +1057,7 @@ export class PixiTextureAtlas {
         ctx.closePath();
         ctx.fill();
 
-        ctx.fillStyle = dimmed ? "#262830" : isPillar ? "#5c5955" : "#4b505d";
+        ctx.fillStyle = dimmed ? "#1b1d24" : isPillar ? "#454341" : "#343844";
         traceDiamond2D(ctx, cx, cy - bh, bw, bd);
         ctx.fill();
       }

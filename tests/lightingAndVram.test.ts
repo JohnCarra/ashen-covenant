@@ -240,35 +240,39 @@ describe("dynamic lighting math & auto-binding", () => {
 });
 
 describe("zone transition VRAM teardown", () => {
-  it("destroys all 5 scene graph layer containers with { children: true } on zone transition", () => {
+  it("destroys all 6 scene graph layer containers with { children: true } on zone transition and preserves tacticalFloorLayer Z-order", () => {
     const fakeCanvas = {} as HTMLCanvasElement;
     const renderer = new PixiIsometricRenderer(fakeCanvas);
 
-    // Construct a mock 5-layer scene graph mirroring PixiIsometricRenderer internals
+    // Construct a mock 6-layer scene graph mirroring PixiIsometricRenderer internals
     const worldRoot = new Container();
     const groundLayer = new Container();
+    const tacticalFloorLayer = new Container();
     const ySortedEntitiesLayer = new Container();
-    const vfxLayer = new Container();
     const lightingLayer = new Container();
+    const vfxLayer = new Container();
     const worldOverlayLayer = new Container();
     groundLayer.addChild(new Sprite(Texture.EMPTY), new Graphics());
+    tacticalFloorLayer.addChild(new Graphics());
     ySortedEntitiesLayer.addChild(new Sprite(Texture.EMPTY));
-    vfxLayer.addChild(new Graphics());
     lightingLayer.addChild(new Sprite(Texture.EMPTY));
+    vfxLayer.addChild(new Graphics());
     worldOverlayLayer.addChild(new Container());
     worldRoot.addChild(
       groundLayer,
+      tacticalFloorLayer,
       ySortedEntitiesLayer,
-      vfxLayer,
       lightingLayer,
+      vfxLayer,
       worldOverlayLayer
     );
 
     const spies = [
       vi.spyOn(groundLayer, "destroy"),
+      vi.spyOn(tacticalFloorLayer, "destroy"),
       vi.spyOn(ySortedEntitiesLayer, "destroy"),
-      vi.spyOn(vfxLayer, "destroy"),
       vi.spyOn(lightingLayer, "destroy"),
+      vi.spyOn(vfxLayer, "destroy"),
       vi.spyOn(worldOverlayLayer, "destroy"),
     ];
 
@@ -276,9 +280,10 @@ describe("zone transition VRAM teardown", () => {
       worldRoot: Container | null;
       layers: {
         groundLayer: Container;
+        tacticalFloorLayer: Container;
         ySortedEntitiesLayer: Container;
-        vfxLayer: Container;
         lightingLayer: Container;
+        vfxLayer: Container;
         worldOverlayLayer: Container;
       } | null;
       initialized: boolean;
@@ -286,9 +291,10 @@ describe("zone transition VRAM teardown", () => {
     internal.worldRoot = worldRoot;
     internal.layers = {
       groundLayer,
+      tacticalFloorLayer,
       ySortedEntitiesLayer,
-      vfxLayer,
       lightingLayer,
+      vfxLayer,
       worldOverlayLayer,
     };
     internal.initialized = true;
@@ -305,11 +311,19 @@ describe("zone transition VRAM teardown", () => {
     const rebuilt = renderer.getLayers();
     expect(rebuilt).not.toBeNull();
     expect(rebuilt!.groundLayer).not.toBe(groundLayer);
+    expect(rebuilt!.tacticalFloorLayer).not.toBe(tacticalFloorLayer);
     expect(rebuilt!.lightingLayer).not.toBe(lightingLayer);
+    // Enforce tacticalFloorLayer directly above groundLayer and strictly below ySortedEntitiesLayer
+    const groundIdx = worldRoot.getChildIndex(rebuilt!.groundLayer);
+    const tacticalIdx = worldRoot.getChildIndex(rebuilt!.tacticalFloorLayer);
+    const entitiesIdx = worldRoot.getChildIndex(rebuilt!.ySortedEntitiesLayer);
+    const lightingIdx = worldRoot.getChildIndex(rebuilt!.lightingLayer);
+    const overlayIdx = worldRoot.getChildIndex(rebuilt!.worldOverlayLayer);
+    expect(tacticalIdx).toBe(groundIdx + 1);
+    expect(tacticalIdx).toBeLessThan(entitiesIdx);
+    expect(lightingIdx).toBeGreaterThan(entitiesIdx);
     // Enforce worldOverlayLayer strictly above lightingLayer in scene graph order
-    expect(worldRoot.getChildIndex(rebuilt!.worldOverlayLayer)).toBeGreaterThan(
-      worldRoot.getChildIndex(rebuilt!.lightingLayer)
-    );
+    expect(overlayIdx).toBeGreaterThan(lightingIdx);
 
     // Triggering a second zone transition increments teardown cleanly
     renderer.onZoneTransition("wardens_gate");

@@ -119,9 +119,10 @@ export function computeSelectionRingRadii(
 
 export interface SceneGraphLayers {
   readonly groundLayer: Container;
+  readonly tacticalFloorLayer: Container;
   readonly ySortedEntitiesLayer: Container;
-  readonly vfxLayer: Container;
   readonly lightingLayer: Container;
+  readonly vfxLayer: Container;
   readonly worldOverlayLayer: Container;
 }
 
@@ -583,30 +584,33 @@ export class PixiIsometricRenderer {
     if (!this.worldRoot) return;
 
     const groundLayer = new Container({ label: "groundLayer" });
+    const tacticalFloorLayer = new Container({ label: "tacticalFloorLayer" });
     const ySortedEntitiesLayer = new Container({
       label: "ySortedEntitiesLayer",
       sortableChildren: true,
     });
-    const vfxLayer = new Container({ label: "vfxLayer" });
     const lightingLayer = new Container({ label: "lightingLayer" });
+    const vfxLayer = new Container({ label: "vfxLayer" });
     const worldOverlayLayer = new Container({ label: "worldOverlayLayer" });
 
     this.worldRoot.addChild(
       groundLayer,
+      tacticalFloorLayer,
       ySortedEntitiesLayer,
-      vfxLayer,
       lightingLayer,
+      vfxLayer,
       worldOverlayLayer
     );
     this.layers = {
       groundLayer,
+      tacticalFloorLayer,
       ySortedEntitiesLayer,
-      vfxLayer,
       lightingLayer,
+      vfxLayer,
       worldOverlayLayer,
     };
 
-    // Ground layer children (affected by dynamic lighting)
+    // Ground layer children (affected by dynamic multiplicative lighting)
     this.backdropBg = new Graphics({ roundPixels: true });
     this.backdropSprite = new Sprite({ texture: Texture.EMPTY, roundPixels: true });
     this.backdropSprite.visible = false;
@@ -626,11 +630,30 @@ export class PixiIsometricRenderer {
       this.trapOverlayGraphics
     );
 
+    // Tactical floor layer (strictly ABOVE groundLayer and BELOW ySortedEntitiesLayer so
+    // movement diamonds, tile highlights, telegraphs & selection ellipses never draw over actors)
+    this.floorOverlayGraphics = new Graphics({ roundPixels: true });
+    this.entityGroundGraphics = new Graphics({ roundPixels: true });
+    this.entityTelegraphGraphics = new Graphics({ roundPixels: true });
+    this.entityTelegraphGraphics.blendMode = "add";
+    tacticalFloorLayer.addChild(
+      this.floorOverlayGraphics,
+      this.entityGroundGraphics,
+      this.entityTelegraphGraphics
+    );
+
     // Y-sorted entities layer children (contact shadows, walls, props, actors)
     this.entitySpritePool = new SpritePool(ySortedEntitiesLayer);
     this.entityGraphicsPool = new GraphicsPool(ySortedEntitiesLayer);
 
-    // VFX layer children
+    // Lighting layer children (composites multiplicative lightmap over ground + tacticalFloor + entities)
+    this.glazeGraphics = new Graphics({ roundPixels: true });
+    this.vignetteSprite = new Sprite({ texture: Texture.EMPTY, roundPixels: true });
+    this.vignetteSprite.visible = false;
+    lightingLayer.addChild(this.glazeGraphics, this.vignetteSprite);
+    this.lightingSystem.attach(lightingLayer);
+
+    // VFX layer children (luminous spell bursts, embers & ambient particles above lighting)
     this.effectsSystem.attachParticles(vfxLayer, this.atlas.getSoftCircleTexture());
     this.vfxSpritePool = new SpritePool(vfxLayer);
     this.vfxGraphics = new Graphics({ roundPixels: true });
@@ -638,26 +661,12 @@ export class PixiIsometricRenderer {
     this.vfxAdditiveGraphics.blendMode = "add";
     vfxLayer.addChild(this.vfxGraphics, this.vfxAdditiveGraphics);
 
-    // Lighting layer children
-    this.glazeGraphics = new Graphics({ roundPixels: true });
-    this.vignetteSprite = new Sprite({ texture: Texture.EMPTY, roundPixels: true });
-    this.vignetteSprite.visible = false;
-    lightingLayer.addChild(this.glazeGraphics, this.vignetteSprite);
-    this.lightingSystem.attach(lightingLayer);
-
-    // World overlay layer children (strictly ABOVE lightingLayer so tactical grids,
-    // isometric selection rings, telegraphs, HP bars, quest markers & popups stay crisp)
-    this.floorOverlayGraphics = new Graphics({ roundPixels: true });
-    this.entityGroundGraphics = new Graphics({ roundPixels: true });
-    this.entityTelegraphGraphics = new Graphics({ roundPixels: true });
-    this.entityTelegraphGraphics.blendMode = "add";
+    // World overlay layer children (strictly ABOVE lightingLayer so HP bars,
+    // status badges, quest markers, world labels & floating popups stay crisp)
     const entityHudSpriteGroup = new Container({ label: "entityHudBars" });
     this.entityHudGraphics = new Graphics({ roundPixels: true });
     this.entityLabelGroup = new Container({ label: "entityLabels" });
     worldOverlayLayer.addChild(
-      this.floorOverlayGraphics,
-      this.entityGroundGraphics,
-      this.entityTelegraphGraphics,
       entityHudSpriteGroup,
       this.entityHudGraphics,
       this.entityLabelGroup
@@ -678,16 +687,18 @@ export class PixiIsometricRenderer {
     if (this.layers) {
       const {
         groundLayer,
+        tacticalFloorLayer,
         ySortedEntitiesLayer,
-        vfxLayer,
         lightingLayer,
+        vfxLayer,
         worldOverlayLayer,
       } = this.layers;
 
       groundLayer.destroy({ children: true });
+      tacticalFloorLayer.destroy({ children: true });
       ySortedEntitiesLayer.destroy({ children: true });
-      vfxLayer.destroy({ children: true });
       lightingLayer.destroy({ children: true });
+      vfxLayer.destroy({ children: true });
       worldOverlayLayer.destroy({ children: true });
       this.layers = null;
     }
@@ -763,6 +774,9 @@ export class PixiIsometricRenderer {
     this.lastVh = vh;
     this.lastDpr = dpr;
     this.app.renderer.resize(vw, vh, dpr);
+    if (this.lightingSystem.isLightmapActive()) {
+      this.lightingSystem.resize(vw, vh);
+    }
   }
 
   public getLayers(): SceneGraphLayers | null {
@@ -792,15 +806,17 @@ export class PixiIsometricRenderer {
       if (this.layers) {
         const {
           groundLayer,
+          tacticalFloorLayer,
           ySortedEntitiesLayer,
-          vfxLayer,
           lightingLayer,
+          vfxLayer,
           worldOverlayLayer,
         } = this.layers;
         groundLayer.destroy({ children: true });
+        tacticalFloorLayer.destroy({ children: true });
         ySortedEntitiesLayer.destroy({ children: true });
-        vfxLayer.destroy({ children: true });
         lightingLayer.destroy({ children: true });
+        vfxLayer.destroy({ children: true });
         worldOverlayLayer.destroy({ children: true });
         this.layers = null;
       }
@@ -1094,7 +1110,7 @@ export class PixiIsometricRenderer {
       timeSeconds
     );
 
-    // Detected traps in groundLayer; tactical tile grid in worldOverlayLayer above lighting
+    // Detected traps in groundLayer; tactical tile grid in tacticalFloorLayer below actors
     this.renderFloorOverlays(
       this.trapOverlayGraphics,
       this.floorOverlayGraphics,
@@ -1175,7 +1191,7 @@ export class PixiIsometricRenderer {
     this.renderVfxLayer(options, camera, vw, vh, hw, hh, zoom, effectsProfile);
     this.vfxSpritePool.endFrame();
 
-    // --- 4. Lighting Layer ---
+    // --- 4. Lighting Layer (Offscreen GPU Multiplicative Lightmap + Vignette) ---
     const effectiveVignetteAlpha = palette.vignetteAlpha * effectsProfile.vignetteStrength;
     this.lightingSystem.update(
       this.app.renderer,
@@ -1186,7 +1202,6 @@ export class PixiIsometricRenderer {
       vw,
       vh,
       this.atlas.getSoftCircleTexture(),
-      effectiveVignetteAlpha,
       {
         darknessScale: effectsProfile.ambientDarknessScale,
         allowHalos: effectsProfile.useLightHalos,
@@ -1195,9 +1210,8 @@ export class PixiIsometricRenderer {
 
     const lightmapActive = this.lightingSystem.isLightmapActive();
     if (lightmapActive) {
-      // Ambient tint and edge vignette are already composited inside the single-pass lightmap
+      // Ambient tint is carried by the offscreen multiplicative lightmap
       this.glazeGraphics.visible = false;
-      this.vignetteSprite.visible = false;
     } else {
       this.glazeGraphics.visible = true;
       const glazeKey = `${vw}x${vh}:${palette.atmosphereGlazeColor ?? "none"}:${palette.atmosphereGlazeAlpha}`;
@@ -1210,19 +1224,20 @@ export class PixiIsometricRenderer {
         }
         this.lastGlazeKey = glazeKey;
       }
-      if (effectiveVignetteAlpha > 0.01) {
-        const vigTex = this.atlas.getVignetteTexture(vw, vh);
-        if (this.vignetteSprite.texture !== vigTex) {
-          this.vignetteSprite.texture = vigTex;
-        }
-        this.vignetteSprite.visible = true;
-        this.vignetteSprite.alpha = effectiveVignetteAlpha;
-        this.vignetteSprite.position.set(0, 0);
-        this.vignetteSprite.width = vw;
-        this.vignetteSprite.height = vh;
-      } else {
-        this.vignetteSprite.visible = false;
+    }
+
+    if (effectiveVignetteAlpha > 0.01) {
+      const vigTex = this.atlas.getVignetteTexture(vw, vh);
+      if (this.vignetteSprite.texture !== vigTex) {
+        this.vignetteSprite.texture = vigTex;
       }
+      this.vignetteSprite.visible = true;
+      this.vignetteSprite.alpha = effectiveVignetteAlpha;
+      this.vignetteSprite.position.set(0, 0);
+      this.vignetteSprite.width = vw;
+      this.vignetteSprite.height = vh;
+    } else {
+      this.vignetteSprite.visible = false;
     }
 
     // --- 5. World Overlay Layer (Floating Popups & NPC Speech Barks) ---
@@ -1270,8 +1285,30 @@ export class PixiIsometricRenderer {
     g.clear();
     let drewAny = false;
     const isDaylight = session.zoneLighting === "daylight";
-    const highlightColor = isDaylight ? 0x9ce2f2 : 0x62b4cc;
+    const highlightColor = isDaylight ? 0x6ba2b0 : 0x3b6c7a;
     const strokeW = Math.max(1, 1.3 * zoom);
+
+    // Collect visible nearby fire sources (braziers, bonfires, forges) for subtle warm water glints
+    const fireSources: { x: number; y: number; phase: number }[] = [];
+    for (let i = 0; i < session.props.length; i++) {
+      const prop = session.props[i];
+      if (prop.type !== "brazier" && prop.type !== "bonfire") continue;
+      if ((session.fog[prop.position.y]?.[prop.position.x] ?? 0) === 0) continue;
+      fireSources.push({
+        x: prop.position.x,
+        y: prop.position.y,
+        phase: prop.position.x * 1.7 + prop.position.y * 1.13,
+      });
+    }
+    for (let i = 0; i < session.forges.length; i++) {
+      const forge = session.forges[i];
+      if ((session.fog[forge.y]?.[forge.x] ?? 0) === 0) continue;
+      fireSources.push({
+        x: forge.x,
+        y: forge.y,
+        phase: forge.x * 1.4 + forge.y * 0.9,
+      });
+    }
 
     for (let i = 0; i < cache.waterTiles.length; i++) {
       const tile = cache.waterTiles[i];
@@ -1285,7 +1322,7 @@ export class PixiIsometricRenderer {
       const driftA = Math.sin(timeSeconds * 1.9 + phase) * 5.5 * zoom;
       const driftB = Math.cos(timeSeconds * 1.45 + phase * 1.3) * 4.5 * zoom;
       const shimmerAlpha =
-        (vis === 2 ? 0.24 : 0.1) *
+        (vis === 2 ? 0.18 : 0.08) *
         (0.65 + 0.35 * Math.sin(timeSeconds * 2.4 + phase * 0.9));
 
       const y1 = sy - hh * 0.22 + Math.sin(timeSeconds * 1.6 + phase) * 1.5 * zoom;
@@ -1298,6 +1335,36 @@ export class PixiIsometricRenderer {
         .moveTo(sx - span2 + driftB, y2)
         .lineTo(sx + span2 + driftB, y2)
         .stroke({ color: highlightColor, alpha: shimmerAlpha, width: strokeW });
+
+      // Subtle flickering warm firelight glint on water near braziers/bonfires/forges
+      if (fireSources.length > 0 && vis === 2) {
+        let bestWarmth = 0;
+        let glintPhase = phase;
+        for (let f = 0; f < fireSources.length; f++) {
+          const fs = fireSources[f];
+          const dist = Math.hypot(tile.x - fs.x, tile.y - fs.y);
+          if (dist < 5.5) {
+            const warmth = 1 - dist / 5.5;
+            if (warmth > bestWarmth) {
+              bestWarmth = warmth;
+              glintPhase = fs.phase;
+            }
+          }
+        }
+        if (bestWarmth > 0.05) {
+          const fireWave =
+            0.55 +
+            0.3 * Math.sin(timeSeconds * 5.8 + glintPhase + phase) +
+            0.15 * Math.sin(timeSeconds * 9.3 + phase * 1.7);
+          const glintAlpha = Math.min(0.32, bestWarmth * 0.34 * fireWave);
+          const glintY = sy + Math.sin(timeSeconds * 2.1 + phase) * 1.8 * zoom;
+          const glintSpan = hw * (0.14 + bestWarmth * 0.14);
+          const glintDrift = Math.sin(timeSeconds * 2.8 + phase) * 4 * zoom;
+          g.moveTo(sx - glintSpan + glintDrift, glintY)
+            .lineTo(sx + glintSpan + glintDrift, glintY)
+            .stroke({ color: 0xffa652, alpha: glintAlpha, width: Math.max(1, 1.45 * zoom) });
+        }
+      }
       drewAny = true;
     }
 
@@ -1527,10 +1594,10 @@ export class PixiIsometricRenderer {
           drewAny = true;
         }
         if (drewAny) {
-          g.fill({ color: 0x3bbab2, alpha: 0.22 }).stroke({
+          g.fill({ color: 0x3bbab2, alpha: 0.26 }).stroke({
             color: 0x60e0d7,
-            alpha: 0.7,
-            width: 1.4,
+            alpha: 0.8,
+            width: 1.5,
           });
         }
       }

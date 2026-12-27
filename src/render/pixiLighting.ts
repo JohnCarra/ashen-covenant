@@ -1,7 +1,7 @@
 import {
-  CanvasSource,
   Color,
   Container,
+  RenderTexture,
   Sprite,
   Texture,
   type Renderer,
@@ -9,6 +9,7 @@ import {
 import {
   collectZoneLightSources,
   computeFlickerMultiplier,
+  type DynamicLightKind,
   type DynamicLightSource,
   type ZoneLightingPreset,
 } from "../core/lighting";
@@ -17,8 +18,8 @@ import type { CameraState } from "./camera";
 import type { IsoRenderOptions } from "./canvasRenderer";
 import { gridToScreen } from "./isoProjection";
 
-const LIGHTMAP_SCALE = 0.2;
-const LIGHTMAP_FLICKER_INTERVAL_MS = 40;
+/** Half-resolution offscreen lightmap scale for silky linear gradients with sharp pixel art. */
+export const LIGHTMAP_SCALE = 0.5;
 
 /**
  * Blends white (1, 1, 1) toward `ambientTintHex` by `darknessOpacity` so a
@@ -32,11 +33,11 @@ export function computeAmbientMultiplyColor(
     0,
     Math.min(0.9, Number.isFinite(darknessOpacity) ? darknessOpacity : 0)
   );
-  let tintNum = 0x121828;
+  let tintNum = 0x0c1222;
   try {
     tintNum = new Color(ambientTintHex).toNumber();
   } catch {
-    tintNum = 0x121828;
+    tintNum = 0x0c1222;
   }
   const tr = ((tintNum >> 16) & 0xff) / 255;
   const tg = ((tintNum >> 8) & 0xff) / 255;
@@ -48,11 +49,8 @@ export function computeAmbientMultiplyColor(
   return ((r & 0xff) << 16) | ((g & 0xff) << 8) | (b & 0xff);
 }
 
-function hexToCssRgb(hexNum: number): string {
-  const r = (hexNum >> 16) & 0xff;
-  const g = (hexNum >> 8) & 0xff;
-  const b = hexNum & 0xff;
-  return `rgb(${r}, ${g}, ${b})`;
+function hexNumberToCss(hexNum: number): string {
+  return `#${(hexNum & 0xffffff).toString(16).padStart(6, "0")}`;
 }
 
 function parseHexNumber(hex: string, fallback = 0xffcb84): number {
@@ -63,45 +61,52 @@ function parseHexNumber(hex: string, fallback = 0xffcb84): number {
   }
 }
 
+function isHotFlameCoreKind(kind: DynamicLightKind): boolean {
+  return (
+    kind === "brazier" ||
+    kind === "bonfire" ||
+    kind === "forge" ||
+    kind === "torch" ||
+    kind === "lantern"
+  );
+}
+
 /**
- * Manages the low-resolution multiplicative ambient darkness texture and soft
- * flickering radial point-light cutouts inside `lightingLayer` in a single GPU pass
- * (zero extra FBO switches, full WebGL + CanvasRenderer compatibility).
+ * Manages the GPU offscreen half-resolution multiplicative lightmap (`RenderTexture`
+ * with `scaleMode: "linear"`) rendered via PixiJS v8 options syntax
+ * `renderer.render({ container, target, clear: true, clearColor })`, composited
+ * over world geometry with standard GPU `blendMode = "multiply"`, plus a separate
+ * restrained low-alpha `"add"` pass for hot flame cores and sparks.
  */
 export class DynamicLightingSystem {
-  private lightmapCanvas: HTMLCanvasElement | null = null;
-  private lightmapCtx: CanvasRenderingContext2D | null = null;
-  private lightmapTexture: Texture | null = null;
+  private lightmapRT: RenderTexture | null = null;
+  private lightStage: Container | null = null;
+  private readonly lightSprites: Sprite[] = [];
+
   private lightmapSprite: Sprite | null = null;
+  private flameGlowContainer: Container | null = null;
+  private readonly flameGlowSprites: Sprite[] = [];
 
-  private haloContainer: Container | null = null;
-  private readonly haloSprites: Sprite[] = [];
-  private readonly radialBrushCache = new Map<string, HTMLCanvasElement>();
-  private vignetteMaskCanvas: { w: number; h: number; alpha: number; canvas: HTMLCanvasElement } | null = null;
   private lightmapActive = false;
-
   private lastLmW = 0;
   private lastLmH = 0;
   private lastActiveLightCount = 0;
-  private lastUpdateMs = -1;
-  private lastCamX = Number.NaN;
-  private lastCamY = Number.NaN;
-  private lastCamZoom = Number.NaN;
-  private lastDarknessScale = 1;
-  private lastAllowHalos = true;
-  private lastVignetteAlpha = -1;
-  private lastSessionRef: GameSessionState | null = null;
+  private lastRenderTargetAllocCount = 0;
 
   public attach(lightingLayer: Container): void {
     this.detachAndDestroy();
 
+    this.lightStage = new Container({ label: "offscreenLightmapStage" });
+
     this.lightmapSprite = new Sprite({ texture: Texture.EMPTY, roundPixels: false });
+    this.lightmapSprite.label = "multiplicativeLightmapSprite";
     this.lightmapSprite.blendMode = "multiply";
     this.lightmapSprite.visible = false;
 
-    this.haloContainer = new Container({ label: "dynamicLightHalos" });
+    this.flameGlowContainer = new Container({ label: "flameCoreBloomPass" });
+
     lightingLayer.addChildAt(this.lightmapSprite, 0);
-    lightingLayer.addChildAt(this.haloContainer, 1);
+    lightingLayer.addChildAt(this.flameGlowContainer, 1);
   }
 
   public getLastActiveLightCount(): number {
@@ -112,72 +117,59 @@ export class DynamicLightingSystem {
     return this.lightmapActive;
   }
 
-  private getVignetteMask(w: number, h: number, vignetteAlpha: number): HTMLCanvasElement {
-    if (
-      this.vignetteMaskCanvas &&
-      this.vignetteMaskCanvas.w === w &&
-      this.vignetteMaskCanvas.h === h &&
-      Math.abs(this.vignetteMaskCanvas.alpha - vignetteAlpha) < 0.01
-    ) {
-      return this.vignetteMaskCanvas.canvas;
-    }
-    const c = document.createElement("canvas");
-    c.width = w;
-    c.height = h;
-    const ctx = c.getContext("2d");
-    if (ctx) {
-      const grad = ctx.createRadialGradient(
-        w / 2,
-        h / 2,
-        Math.min(w, h) * 0.28,
-        w / 2,
-        h / 2,
-        Math.max(w, h) * 0.76
-      );
-      grad.addColorStop(0, "rgba(6, 9, 18, 0)");
-      grad.addColorStop(0.58, "rgba(6, 9, 18, 0)");
-      grad.addColorStop(0.84, `rgba(6, 9, 18, ${(0.22 * vignetteAlpha).toFixed(3)})`);
-      grad.addColorStop(1, `rgba(4, 6, 14, ${(0.56 * vignetteAlpha).toFixed(3)})`);
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, w, h);
-    }
-    this.vignetteMaskCanvas = { w, h, alpha: vignetteAlpha, canvas: c };
-    return c;
+  public getLightmapTexture(): RenderTexture | null {
+    return this.lightmapRT;
   }
 
-  private getRadialLightBrush(hexColor: string): HTMLCanvasElement {
-    const key = hexColor.toLowerCase();
-    const cached = this.radialBrushCache.get(key);
-    if (cached) return cached;
+  public getLightmapDimensions(): { readonly width: number; readonly height: number } {
+    return { width: this.lastLmW, height: this.lastLmH };
+  }
 
-    const size = 96;
-    const c = document.createElement("canvas");
-    c.width = size;
-    c.height = size;
-    const ctx = c.getContext("2d");
-    if (ctx) {
-      const hexNum = parseHexNumber(hexColor, 0xffcb84);
-      const r = (hexNum >> 16) & 0xff;
-      const g = (hexNum >> 8) & 0xff;
-      const b = hexNum & 0xff;
-      const half = size / 2;
-      const grad = ctx.createRadialGradient(half, half, 1, half, half, half);
-      grad.addColorStop(0, `rgba(${r}, ${g}, ${b}, 0.88)`);
-      grad.addColorStop(0.42, `rgba(${r}, ${g}, ${b}, 0.56)`);
-      grad.addColorStop(0.76, `rgba(${r}, ${g}, ${b}, 0.16)`);
-      grad.addColorStop(1, `rgba(${r}, ${g}, ${b}, 0)`);
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, size, size);
+  public getRenderTargetAllocationCount(): number {
+    return this.lastRenderTargetAllocCount;
+  }
+
+  /**
+   * Explicitly destroys and recreates the offscreen half-resolution RenderTexture
+   * whenever the viewport dimensions change so zero GPU framebuffers leak.
+   */
+  public resize(vw: number, vh: number): void {
+    const targetW = Math.max(16, Math.ceil(vw * LIGHTMAP_SCALE));
+    const targetH = Math.max(16, Math.ceil(vh * LIGHTMAP_SCALE));
+    if (this.lightmapRT && this.lastLmW === targetW && this.lastLmH === targetH) {
+      return;
     }
-    if (this.radialBrushCache.size >= 32) {
-      this.radialBrushCache.clear();
+    this.releaseRenderTexture();
+    if (!this.lightmapSprite) {
+      return;
     }
-    this.radialBrushCache.set(key, c);
-    return c;
+    this.lightmapRT = RenderTexture.create({
+      width: targetW,
+      height: targetH,
+      scaleMode: "linear",
+      resolution: 1,
+      antialias: false,
+    });
+    this.lightmapSprite.texture = this.lightmapRT;
+    this.lastLmW = targetW;
+    this.lastLmH = targetH;
+    this.lastRenderTargetAllocCount++;
+  }
+
+  private releaseRenderTexture(): void {
+    if (this.lightmapSprite) {
+      this.lightmapSprite.texture = Texture.EMPTY;
+    }
+    if (this.lightmapRT) {
+      this.lightmapRT.destroy(true);
+      this.lightmapRT = null;
+    }
+    this.lastLmW = 0;
+    this.lastLmH = 0;
   }
 
   public update(
-    _renderer: Renderer,
+    renderer: Renderer,
     session: GameSessionState,
     options: IsoRenderOptions,
     preset: ZoneLightingPreset,
@@ -185,13 +177,12 @@ export class DynamicLightingSystem {
     vw: number,
     vh: number,
     softCircleTexture: Texture,
-    vignetteAlpha = 0,
     lightingOptions?: {
       readonly darknessScale?: number;
       readonly allowHalos?: boolean;
     }
   ): void {
-    if (!this.lightmapSprite || !this.haloContainer) {
+    if (!this.lightmapSprite || !this.flameGlowContainer || !this.lightStage) {
       return;
     }
 
@@ -204,68 +195,24 @@ export class DynamicLightingSystem {
       0,
       Math.min(0.9, preset.darknessOpacity * darknessScale)
     );
+
     if (darkness <= 0.01) {
       this.lightmapSprite.visible = false;
       this.lightmapActive = false;
-      this.hideUnusedSprites(this.haloSprites, 0);
+      this.hideUnusedSprites(this.lightSprites, 0);
+      this.hideUnusedSprites(this.flameGlowSprites, 0);
       this.lastActiveLightCount = 0;
       return;
     }
+
     this.lightmapActive = true;
+    this.resize(vw, vh);
 
-    const lmW = Math.max(16, Math.ceil(vw * LIGHTMAP_SCALE));
-    const lmH = Math.max(16, Math.ceil(vh * LIGHTMAP_SCALE));
-    let resized = false;
-    if (!this.lightmapCanvas || !this.lightmapTexture || this.lastLmW !== lmW || this.lastLmH !== lmH) {
-      if (this.lightmapTexture) {
-        this.lightmapTexture.destroy(true);
-        this.lightmapTexture = null;
-      }
-      this.lightmapCanvas = document.createElement("canvas");
-      this.lightmapCanvas.width = lmW;
-      this.lightmapCanvas.height = lmH;
-      this.lightmapCtx = this.lightmapCanvas.getContext("2d");
-      const source = new CanvasSource({
-        resource: this.lightmapCanvas,
-        scaleMode: "linear",
-        autoGenerateMipmaps: false,
-      });
-      this.lightmapTexture = new Texture({ source });
-      this.lightmapSprite.texture = this.lightmapTexture;
-      this.lastLmW = lmW;
-      this.lastLmH = lmH;
-      resized = true;
-    }
-
-    const cameraMoved =
-      Math.abs(camera.x - this.lastCamX) > 0.25 ||
-      Math.abs(camera.y - this.lastCamY) > 0.25 ||
-      camera.zoom !== this.lastCamZoom;
-    const settingsChanged =
-      Math.abs(darknessScale - this.lastDarknessScale) > 0.005 ||
-      allowHalos !== this.lastAllowHalos ||
-      Math.abs(vignetteAlpha - this.lastVignetteAlpha) > 0.005;
-
-    if (
-      !resized &&
-      !cameraMoved &&
-      !settingsChanged &&
-      this.lastSessionRef === session &&
-      this.lastUpdateMs >= 0 &&
-      options.nowMs - this.lastUpdateMs < LIGHTMAP_FLICKER_INTERVAL_MS
-    ) {
-      this.lightmapSprite.visible = true;
+    if (!this.lightmapRT) {
+      this.lightmapSprite.visible = false;
+      this.lightmapActive = false;
       return;
     }
-
-    this.lastCamX = camera.x;
-    this.lastCamY = camera.y;
-    this.lastCamZoom = camera.zoom;
-    this.lastDarknessScale = darknessScale;
-    this.lastAllowHalos = allowHalos;
-    this.lastVignetteAlpha = vignetteAlpha;
-    this.lastSessionRef = session;
-    this.lastUpdateMs = options.nowMs;
 
     const lights = collectZoneLightSources(session, preset, {
       relics: options.relics,
@@ -273,37 +220,30 @@ export class DynamicLightingSystem {
     });
     this.lastActiveLightCount = lights.length;
 
-    const ctx = this.lightmapCtx;
-    if (!ctx) {
-      this.lightmapSprite.visible = false;
-      return;
-    }
-
-    const ambientColor = computeAmbientMultiplyColor(preset.ambientTint, darkness);
-    ctx.globalCompositeOperation = "source-over";
-    ctx.globalAlpha = 1;
-    ctx.fillStyle = hexToCssRgb(ambientColor);
-    ctx.fillRect(0, 0, lmW, lmH);
-
-    // Additive radial light cutouts soften and punch through the ambient darkness
-    ctx.globalCompositeOperation = "lighter";
-
     const zoom = camera.zoom;
     const time = options.timeSeconds;
-    let usedHalos = 0;
+    let usedLights = 0;
+    let usedFlameGlows = 0;
 
     for (let i = 0; i < lights.length; i++) {
       const light: DynamicLightSource = lights[i];
       const screen = gridToScreen(light.gx, light.gy, camera, vw, vh);
       const sx = screen.sx;
       const sy = screen.sy - light.liftPx * zoom;
-      const flicker = computeFlickerMultiplier(
+
+      const radiusFlicker = computeFlickerMultiplier(
         time,
         light.phase,
         light.flickerAmp,
         light.flickerSpeed
       );
-      const radiusScreen = light.radiusPx * zoom * flicker;
+      const intensityFlicker = computeFlickerMultiplier(
+        time,
+        light.phase + 1.13,
+        light.flickerAmp * 0.85,
+        light.flickerSpeed * 1.21
+      );
+      const radiusScreen = light.radiusPx * zoom * radiusFlicker;
 
       if (
         sx + radiusScreen < 0 ||
@@ -314,44 +254,66 @@ export class DynamicLightingSystem {
         continue;
       }
 
-      const brush = this.getRadialLightBrush(light.color);
-      const rLm = Math.max(2, radiusScreen * LIGHTMAP_SCALE);
-      const cxLm = sx * LIGHTMAP_SCALE;
-      const cyLm = sy * LIGHTMAP_SCALE;
-      ctx.globalAlpha = Math.max(0, Math.min(0.86, light.intensity * flicker));
-      ctx.drawImage(brush, cxLm - rLm, cyLm - rLm, rLm * 2, rLm * 2);
+      const colorNum = parseHexNumber(light.color, 0xffcb84);
 
-      // Restrained warm/arcane atmospheric halo so flame bowls glow without bleaching stone textures
-      if (allowHalos && darkness >= 0.2 && light.kind !== "player_lantern") {
-        let hs = this.haloSprites[usedHalos];
-        if (!hs) {
-          hs = new Sprite({ texture: softCircleTexture });
-          hs.anchor.set(0.5, 0.5);
-          hs.blendMode = "add";
-          this.haloSprites.push(hs);
-          this.haloContainer.addChild(hs);
-        } else if (hs.texture !== softCircleTexture) {
-          hs.texture = softCircleTexture;
+      // 1. Accumulate warm/cool radial light into offscreen lightmapRT with blendMode = "add"
+      let ls = this.lightSprites[usedLights];
+      if (!ls) {
+        ls = new Sprite({ texture: softCircleTexture, roundPixels: false });
+        ls.anchor.set(0.5, 0.5);
+        ls.blendMode = "add";
+        this.lightSprites.push(ls);
+        this.lightStage.addChild(ls);
+      } else if (ls.texture !== softCircleTexture) {
+        ls.texture = softCircleTexture;
+      }
+      usedLights++;
+      ls.visible = true;
+      ls.position.set(sx * LIGHTMAP_SCALE, sy * LIGHTMAP_SCALE);
+      const diamLm = Math.max(4, radiusScreen * 2 * LIGHTMAP_SCALE);
+      ls.width = diamLm;
+      ls.height = diamLm;
+      ls.tint = colorNum;
+      ls.alpha = Math.max(0, Math.min(0.95, light.intensity * intensityFlicker));
+
+      // 2. Restrained low-alpha "add" core glow strictly for hot flame cores (never bleaching floor stonework)
+      if (allowHalos && darkness >= 0.18 && isHotFlameCoreKind(light.kind)) {
+        let fg = this.flameGlowSprites[usedFlameGlows];
+        if (!fg) {
+          fg = new Sprite({ texture: softCircleTexture, roundPixels: false });
+          fg.anchor.set(0.5, 0.5);
+          fg.blendMode = "add";
+          this.flameGlowSprites.push(fg);
+          this.flameGlowContainer.addChild(fg);
+        } else if (fg.texture !== softCircleTexture) {
+          fg.texture = softCircleTexture;
         }
-        usedHalos++;
-        hs.visible = true;
-        hs.position.set(Math.round(sx), Math.round(sy));
-        const haloDiam = Math.max(8, radiusScreen * 0.52);
-        hs.width = haloDiam;
-        hs.height = haloDiam;
-        hs.tint = parseHexNumber(light.color, 0xffb866);
-        hs.alpha = Math.min(0.055, 0.02 + darkness * 0.045) * light.intensity * flicker;
+        usedFlameGlows++;
+        fg.visible = true;
+        fg.position.set(Math.round(sx), Math.round(sy));
+        const coreDiam = Math.max(10, radiusScreen * 0.34);
+        fg.width = coreDiam;
+        fg.height = coreDiam;
+        fg.tint = colorNum;
+        fg.alpha =
+          Math.min(0.085, 0.03 + darkness * 0.065) *
+          light.intensity *
+          intensityFlicker;
       }
     }
 
-    ctx.globalAlpha = 1;
-    ctx.globalCompositeOperation = "source-over";
-    if (vignetteAlpha > 0.01) {
-      ctx.drawImage(this.getVignetteMask(lmW, lmH, vignetteAlpha), 0, 0);
-    }
-    this.lightmapTexture.source.update();
+    this.hideUnusedSprites(this.lightSprites, usedLights);
+    this.hideUnusedSprites(this.flameGlowSprites, usedFlameGlows);
 
-    this.hideUnusedSprites(this.haloSprites, usedHalos);
+    // Clear offscreen lightmapRT to the zone's deep dark ambient shadow color and accumulate lights
+    const ambientColorHex = computeAmbientMultiplyColor(preset.ambientTint, darkness);
+    renderer.render({
+      container: this.lightStage,
+      target: this.lightmapRT,
+      clear: true,
+      clearColor: hexNumberToCss(ambientColorHex),
+    });
+
     this.lightmapSprite.visible = true;
     this.lightmapSprite.position.set(0, 0);
     this.lightmapSprite.width = vw;
@@ -366,28 +328,16 @@ export class DynamicLightingSystem {
   }
 
   public detachAndDestroy(): void {
-    if (this.lightmapTexture) {
-      this.lightmapTexture.destroy(true);
-      this.lightmapTexture = null;
+    this.releaseRenderTexture();
+    if (this.lightStage) {
+      this.lightStage.destroy({ children: true });
+      this.lightStage = null;
     }
-    this.lightmapCanvas = null;
-    this.lightmapCtx = null;
+    this.lightSprites.length = 0;
     this.lightmapSprite = null;
-    this.haloContainer = null;
-    this.haloSprites.length = 0;
-    this.radialBrushCache.clear();
-    this.vignetteMaskCanvas = null;
+    this.flameGlowContainer = null;
+    this.flameGlowSprites.length = 0;
     this.lightmapActive = false;
-    this.lastLmW = 0;
-    this.lastLmH = 0;
     this.lastActiveLightCount = 0;
-    this.lastUpdateMs = -1;
-    this.lastCamX = Number.NaN;
-    this.lastCamY = Number.NaN;
-    this.lastCamZoom = Number.NaN;
-    this.lastDarknessScale = 1;
-    this.lastAllowHalos = true;
-    this.lastVignetteAlpha = -1;
-    this.lastSessionRef = null;
   }
 }

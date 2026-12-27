@@ -119,7 +119,7 @@ export function resolveEffectsProfile(options: {
     useVfxBloomHalos: isHigh,
     useLightHalos: isHigh,
     useWaterShimmer: isHigh,
-    ambientDarknessScale: isHigh ? 1.0 : 0.6,
+    ambientDarknessScale: isHigh ? 1.0 : 0.72,
     vignetteStrength: isHigh ? 1.0 : 0.4,
     applyCorruptionFilter: corruptionGradeAlpha > 0,
     corruptionGradeAlpha,
