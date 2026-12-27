@@ -136,6 +136,43 @@ export interface ActiveVfxBurst {
   readonly progress: number;
 }
 
+export type CombatSweepStyle = "slash_arc" | "spell_smear";
+
+export interface ActiveCombatSweep {
+  readonly id: number;
+  readonly style: CombatSweepStyle;
+  readonly fromGx: number;
+  readonly fromGy: number;
+  readonly toGx: number;
+  readonly toGy: number;
+  readonly angleRad: number;
+  readonly color: string;
+  readonly secondaryColor: string;
+  readonly radiusPx: number;
+  readonly isHeavy: boolean;
+  readonly startedAtMs: number;
+  readonly durationMs: number;
+  readonly progress: number;
+}
+
+export interface ActiveAshParticle {
+  active: boolean;
+  gx: number;
+  gy: number;
+  ox: number;
+  oy: number;
+  vx: number;
+  vy: number;
+  swayPhase: number;
+  swayAmp: number;
+  size: number;
+  color: string;
+  isEmber: boolean;
+  ageMs: number;
+  lifetimeMs: number;
+  alpha: number;
+}
+
 export interface ActiveParticle {
   readonly id: number;
   readonly gx: number;
@@ -205,10 +242,14 @@ export interface DeathFadeEffect {
   readonly facing: FacingDirection;
   readonly gx: number;
   readonly gy: number;
+  readonly staggerDirX: number;
+  readonly staggerDirY: number;
   readonly startedAtMs: number;
   readonly durationMs: number;
   readonly progress: number;
+  readonly dissolveProgress: number;
   readonly alpha: number;
+  readonly offsetX: number;
   readonly offsetY: number;
   readonly scaleX: number;
   readonly scaleY: number;
@@ -241,7 +282,10 @@ export interface CombatAnimationTimeline {
   beats: CombatAnimBeat[];
   projectiles: ActiveProjectile[];
   vfxBursts: ActiveVfxBurst[];
+  sweeps: ActiveCombatSweep[];
   particles: ActiveParticle[];
+  ashParticles: ActiveAshParticle[];
+  ashParticleCursor: number;
   popups: FloatingCombatPopup[];
   hitFlashes: ActiveHitFlash[];
   summons: SummonMaterialization[];
@@ -249,6 +293,9 @@ export interface CombatAnimationTimeline {
   cameraShake: CameraShakeState;
   actorOverrides: Map<string, ActorAnimOverride>;
   pendingHpByUnitId: Map<string, number>;
+  hitStopRemainingMs: number;
+  hitStopTriggeredCount: number;
+  effectsReduced: boolean;
   inputLocked: boolean;
   inputLockedSinceMs: number | null;
   maxInputLockMs: number;
@@ -277,8 +324,59 @@ export const DEFAULT_MAX_QUEUED_BEATS = 16;
 export const DEFAULT_SHAKE_DECAY_PER_SEC = 2.6;
 export const DEFAULT_MAX_SHAKE_OFFSET_PX = 9;
 export const SUMMON_MATERIALIZE_MS = 520;
-export const DEATH_FADE_MS = 460;
+export const DEATH_FADE_MS = 520;
 export const HIT_FLASH_MS = 230;
+export const HIT_STOP_MIN_MS = 45;
+export const HIT_STOP_MELEE_MS = 48;
+export const HIT_STOP_HEAVY_MS = 54;
+export const HIT_STOP_CRIT_MS = 60;
+export const HIT_STOP_MAX_MS = 60;
+export const MAX_ASH_DISSOLVE_PARTICLES = 96;
+
+export interface HitStopOptions {
+  readonly isMelee: boolean;
+  readonly isCrit: boolean;
+  readonly isHeavy?: boolean;
+  readonly effectsReduced?: boolean;
+}
+
+/**
+ * Computes a clamped 45-60ms hit-stop freeze duration for solid melee or
+ * critical hits, returning 0ms under `Effects: Reduced` or non-impacting swings.
+ */
+export function computeHitStopDurationMs(options: HitStopOptions): number {
+  if (options.effectsReduced) {
+    return 0;
+  }
+  if (options.isCrit) {
+    const raw =
+      options.isMelee || options.isHeavy ? HIT_STOP_CRIT_MS : HIT_STOP_MIN_MS;
+    return Math.max(0, Math.min(HIT_STOP_MAX_MS, raw));
+  }
+  if (options.isMelee) {
+    const raw = options.isHeavy ? HIT_STOP_HEAVY_MS : HIT_STOP_MELEE_MS;
+    return Math.max(0, Math.min(HIT_STOP_MAX_MS, raw));
+  }
+  return 0;
+}
+
+export function isHitStopActive(timeline: CombatAnimationTimeline): boolean {
+  return timeline.hitStopRemainingMs > 0.01;
+}
+
+export function setCombatEffectsReduced(
+  timeline: CombatAnimationTimeline,
+  reduced: boolean
+): void {
+  timeline.effectsReduced = reduced;
+  if (reduced) {
+    timeline.hitStopRemainingMs = 0;
+    for (let i = 0; i < timeline.ashParticles.length; i++) {
+      timeline.ashParticles[i].active = false;
+      timeline.ashParticles[i].alpha = 0;
+    }
+  }
+}
 
 const VFX_SHATTER_HEX_KEY = "vfx/vfx_shatter_hex.png";
 const VFX_CINDER_BOLT_KEY = "vfx/vfx_cinder_bolt.png";
@@ -916,6 +1014,30 @@ export function getArchetypeCombatCue(
   return base;
 }
 
+function createAshParticlePool(): ActiveAshParticle[] {
+  const pool: ActiveAshParticle[] = [];
+  for (let i = 0; i < MAX_ASH_DISSOLVE_PARTICLES; i++) {
+    pool.push({
+      active: false,
+      gx: 0,
+      gy: 0,
+      ox: 0,
+      oy: 0,
+      vx: 0,
+      vy: 0,
+      swayPhase: 0,
+      swayAmp: 0,
+      size: 2.5,
+      color: "#c7bfb6",
+      isEmber: false,
+      ageMs: 0,
+      lifetimeMs: 600,
+      alpha: 0,
+    });
+  }
+  return pool;
+}
+
 export function createCombatAnimationTimeline(
   options: CreateTimelineOptions = {}
 ): CombatAnimationTimeline {
@@ -923,7 +1045,10 @@ export function createCombatAnimationTimeline(
     beats: [],
     projectiles: [],
     vfxBursts: [],
+    sweeps: [],
     particles: [],
+    ashParticles: createAshParticlePool(),
+    ashParticleCursor: 0,
     popups: [],
     hitFlashes: [],
     summons: [],
@@ -938,6 +1063,9 @@ export function createCombatAnimationTimeline(
     },
     actorOverrides: new Map(),
     pendingHpByUnitId: new Map(),
+    hitStopRemainingMs: 0,
+    hitStopTriggeredCount: 0,
+    effectsReduced: false,
     inputLocked: false,
     inputLockedSinceMs: null,
     maxInputLockMs: options.maxInputLockMs ?? DEFAULT_MAX_INPUT_LOCK_MS,
@@ -1214,6 +1342,51 @@ function spawnParticleBurst(
   }
 }
 
+const ASH_DISSOLVE_PALETTE = [
+  "#ff8f3d",
+  "#ffb866",
+  "#c7bfb6",
+  "#8c837c",
+  "#5a534d",
+] as const;
+
+function spawnAshDissolveParticles(
+  timeline: CombatAnimationTimeline,
+  gx: number,
+  gy: number,
+  count = 18
+): void {
+  if (timeline.effectsReduced) {
+    return;
+  }
+  const pool = timeline.ashParticles;
+  if (pool.length === 0) return;
+  for (let i = 0; i < count; i++) {
+    const p = pool[timeline.ashParticleCursor];
+    timeline.ashParticleCursor = (timeline.ashParticleCursor + 1) % pool.length;
+    const colFrac = ((i * 7 + 3) % count) / Math.max(1, count) - 0.5;
+    const rowFrac = (i % 6) / 5;
+    const color = ASH_DISSOLVE_PALETTE[i % ASH_DISSOLVE_PALETTE.length];
+    const isEmber = i % 5 === 0 || i % 5 === 1;
+
+    p.active = true;
+    p.gx = gx;
+    p.gy = gy;
+    p.ox = colFrac * 24;
+    p.oy = -8 - rowFrac * 44;
+    p.vx = colFrac * 18 + ((i % 3) - 1) * 5;
+    p.vy = -(22 + (i % 5) * 9);
+    p.swayPhase = i * 1.13;
+    p.swayAmp = 5 + (i % 3) * 3;
+    p.size = isEmber ? 2.4 + (i % 2) * 0.9 : 2.8 + (i % 3) * 0.8;
+    p.color = color;
+    p.isEmber = isEmber;
+    p.ageMs = 0;
+    p.lifetimeMs = 500 + (i % 5) * 65;
+    p.alpha = isEmber ? 0.96 : 0.78;
+  }
+}
+
 function triggerBeatAction(
   timeline: CombatAnimationTimeline,
   beat: CombatAnimBeat,
@@ -1224,6 +1397,12 @@ function triggerBeatAction(
   beat.actionTriggered = true;
 
   const { event, cue, actorKind } = beat;
+  const dir = computeIsometricDirection(
+    event.actorPosition,
+    event.targetPosition
+  );
+  const angleRad = Math.atan2(dir.dy, dir.dx);
+
   if (event.kind === "summon" && event.summonedActor) {
     timeline.summons.push({
       id: timeline.nextId++,
@@ -1232,6 +1411,22 @@ function triggerBeatAction(
       gy: event.summonedActor.position.y,
       startedAtMs: nowMs,
       durationMs: SUMMON_MATERIALIZE_MS,
+      progress: 0,
+    });
+    timeline.sweeps.push({
+      id: timeline.nextId++,
+      style: "spell_smear",
+      fromGx: event.actorPosition.x,
+      fromGy: event.actorPosition.y,
+      toGx: event.summonedActor.position.x,
+      toGy: event.summonedActor.position.y,
+      angleRad,
+      color: cue.telegraphColor,
+      secondaryColor: cue.particleColor,
+      radiusPx: 26,
+      isHeavy: false,
+      startedAtMs: nowMs,
+      durationMs: Math.max(150, cue.actionMs + 45),
       progress: 0,
     });
     audioOut.push({
@@ -1244,11 +1439,6 @@ function triggerBeatAction(
   }
 
   if (cue.projectileStyle) {
-    const dir = computeIsometricDirection(
-      event.actorPosition,
-      event.targetPosition
-    );
-    const angleRad = Math.atan2(dir.dy, dir.dx);
     const arcHeightPx =
       cue.projectileStyle === "blight_dart"
         ? 14
@@ -1273,6 +1463,24 @@ function triggerBeatAction(
       startedAtMs: nowMs,
       durationMs: Math.max(60, cue.actionMs),
     });
+    if (event.kind === "spell" || cue.projectileStyle !== "crossbow_bolt") {
+      timeline.sweeps.push({
+        id: timeline.nextId++,
+        style: "spell_smear",
+        fromGx: event.actorPosition.x,
+        fromGy: event.actorPosition.y,
+        toGx: event.targetPosition.x,
+        toGy: event.targetPosition.y,
+        angleRad,
+        color: cue.telegraphColor,
+        secondaryColor: cue.particleColor,
+        radiusPx: 22,
+        isHeavy: false,
+        startedAtMs: nowMs,
+        durationMs: Math.max(130, cue.actionMs),
+        progress: 0,
+      });
+    }
     audioOut.push({
       kind: "launch",
       vfx: event.vfx,
@@ -1280,6 +1488,22 @@ function triggerBeatAction(
       skillKey: event.skillKey,
     });
   } else if (event.kind === "spell" || event.kind === "status") {
+    timeline.sweeps.push({
+      id: timeline.nextId++,
+      style: "spell_smear",
+      fromGx: event.actorPosition.x,
+      fromGy: event.actorPosition.y,
+      toGx: event.targetPosition.x,
+      toGy: event.targetPosition.y,
+      angleRad,
+      color: cue.telegraphColor,
+      secondaryColor: cue.particleColor,
+      radiusPx: 25,
+      isHeavy: event.aoeRadius > 0,
+      startedAtMs: nowMs,
+      durationMs: Math.max(145, cue.actionMs + 45),
+      progress: 0,
+    });
     audioOut.push({
       kind: "cast",
       vfx: event.vfx,
@@ -1287,6 +1511,28 @@ function triggerBeatAction(
       skillKey: event.skillKey,
     });
   } else {
+    const isHeavySweep =
+      actorKind === "gate_captain_varek" ||
+      actorKind === "arch_warden_malakor" ||
+      actorKind === "ash_golem" ||
+      actorKind === "obsidian_sentinel" ||
+      actorKind === "player_iron_warden";
+    timeline.sweeps.push({
+      id: timeline.nextId++,
+      style: "slash_arc",
+      fromGx: event.actorPosition.x,
+      fromGy: event.actorPosition.y,
+      toGx: event.targetPosition.x,
+      toGy: event.targetPosition.y,
+      angleRad,
+      color: cue.particleColor,
+      secondaryColor: cue.telegraphColor,
+      radiusPx: isHeavySweep ? 32 : 24,
+      isHeavy: isHeavySweep,
+      startedAtMs: nowMs,
+      durationMs: Math.max(135, cue.actionMs + 50),
+      progress: 0,
+    });
     audioOut.push({
       kind: "swing",
       vfx: event.vfx,
@@ -1516,34 +1762,65 @@ function triggerBeatImpact(
         facing,
         gx: target.targetPosition.x,
         gy: target.targetPosition.y,
+        staggerDirX: attackDir.dx,
+        staggerDirY: attackDir.dy,
         startedAtMs: nowMs,
         durationMs: DEATH_FADE_MS,
         progress: 0,
+        dissolveProgress: 0,
         alpha: 1,
+        offsetX: 0,
         offsetY: 0,
         scaleX: 1,
         scaleY: 1,
       });
-      spawnParticleBurst(
+      spawnAshDissolveParticles(
         timeline,
         target.targetPosition.x,
         target.targetPosition.y,
-        12,
-        "#d8cfc4",
-        "#ff8652",
-        "dust_impact"
+        18
       );
+      if (!timeline.effectsReduced) {
+        spawnParticleBurst(
+          timeline,
+          target.targetPosition.x,
+          target.targetPosition.y,
+          10,
+          "#d8cfc4",
+          "#ff8652",
+          "dust_impact"
+        );
+      }
     }
   }
 
-  // Camera trauma scaled by archetype, crits, heavy hits, and boss strikes
+  // Hit-stop freeze frame (45-60ms on solid melee/crit impact; skipped under Effects: Reduced)
+  const heavyHit = event.targets.some((t) => t.hit && t.damage >= 14);
   if (anyHit) {
-    const heavyHit = event.targets.some((t) => t.hit && t.damage >= 14);
+    const isMeleeImpact = event.kind === "melee" && !cue.projectileStyle;
+    const hitStopMs = computeHitStopDurationMs({
+      isMelee: isMeleeImpact,
+      isCrit: anyCrit,
+      isHeavy: heavyHit || anyKilled,
+      effectsReduced: timeline.effectsReduced,
+    });
+    if (hitStopMs > 0) {
+      timeline.hitStopRemainingMs = Math.min(
+        HIT_STOP_MAX_MS,
+        Math.max(timeline.hitStopRemainingMs, hitStopMs)
+      );
+      timeline.hitStopTriggeredCount++;
+    }
+  }
+
+  // Camera trauma scaled by archetype, crits, heavy hits, and boss strikes (dialed back under Effects: Reduced)
+  const traumaScale = timeline.effectsReduced ? 0.25 : 1;
+  if (anyHit) {
     const traumaBoost =
       (anyCrit ? 0.28 : 0) + (heavyHit ? 0.12 : 0) + (anyKilled ? 0.1 : 0);
-    addCameraTrauma(timeline, cue.shakeTrauma + traumaBoost);
+    addCameraTrauma(timeline, (cue.shakeTrauma + traumaBoost) * traumaScale);
   } else if (cue.shakeTrauma > 0 && event.aoeRadius > 0) {
-    addCameraTrauma(timeline, cue.shakeTrauma * 0.65);
+    addCameraTrauma(timeline, cue.shakeTrauma * 0.65 * traumaScale);
   }
 
   // Synchronized impact audio cues
@@ -1718,17 +1995,23 @@ function rebuildActorOverrides(
     timeline.actorOverrides.set(event.actorId, state);
   }
 
-  // 2. Hit flashes & target knockback recoil
+  // 2. Hit flashes & target knockback recoil (crisp white silhouette flash peak during initial impact/hit-stop)
+  const hitStopFrozen = isHitStopActive(timeline);
   for (let i = 0; i < timeline.hitFlashes.length; i++) {
     const hf = timeline.hitFlashes[i];
     const state = ensureMutable(hf.unitId);
-    const recoilCurve = Math.sin(hf.progress * Math.PI);
+    const recoilCurve = hitStopFrozen
+      ? 0.92
+      : Math.sin(hf.progress * Math.PI);
     state.offsetX += hf.recoilDx * recoilCurve;
     state.offsetY += hf.recoilDy * recoilCurve;
-    const flashAlpha = (1 - hf.progress) * 0.85;
+    const isWhitePeak = hitStopFrozen || hf.progress < 0.42;
+    const flashAlpha = isWhitePeak
+      ? 0.96
+      : Math.max(0, (1 - hf.progress) * 0.85);
     if (flashAlpha > state.hitFlashAlpha) {
       state.hitFlashAlpha = flashAlpha;
-      state.hitFlashColor = hf.color;
+      state.hitFlashColor = isWhitePeak ? "#ffffff" : hf.color;
     }
     if (state.pose === "idle" && hf.progress < 0.65) {
       state.pose = "hit";
@@ -1761,8 +2044,18 @@ export function advanceCombatAnimations(
   dtMs: number
 ): CombatAudioCue[] {
   const safeDtMs = Number.isFinite(dtMs) && dtMs > 0 ? Math.min(dtMs, 100) : 0;
-  const dtSec = safeDtMs / 1000;
   const audioCues: CombatAudioCue[] = [];
+
+  // Advance clamped hit-stop freeze countdown (45-60ms solid impact freeze)
+  const hitStopWasActive = timeline.hitStopRemainingMs > 0.01;
+  if (hitStopWasActive && safeDtMs > 0) {
+    timeline.hitStopRemainingMs = Math.max(
+      0,
+      timeline.hitStopRemainingMs - safeDtMs
+    );
+  }
+  const particleDtMs = hitStopWasActive ? safeDtMs * 0.15 : safeDtMs;
+  const dtSec = particleDtMs / 1000;
 
   // Hard watchdog fail-safe: input lock can NEVER deadlock combat
   if (
@@ -1854,11 +2147,25 @@ export function advanceCombatAnimations(
   }
   timeline.vfxBursts.length = writeBurst;
 
+  // 3.5. Advance directional slash-arc and spell-smear sweeps
+  let writeSweep = 0;
+  for (let i = 0; i < timeline.sweeps.length; i++) {
+    const sw = timeline.sweeps[i];
+    const progress = (nowMs - sw.startedAtMs) / Math.max(1, sw.durationMs);
+    if (progress <= 1) {
+      timeline.sweeps[writeSweep++] = {
+        ...sw,
+        progress: clamp01(progress),
+      };
+    }
+  }
+  timeline.sweeps.length = writeSweep;
+
   // 4. Advance procedural particles
   let writePart = 0;
   for (let i = 0; i < timeline.particles.length; i++) {
     const p = timeline.particles[i];
-    const nextAge = p.ageMs + safeDtMs;
+    const nextAge = p.ageMs + particleDtMs;
     if (nextAge < p.lifetimeMs) {
       const t = nextAge / Math.max(1, p.lifetimeMs);
       const nextVy = p.vy + p.gravity * dtSec;
@@ -1873,6 +2180,29 @@ export function advanceCombatAnimations(
     }
   }
   timeline.particles.length = writePart;
+
+  // 4.5. Advance pooled rising ash/ember death dissolve particles in place
+  for (let i = 0; i < timeline.ashParticles.length; i++) {
+    const ap = timeline.ashParticles[i];
+    if (!ap.active) continue;
+    if (timeline.effectsReduced) {
+      ap.active = false;
+      ap.alpha = 0;
+      continue;
+    }
+    ap.ageMs += particleDtMs;
+    if (ap.ageMs >= ap.lifetimeMs) {
+      ap.active = false;
+      ap.alpha = 0;
+      continue;
+    }
+    const t = ap.ageMs / Math.max(1, ap.lifetimeMs);
+    const sway = Math.sin(t * Math.PI * 3 + ap.swayPhase) * ap.swayAmp;
+    ap.ox += (ap.vx + sway) * dtSec;
+    ap.oy += ap.vy * dtSec;
+    ap.vy *= Math.max(0.2, 1 - dtSec * 0.65);
+    ap.alpha = (ap.isEmber ? 0.96 : 0.78) * Math.max(0, 1 - t * t);
+  }
 
   // 5. Advance hit-flashes
   let writeFlash = 0;
@@ -1902,22 +2232,48 @@ export function advanceCombatAnimations(
   }
   timeline.summons.length = writeSummon;
 
-  // 7. Advance death collapses/fades
+  // 7. Advance death stagger -> ash-dissolve collapses/fades
   let writeDeath = 0;
   for (let i = 0; i < timeline.deathFades.length; i++) {
     const d = timeline.deathFades[i];
     const progress = (nowMs - d.startedAtMs) / Math.max(1, d.durationMs);
     if (progress <= 1) {
       const c = clamp01(progress);
-      const eased = easeOutCubic(c);
-      timeline.deathFades[writeDeath++] = {
-        ...d,
-        progress: c,
-        alpha: Math.max(0, 1 - c * c),
-        offsetY: eased * 13,
-        scaleX: 1 + eased * 0.16,
-        scaleY: Math.max(0.45, 1 - eased * 0.44),
-      };
+      if (timeline.effectsReduced) {
+        // Simple crisp fade fallback under Effects: Reduced
+        const eased = easeOutCubic(c);
+        timeline.deathFades[writeDeath++] = {
+          ...d,
+          progress: c,
+          dissolveProgress: c,
+          alpha: Math.max(0, 1 - c),
+          offsetX: 0,
+          offsetY: eased * 10,
+          scaleX: 1,
+          scaleY: Math.max(0.65, 1 - eased * 0.35),
+        };
+      } else {
+        // Brief stagger recoil (0..0.22) followed by ash-dissolve collapse (0.22..1.0)
+        const staggerEnd = 0.22;
+        const dissolve = c <= staggerEnd ? 0 : (c - staggerEnd) / (1 - staggerEnd);
+        const easedDissolve = easeOutCubic(dissolve);
+        const staggerPulse =
+          c < staggerEnd ? Math.sin((c / staggerEnd) * Math.PI) : 0;
+        const jitter = c < staggerEnd ? Math.sin(c * 90) * 1.8 : 0;
+        timeline.deathFades[writeDeath++] = {
+          ...d,
+          progress: c,
+          dissolveProgress: dissolve,
+          alpha:
+            c <= staggerEnd
+              ? 1
+              : Math.max(0, 1 - dissolve * dissolve),
+          offsetX: d.staggerDirX * staggerPulse * 8 + jitter,
+          offsetY: d.staggerDirY * staggerPulse * 4 + easedDissolve * 12,
+          scaleX: 1 + easedDissolve * 0.14,
+          scaleY: Math.max(0.45, 1 - easedDissolve * 0.44),
+        };
+      }
     }
   }
   timeline.deathFades.length = writeDeath;
@@ -2001,6 +2357,8 @@ export function flushCombatAnimations(
   }
   timeline.beats.length = 0;
   timeline.projectiles.length = 0;
+  timeline.sweeps.length = 0;
+  timeline.hitStopRemainingMs = 0;
   timeline.pendingHpByUnitId.clear();
   timeline.inputLocked = false;
   timeline.inputLockedSinceMs = null;
@@ -2016,13 +2374,20 @@ export function clearCombatAnimations(timeline: CombatAnimationTimeline): void {
   timeline.beats.length = 0;
   timeline.projectiles.length = 0;
   timeline.vfxBursts.length = 0;
+  timeline.sweeps.length = 0;
   timeline.particles.length = 0;
+  for (let i = 0; i < timeline.ashParticles.length; i++) {
+    timeline.ashParticles[i].active = false;
+    timeline.ashParticles[i].alpha = 0;
+  }
+  timeline.ashParticleCursor = 0;
   timeline.popups.length = 0;
   timeline.hitFlashes.length = 0;
   timeline.summons.length = 0;
   timeline.deathFades.length = 0;
   timeline.actorOverrides.clear();
   timeline.pendingHpByUnitId.clear();
+  timeline.hitStopRemainingMs = 0;
   timeline.inputLocked = false;
   timeline.inputLockedSinceMs = null;
   timeline.cameraShake = {

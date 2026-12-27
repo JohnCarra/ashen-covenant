@@ -73,7 +73,25 @@ describe("data/animations.json registry & schema validation", () => {
       expect(fs.existsSync(fullPath), `Missing animation sheet: ${relPath}`).toBe(
         true
       );
-      expect(fs.readFileSync(fullPath).length).toBeGreaterThan(0);
+      const buf = fs.readFileSync(fullPath);
+      expect(buf.length).toBeGreaterThan(24);
+      // Verify valid PNG signature and matching strip dimensions in IHDR
+      expect(Array.from(buf.subarray(0, 8))).toEqual([
+        0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
+      ]);
+    }
+    for (const [entityKey, entry] of Object.entries(registry.entities)) {
+      const idle = entry.states.idle;
+      if (!idle) continue;
+      const buf = fs.readFileSync(path.join(PUBLIC_DIR, idle.sheet));
+      const pngWidth =
+        ((buf[16] << 24) | (buf[17] << 16) | (buf[18] << 8) | buf[19]) >>> 0;
+      const pngHeight =
+        ((buf[20] << 24) | (buf[21] << 16) | (buf[22] << 8) | buf[23]) >>> 0;
+      expect(pngWidth, `${entityKey} strip width`).toBe(
+        idle.frameWidth * idle.frameCount
+      );
+      expect(pngHeight, `${entityKey} strip height`).toBe(idle.frameHeight);
     }
   });
 

@@ -8,10 +8,10 @@
 - [x] Pass `npm run check:hygiene`, `npx tsc --noEmit`, `npm test`, and commit Phase 1.
 
 ## Phase 2: 4-Way Facing, Smooth Walk, Hit-Stop Combat Feel, Tests, Docs & PR (Commit 2)
-- [ ] Wire 4-way isometric facing (`front_left`, `front_right`, `back_left`, mirrored `back_right`) for `artificer`, `iron_warden`, and `ash_hexer` plus clean left/right facing flip for enemies, constructs, and strolling town NPCs based on movement and combat target direction.
-- [ ] Implement smooth tile-to-tile path-walk interpolation driven strictly by `ticker.deltaMS / 1000` (with rhythmic step-hop, subtle forward lean, pooled footstep dust puffs, and step-synced `.ogg` footstep playback).
-- [ ] Upgrade `src/render/combatAnimations.ts` to 4-phase combat choreography: windup pullback → `_attack`/`_cast` pose swap + GPU additive (`blendMode = "add"`, `eventMode = "none"`) directional slash-arc or spell smear → 45–60ms hit-stop freeze on solid melee/crit impact + white hit-flash + directional knockback nudge + impact-synced SFX → clean recovery (respecting `Effects: Reduced`).
-- [ ] Replace plain fade-out deaths with an ash-dissolve stagger + pooled rising ember/ash pixel dispersion effect (with full VRAM cleanup on zone transitions and `Effects: Reduced` fallback).
-- [ ] Add/expand unit tests (`tests/animationPipeline.test.ts` and `tests/combatFeel.test.ts`) verifying 4-way facing resolution, `deltaMS`-based walk interpolation math, hit-stop timer clamping, `data/animations.json` coverage, and clean teardown.
-- [ ] Bump `package.json` to `0.33.0`, run `npm run docs:sync`, update `CHANGELOG.md`, `README.md`, and `docs/GDD.md`.
-- [ ] Verify `npm run check:hygiene`, `npx tsc --noEmit`, `npm test`, `npm run test:e2e`, and `npm run build` all pass cleanly, check off `todos.md`, commit Phase 2, push, and open PR.
+- [x] Wire 4-way isometric facing (`front_left`, `front_right`, `back_left`, mirrored `back_right`) for `artificer`, `iron_warden`, and `ash_hexer` plus clean left/right facing flip for enemies, constructs, and strolling town NPCs based on movement and combat target direction.
+- [x] Implement smooth tile-to-tile path-walk interpolation driven strictly by `ticker.deltaMS / 1000` (with rhythmic step-hop, subtle forward lean, pooled footstep dust puffs, and step-synced `.ogg` footstep playback).
+- [x] Upgrade `src/render/combatAnimations.ts` to 4-phase combat choreography: windup pullback → `_attack`/`_cast` pose swap + GPU additive (`blendMode = "add"`, `eventMode = "none"`) directional slash-arc or spell smear → 45–60ms hit-stop freeze on solid melee/crit impact + white hit-flash + directional knockback nudge + impact-synced SFX → clean recovery (respecting `Effects: Reduced`).
+- [x] Replace plain fade-out deaths with an ash-dissolve stagger + pooled rising ember/ash pixel dispersion effect (with full VRAM cleanup on zone transitions and `Effects: Reduced` fallback).
+- [x] Add/expand unit tests (`tests/animationPipeline.test.ts` and `tests/combatFeel.test.ts`) verifying 4-way facing resolution, `deltaMS`-based walk interpolation math, hit-stop timer clamping, `data/animations.json` coverage, and clean teardown.
+- [x] Bump `package.json` to `0.33.0`, run `npm run docs:sync`, update `CHANGELOG.md`, `README.md`, and `docs/GDD.md`.
+- [x] Verify `npm run check:hygiene`, `npx tsc --noEmit`, `npm test`, `npm run test:e2e`, and `npm run build` all pass cleanly, check off `todos.md`, commit Phase 2, push, and open PR.
