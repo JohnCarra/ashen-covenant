@@ -14,6 +14,7 @@ import {
   selectVariantIndex,
 } from "../src/audio/audioManifest";
 import { SoundEngine } from "../src/audio/soundEngine";
+import { resolveCombatAudioSoundId } from "../src/render/combatAnimations";
 
 const PUBLIC_DIR = fileURLToPath(new URL("../public", import.meta.url));
 
@@ -30,13 +31,16 @@ describe("data/audio.json manifest & disk hygiene", () => {
       expect(manifest.ambience[zoneId].loop).toBe(true);
     }
 
-    // Core semantic SFX cues are mapped
+    // Core semantic SFX cues are mapped (including dedicated 0.34.0 crossbow cues)
     for (const cueId of [
       "footstep",
       "melee_swing",
       "melee_hit",
       "crit_hit",
       "ranged_shoot",
+      "crossbow_fire",
+      "crossbow_hit",
+      "crossbow_armor_hit",
       "spell_fire",
       "spell_arcane",
       "status_acid",
@@ -48,6 +52,14 @@ describe("data/audio.json manifest & disk hygiene", () => {
       expect(Object.hasOwn(manifest.sfx, cueId)).toBe(true);
       expect(manifest.sfx[cueId].files.length).toBeGreaterThanOrEqual(1);
     }
+
+    // Crossbow cues declare grounded Web Audio BiquadFilter shaping and distinct files
+    expect(manifest.sfx.crossbow_fire.filterType).toBe("bandpass");
+    expect(manifest.sfx.crossbow_fire.filterFreq).toBeGreaterThan(1000);
+    expect(manifest.sfx.crossbow_hit.filterType).toBe("lowpass");
+    expect(manifest.sfx.crossbow_armor_hit.filterType).toBe("highpass");
+    expect(manifest.sfx.crossbow_hit.files).not.toEqual(manifest.sfx.melee_hit.files);
+    expect(manifest.sfx.crossbow_fire.files).not.toEqual(manifest.sfx.crossbow_hit.files);
   });
 
   it("verifies every file path in data/audio.json exists under public/ and stays within curated clip budget", () => {
@@ -140,9 +152,63 @@ describe("Audio variant selection, jitter math, volume clamping & SoundEngine fa
     expect(engine.getVolumes()).toEqual(DEFAULT_AUDIO_VOLUMES);
     expect(engine.hasFileCue("melee_hit")).toBe(true);
     expect(engine.hasFileCue("footstep")).toBe(true);
+    expect(engine.hasFileCue("crossbow_fire")).toBe(true);
+    expect(engine.hasFileCue("crossbow_hit")).toBe(true);
+    expect(engine.hasFileCue("crossbow_armor_hit")).toBe(true);
     // Unmapped specialized cues cleanly fall back to procedural synthesis
     expect(engine.hasFileCue("trap_detect")).toBe(false);
     expect(engine.hasFileCue("leadership_success")).toBe(false);
+
+    // Crossbow combat audio routing separates release, flesh/leather hit, and armored deflect
+    expect(
+      resolveCombatAudioSoundId({
+        kind: "launch",
+        vfx: "melee",
+        actorKind: "vigil_arbalest",
+        skillKey: "attack_ranged",
+        profile: "crossbow",
+      })
+    ).toBe("crossbow_fire");
+    expect(
+      resolveCombatAudioSoundId({
+        kind: "launch",
+        vfx: "melee",
+        actorKind: "outlands_raider",
+        skillKey: "attack_ranged",
+        profile: "crossbow",
+      })
+    ).toBe("crossbow_fire");
+    expect(
+      resolveCombatAudioSoundId({
+        kind: "impact",
+        vfx: "melee",
+        actorKind: "vigil_arbalest",
+        skillKey: "attack_ranged",
+        profile: "crossbow",
+      })
+    ).toBe("crossbow_hit");
+    expect(
+      resolveCombatAudioSoundId(
+        {
+          kind: "impact",
+          vfx: "melee",
+          actorKind: "vigil_arbalest",
+          skillKey: "attack_ranged",
+          profile: "crossbow",
+        },
+        { targetArmor: 3 }
+      )
+    ).toBe("crossbow_armor_hit");
+    expect(
+      resolveCombatAudioSoundId({
+        kind: "impact",
+        vfx: "melee",
+        actorKind: "outlands_raider",
+        skillKey: "attack_ranged",
+        profile: "crossbow",
+        glancingHit: true,
+      })
+    ).toBe("crossbow_armor_hit");
 
     expect(engine.getZoneAmbiencePath("foundry_cellar")).toBe(
       "assets/audio/ambience/deep_cellar.ogg"

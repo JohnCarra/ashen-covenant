@@ -7,6 +7,7 @@ https://creativecommons.org/publicdomain/zero/1.0/
 
 Curated SFX (`public/assets/audio/sfx/*.ogg`):
 - Source: Kenney CC0 Audio Collections (RPG Audio, Impact Sounds, Interface Sounds)
+- Includes grounded mechanical release & piercing/deflect crossbow cues (`crossbow_fire_*`, `crossbow_hit_*`, `crossbow_armor_hit_*`)
 - Author: Kenney (https://kenney.nl)
 - License: CC0 1.0 Universal (Public Domain Dedication)
 - Format: Ogg Vorbis (.ogg)

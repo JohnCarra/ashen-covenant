@@ -73,11 +73,13 @@ import {
 } from "./camera";
 import {
   MAX_CANVAS_BACKING_DIM,
+  computeWorldLabelHudVisibility,
   isWallOccludingActor,
   resolveCanvasNpcForRender,
   subscribeFloorCacheInvalidation,
   type FloatingNpcBark,
   type FloatingText,
+  type HudExclusionRect,
   type IsoRenderOptions,
   type SpellVfxEvent,
 } from "./canvasRenderer";
@@ -522,10 +524,11 @@ export class PixiIsometricRenderer {
     createAnimationRegistry(rawAnimationRegistry)
   );
 
-  // Cached viewport dimensions & DPR
+  // Cached viewport dimensions, DPR & HUD exclusion rects for world-label culling
   private lastVw = 0;
   private lastVh = 0;
   private lastDpr = 1;
+  private currentHudExclusionRects: readonly HudExclusionRect[] = [];
 
   // Pooled per-frame sorting buffers (zero per-frame array allocations)
   private readonly drawablePool: DrawableEntry[] = [];
@@ -718,13 +721,14 @@ export class PixiIsometricRenderer {
     this.cloudShadowSprite.visible = false;
     lightingLayer.addChild(this.glazeGraphics, this.vignetteSprite, this.cloudShadowSprite);
     this.lightingSystem.attach(lightingLayer);
-    // Dedicated batch-friendly actor readability lift container right after the
-    // multiplicative lightmap + flame bloom so dungeon actors stay >= 68% readable
-    // without floor spotlights or per-actor blend switches inside ySortedEntitiesLayer.
+    // Dedicated batch-friendly actor readability lift container strictly AFTER
+    // the multiplicative lightmap, flame bloom, glaze, AND screen vignette so
+    // actors in unlit dungeon corners genuinely retain >= 65-70% readability
+    // without floor spotlights or per-actor blend breaks inside ySortedEntitiesLayer.
     const actorReadabilityGroup = new Container({
       label: "actorReadabilityLiftLayer",
     });
-    lightingLayer.addChildAt(actorReadabilityGroup, 2);
+    lightingLayer.addChild(actorReadabilityGroup);
     this.actorReadabilitySpritePool = new SpritePool(actorReadabilityGroup);
 
     // VFX layer children (luminous spell bursts, slash/spell sweeps, dust puffs, embers & ambient particles)
@@ -1096,6 +1100,7 @@ export class PixiIsometricRenderer {
       Math.round(options.viewportHeight ?? (window.innerHeight || 720))
     );
     this.resize(vw, vh);
+    this.currentHudExclusionRects = options.hudExclusionRects ?? [];
 
     const activeLightingPreset = options.lightingPreset ?? DEFAULT_LIGHTING_PRESET;
     const lighting = activeLightingPreset.lightingMode ?? session.zoneLighting ?? "dungeon";
@@ -2836,29 +2841,22 @@ export class PixiIsometricRenderer {
         activeLights,
         activeOccluders
       );
-      const { boostDelta } = computeActorBrightnessFloor(
+      const { normalLiftAlpha } = computeActorBrightnessFloor(
         rawIllum,
         DEFAULT_ACTOR_MIN_BRIGHTNESS
       );
-      if (boostDelta <= 0.01) return 0;
-      // Preserve Y-sorted cutaway wall/pillar occlusion attenuation
+      if (normalLiftAlpha <= 0.01) return 0;
+      // Preserve Y-sorted cutaway wall/pillar occlusion attenuation ONLY when an
+      // immediate foreground wall/pillar stands directly in front of the actor
       const ax = Math.round(gx);
       const ay = Math.round(gy);
-      let behindWall = false;
-      for (let dy = 0; dy <= 2 && !behindWall; dy++) {
-        for (let dx = 0; dx <= 2; dx++) {
-          if (dx === 0 && dy === 0) continue;
-          const wx = ax + dx;
-          const wy = ay + dy;
-          if (wx < 0 || wy < 0 || wx >= w || wy >= h) continue;
-          const idx = wy * w + wx;
-          if (cache.wallMask[idx] === 1 || cache.pillarMask[idx] === 1) {
-            behindWall = true;
-            break;
-          }
-        }
-      }
-      return behindWall ? boostDelta * (1 - WALL_OCCLUDED_ALPHA) : boostDelta;
+      const immediateForeground =
+        (ax + 1 < w && (cache.wallMask[ay * w + (ax + 1)] === 1 || cache.pillarMask[ay * w + (ax + 1)] === 1)) ||
+        (ay + 1 < h && (cache.wallMask[(ay + 1) * w + ax] === 1 || cache.pillarMask[(ay + 1) * w + ax] === 1)) ||
+        (ax + 1 < w && ay + 1 < h && (cache.wallMask[(ay + 1) * w + (ax + 1)] === 1 || cache.pillarMask[(ay + 1) * w + (ax + 1)] === 1));
+      return immediateForeground
+        ? normalLiftAlpha * (1 - WALL_OCCLUDED_ALPHA)
+        : normalLiftAlpha;
     };
 
     // Render all Y-sorted entries with strictly increasing zIndex
@@ -3923,9 +3921,9 @@ export class PixiIsometricRenderer {
     lift.position.set(x, y);
     lift.scale.set(scaleX, scaleY);
     lift.rotation = rotation;
-    lift.tint = 0xeef4ff;
-    lift.blendMode = "add";
-    lift.alpha = Math.min(0.65, readabilityBoost * alpha);
+    lift.tint = 0xffffff;
+    lift.blendMode = "normal";
+    lift.alpha = Math.min(0.82, readabilityBoost * alpha);
   }
 
   private emitNpc(
@@ -4179,7 +4177,26 @@ export class PixiIsometricRenderer {
       }
     }
 
-    entry.container.visible = true;
+    const padX = withPill ? 7 : 4;
+    const padY = withPill ? 3 : 2;
+    const boxW = Math.max(24, Math.ceil(entry.text.width)) + padX * 2;
+    const boxH = Math.max(fontSize + 2, Math.ceil(entry.text.height)) + padY * 2;
+    const hudVisibility = computeWorldLabelHudVisibility(
+      {
+        left: x - boxW / 2,
+        top: y - boxH / 2,
+        right: x + boxW / 2,
+        bottom: y + boxH / 2,
+      },
+      this.currentHudExclusionRects,
+      {
+        viewportWidth: this.lastVw > 0 ? this.lastVw : undefined,
+        viewportHeight: this.lastVh > 0 ? this.lastVh : undefined,
+      }
+    );
+
+    entry.container.visible = hudVisibility > 0.02;
+    entry.container.alpha = hudVisibility;
     entry.container.position.set(x, y);
   }
 
@@ -5561,8 +5578,26 @@ export class PixiIsometricRenderer {
       this.barkBubbles.set(bark.id, entry);
     }
 
-    entry.container.position.set(Math.round(sx), Math.round(sy - 78 * zoom - t * 6));
-    entry.container.alpha = alpha;
+    const bx = Math.round(sx);
+    const by = Math.round(sy - 78 * zoom - t * 6);
+    const bWidth = Math.ceil(entry.text.width + padX * 2);
+    const bHeight = Math.ceil(entry.text.height + padY * 2);
+    const hudVis = computeWorldLabelHudVisibility(
+      {
+        left: bx - bWidth / 2,
+        top: by - bHeight,
+        right: bx + bWidth / 2,
+        bottom: by + 6,
+      },
+      this.currentHudExclusionRects,
+      {
+        viewportWidth: this.lastVw > 0 ? this.lastVw : undefined,
+        viewportHeight: this.lastVh > 0 ? this.lastVh : undefined,
+      }
+    );
+    entry.container.position.set(bx, by);
+    entry.container.visible = alpha * hudVis > 0.02;
+    entry.container.alpha = alpha * hudVis;
   }
 }
 

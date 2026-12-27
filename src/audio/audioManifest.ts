@@ -10,11 +10,18 @@ export const AudioPathSchema = z
     'Audio path must be a safe relative path under "assets/audio/" ending in .ogg, .mp3, or .wav'
   );
 
+export const AudioFilterTypeSchema = z.enum(["lowpass", "highpass", "bandpass"]);
+export type AudioFilterType = z.infer<typeof AudioFilterTypeSchema>;
+
 export const SfxCueEntrySchema = z.object({
   files: z.array(AudioPathSchema).min(1, "SFX cue must list at least one audio file"),
   volume: z.number().min(0).max(1.5).default(0.8),
   pitchJitter: z.number().min(0).max(0.25).default(0.05),
   gainJitter: z.number().min(0).max(0.25).default(0.05),
+  playbackRate: z.number().min(0.5).max(2.0).optional(),
+  filterType: AudioFilterTypeSchema.optional(),
+  filterFreq: z.number().min(80).max(18000).optional(),
+  filterQ: z.number().min(0.1).max(12).optional(),
 });
 
 export const AmbienceEntrySchema = z.object({

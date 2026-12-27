@@ -44,7 +44,7 @@ export const DEFAULT_DAYLIGHT_SUN_VECTOR: Readonly<SunVector> = Object.freeze({
 });
 
 /** Minimum readable brightness floor for actors in darkened dungeon rooms. */
-export const DEFAULT_ACTOR_MIN_BRIGHTNESS = 0.68;
+export const DEFAULT_ACTOR_MIN_BRIGHTNESS = 0.72;
 
 export interface PlayableTileBounds {
   readonly minGx: number;
@@ -57,6 +57,7 @@ export interface ActorBrightnessResult {
   readonly rawBrightness: number;
   readonly effectiveBrightness: number;
   readonly boostDelta: number;
+  readonly normalLiftAlpha: number;
 }
 
 export interface Point2D {
@@ -976,8 +977,10 @@ export function computeOvercastShadowVector(
 
 /**
  * Pure actor minimum-brightness floor helper: clamps an actor's effective
- * brightness to at least `minFloor` (default 0.68) while preserving full warm
- * light illumination up to 1.0, returning the additive `boostDelta` required.
+ * brightness to at least `minFloor` (default 0.72) while preserving full warm
+ * light illumination up to 1.0, returning both the luminance delta (`boostDelta`)
+ * and exact normal-blend compositing alpha `normalLiftAlpha = (F - L) / (1 - L)`
+ * so actors retain >= 65-70% visual readability even in unlit dungeon corners.
  */
 export function computeActorBrightnessFloor(
   rawBrightness: number,
@@ -991,19 +994,29 @@ export function computeActorBrightnessFloor(
     : 0;
   const effectiveBrightness = Math.max(safeMin, raw);
   const boostDelta = Math.max(0, effectiveBrightness - raw);
+  const normalLiftAlpha =
+    boostDelta <= 1e-4 ? 0 : Math.min(0.82, boostDelta / Math.max(0.05, 1 - raw));
   return {
     rawBrightness: raw,
     effectiveBrightness,
     boostDelta,
+    normalLiftAlpha,
   };
 }
 
-/**
- * Estimates the unoccluded tile-space illumination reaching an actor at `actorPos`
- * from the zone's multiplicative ambient floor plus all active unoccluded point lights.
- */
-export function estimateActorTileIllumination(
-  actorPos: Point2D,
+function computeHexColorLuminance(hex: string): number {
+  if (!HEX_COLOR_PATTERN.test(hex)) {
+    return 0.85;
+  }
+  const num = Number.parseInt(hex.slice(1), 16);
+  const r = ((num >> 16) & 0xff) / 255;
+  const g = ((num >> 8) & 0xff) / 255;
+  const b = (num & 0xff) / 255;
+  return Math.max(0.35, 0.299 * r + 0.587 * g + 0.114 * b);
+}
+
+function sampleTilePointIllumination(
+  point: Point2D,
   ambientLuminance: number,
   lights: readonly DynamicLightSource[],
   occluders?: readonly OccluderSegment[]
@@ -1017,23 +1030,52 @@ export function estimateActorTileIllumination(
     if (light.intensity <= 0.01) continue;
     const radiusTiles = pxRadiusToTileRadius(light.radiusPx);
     if (radiusTiles <= 0) continue;
-    const dist = Math.hypot(actorPos.x - light.gx, actorPos.y - light.gy);
+    const dist = Math.hypot(point.x - light.gx, point.y - light.gy);
     if (dist >= radiusTiles) continue;
     if (
       occluders &&
       occluders.length > 0 &&
-      !hasSegmentLineOfSight({ x: light.gx, y: light.gy }, actorPos, occluders)
+      !hasSegmentLineOfSight({ x: light.gx, y: light.gy }, point, occluders)
     ) {
       continue;
     }
-    const falloff = Math.pow(Math.max(0, 1 - dist / radiusTiles), 1.35);
-    illum += light.intensity * falloff;
+    const falloff = Math.pow(Math.max(0, 1 - dist / radiusTiles), 1.45);
+    const colorLuma = computeHexColorLuminance(light.color);
+    illum += light.intensity * colorLuma * falloff;
     if (illum >= 1) {
       return 1;
     }
   }
 
   return Math.max(0, Math.min(1, illum));
+}
+
+/**
+ * Estimates the unoccluded tile-space illumination reaching an actor at `actorPos`
+ * from the zone's multiplicative ambient floor plus all active unoccluded point lights.
+ * Samples both the actor's feet and their upper-torso isometric screen overhang
+ * `(x - 0.55, y - 0.55)` so actors standing near dark north/corner walls never have
+ * their upper bodies crushed outside floor-level lightmap visibility polygons.
+ */
+export function estimateActorTileIllumination(
+  actorPos: Point2D,
+  ambientLuminance: number,
+  lights: readonly DynamicLightSource[],
+  occluders?: readonly OccluderSegment[]
+): number {
+  const feetIllum = sampleTilePointIllumination(
+    actorPos,
+    ambientLuminance,
+    lights,
+    occluders
+  );
+  const torsoIllum = sampleTilePointIllumination(
+    { x: actorPos.x - 0.55, y: actorPos.y - 0.55 },
+    ambientLuminance,
+    lights,
+    occluders
+  );
+  return Math.min(feetIllum, torsoIllum);
 }
 
 /**

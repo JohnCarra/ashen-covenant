@@ -14,7 +14,11 @@ import {
   createCombatAnimationTimeline,
   enqueueCombatEvent,
   flushCombatAnimations,
+  getArchetypeCombatCue,
   isHitStopActive,
+  resolveCombatActorPose,
+  resolveCombatAudioSoundId,
+  resolveWeaponChoreographyProfile,
   setCombatEffectsReduced,
 } from "../src/render/combatAnimations";
 import { resolveEntitySprite } from "../src/render/sprites";
@@ -363,5 +367,196 @@ describe("0.33.0 — 4-phase combat choreography, hit-stop clamping & ash-dissol
     expect(isHitStopActive(timeline)).toBe(false);
     expect(timeline.deathFades).toHaveLength(1);
     expect(timeline.ashParticles.every((p) => !p.active)).toBe(true);
+  });
+});
+
+describe("0.34.0 — weapon-accurate combat choreography & projectile-arrival timing", () => {
+  it("maps every actor archetype to its explicit weapon choreography profile", () => {
+    expect(resolveWeaponChoreographyProfile("iron_warden")).toBe("thrust");
+    expect(resolveWeaponChoreographyProfile("town_guard")).toBe("thrust");
+    expect(resolveWeaponChoreographyProfile("vigil_arbalest")).toBe("crossbow");
+    expect(resolveWeaponChoreographyProfile("outlands_raider")).toBe("crossbow");
+    expect(resolveWeaponChoreographyProfile("player_iron_warden")).toBe("cleave");
+    expect(resolveWeaponChoreographyProfile("arch_warden_malakor")).toBe("cleave");
+    expect(resolveWeaponChoreographyProfile("gate_captain_varek")).toBe("hammer");
+    expect(resolveWeaponChoreographyProfile("ash_golem")).toBe("hammer");
+    expect(resolveWeaponChoreographyProfile("obsidian_sentinel")).toBe("hammer");
+    expect(resolveWeaponChoreographyProfile("clay_hound")).toBe("bite");
+    expect(resolveWeaponChoreographyProfile("ironback_boar")).toBe("bite");
+    expect(resolveWeaponChoreographyProfile("ash_stalker")).toBe("bite");
+    expect(resolveWeaponChoreographyProfile("lantern_wisp")).toBe("spell");
+    expect(resolveWeaponChoreographyProfile("cinder_weaver")).toBe("spell");
+    expect(resolveWeaponChoreographyProfile("bile_crawler")).toBe("spell");
+    expect(resolveWeaponChoreographyProfile("ash_hexer")).toBe("spell");
+    expect(resolveWeaponChoreographyProfile("artificer")).toBe("spell");
+
+    // Casting a spell overrides melee profiles to "spell"
+    expect(
+      resolveWeaponChoreographyProfile("player_iron_warden", {
+        kind: "spell",
+        vfx: "ward_shield",
+        skillKey: "war_ward",
+      })
+    ).toBe("spell");
+  });
+
+  it("dispatches halberd thrust, warhammer slam, beast bite, and flame cleave with distinct non-generic sweeps", () => {
+    const timeline = createCombatAnimationTimeline();
+
+    // 1. Halberd thrust (Guard Iron Warden & Town Guard) emits thrust_streak, NEVER a curved slash_arc
+    enqueueCombatEvent(
+      timeline,
+      makeMeleeEvent({
+        actorId: "guard_1",
+        actorName: "Iron Warden",
+        actorFaction: "enemy",
+        actorIsPlayer: false,
+      }),
+      { nowMs: 100 }
+    );
+    advanceCombatAnimations(timeline, 195, 40);
+    expect(timeline.sweeps.some((s) => s.style === "thrust_streak")).toBe(true);
+    expect(timeline.sweeps.some((s) => s.style === "slash_arc")).toBe(false);
+    flushCombatAnimations(timeline, 350);
+
+    // 2. Town Guard also thrusts linearly with thrust_streak
+    enqueueCombatEvent(
+      timeline,
+      makeMeleeEvent({
+        actorId: "town_guard_1",
+        actorName: "Town Guard",
+        actorFaction: "enemy",
+        actorIsPlayer: false,
+      }),
+      { nowMs: 400 }
+    );
+    advanceCombatAnimations(timeline, 495, 40);
+    expect(timeline.sweeps.some((s) => s.style === "thrust_streak")).toBe(true);
+    flushCombatAnimations(timeline, 650);
+
+    // 3. Warhammer slam (Gate-Captain Varek) uses heavy raised windup + slam_arc + hammer_slam burst
+    const varekCue = getArchetypeCombatCue("gate_captain_varek");
+    expect(varekCue.windupLiftPx).toBeLessThan(-4);
+    expect(varekCue.impactStyle).toBe("hammer_slam");
+    enqueueCombatEvent(
+      timeline,
+      makeMeleeEvent({
+        actorId: "varek",
+        actorName: "Gate-Captain Varek",
+        actorFaction: "enemy",
+        actorIsPlayer: false,
+      }),
+      { nowMs: 700 }
+    );
+    advanceCombatAnimations(timeline, 850, 40);
+    expect(timeline.sweeps.some((s) => s.style === "slam_arc")).toBe(true);
+    advanceCombatAnimations(timeline, 970, 40);
+    expect(timeline.vfxBursts.some((b) => b.style === "hammer_slam")).toBe(true);
+    flushCombatAnimations(timeline, 1150);
+
+    // 4. Beast pounce (Clay Hound / Ash Stalker) uses bite_lunge
+    enqueueCombatEvent(
+      timeline,
+      makeMeleeEvent({
+        actorId: "hound_1",
+        actorName: "Clay Hound",
+        actorFaction: "player",
+        actorIsPlayer: false,
+      }),
+      { nowMs: 1200 }
+    );
+    advanceCombatAnimations(timeline, 1295, 40);
+    expect(timeline.sweeps.some((s) => s.style === "bite_lunge")).toBe(true);
+    flushCombatAnimations(timeline, 1500);
+
+    // 5. Arch-Warden Malakor flame greatsword uses wide fiery slash_arc
+    enqueueCombatEvent(
+      timeline,
+      makeMeleeEvent({
+        actorId: "malakor",
+        actorName: "Arch-Warden Malakor",
+        actorFaction: "enemy",
+        actorIsPlayer: false,
+      }),
+      { nowMs: 1600 }
+    );
+    advanceCombatAnimations(timeline, 1750, 40);
+    expect(timeline.sweeps.some((s) => s.style === "slash_arc" && s.isHeavy)).toBe(true);
+  });
+
+  it("synchronizes crossbow aim-lock, muzzle bolt launch, and arrival-strict impact hit-flash, recoil, hit-stop & SFX", () => {
+    const timeline = createCombatAnimationTimeline();
+    const crossbowEvent: CombatVisualEvent = {
+      kind: "ranged",
+      actorId: "arbalest_1",
+      actorName: "Vigil Arbalest",
+      actorFaction: "enemy",
+      actorIsPlayer: false,
+      actorPosition: { x: 2, y: 4 },
+      targetPosition: { x: 7, y: 4 },
+      skillKey: "attack_ranged",
+      vfx: "melee",
+      aoeRadius: 0,
+      targets: [
+        {
+          targetId: "player",
+          targetName: "Artificer",
+          targetPosition: { x: 7, y: 4 },
+          targetFaction: "player",
+          hit: true,
+          critical: false,
+          damage: 9,
+          heal: 0,
+          hpBefore: 70,
+          hpAfter: 61,
+          killed: false,
+          appliedStatuses: [],
+        },
+      ],
+    };
+
+    const cue = getArchetypeCombatCue("vigil_arbalest", crossbowEvent);
+    expect(cue.windupMs).toBeGreaterThanOrEqual(105);
+    expect(cue.windupMs).toBeLessThanOrEqual(120);
+
+    enqueueCombatEvent(timeline, crossbowEvent, { nowMs: 1000 });
+
+    // During ~110ms aim-lock windup: idle pose, telegraph active, ZERO projectile, ZERO impact
+    const windupAudio = advanceCombatAnimations(timeline, 1060, 30);
+    expect(resolveCombatActorPose("vigil_arbalest", "ranged", "windup")).toBe("idle");
+    expect(timeline.actorOverrides.get("arbalest_1")?.pose).toBe("idle");
+    expect(timeline.projectiles).toHaveLength(0);
+    expect(timeline.hitFlashes).toHaveLength(0);
+    expect(windupAudio).toHaveLength(0);
+
+    // At release (1115ms): swap to _attack pose, launch muzzle bolt + bowstring_puff + crossbow_fire SFX ONLY
+    const launchAudio = advanceCombatAnimations(timeline, 1115, 30);
+    expect(timeline.actorOverrides.get("arbalest_1")?.pose).toBe("attack");
+    expect(timeline.projectiles).toHaveLength(1);
+    expect(timeline.projectiles[0].style).toBe("crossbow_bolt");
+    expect(timeline.projectiles[0].muzzleOffsetPx).toBeGreaterThan(0);
+    expect(timeline.sweeps.some((s) => s.style === "bowstring_puff")).toBe(true);
+    expect(launchAudio).toHaveLength(1);
+    expect(resolveCombatAudioSoundId(launchAudio[0])).toBe("crossbow_fire");
+
+    // Mid-flight (1200ms): bolt still traveling -> STRICTLY NO target hit-flash, recoil, hit-stop, or impact SFX yet!
+    const midFlightAudio = advanceCombatAnimations(timeline, 1200, 30);
+    expect(midFlightAudio).toHaveLength(0);
+    expect(timeline.hitFlashes).toHaveLength(0);
+    expect(timeline.hitStopTriggeredCount).toBe(0);
+    expect(timeline.pendingHpByUnitId.get("player")).toBe(70);
+
+    // Exact arrival (1000 + 110 + 150 = 1260ms): target hit-flash, recoil, hit-stop, HP drop & crossbow_hit SFX trigger!
+    const arrivalAudio = advanceCombatAnimations(timeline, 1265, 30);
+    expect(timeline.hitFlashes).toHaveLength(1);
+    expect(timeline.hitFlashes[0].unitId).toBe("player");
+    expect(timeline.hitStopTriggeredCount).toBe(1);
+    expect(isHitStopActive(timeline)).toBe(true);
+    expect(timeline.pendingHpByUnitId.get("player")).toBe(61);
+    expect(arrivalAudio).toHaveLength(1);
+    expect(resolveCombatAudioSoundId(arrivalAudio[0])).toBe("crossbow_hit");
+    expect(resolveCombatAudioSoundId(arrivalAudio[0], { targetArmor: 4 })).toBe(
+      "crossbow_armor_hit"
+    );
   });
 });

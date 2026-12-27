@@ -5,6 +5,7 @@ import {
   computeJitterMultiplier,
   createAudioManifest,
   selectVariantIndex,
+  type AudioFilterType,
   type AudioManifest,
   type AudioVolumeSettings,
 } from "./audioManifest";
@@ -15,6 +16,9 @@ export type SoundId =
   | "melee_hit"
   | "melee_swing"
   | "ranged_shoot"
+  | "crossbow_fire"
+  | "crossbow_hit"
+  | "crossbow_armor_hit"
   | "crit_hit"
   | "actor_death"
   | "spell_fire"
@@ -313,14 +317,15 @@ export class SoundEngine {
         }
       }
       if (buffer) {
-        this.playDecodedSfx(
-          ctx,
-          sfxOut,
-          buffer,
-          cue.volume,
-          cue.pitchJitter,
-          cue.gainJitter
-        );
+        this.playDecodedSfx(ctx, sfxOut, buffer, {
+          volume: cue.volume,
+          pitchJitter: cue.pitchJitter,
+          gainJitter: cue.gainJitter,
+          playbackRate: cue.playbackRate,
+          filterType: cue.filterType,
+          filterFreq: cue.filterFreq,
+          filterQ: cue.filterQ,
+        });
         return;
       }
     }
@@ -357,6 +362,9 @@ export class SoundEngine {
       "melee_swing",
       "melee_hit",
       "ranged_shoot",
+      "crossbow_fire",
+      "crossbow_hit",
+      "crossbow_armor_hit",
       "spell_fire",
       "spell_arcane",
       "door_open",
@@ -410,22 +418,40 @@ export class SoundEngine {
     ctx: AudioContext,
     out: GainNode,
     buffer: AudioBuffer,
-    volume: number,
-    pitchJitter: number,
-    gainJitter: number
+    options: {
+      readonly volume: number;
+      readonly pitchJitter: number;
+      readonly gainJitter: number;
+      readonly playbackRate?: number;
+      readonly filterType?: AudioFilterType;
+      readonly filterFreq?: number;
+      readonly filterQ?: number;
+    }
   ): void {
     try {
       const src = ctx.createBufferSource();
       src.buffer = buffer;
-      src.playbackRate.value = computeJitterMultiplier(pitchJitter, Math.random());
+      const baseRate = options.playbackRate ?? 1;
+      src.playbackRate.value =
+        baseRate * computeJitterMultiplier(options.pitchJitter, Math.random());
 
       const shotGain = ctx.createGain();
       shotGain.gain.value = Math.max(
         0,
-        volume * computeJitterMultiplier(gainJitter, Math.random())
+        options.volume * computeJitterMultiplier(options.gainJitter, Math.random())
       );
 
-      src.connect(shotGain);
+      if (options.filterType && options.filterFreq && typeof ctx.createBiquadFilter === "function") {
+        const filter = ctx.createBiquadFilter();
+        filter.type = options.filterType;
+        filter.frequency.value = options.filterFreq;
+        filter.Q.value = options.filterQ ?? 1;
+        src.connect(filter);
+        filter.connect(shotGain);
+      } else {
+        src.connect(shotGain);
+      }
+
       shotGain.connect(out);
       src.start(ctx.currentTime);
     } catch {
@@ -548,7 +574,14 @@ export class SoundEngine {
           this.synthMeleeSwing(ctx, out, now);
           break;
         case "ranged_shoot":
-          this.synthRangedShoot(ctx, out, now);
+        case "crossbow_fire":
+          this.synthCrossbowFire(ctx, out, now);
+          break;
+        case "crossbow_hit":
+          this.synthCrossbowHit(ctx, out, now);
+          break;
+        case "crossbow_armor_hit":
+          this.synthCrossbowArmorHit(ctx, out, now);
           break;
         case "crit_hit":
           this.synthCritHit(ctx, out, now);
@@ -750,9 +783,22 @@ export class SoundEngine {
     this.tone(ctx, out, "triangle", 260, 110, now, 0.07, 0.08);
   }
 
-  private synthRangedShoot(ctx: AudioContext, out: AudioNode, now: number): void {
-    this.tone(ctx, out, "triangle", 520, 180, now, 0.09, 0.18);
-    this.noiseBurst(ctx, out, "highpass", 2200, 900, 1.4, now, 0.065, 0.16);
+  private synthCrossbowFire(ctx: AudioContext, out: AudioNode, now: number): void {
+    // Dry mechanical latch click + taut bowstring release snap
+    this.noiseBurst(ctx, out, "bandpass", 2400, 1200, 1.8, now, 0.038, 0.22);
+    this.tone(ctx, out, "triangle", 360, 140, now + 0.008, 0.055, 0.16);
+  }
+
+  private synthCrossbowHit(ctx: AudioContext, out: AudioNode, now: number): void {
+    // Tight, dry piercing thud (no hollow wood knock or ringing sword clang)
+    this.tone(ctx, out, "sine", 190, 68, now, 0.075, 0.3);
+    this.noiseBurst(ctx, out, "lowpass", 1800, 520, 1.1, now, 0.055, 0.2);
+  }
+
+  private synthCrossbowArmorHit(ctx: AudioContext, out: AudioNode, now: number): void {
+    // Short crisp metallic deflect / glancing ricochet
+    this.tone(ctx, out, "triangle", 1320, 740, now, 0.055, 0.14);
+    this.noiseBurst(ctx, out, "highpass", 2200, 1100, 1.6, now, 0.045, 0.18);
   }
 
   private synthCritHit(ctx: AudioContext, out: AudioNode, now: number): void {

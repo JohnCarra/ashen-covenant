@@ -43,12 +43,55 @@
     },
     "ranged_shoot": {
       "files": [
-        "assets/audio/sfx/ranged_shoot_01.ogg",
-        "assets/audio/sfx/ranged_shoot_02.ogg"
+        "assets/audio/sfx/crossbow_fire_01.ogg",
+        "assets/audio/sfx/crossbow_fire_02.ogg"
       ],
-      "volume": 0.75,
+      "volume": 0.72,
       "pitchJitter": 0.05,
-      "gainJitter": 0.05
+      "gainJitter": 0.05,
+      "playbackRate": 1.12,
+      "filterType": "bandpass",
+      "filterFreq": 1950,
+      "filterQ": 0.9
+    },
+    "crossbow_fire": {
+      "files": [
+        "assets/audio/sfx/crossbow_fire_01.ogg",
+        "assets/audio/sfx/crossbow_fire_02.ogg"
+      ],
+      "volume": 0.72,
+      "pitchJitter": 0.05,
+      "gainJitter": 0.05,
+      "playbackRate": 1.12,
+      "filterType": "bandpass",
+      "filterFreq": 1950,
+      "filterQ": 0.9
+    },
+    "crossbow_hit": {
+      "files": [
+        "assets/audio/sfx/crossbow_hit_01.ogg",
+        "assets/audio/sfx/crossbow_hit_02.ogg"
+      ],
+      "volume": 0.82,
+      "pitchJitter": 0.05,
+      "gainJitter": 0.05,
+      "playbackRate": 1.15,
+      "filterType": "lowpass",
+      "filterFreq": 2100,
+      "filterQ": 0.8
+    },
+    "crossbow_armor_hit": {
+      "files": [
+        "assets/audio/sfx/crossbow_armor_hit_01.ogg",
+        "assets/audio/sfx/crossbow_armor_hit_02.ogg"
+      ],
+      "volume": 0.68,
+      "pitchJitter": 0.06,
+      "gainJitter": 0.05,
+      "playbackRate": 1.2,
+      "filterType": "highpass",
+      "filterFreq": 750,
+      "filterQ": 0.9
     },
     "actor_death": {
       "files": [

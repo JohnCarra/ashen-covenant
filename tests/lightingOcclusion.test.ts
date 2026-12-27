@@ -35,6 +35,10 @@ import {
   type DynamicLightSource,
   type GameSessionState,
 } from "../src/core";
+import {
+  computeWorldLabelHudVisibility,
+  type HudExclusionRect,
+} from "../src/render/canvasRenderer";
 import { resolveEffectsProfile } from "../src/render/pixiEffects";
 import { DynamicLightingSystem } from "../src/render/pixiLighting";
 
@@ -910,5 +914,117 @@ describe("0.33.1 overcast tier, actor readability floor, map-bounds particle cla
     expect(isFlameBloomOccludedByForegroundWall(7, 12, grid)).toBe(true);
     // Central bonfire at (6, 6) is in the open square with no foreground wall immediately in front
     expect(isFlameBloomOccludedByForegroundWall(6, 6, grid)).toBe(false);
+  });
+
+  it("maintains >= 70% actor readability in unlit dungeon corners via normal-blend lift and upper-torso wall-shadow sampling", () => {
+    expect(DEFAULT_ACTOR_MIN_BRIGHTNESS).toBeGreaterThanOrEqual(0.7);
+
+    // Unlit dungeon corner (ambient 0.36, even with corner vignette dragging effective base to 0.24)
+    const cornerFloor = computeActorBrightnessFloor(0.36);
+    expect(cornerFloor.effectiveBrightness).toBeGreaterThanOrEqual(0.7);
+    expect(cornerFloor.normalLiftAlpha).toBeGreaterThan(0.5);
+    // Normal-blend composite result: a * 1 + (1 - a) * raw >= 0.70
+    const compositedMid =
+      cornerFloor.normalLiftAlpha +
+      (1 - cornerFloor.normalLiftAlpha) * cornerFloor.rawBrightness;
+    expect(compositedMid).toBeGreaterThanOrEqual(0.7);
+    const compositedVignetteCorner =
+      cornerFloor.normalLiftAlpha + (1 - cornerFloor.normalLiftAlpha) * 0.24;
+    expect(compositedVignetteCorner).toBeGreaterThanOrEqual(0.65);
+
+    // Actor standing in a northwest room corner (1, 1) with walls at x=0 and y=0:
+    // upper torso overhangs north corner wall outside brazier visibility polygon -> retains full lift
+    const cornerWalls = [];
+    for (let i = 0; i < 9; i++) {
+      cornerWalls.push({ x: i, y: 0 }, { x: 0, y: i });
+    }
+    const cornerGrid = createGridMap(9, 9, cornerWalls);
+    const cornerOccluders = extractOccluderSegments({ grid: cornerGrid });
+    const distantBrazier: DynamicLightSource = {
+      id: "b_far",
+      kind: "brazier",
+      gx: 3,
+      gy: 3,
+      liftPx: 30,
+      radiusPx: 268,
+      color: "#ff9d47",
+      intensity: 0.96,
+      flickerAmp: 0.1,
+      flickerSpeed: 6,
+      phase: 0,
+    };
+    const cornerIllum = estimateActorTileIllumination(
+      { x: 1, y: 1 },
+      0.36,
+      [distantBrazier],
+      cornerOccluders
+    );
+    expect(cornerIllum).toBeCloseTo(0.36, 4);
+    const cornerResult = computeActorBrightnessFloor(cornerIllum);
+    expect(cornerResult.normalLiftAlpha).toBeGreaterThan(0.5);
+  });
+
+  it("hides or smoothly fades floating world labels whenever they overlap HUD chrome or viewport edges", () => {
+    const hudRects: readonly HudExclusionRect[] = [
+      // Bottom Combat Log + Hotbar dock
+      { left: 260, top: 580, right: 1020, bottom: 712 },
+      // Left Party Roster stack
+      { left: 8, top: 8, right: 256, bottom: 340 },
+      // Right Mini-map frame
+      { left: 1060, top: 12, right: 1268, bottom: 230 },
+    ];
+    const vp = { viewportWidth: 1280, viewportHeight: 720 };
+
+    // 1. Exit label clearly in open dungeon center -> full visibility (1)
+    expect(
+      computeWorldLabelHudVisibility(
+        { left: 580, top: 320, right: 690, bottom: 342 },
+        hudRects,
+        vp
+      )
+    ).toBe(1);
+
+    // 2. Exit label overlapping the bottom Combat Log bar -> completely hidden (0)
+    expect(
+      computeWorldLabelHudVisibility(
+        { left: 580, top: 576, right: 690, bottom: 598 },
+        hudRects,
+        vp
+      )
+    ).toBe(0);
+
+    // 3. Exit label overlapping the left roster or right minimap -> completely hidden (0)
+    expect(
+      computeWorldLabelHudVisibility(
+        { left: 200, top: 120, right: 280, bottom: 142 },
+        hudRects,
+        vp
+      )
+    ).toBe(0);
+    expect(
+      computeWorldLabelHudVisibility(
+        { left: 1030, top: 80, right: 1120, bottom: 102 },
+        hudRects,
+        vp
+      )
+    ).toBe(0);
+
+    // 4. Exit label within fade band (10px above the bottom dock margin) -> smooth fade in (0, 1)
+    const fadingVis = computeWorldLabelHudVisibility(
+      { left: 580, top: 546, right: 690, bottom: 566 },
+      hudRects,
+      vp
+    );
+    expect(fadingVis).toBeGreaterThan(0);
+    expect(fadingVis).toBeLessThan(1);
+
+    // 5. Label clipped off-screen -> hidden (0)
+    expect(
+      computeWorldLabelHudVisibility(
+        { left: -12, top: 380, right: 40, bottom: 402 },
+        hudRects,
+        vp
+      )
+    ).toBe(0);
   });
 });

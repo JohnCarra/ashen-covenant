@@ -71,6 +71,96 @@ export interface CombatAudioCue {
   readonly actorKind: FigureKind;
   readonly skillKey: string;
   readonly profile: WeaponChoreographyProfile;
+  readonly targetIds?: readonly string[];
+  readonly glancingHit?: boolean;
+}
+
+export type CombatResolvedSoundId =
+  | "melee_swing"
+  | "melee_hit"
+  | "crossbow_fire"
+  | "crossbow_hit"
+  | "crossbow_armor_hit"
+  | "crit_hit"
+  | "spell_fire"
+  | "spell_arcane"
+  | "status_acid"
+  | "heal"
+  | "shape"
+  | "actor_death"
+  | "ui_click";
+
+/**
+ * Maps a timeline-synchronized combat audio cue (fired strictly on launch vs
+ * projectile/melee arrival) into the exact semantic SFX cue ID.
+ * Crossbow bolts use dry latch/string release (`crossbow_fire`) on launch and
+ * dry piercing thud (`crossbow_hit`) or crisp deflect (`crossbow_armor_hit`)
+ * strictly on bolt arrival — never ringing sword clangs or hollow wood knocks.
+ */
+export function resolveCombatAudioSoundId(
+  cue: CombatAudioCue,
+  options: { readonly targetArmor?: number } = {}
+): CombatResolvedSoundId {
+  const isCrossbow =
+    cue.profile === "crossbow" ||
+    cue.actorKind === "vigil_arbalest" ||
+    cue.actorKind === "outlands_raider";
+  const targetArmor = options.targetArmor ?? 0;
+
+  switch (cue.kind) {
+    case "swing":
+      return "melee_swing";
+    case "launch":
+      if (isCrossbow) {
+        return "crossbow_fire";
+      }
+      if (cue.vfx === "ember_bolt") {
+        return "spell_fire";
+      }
+      return "spell_arcane";
+    case "cast":
+      if (cue.vfx === "heal_shimmer") {
+        return "heal";
+      }
+      if (cue.vfx === "ember_bolt") {
+        return "spell_fire";
+      }
+      return "spell_arcane";
+    case "impact":
+      if (isCrossbow) {
+        return cue.glancingHit || targetArmor >= 3
+          ? "crossbow_armor_hit"
+          : "crossbow_hit";
+      }
+      if (cue.vfx === "ember_bolt") {
+        return "spell_fire";
+      }
+      if (cue.vfx === "blight_dart") {
+        return "status_acid";
+      }
+      if (cue.vfx === "arcane_pulse" || cue.profile === "spell") {
+        return "spell_arcane";
+      }
+      return "melee_hit";
+    case "crit":
+      if (isCrossbow) {
+        return "crossbow_hit";
+      }
+      return "crit_hit";
+    case "miss":
+      if (isCrossbow) {
+        return "crossbow_armor_hit";
+      }
+      return "ui_click";
+    case "heal":
+      return "heal";
+    case "buff":
+      return "spell_arcane";
+    case "summon":
+      return "shape";
+    case "death":
+      return "actor_death";
+  }
 }
 
 export interface ArchetypeCombatCue {
@@ -2059,6 +2149,13 @@ function triggerBeatImpact(
 
   // Synchronized impact audio cues (strictly on projectile arrival for ranged/spell attacks)
   const profile = cue.choreographyProfile;
+  const hitTargets = event.targets.filter((t) => t.hit);
+  const targetIds = event.targets.map((t) => t.targetId);
+  const glancingHit =
+    hitTargets.length > 0 &&
+    !anyCrit &&
+    hitTargets.every((t) => t.damage <= 4);
+
   if (anyHeal) {
     audioOut.push({
       kind: "heal",
@@ -2066,6 +2163,7 @@ function triggerBeatImpact(
       actorKind,
       skillKey: event.skillKey,
       profile,
+      targetIds,
     });
   } else if (anyBuff) {
     audioOut.push({
@@ -2074,6 +2172,7 @@ function triggerBeatImpact(
       actorKind,
       skillKey: event.skillKey,
       profile,
+      targetIds,
     });
   } else if (anyCrit) {
     audioOut.push({
@@ -2082,6 +2181,7 @@ function triggerBeatImpact(
       actorKind,
       skillKey: event.skillKey,
       profile,
+      targetIds,
     });
   } else if (anyHit) {
     audioOut.push({
@@ -2090,6 +2190,8 @@ function triggerBeatImpact(
       actorKind,
       skillKey: event.skillKey,
       profile,
+      targetIds,
+      glancingHit,
     });
   } else if (event.targets.length > 0) {
     audioOut.push({
@@ -2098,6 +2200,7 @@ function triggerBeatImpact(
       actorKind,
       skillKey: event.skillKey,
       profile,
+      targetIds,
     });
   }
 
@@ -2108,6 +2211,7 @@ function triggerBeatImpact(
       actorKind,
       skillKey: event.skillKey,
       profile,
+      targetIds,
     });
   }
 }

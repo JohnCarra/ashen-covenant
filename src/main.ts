@@ -161,6 +161,7 @@ import {
   type ActionAnimState,
   type FloatingNpcBark,
   type FloatingText,
+  type HudExclusionRect,
   type SpellVfxEvent,
 } from "./render/canvasRenderer";
 import {
@@ -180,6 +181,7 @@ import {
   enqueueFloatingPopup,
   flushCombatAnimations,
   isHitStopActive,
+  resolveCombatAudioSoundId,
   setCombatEffectsReduced,
   type CombatAudioCue,
 } from "./render/combatAnimations";
@@ -354,6 +356,8 @@ let toastTimer: number | null = null;
 // Cached viewport size & per-state overlay/minimap caches to eliminate rAF allocations
 let viewportW = Math.max(1, window.innerWidth || 1280);
 let viewportH = Math.max(1, window.innerHeight || 720);
+let cachedHudExclusionRects: HudExclusionRect[] = [];
+let hudExclusionRectsDirty = true;
 let lastOverlaySession: GameSessionState | null = null;
 let lastOverlayArmedSkillId: string | null = null;
 let lastOverlayHoveredSkillId: string | null = null;
@@ -401,56 +405,19 @@ function pruneExpiredInPlace<T extends { readonly startedAt: number; readonly du
 function playCombatAudioCues(cues: readonly CombatAudioCue[]): void {
   for (let i = 0; i < cues.length; i++) {
     const cue = cues[i];
-    switch (cue.kind) {
-      case "swing":
-        soundEngine.play("melee_swing");
-        break;
-      case "launch":
-        if (cue.actorKind === "vigil_arbalest") {
-          soundEngine.play("ranged_shoot");
-        } else if (cue.vfx === "ember_bolt") {
-          soundEngine.play("spell_fire");
-        } else {
-          soundEngine.play("spell_arcane");
+    let targetArmor = 0;
+    if (cue.targetIds && cue.targetIds.length > 0) {
+      for (let t = 0; t < cue.targetIds.length; t++) {
+        const unit = session.combat.units.find((u) => u.id === cue.targetIds![t]);
+        if (unit) {
+          const totalArmor = (unit.armor ?? 0) + (unit.bonusArmor ?? 0);
+          if (totalArmor > targetArmor) {
+            targetArmor = totalArmor;
+          }
         }
-        break;
-      case "cast":
-        if (cue.vfx === "heal_shimmer") {
-          soundEngine.play("heal");
-        } else if (cue.vfx === "ember_bolt") {
-          soundEngine.play("spell_fire");
-        } else {
-          soundEngine.play("spell_arcane");
-        }
-        break;
-      case "impact":
-        if (cue.vfx === "ember_bolt") {
-          soundEngine.play("spell_fire");
-        } else if (cue.vfx === "arcane_pulse" || cue.vfx === "blight_dart") {
-          soundEngine.play("spell_arcane");
-        } else {
-          soundEngine.play("melee_hit");
-        }
-        break;
-      case "crit":
-        soundEngine.play("crit_hit");
-        break;
-      case "miss":
-        soundEngine.play("ui_click");
-        break;
-      case "heal":
-        soundEngine.play("heal");
-        break;
-      case "buff":
-        soundEngine.play("spell_arcane");
-        break;
-      case "summon":
-        soundEngine.play("shape");
-        break;
-      case "death":
-        soundEngine.play("actor_death");
-        break;
+      }
     }
+    soundEngine.play(resolveCombatAudioSoundId(cue, { targetArmor }));
   }
 }
 
@@ -1004,6 +971,7 @@ function syncCanvasDisplaySize(): void {
   isoRenderer.resize(viewportW, viewportH);
   camera = clampCameraToBounds(camera, getActiveZoneBounds());
   invalidateFrameCaches();
+  hudExclusionRectsDirty = true;
   if (worldMapOpen) {
     syncWorldMapOverlay();
   }
@@ -1523,6 +1491,7 @@ function finishPrologue(): void {
 function syncFlow(): void {
   const player = session.combat.units.find((u) => u.isPlayer === true);
   hudRoots.layer.hidden = appScreen !== "playing";
+  hudExclusionRectsDirty = true;
   const prologueSlides = getPrologueSlides(storyCatalog, session.playerClassId);
 
   renderTitleFlow(
@@ -1674,7 +1643,34 @@ function syncFlow(): void {
   );
 }
 
+function refreshHudExclusionRects(): void {
+  hudExclusionRectsDirty = false;
+  if (hudRoots.layer.hidden) {
+    cachedHudExclusionRects = [];
+    return;
+  }
+  const panels = hudRoots.layer.querySelectorAll<HTMLElement>(
+    ".bottom-dock, .roster-stack, .minimap-frame, .zone-banner"
+  );
+  const rects: HudExclusionRect[] = [];
+  for (let i = 0; i < panels.length; i++) {
+    const el = panels[i];
+    if (el.hidden) continue;
+    const r = el.getBoundingClientRect();
+    if (r.width > 1 && r.height > 1) {
+      rects.push({
+        left: r.left,
+        top: r.top,
+        right: r.right,
+        bottom: r.bottom,
+      });
+    }
+  }
+  cachedHudExclusionRects = rects;
+}
+
 function syncHud(): void {
+  hudExclusionRectsDirty = true;
   renderHud(
     hudRoots,
     {
@@ -4133,6 +4129,10 @@ function frame(nowMs: number): void {
     updateTacticalPill(hudRoots, null);
   }
 
+  if (hudExclusionRectsDirty) {
+    refreshHudExclusionRects();
+  }
+
   isoRenderer.render(session, {
     camera,
     reachableTiles: cachedReachableTiles,
@@ -4163,6 +4163,7 @@ function frame(nowMs: number): void {
     spellVfx,
     floatingTexts,
     combatAnim,
+    hudExclusionRects: cachedHudExclusionRects,
     timeSeconds: nowMs / 1000,
     nowMs,
     viewportWidth: viewportW,
