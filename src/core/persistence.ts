@@ -14,6 +14,7 @@ import {
   getClassMechanicsBonus,
 } from "./classes";
 import { hydrateFactionState } from "./factions";
+import { isInBounds, isWalkable, type GridMap, type Position } from "./grid";
 import {
   EMPTY_EQUIPPED_ITEMS,
   STARTER_INVENTORY,
@@ -34,6 +35,7 @@ import {
   ZonePropSchema,
   ZoneThemeSchema,
   ZoneTrapSchema,
+  buildEffectiveGrid,
   createEmptyFog,
   fail,
   recomputeFogOfWar,
@@ -464,6 +466,71 @@ function formatZodIssues(error: z.ZodError): string {
   return `${path}${first.message}`;
 }
 
+function findNearestWalkableTileBfs(
+  grid: GridMap,
+  origin: Position,
+  occupiedKeys: ReadonlySet<string>,
+  fallbackAnchor: Position
+): Position {
+  const clampedStart: Position = {
+    x: Math.max(0, Math.min(grid.width - 1, Math.round(origin.x))),
+    y: Math.max(0, Math.min(grid.height - 1, Math.round(origin.y))),
+  };
+  const seeds: Position[] = [clampedStart];
+  const clampedFallback: Position = {
+    x: Math.max(0, Math.min(grid.width - 1, Math.round(fallbackAnchor.x))),
+    y: Math.max(0, Math.min(grid.height - 1, Math.round(fallbackAnchor.y))),
+  };
+  if (
+    clampedFallback.x !== clampedStart.x ||
+    clampedFallback.y !== clampedStart.y
+  ) {
+    seeds.push(clampedFallback);
+  }
+
+  const dirs: readonly Position[] = [
+    { x: 0, y: 1 },
+    { x: 1, y: 0 },
+    { x: 0, y: -1 },
+    { x: -1, y: 0 },
+  ];
+
+  for (const seed of seeds) {
+    const seedKey = `${seed.x},${seed.y}`;
+    if (isWalkable(grid, seed) && !occupiedKeys.has(seedKey)) {
+      return seed;
+    }
+    const visited = new Set<string>([seedKey]);
+    const queue: Position[] = [seed];
+    for (let head = 0; head < queue.length; head++) {
+      const current = queue[head];
+      for (const dir of dirs) {
+        const next: Position = { x: current.x + dir.x, y: current.y + dir.y };
+        if (!isInBounds(grid, next)) continue;
+        const key = `${next.x},${next.y}`;
+        if (visited.has(key)) continue;
+        visited.add(key);
+        if (isWalkable(grid, next) && !occupiedKeys.has(key)) {
+          return next;
+        }
+        queue.push(next);
+      }
+    }
+  }
+
+  // Last-resort scan for any walkable tile on the grid
+  for (let y = 0; y < grid.height; y++) {
+    for (let x = 0; x < grid.width; x++) {
+      const pos = { x, y };
+      const key = `${x},${y}`;
+      if (isWalkable(grid, pos) && !occupiedKeys.has(key)) {
+        return pos;
+      }
+    }
+  }
+  return clampedFallback;
+}
+
 export function serializeSession(session: GameSessionState): string {
   return JSON.stringify(session);
 }
@@ -562,6 +629,48 @@ export function deserializeSession(rawJson: string): SessionResult {
     };
   });
 
+  const effectiveGrid = buildEffectiveGrid(data.combat.grid, data.doors);
+  const occupiedKeys = new Set<string>();
+  for (const npc of data.npcs) {
+    occupiedKeys.add(`${npc.position.x},${npc.position.y}`);
+  }
+  for (const forge of data.forges) {
+    occupiedKeys.add(`${forge.x},${forge.y}`);
+  }
+  for (const unit of hydratedUnits) {
+    if (
+      unit.hp > 0 &&
+      isInBounds(effectiveGrid, unit.position) &&
+      isWalkable(effectiveGrid, unit.position)
+    ) {
+      occupiedKeys.add(`${unit.position.x},${unit.position.y}`);
+    }
+  }
+  const fallbackSpawn: Position =
+    Object.values(data.spawns)[0] ?? data.exitTile;
+
+  // Safeguard legacy/migrated saves: snap any out-of-bounds or wall-blocked unit
+  // deterministically to the nearest walkable tile via BFS while keeping valid tiles lossless.
+  const safeUnits = hydratedUnits.map((unit) => {
+    if (
+      isInBounds(effectiveGrid, unit.position) &&
+      isWalkable(effectiveGrid, unit.position)
+    ) {
+      return unit;
+    }
+    const snapped = findNearestWalkableTileBfs(
+      effectiveGrid,
+      unit.position,
+      occupiedKeys,
+      fallbackSpawn
+    );
+    occupiedKeys.add(`${snapped.x},${snapped.y}`);
+    return {
+      ...unit,
+      position: snapped,
+    };
+  });
+
   const defaultMechanics =
     BASE_MECHANICS_SKILL +
     getClassMechanicsBonus(data.playerClassId) +
@@ -623,7 +732,7 @@ export function deserializeSession(rawJson: string): SessionResult {
     resolvedEndingId: data.resolvedEndingId,
     combat: {
       grid: data.combat.grid,
-      units: hydratedUnits,
+      units: safeUnits,
       bindingState: {
         ...data.combat.bindingState,
         boundConstructs: hydratedBoundConstructs,

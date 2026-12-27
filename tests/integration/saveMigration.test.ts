@@ -312,4 +312,42 @@ describe("era-specific migration defaults", () => {
     expect(northGate.ok).toBe(true);
     if (northGate.ok) expect(northGate.session.zoneId).toBe("ashen_causeway");
   });
+
+  it("deterministically snaps out-of-bounds or wall-blocked legacy unit coordinates to nearest walkable tiles on load", () => {
+    const rawText = readFixtureText("pre-relic-v0.28.json");
+    const mutated = JSON.parse(rawText) as RawSave & {
+      combat: {
+        grid: { width: number; height: number; tiles: string[][] };
+        units: Array<{ id: string; hp: number; position: { x: number; y: number }; isPlayer?: boolean }>;
+      };
+    };
+
+    // Place player on a solid wall tile (0, 0) and verify BFS snapping moves them onto a valid walkable tile
+    mutated.combat.units = mutated.combat.units.map((u) =>
+      u.isPlayer ? { ...u, position: { x: 0, y: 0 } } : u
+    );
+    const wallLoaded = deserializeSession(JSON.stringify(mutated));
+    expect(wallLoaded.ok).toBe(true);
+    if (!wallLoaded.ok) return;
+    const snappedFromWall = wallLoaded.session.combat.units.find((u) => u.isPlayer)!;
+    expect(
+      wallLoaded.session.combat.grid.tiles[snappedFromWall.position.y][snappedFromWall.position.x]
+    ).toBe("floor");
+
+    // Place player out of grid bounds (99, 99) and verify deterministic BFS snap back inside bounds
+    mutated.combat.units = mutated.combat.units.map((u) =>
+      u.isPlayer ? { ...u, position: { x: 99, y: 99 } } : u
+    );
+    const oobLoaded = deserializeSession(JSON.stringify(mutated));
+    expect(oobLoaded.ok).toBe(true);
+    if (!oobLoaded.ok) return;
+    const snappedFromOob = oobLoaded.session.combat.units.find((u) => u.isPlayer)!;
+    expect(snappedFromOob.position.x).toBeGreaterThanOrEqual(0);
+    expect(snappedFromOob.position.x).toBeLessThan(oobLoaded.session.combat.grid.width);
+    expect(snappedFromOob.position.y).toBeGreaterThanOrEqual(0);
+    expect(snappedFromOob.position.y).toBeLessThan(oobLoaded.session.combat.grid.height);
+    expect(
+      oobLoaded.session.combat.grid.tiles[snappedFromOob.position.y][snappedFromOob.position.x]
+    ).toBe("floor");
+  });
 });

@@ -863,17 +863,17 @@ describe("0.33.1 overcast tier, actor readability floor, map-bounds particle cla
     const grid = campSession.combat.grid;
     const bounds = computePlayableTileBounds(grid, 0.2);
 
-    // Ash-Gate Camp is 14x14 with perimeter timber walls on x=0,13 and y=0,13
+    // Ash-Gate Camp has perimeter timber walls on x=0,width-1 and y=0,height-1
     expect(bounds.minGx).toBeGreaterThanOrEqual(1);
-    expect(bounds.maxGx).toBeLessThanOrEqual(12);
+    expect(bounds.maxGx).toBeLessThanOrEqual(grid.width - 2);
     expect(bounds.minGy).toBeGreaterThanOrEqual(1);
-    expect(bounds.maxGy).toBeLessThanOrEqual(12);
+    expect(bounds.maxGy).toBeLessThanOrEqual(grid.height - 2);
 
     // Out-of-map coordinates in the black void are rejected
     expect(isPointWithinTileBounds({ x: -2, y: 6 }, bounds)).toBe(false);
-    expect(isPointWithinTileBounds({ x: 14.5, y: 6 }, bounds)).toBe(false);
+    expect(isPointWithinTileBounds({ x: grid.width + 0.5, y: 6 }, bounds)).toBe(false);
     expect(isPointWithinTileBounds({ x: 6, y: -1 }, bounds)).toBe(false);
-    expect(isPointWithinTileBounds({ x: 6, y: 13.4 }, bounds)).toBe(false);
+    expect(isPointWithinTileBounds({ x: 6, y: grid.height - 0.6 }, bounds)).toBe(false);
     expect(isPointWithinTileBounds({ x: Number.NaN, y: 6 }, bounds)).toBe(
       false
     );
@@ -889,17 +889,21 @@ describe("0.33.1 overcast tier, actor readability floor, map-bounds particle cla
 
     // Playable tile test accepts open explored floor tiles, rejects wall tiles & unexplored fog
     const exploredFog = grid.tiles.map((row) => row.map(() => 2 as const));
+    const openCenter = campSession.props.find((p) => p.type === "bonfire")!.position;
     expect(
-      isPlayableAmbientParticleTile({ x: 6, y: 6 }, grid, bounds, exploredFog)
+      isPlayableAmbientParticleTile(openCenter, grid, bounds, exploredFog)
     ).toBe(true);
-    // Shack interior wall at (4, 1) is rejected even though inside bounding box
+    // Interior wall tile inside bounding box is rejected
+    const interiorWall = sampleZones.ash_gate_camp.walls.find(
+      (w) => w.x > 0 && w.x < grid.width - 1 && w.y > 0 && w.y < grid.height - 1
+    )!;
     expect(
-      isPlayableAmbientParticleTile({ x: 4, y: 1 }, grid, bounds, exploredFog)
+      isPlayableAmbientParticleTile(interiorWall, grid, bounds, exploredFog)
     ).toBe(false);
     // Unexplored fog tile is rejected
     const darkFog = grid.tiles.map((row) => row.map(() => 0 as const));
     expect(
-      isPlayableAmbientParticleTile({ x: 6, y: 6 }, grid, bounds, darkFog)
+      isPlayableAmbientParticleTile(openCenter, grid, bounds, darkFog)
     ).toBe(false);
   });
 
@@ -910,11 +914,21 @@ describe("0.33.1 overcast tier, actor readability floor, map-bounds particle cla
     );
     const grid = campSession.combat.grid;
 
-    // Braziers at (5, 12) and (7, 12) sit directly behind the y=13 lower-left timber wall near Foundry Trail
-    expect(isFlameBloomOccludedByForegroundWall(5, 12, grid)).toBe(true);
-    expect(isFlameBloomOccludedByForegroundWall(7, 12, grid)).toBe(true);
-    // Central bonfire at (6, 6) is in the open square with no foreground wall immediately in front
-    expect(isFlameBloomOccludedByForegroundWall(6, 6, grid)).toBe(false);
+    // Southern exit braziers sit directly behind the y=height-1 lower-left timber wall near Foundry Trail
+    const southBoundaryBraziers = campSession.props.filter(
+      (p) => p.type === "brazier" && p.position.y === grid.height - 2
+    );
+    expect(southBoundaryBraziers.length).toBeGreaterThanOrEqual(2);
+    for (const b of southBoundaryBraziers) {
+      expect(
+        isFlameBloomOccludedByForegroundWall(b.position.x, b.position.y, grid)
+      ).toBe(true);
+    }
+    // Central bonfire is in the open square with no foreground wall immediately in front
+    const bonfire = campSession.props.find((p) => p.type === "bonfire")!.position;
+    expect(
+      isFlameBloomOccludedByForegroundWall(bonfire.x, bonfire.y, grid)
+    ).toBe(false);
   });
 
   it("maintains >= 70% actor readability in unlit dungeon corners via normal-blend lift and upper-torso wall-shadow sampling", () => {

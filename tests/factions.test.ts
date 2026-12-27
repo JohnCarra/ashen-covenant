@@ -548,10 +548,12 @@ describe("Vendor & Trainer Faction Pricing, Hostile Refusal, and Gated Stock", (
 
   it("scales trainer prices by faction tier, enforces faction-gated training, and refuses Hostile players", () => {
     // Master Torin (iron_covenant) in Ashfall Outpost
+    const baseOutpost = createGameSession(zoneCatalog.ashfall_outpost, catalog);
+    const torinPos = baseOutpost.npcs.find((n) => n.id === "outpost_trainer_torin")!.position;
     let outpost = movePlayerTo(
-      { ...createGameSession(zoneCatalog.ashfall_outpost, catalog), gold: 500 },
-      8,
-      13
+      { ...baseOutpost, gold: 500 },
+      torinPos.x,
+      torinPos.y + 1
     );
 
     // Trusted (-10%): Leadership base 60 -> 54g
@@ -611,10 +613,12 @@ describe("Vendor & Trainer Faction Pricing, Hostile Refusal, and Gated Stock", (
     ).toMatchObject({ ok: false, error: { code: "FACTION_HOSTILE" } });
 
     // Field Smith Hal (free_artificers) in Ash-Gate Camp: Artificer Lore gated at Trusted (15+)
+    const baseCamp = createGameSession(zoneCatalog.ash_gate_camp, catalog);
+    const halPos = baseCamp.npcs.find((n) => n.id === "camp_smith_hal")!.position;
     const camp = movePlayerTo(
-      { ...createGameSession(zoneCatalog.ash_gate_camp, catalog), gold: 500 },
-      9,
-      8
+      { ...baseCamp, gold: 500 },
+      halPos.x - 1,
+      halPos.y
     );
     const neutralOffers = getTrainerSkillOffers(camp, "camp_smith_hal");
     const loreOffer = neutralOffers.find((o) => o.skillId === "lore");
