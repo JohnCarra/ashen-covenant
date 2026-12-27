@@ -46,6 +46,13 @@ export interface SpellVfxEvent {
   readonly durationMs: number;
 }
 
+export interface HudExclusionRect {
+  readonly left: number;
+  readonly top: number;
+  readonly right: number;
+  readonly bottom: number;
+}
+
 export interface IsoRenderOptions {
   readonly camera: CameraState;
   readonly reachableTiles: readonly import("../core/session").ReachableTile[];
@@ -74,6 +81,7 @@ export interface IsoRenderOptions {
   readonly spellVfx: readonly SpellVfxEvent[];
   readonly floatingTexts: readonly FloatingText[];
   readonly combatAnim?: CombatAnimationTimeline;
+  readonly hudExclusionRects?: readonly HudExclusionRect[];
   readonly timeSeconds: number;
   readonly nowMs: number;
   readonly viewportWidth?: number;
@@ -101,6 +109,70 @@ export function resolveCanvasNpcForRender(npc: ZoneNpc): ZoneNpc {
     return { ...npc, spriteId: npc.role };
   }
   return { ...npc, spriteId: "elder" };
+}
+
+/**
+ * Pure screen-space HUD-overlap visibility helper for floating world labels
+ * (e.g., exit signs, quest markers, bark bubbles) in `worldOverlayLayer`.
+ * Returns `0` when the label box overlaps any HUD panel (plus `marginPx`) or
+ * clips past the viewport edge, smoothly fades in `(0, 1)` within `fadeBandPx`
+ * of a panel border, and returns `1` when completely clear of UI chrome.
+ */
+export function computeWorldLabelHudVisibility(
+  labelRect: HudExclusionRect,
+  hudRects: readonly HudExclusionRect[],
+  options: {
+    readonly viewportWidth?: number;
+    readonly viewportHeight?: number;
+    readonly marginPx?: number;
+    readonly fadeBandPx?: number;
+  } = {}
+): number {
+  const margin = Math.max(0, options.marginPx ?? 6);
+  const fadeBand = Math.max(0, options.fadeBandPx ?? 14);
+
+  if (
+    options.viewportWidth !== undefined &&
+    options.viewportHeight !== undefined
+  ) {
+    if (
+      labelRect.left < 2 ||
+      labelRect.top < 2 ||
+      labelRect.right > options.viewportWidth - 2 ||
+      labelRect.bottom > options.viewportHeight - 2
+    ) {
+      return 0;
+    }
+  }
+
+  let visibility = 1;
+  for (let i = 0; i < hudRects.length; i++) {
+    const hud = hudRects[i];
+    if (hud.right <= hud.left || hud.bottom <= hud.top) continue;
+
+    const dx = Math.max(
+      hud.left - margin - labelRect.right,
+      labelRect.left - (hud.right + margin),
+      0
+    );
+    const dy = Math.max(
+      hud.top - margin - labelRect.bottom,
+      labelRect.top - (hud.bottom + margin),
+      0
+    );
+    const edgeDist = Math.hypot(dx, dy);
+    if (edgeDist <= 0) {
+      return 0;
+    }
+    if (fadeBand > 0 && edgeDist < fadeBand) {
+      const localAlpha = edgeDist / fadeBand;
+      if (localAlpha < visibility) {
+        visibility = localAlpha;
+      }
+    }
+  }
+
+  return visibility;
 }
 
 /**

@@ -67,6 +67,14 @@
     "width": 128,
     "height": 120
   },
+  "sprites/guard_iron_warden.png": {
+    "width": 128,
+    "height": 104
+  },
+  "sprites/guard_vigil_arbalest.png": {
+    "width": 128,
+    "height": 104
+  },
   "sprites/ash_golem.png": {
     "width": 128,
     "height": 120
@@ -75,13 +83,61 @@
     "width": 128,
     "height": 120
   },
-  "sprites/guard_iron_warden.png": {
+  "sprites/guard_iron_warden_attack.png": {
     "width": 128,
     "height": 104
   },
-  "sprites/guard_vigil_arbalest.png": {
+  "sprites/guard_vigil_arbalest_attack.png": {
     "width": 128,
     "height": 104
+  },
+  "sprites/outlands_raider_attack.png": {
+    "width": 96,
+    "height": 96
+  },
+  "sprites/gate_captain_varek_attack.png": {
+    "width": 128,
+    "height": 120
+  },
+  "sprites/arch_warden_malakor_attack.png": {
+    "width": 128,
+    "height": 120
+  },
+  "sprites/clay_hound_attack.png": {
+    "width": 104,
+    "height": 80
+  },
+  "sprites/lantern_wisp_attack.png": {
+    "width": 128,
+    "height": 104
+  },
+  "sprites/ironback_boar_attack.png": {
+    "width": 104,
+    "height": 80
+  },
+  "sprites/ash_golem_attack.png": {
+    "width": 128,
+    "height": 120
+  },
+  "sprites/obsidian_sentinel_attack.png": {
+    "width": 96,
+    "height": 96
+  },
+  "sprites/cinder_weaver_attack.png": {
+    "width": 96,
+    "height": 96
+  },
+  "sprites/ash_stalker_attack.png": {
+    "width": 128,
+    "height": 96
+  },
+  "sprites/bile_crawler_attack.png": {
+    "width": 128,
+    "height": 96
+  },
+  "sprites/town_guard_attack.png": {
+    "width": 128,
+    "height": 96
   },
   "tiles/floor_cobble.png": {
     "width": 64,

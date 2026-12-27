@@ -19,6 +19,14 @@ export type CombatBeatPhase =
   | "recover"
   | "done";
 
+export type WeaponChoreographyProfile =
+  | "thrust"
+  | "crossbow"
+  | "cleave"
+  | "hammer"
+  | "bite"
+  | "spell";
+
 export type ProjectileStyle =
   | "ember_bolt"
   | "crossbow_bolt"
@@ -28,10 +36,12 @@ export type ProjectileStyle =
 
 export type ImpactStyle =
   | "metallic_sparks"
+  | "thrust_pierce"
   | "bolt_impact"
   | "claw_slash"
   | "spectral_burst"
   | "dust_impact"
+  | "hammer_slam"
   | "ash_shockwave"
   | "boss_cleave"
   | "boss_arcane_ash"
@@ -60,10 +70,102 @@ export interface CombatAudioCue {
   readonly vfx: CombatVisualVfxKey;
   readonly actorKind: FigureKind;
   readonly skillKey: string;
+  readonly profile: WeaponChoreographyProfile;
+  readonly targetIds?: readonly string[];
+  readonly glancingHit?: boolean;
+}
+
+export type CombatResolvedSoundId =
+  | "melee_swing"
+  | "melee_hit"
+  | "crossbow_fire"
+  | "crossbow_hit"
+  | "crossbow_armor_hit"
+  | "crit_hit"
+  | "spell_fire"
+  | "spell_arcane"
+  | "status_acid"
+  | "heal"
+  | "shape"
+  | "actor_death"
+  | "ui_click";
+
+/**
+ * Maps a timeline-synchronized combat audio cue (fired strictly on launch vs
+ * projectile/melee arrival) into the exact semantic SFX cue ID.
+ * Crossbow bolts use dry latch/string release (`crossbow_fire`) on launch and
+ * dry piercing thud (`crossbow_hit`) or crisp deflect (`crossbow_armor_hit`)
+ * strictly on bolt arrival — never ringing sword clangs or hollow wood knocks.
+ */
+export function resolveCombatAudioSoundId(
+  cue: CombatAudioCue,
+  options: { readonly targetArmor?: number } = {}
+): CombatResolvedSoundId {
+  const isCrossbow =
+    cue.profile === "crossbow" ||
+    cue.actorKind === "vigil_arbalest" ||
+    cue.actorKind === "outlands_raider";
+  const targetArmor = options.targetArmor ?? 0;
+
+  switch (cue.kind) {
+    case "swing":
+      return "melee_swing";
+    case "launch":
+      if (isCrossbow) {
+        return "crossbow_fire";
+      }
+      if (cue.vfx === "ember_bolt") {
+        return "spell_fire";
+      }
+      return "spell_arcane";
+    case "cast":
+      if (cue.vfx === "heal_shimmer") {
+        return "heal";
+      }
+      if (cue.vfx === "ember_bolt") {
+        return "spell_fire";
+      }
+      return "spell_arcane";
+    case "impact":
+      if (isCrossbow) {
+        return cue.glancingHit || targetArmor >= 3
+          ? "crossbow_armor_hit"
+          : "crossbow_hit";
+      }
+      if (cue.vfx === "ember_bolt") {
+        return "spell_fire";
+      }
+      if (cue.vfx === "blight_dart") {
+        return "status_acid";
+      }
+      if (cue.vfx === "arcane_pulse" || cue.profile === "spell") {
+        return "spell_arcane";
+      }
+      return "melee_hit";
+    case "crit":
+      if (isCrossbow) {
+        return "crossbow_hit";
+      }
+      return "crit_hit";
+    case "miss":
+      if (isCrossbow) {
+        return "crossbow_armor_hit";
+      }
+      return "ui_click";
+    case "heal":
+      return "heal";
+    case "buff":
+      return "spell_arcane";
+    case "summon":
+      return "shape";
+    case "death":
+      return "actor_death";
+  }
 }
 
 export interface ArchetypeCombatCue {
   readonly archetype: FigureKind;
+  readonly choreographyProfile: WeaponChoreographyProfile;
   readonly label: string;
   readonly windupMs: number;
   readonly actionMs: number;
@@ -111,6 +213,7 @@ export interface ActiveProjectile {
   readonly currentGx: number;
   readonly currentGy: number;
   readonly progress: number;
+  readonly muzzleOffsetPx: number;
   readonly arcHeightPx: number;
   readonly angleRad: number;
   readonly color: string;
@@ -136,7 +239,13 @@ export interface ActiveVfxBurst {
   readonly progress: number;
 }
 
-export type CombatSweepStyle = "slash_arc" | "spell_smear";
+export type CombatSweepStyle =
+  | "slash_arc"
+  | "thrust_streak"
+  | "bowstring_puff"
+  | "slam_arc"
+  | "bite_lunge"
+  | "spell_smear";
 
 export interface ActiveCombatSweep {
   readonly id: number;
@@ -337,12 +446,13 @@ export interface HitStopOptions {
   readonly isMelee: boolean;
   readonly isCrit: boolean;
   readonly isHeavy?: boolean;
+  readonly isCrossbow?: boolean;
   readonly effectsReduced?: boolean;
 }
 
 /**
- * Computes a clamped 45-60ms hit-stop freeze duration for solid melee or
- * critical hits, returning 0ms under `Effects: Reduced` or non-impacting swings.
+ * Computes a clamped 45-60ms hit-stop freeze duration for solid melee, crossbow,
+ * or critical hits, returning 0ms under `Effects: Reduced` or non-impacting swings.
  */
 export function computeHitStopDurationMs(options: HitStopOptions): number {
   if (options.effectsReduced) {
@@ -350,12 +460,17 @@ export function computeHitStopDurationMs(options: HitStopOptions): number {
   }
   if (options.isCrit) {
     const raw =
-      options.isMelee || options.isHeavy ? HIT_STOP_CRIT_MS : HIT_STOP_MIN_MS;
+      options.isMelee || options.isHeavy || options.isCrossbow
+        ? HIT_STOP_CRIT_MS
+        : HIT_STOP_MIN_MS;
     return Math.max(0, Math.min(HIT_STOP_MAX_MS, raw));
   }
   if (options.isMelee) {
     const raw = options.isHeavy ? HIT_STOP_HEAVY_MS : HIT_STOP_MELEE_MS;
     return Math.max(0, Math.min(HIT_STOP_MAX_MS, raw));
+  }
+  if (options.isCrossbow) {
+    return HIT_STOP_MIN_MS;
   }
   return 0;
 }
@@ -389,6 +504,7 @@ const POPUP_JITTER_PATTERN = [0, -14, 14, -22, 22, -8, 8] as const;
 export const ARCHETYPE_COMBAT_CUES: Readonly<Record<FigureKind, ArchetypeCombatCue>> = {
   artificer: {
     archetype: "artificer",
+    choreographyProfile: "spell",
     label: "Artificer Strike",
     windupMs: 70,
     actionMs: 115,
@@ -412,7 +528,8 @@ export const ARCHETYPE_COMBAT_CUES: Readonly<Record<FigureKind, ArchetypeCombatC
   },
   player_iron_warden: {
     archetype: "player_iron_warden",
-    label: "Warden Heavy Strike",
+    choreographyProfile: "cleave",
+    label: "Warden Steel Cleave",
     windupMs: 80,
     actionMs: 110,
     impactMs: 70,
@@ -421,21 +538,22 @@ export const ARCHETYPE_COMBAT_CUES: Readonly<Record<FigureKind, ArchetypeCombatC
     windupLiftPx: 1,
     lungePx: 22,
     lungeLiftPx: 0,
-    telegraphColor: "#e6b468",
+    telegraphColor: "#c8dcf2",
     telegraphGlow: true,
     projectileStyle: null,
     projectileSpriteKey: null,
     impactStyle: "metallic_sparks",
     impactSpriteKey: null,
     accentSpriteKey: null,
-    particleColor: "#fff0c2",
-    particleSecondaryColor: "#ff9b4a",
-    particleCount: 10,
-    shakeTrauma: 0.22,
+    particleColor: "#f2f7ff",
+    particleSecondaryColor: "#ffc278",
+    particleCount: 11,
+    shakeTrauma: 0.24,
   },
   ash_hexer: {
     archetype: "ash_hexer",
-    label: "Hexer Lash",
+    choreographyProfile: "spell",
+    label: "Hexer Arcane Lash",
     windupMs: 75,
     actionMs: 115,
     impactMs: 65,
@@ -458,35 +576,37 @@ export const ARCHETYPE_COMBAT_CUES: Readonly<Record<FigureKind, ArchetypeCombatC
   },
   iron_warden: {
     archetype: "iron_warden",
-    label: "Iron Warden Shield-Brace & Strike",
-    windupMs: 95,
-    actionMs: 110,
-    impactMs: 70,
-    recoverMs: 140,
+    choreographyProfile: "thrust",
+    label: "Iron Warden Halberd Thrust",
+    windupMs: 85,
+    actionMs: 95,
+    impactMs: 65,
+    recoverMs: 130,
     pullbackPx: 7,
-    windupLiftPx: 2,
-    lungePx: 20,
+    windupLiftPx: 1,
+    lungePx: 22,
     lungeLiftPx: 0,
-    telegraphColor: "#c2d4e8",
+    telegraphColor: "#c9d9eb",
     telegraphGlow: true,
     projectileStyle: null,
     projectileSpriteKey: null,
-    impactStyle: "metallic_sparks",
+    impactStyle: "thrust_pierce",
     impactSpriteKey: null,
     accentSpriteKey: VFX_WARD_KEY,
     particleColor: "#eef6ff",
-    particleSecondaryColor: "#ffb85c",
-    particleCount: 12,
-    shakeTrauma: 0.22,
+    particleSecondaryColor: "#ffbe66",
+    particleCount: 11,
+    shakeTrauma: 0.2,
   },
   vigil_arbalest: {
     archetype: "vigil_arbalest",
+    choreographyProfile: "crossbow",
     label: "Vigil Arbalest Crossbow Volley",
     windupMs: 110,
-    actionMs: 145,
+    actionMs: 150,
     impactMs: 60,
     recoverMs: 125,
-    pullbackPx: 5,
+    pullbackPx: 3,
     windupLiftPx: 0,
     lungePx: -9,
     lungeLiftPx: 0,
@@ -504,6 +624,7 @@ export const ARCHETYPE_COMBAT_CUES: Readonly<Record<FigureKind, ArchetypeCombatC
   },
   clay_hound: {
     archetype: "clay_hound",
+    choreographyProfile: "bite",
     label: "Clay Hound Pounce",
     windupMs: 80,
     actionMs: 95,
@@ -527,6 +648,7 @@ export const ARCHETYPE_COMBAT_CUES: Readonly<Record<FigureKind, ArchetypeCombatC
   },
   lantern_wisp: {
     archetype: "lantern_wisp",
+    choreographyProfile: "spell",
     label: "Lantern Wisp Arcane Bolt",
     windupMs: 100,
     actionMs: 165,
@@ -550,8 +672,9 @@ export const ARCHETYPE_COMBAT_CUES: Readonly<Record<FigureKind, ArchetypeCombatC
   },
   ironback_boar: {
     archetype: "ironback_boar",
-    label: "Ironback Boar Charge",
-    windupMs: 115,
+    choreographyProfile: "bite",
+    label: "Ironback Boar Gore Charge",
+    windupMs: 110,
     actionMs: 115,
     impactMs: 75,
     recoverMs: 145,
@@ -573,15 +696,16 @@ export const ARCHETYPE_COMBAT_CUES: Readonly<Record<FigureKind, ArchetypeCombatC
   },
   ash_golem: {
     archetype: "ash_golem",
-    label: "Ash Golem Ground Slam",
-    windupMs: 130,
+    choreographyProfile: "hammer",
+    label: "Ash Golem Molten Slam",
+    windupMs: 135,
     actionMs: 120,
     impactMs: 85,
     recoverMs: 165,
     pullbackPx: 9,
-    windupLiftPx: -5,
+    windupLiftPx: -6,
     lungePx: 22,
-    lungeLiftPx: 3,
+    lungeLiftPx: 4,
     telegraphColor: "#ff7e29",
     telegraphGlow: true,
     projectileStyle: null,
@@ -592,17 +716,18 @@ export const ARCHETYPE_COMBAT_CUES: Readonly<Record<FigureKind, ArchetypeCombatC
     particleColor: "#ff923b",
     particleSecondaryColor: "#9e8f85",
     particleCount: 18,
-    shakeTrauma: 0.48,
+    shakeTrauma: 0.52,
   },
   obsidian_sentinel: {
     archetype: "obsidian_sentinel",
+    choreographyProfile: "hammer",
     label: "Obsidian Sentinel Seismic Slam",
     windupMs: 135,
     actionMs: 120,
     impactMs: 90,
     recoverMs: 170,
     pullbackPx: 10,
-    windupLiftPx: -6,
+    windupLiftPx: -7,
     lungePx: 24,
     lungeLiftPx: 4,
     telegraphColor: "#6bf4ff",
@@ -615,11 +740,12 @@ export const ARCHETYPE_COMBAT_CUES: Readonly<Record<FigureKind, ArchetypeCombatC
     particleColor: "#6bf4ff",
     particleSecondaryColor: "#9aa8ff",
     particleCount: 20,
-    shakeTrauma: 0.54,
+    shakeTrauma: 0.58,
   },
   cinder_weaver: {
     archetype: "cinder_weaver",
-    label: "Cinder Weaver Caustic Bolt",
+    choreographyProfile: "spell",
+    label: "Cinder Weaver Fire Bolt",
     windupMs: 95,
     actionMs: 165,
     impactMs: 70,
@@ -628,29 +754,30 @@ export const ARCHETYPE_COMBAT_CUES: Readonly<Record<FigureKind, ArchetypeCombatC
     windupLiftPx: -5,
     lungePx: -7,
     lungeLiftPx: -3,
-    telegraphColor: "#a6f26b",
+    telegraphColor: "#ff9642",
     telegraphGlow: true,
-    projectileStyle: "blight_dart",
-    projectileSpriteKey: VFX_BLIGHT_KEY,
-    impactStyle: "blight_burst",
-    impactSpriteKey: VFX_BLIGHT_KEY,
-    accentSpriteKey: FIRE_BURST_VFX_KEY,
-    particleColor: "#a6f26b",
-    particleSecondaryColor: "#ff8c42",
+    projectileStyle: "ember_bolt",
+    projectileSpriteKey: VFX_CINDER_BOLT_KEY,
+    impactStyle: "fire_burst",
+    impactSpriteKey: FIRE_BURST_VFX_KEY,
+    accentSpriteKey: null,
+    particleColor: "#ff9c42",
+    particleSecondaryColor: "#ffe494",
     particleCount: 16,
     shakeTrauma: 0.24,
   },
   ash_stalker: {
     archetype: "ash_stalker",
+    choreographyProfile: "bite",
     label: "Ash Stalker Pounce",
     windupMs: 85,
-    actionMs: 105,
+    actionMs: 100,
     impactMs: 70,
     recoverMs: 130,
     pullbackPx: 8,
-    windupLiftPx: -4,
-    lungePx: 23,
-    lungeLiftPx: -3,
+    windupLiftPx: 2,
+    lungePx: 24,
+    lungeLiftPx: -6,
     telegraphColor: "#ff9b42",
     telegraphGlow: false,
     projectileStyle: null,
@@ -665,17 +792,18 @@ export const ARCHETYPE_COMBAT_CUES: Readonly<Record<FigureKind, ArchetypeCombatC
   },
   outlands_raider: {
     archetype: "outlands_raider",
-    label: "Outlands Raider Shot",
-    windupMs: 95,
-    actionMs: 155,
-    impactMs: 65,
+    choreographyProfile: "crossbow",
+    label: "Outlands Raider Crossbow Shot",
+    windupMs: 110,
+    actionMs: 150,
+    impactMs: 60,
     recoverMs: 130,
-    pullbackPx: 5,
-    windupLiftPx: -2,
-    lungePx: -7,
-    lungeLiftPx: -1,
+    pullbackPx: 3,
+    windupLiftPx: 0,
+    lungePx: -9,
+    lungeLiftPx: 0,
     telegraphColor: "#f2c15a",
-    telegraphGlow: false,
+    telegraphGlow: true,
     projectileStyle: "crossbow_bolt",
     projectileSpriteKey: null,
     impactStyle: "bolt_impact",
@@ -683,11 +811,12 @@ export const ARCHETYPE_COMBAT_CUES: Readonly<Record<FigureKind, ArchetypeCombatC
     accentSpriteKey: null,
     particleColor: "#ffd98c",
     particleSecondaryColor: "#9aa5b4",
-    particleCount: 11,
+    particleCount: 10,
     shakeTrauma: 0.16,
   },
   bile_crawler: {
     archetype: "bile_crawler",
+    choreographyProfile: "spell",
     label: "Bile Crawler Acid Spit",
     windupMs: 95,
     actionMs: 160,
@@ -711,30 +840,32 @@ export const ARCHETYPE_COMBAT_CUES: Readonly<Record<FigureKind, ArchetypeCombatC
   },
   gate_captain_varek: {
     archetype: "gate_captain_varek",
-    label: "Gate-Captain Varek Sweeping Cleave",
-    windupMs: 125,
-    actionMs: 125,
+    choreographyProfile: "hammer",
+    label: "Gate-Captain Varek Warhammer Slam",
+    windupMs: 135,
+    actionMs: 120,
     impactMs: 85,
-    recoverMs: 160,
+    recoverMs: 165,
     pullbackPx: 10,
-    windupLiftPx: -3,
-    lungePx: 25,
-    lungeLiftPx: -2,
-    telegraphColor: "#ff5c4a",
+    windupLiftPx: -6,
+    lungePx: 24,
+    lungeLiftPx: 4,
+    telegraphColor: "#ff6d4a",
     telegraphGlow: true,
     projectileStyle: null,
     projectileSpriteKey: null,
-    impactStyle: "boss_cleave",
+    impactStyle: "hammer_slam",
     impactSpriteKey: FIRE_BURST_VFX_KEY,
     accentSpriteKey: null,
-    particleColor: "#ff7a5c",
-    particleSecondaryColor: "#ffe099",
-    particleCount: 18,
-    shakeTrauma: 0.52,
+    particleColor: "#ff9b5c",
+    particleSecondaryColor: "#d6c8b6",
+    particleCount: 20,
+    shakeTrauma: 0.56,
   },
   arch_warden_malakor: {
     archetype: "arch_warden_malakor",
-    label: "Arch-Warden Malakor Crucible Wrath",
+    choreographyProfile: "cleave",
+    label: "Arch-Warden Malakor Flame Greatsword Cleave",
     windupMs: 135,
     actionMs: 130,
     impactMs: 90,
@@ -742,21 +873,22 @@ export const ARCHETYPE_COMBAT_CUES: Readonly<Record<FigureKind, ArchetypeCombatC
     pullbackPx: 11,
     windupLiftPx: -4,
     lungePx: 26,
-    lungeLiftPx: -3,
-    telegraphColor: "#ff6633",
+    lungeLiftPx: -2,
+    telegraphColor: "#ff4422",
     telegraphGlow: true,
     projectileStyle: null,
     projectileSpriteKey: null,
     impactStyle: "boss_arcane_ash",
     impactSpriteKey: VFX_SHATTER_HEX_KEY,
     accentSpriteKey: FIRE_BURST_VFX_KEY,
-    particleColor: "#ff863d",
-    particleSecondaryColor: "#d982ff",
+    particleColor: "#ff6b26",
+    particleSecondaryColor: "#ffd266",
     particleCount: 22,
     shakeTrauma: 0.62,
   },
   veylan: {
     archetype: "veylan",
+    choreographyProfile: "spell",
     label: "Arcane Gesture",
     windupMs: 80,
     actionMs: 120,
@@ -777,6 +909,30 @@ export const ARCHETYPE_COMBAT_CUES: Readonly<Record<FigureKind, ArchetypeCombatC
     particleSecondaryColor: "#c88bff",
     particleCount: 8,
     shakeTrauma: 0.12,
+  },
+  town_guard: {
+    archetype: "town_guard",
+    choreographyProfile: "thrust",
+    label: "Town Guard Halberd Thrust",
+    windupMs: 85,
+    actionMs: 95,
+    impactMs: 65,
+    recoverMs: 125,
+    pullbackPx: 6,
+    windupLiftPx: 1,
+    lungePx: 21,
+    lungeLiftPx: 0,
+    telegraphColor: "#d6e2ef",
+    telegraphGlow: true,
+    projectileStyle: null,
+    projectileSpriteKey: null,
+    impactStyle: "thrust_pierce",
+    impactSpriteKey: null,
+    accentSpriteKey: null,
+    particleColor: "#eef6ff",
+    particleSecondaryColor: "#ffbe6b",
+    particleCount: 10,
+    shakeTrauma: 0.18,
   },
 };
 
@@ -815,30 +971,77 @@ export function computeIsometricDirection(
 }
 
 /**
+ * Resolves the explicit weapon choreography profile (`thrust`, `crossbow`,
+ * `cleave`, `hammer`, `bite`, `spell`) for an actor and combat event.
+ */
+export function resolveWeaponChoreographyProfile(
+  kind: FigureKind,
+  event?: Pick<CombatVisualEvent, "kind" | "vfx" | "skillKey">
+): WeaponChoreographyProfile {
+  if (event) {
+    if (
+      event.kind === "summon" ||
+      event.kind === "status" ||
+      event.vfx === "summon" ||
+      event.vfx === "heal_shimmer" ||
+      event.vfx === "ward_shield" ||
+      event.vfx === "arcane_pulse" ||
+      event.vfx === "blight_dart"
+    ) {
+      return "spell";
+    }
+    if (
+      event.vfx === "ember_bolt" &&
+      kind !== "vigil_arbalest" &&
+      kind !== "outlands_raider"
+    ) {
+      return "spell";
+    }
+    if (event.kind === "spell") {
+      return "spell";
+    }
+    if (
+      event.kind === "melee" &&
+      (kind === "artificer" || kind === "ash_hexer")
+    ) {
+      return "cleave";
+    }
+  }
+  return ARCHETYPE_COMBAT_CUES[kind].choreographyProfile;
+}
+
+/**
  * Resolves the actor's active sprite pose for the current combat beat phase.
- * Playable classes switch to `"attack"` on melee/ranged strikes and `"cast"`
- * on spells, buffs, heals, and construct binding.
+ * Crossbow archers hold steady during aim-lock windup before snapping into
+ * their `_attack` firing pose on release; melee, casters, and summoners swap
+ * into `_attack` / `_cast` during active frames and return to `"idle"` on recover.
  */
 export function resolveCombatActorPose(
   actorKind: FigureKind,
   eventKind: CombatVisualActionKind,
   phase: CombatBeatPhase
 ): ActorAnimPose {
-  if (phase === "pending" || phase === "done") {
+  if (phase === "pending" || phase === "done" || phase === "recover") {
     return "idle";
   }
-  if (phase === "recover") {
+  const baseProfile = ARCHETYPE_COMBAT_CUES[actorKind].choreographyProfile;
+  if (
+    baseProfile === "crossbow" &&
+    eventKind !== "spell" &&
+    eventKind !== "summon" &&
+    eventKind !== "status" &&
+    phase === "windup"
+  ) {
     return "idle";
   }
   const isCastAction =
-    eventKind === "spell" || eventKind === "summon" || eventKind === "status";
-  if (
-    actorKind === "artificer" ||
-    actorKind === "player_iron_warden" ||
-    actorKind === "ash_hexer"
-  ) {
-    return isCastAction ? "cast" : "attack";
-  }
+    eventKind === "spell" ||
+    eventKind === "summon" ||
+    eventKind === "status" ||
+    (baseProfile === "spell" &&
+      (actorKind === "lantern_wisp" ||
+        actorKind === "cinder_weaver" ||
+        actorKind === "bile_crawler"));
   return isCastAction ? "cast" : "attack";
 }
 
@@ -855,9 +1058,12 @@ export function getArchetypeCombatCue(
     return base;
   }
 
+  const profile = resolveWeaponChoreographyProfile(kind, event);
+
   if (event.kind === "summon" || event.vfx === "summon") {
     return {
       ...base,
+      choreographyProfile: "spell",
       label: "Bind Construct",
       windupMs: 85,
       actionMs: 130,
@@ -881,9 +1087,15 @@ export function getArchetypeCombatCue(
     };
   }
 
-  if (event.vfx === "ember_bolt" && kind !== "lantern_wisp" && kind !== "vigil_arbalest") {
+  if (
+    event.vfx === "ember_bolt" &&
+    kind !== "lantern_wisp" &&
+    kind !== "vigil_arbalest" &&
+    kind !== "outlands_raider"
+  ) {
     return {
       ...base,
+      choreographyProfile: "spell",
       label: "Cinder Bolt",
       windupMs: 80,
       actionMs: 185,
@@ -910,6 +1122,7 @@ export function getArchetypeCombatCue(
   if (event.vfx === "blight_dart") {
     return {
       ...base,
+      choreographyProfile: "spell",
       label: "Blight Dart",
       windupMs: 75,
       actionMs: 175,
@@ -936,6 +1149,7 @@ export function getArchetypeCombatCue(
   if (event.vfx === "arcane_pulse") {
     return {
       ...base,
+      choreographyProfile: "spell",
       label: "Arcane Pulse",
       windupMs: 95,
       actionMs: 135,
@@ -962,6 +1176,7 @@ export function getArchetypeCombatCue(
   if (event.vfx === "heal_shimmer") {
     return {
       ...base,
+      choreographyProfile: "spell",
       label: "Mend Shimmer",
       windupMs: 75,
       actionMs: 110,
@@ -988,6 +1203,7 @@ export function getArchetypeCombatCue(
   if (event.vfx === "ward_shield") {
     return {
       ...base,
+      choreographyProfile: "spell",
       label: "War-Ward",
       windupMs: 75,
       actionMs: 110,
@@ -1011,7 +1227,9 @@ export function getArchetypeCombatCue(
     };
   }
 
-  return base;
+  return profile === base.choreographyProfile
+    ? base
+    : { ...base, choreographyProfile: profile };
 }
 
 function createAshParticlePool(): ActiveAshParticle[] {
@@ -1308,6 +1526,7 @@ function spawnParticleBurst(
     style === "ward_shield";
   const isHeavy =
     style === "ash_shockwave" ||
+    style === "hammer_slam" ||
     style === "boss_cleave" ||
     style === "boss_arcane_ash" ||
     style === "dust_impact";
@@ -1397,6 +1616,7 @@ function triggerBeatAction(
   beat.actionTriggered = true;
 
   const { event, cue, actorKind } = beat;
+  const profile = cue.choreographyProfile;
   const dir = computeIsometricDirection(
     event.actorPosition,
     event.targetPosition
@@ -1434,17 +1654,60 @@ function triggerBeatAction(
       vfx: event.vfx,
       actorKind,
       skillKey: event.skillKey,
+      profile,
+    });
+    return;
+  }
+
+  if (profile === "crossbow" || cue.projectileStyle === "crossbow_bolt") {
+    timeline.projectiles.push({
+      id: timeline.nextId++,
+      style: "crossbow_bolt",
+      spriteKey: cue.projectileSpriteKey,
+      fromGx: event.actorPosition.x,
+      fromGy: event.actorPosition.y,
+      toGx: event.targetPosition.x,
+      toGy: event.targetPosition.y,
+      currentGx: event.actorPosition.x,
+      currentGy: event.actorPosition.y,
+      progress: 0,
+      muzzleOffsetPx: 18,
+      arcHeightPx: 3,
+      angleRad,
+      color: cue.particleColor,
+      trailColor: cue.telegraphColor,
+      startedAtMs: nowMs,
+      durationMs: Math.max(60, cue.actionMs),
+    });
+    // Crisp bowstring snap puff right at crossbow muzzle offset
+    timeline.sweeps.push({
+      id: timeline.nextId++,
+      style: "bowstring_puff",
+      fromGx: event.actorPosition.x,
+      fromGy: event.actorPosition.y,
+      toGx: event.targetPosition.x,
+      toGy: event.targetPosition.y,
+      angleRad,
+      color: "#f8eed2",
+      secondaryColor: cue.telegraphColor,
+      radiusPx: 13,
+      isHeavy: false,
+      startedAtMs: nowMs,
+      durationMs: 110,
+      progress: 0,
+    });
+    audioOut.push({
+      kind: "launch",
+      vfx: event.vfx,
+      actorKind,
+      skillKey: event.skillKey,
+      profile: "crossbow",
     });
     return;
   }
 
   if (cue.projectileStyle) {
-    const arcHeightPx =
-      cue.projectileStyle === "blight_dart"
-        ? 14
-        : cue.projectileStyle === "crossbow_bolt"
-          ? 4
-          : 8;
+    const arcHeightPx = cue.projectileStyle === "blight_dart" ? 14 : 8;
     timeline.projectiles.push({
       id: timeline.nextId++,
       style: cue.projectileStyle,
@@ -1456,6 +1719,7 @@ function triggerBeatAction(
       currentGx: event.actorPosition.x,
       currentGy: event.actorPosition.y,
       progress: 0,
+      muzzleOffsetPx: 12,
       arcHeightPx,
       angleRad,
       color: cue.particleColor,
@@ -1463,31 +1727,33 @@ function triggerBeatAction(
       startedAtMs: nowMs,
       durationMs: Math.max(60, cue.actionMs),
     });
-    if (event.kind === "spell" || cue.projectileStyle !== "crossbow_bolt") {
-      timeline.sweeps.push({
-        id: timeline.nextId++,
-        style: "spell_smear",
-        fromGx: event.actorPosition.x,
-        fromGy: event.actorPosition.y,
-        toGx: event.targetPosition.x,
-        toGy: event.targetPosition.y,
-        angleRad,
-        color: cue.telegraphColor,
-        secondaryColor: cue.particleColor,
-        radiusPx: 22,
-        isHeavy: false,
-        startedAtMs: nowMs,
-        durationMs: Math.max(130, cue.actionMs),
-        progress: 0,
-      });
-    }
+    timeline.sweeps.push({
+      id: timeline.nextId++,
+      style: "spell_smear",
+      fromGx: event.actorPosition.x,
+      fromGy: event.actorPosition.y,
+      toGx: event.targetPosition.x,
+      toGy: event.targetPosition.y,
+      angleRad,
+      color: cue.telegraphColor,
+      secondaryColor: cue.particleColor,
+      radiusPx: 22,
+      isHeavy: false,
+      startedAtMs: nowMs,
+      durationMs: Math.max(130, cue.actionMs),
+      progress: 0,
+    });
     audioOut.push({
       kind: "launch",
       vfx: event.vfx,
       actorKind,
       skillKey: event.skillKey,
+      profile,
     });
-  } else if (event.kind === "spell" || event.kind === "status") {
+    return;
+  }
+
+  if (profile === "spell" || event.kind === "spell" || event.kind === "status") {
     timeline.sweeps.push({
       id: timeline.nextId++,
       style: "spell_smear",
@@ -1509,13 +1775,65 @@ function triggerBeatAction(
       vfx: event.vfx,
       actorKind,
       skillKey: event.skillKey,
+      profile: "spell",
+    });
+    return;
+  }
+
+  if (profile === "thrust") {
+    timeline.sweeps.push({
+      id: timeline.nextId++,
+      style: "thrust_streak",
+      fromGx: event.actorPosition.x,
+      fromGy: event.actorPosition.y,
+      toGx: event.targetPosition.x,
+      toGy: event.targetPosition.y,
+      angleRad,
+      color: cue.particleColor,
+      secondaryColor: cue.telegraphColor,
+      radiusPx: 30,
+      isHeavy: false,
+      startedAtMs: nowMs,
+      durationMs: Math.max(120, cue.actionMs + 40),
+      progress: 0,
+    });
+  } else if (profile === "hammer") {
+    timeline.sweeps.push({
+      id: timeline.nextId++,
+      style: "slam_arc",
+      fromGx: event.actorPosition.x,
+      fromGy: event.actorPosition.y,
+      toGx: event.targetPosition.x,
+      toGy: event.targetPosition.y,
+      angleRad,
+      color: cue.particleColor,
+      secondaryColor: cue.telegraphColor,
+      radiusPx: 34,
+      isHeavy: true,
+      startedAtMs: nowMs,
+      durationMs: Math.max(150, cue.actionMs + 55),
+      progress: 0,
+    });
+  } else if (profile === "bite") {
+    timeline.sweeps.push({
+      id: timeline.nextId++,
+      style: "bite_lunge",
+      fromGx: event.actorPosition.x,
+      fromGy: event.actorPosition.y,
+      toGx: event.targetPosition.x,
+      toGy: event.targetPosition.y,
+      angleRad,
+      color: cue.particleColor,
+      secondaryColor: cue.telegraphColor,
+      radiusPx: 24,
+      isHeavy: actorKind === "ironback_boar",
+      startedAtMs: nowMs,
+      durationMs: Math.max(125, cue.actionMs + 45),
+      progress: 0,
     });
   } else {
     const isHeavySweep =
-      actorKind === "gate_captain_varek" ||
       actorKind === "arch_warden_malakor" ||
-      actorKind === "ash_golem" ||
-      actorKind === "obsidian_sentinel" ||
       actorKind === "player_iron_warden";
     timeline.sweeps.push({
       id: timeline.nextId++,
@@ -1527,19 +1845,20 @@ function triggerBeatAction(
       angleRad,
       color: cue.particleColor,
       secondaryColor: cue.telegraphColor,
-      radiusPx: isHeavySweep ? 32 : 24,
+      radiusPx: actorKind === "arch_warden_malakor" ? 36 : isHeavySweep ? 30 : 24,
       isHeavy: isHeavySweep,
       startedAtMs: nowMs,
       durationMs: Math.max(135, cue.actionMs + 50),
       progress: 0,
     });
-    audioOut.push({
-      kind: "swing",
-      vfx: event.vfx,
-      actorKind,
-      skillKey: event.skillKey,
-    });
   }
+  audioOut.push({
+    kind: "swing",
+    vfx: event.vfx,
+    actorKind,
+    skillKey: event.skillKey,
+    profile,
+  });
 }
 
 function triggerBeatImpact(
@@ -1560,8 +1879,9 @@ function triggerBeatImpact(
       ? 460
       : cue.impactStyle === "boss_arcane_ash" ||
           cue.impactStyle === "boss_cleave" ||
+          cue.impactStyle === "hammer_slam" ||
           cue.impactStyle === "ash_shockwave"
-        ? 420
+        ? 440
         : 320;
 
   if (event.kind === "summon" && event.summonedActor) {
@@ -1794,14 +2114,18 @@ function triggerBeatImpact(
     }
   }
 
-  // Hit-stop freeze frame (45-60ms on solid melee/crit impact; skipped under Effects: Reduced)
-  const heavyHit = event.targets.some((t) => t.hit && t.damage >= 14);
+  // Hit-stop freeze frame (45-60ms on solid melee, crossbow arrival, or crit impact; skipped under Effects: Reduced)
+  const heavyHit =
+    cue.choreographyProfile === "hammer" ||
+    event.targets.some((t) => t.hit && t.damage >= 14);
   if (anyHit) {
     const isMeleeImpact = event.kind === "melee" && !cue.projectileStyle;
+    const isCrossbowImpact = cue.choreographyProfile === "crossbow";
     const hitStopMs = computeHitStopDurationMs({
       isMelee: isMeleeImpact,
       isCrit: anyCrit,
       isHeavy: heavyHit || anyKilled,
+      isCrossbow: isCrossbowImpact,
       effectsReduced: timeline.effectsReduced,
     });
     if (hitStopMs > 0) {
@@ -1823,13 +2147,23 @@ function triggerBeatImpact(
     addCameraTrauma(timeline, cue.shakeTrauma * 0.65 * traumaScale);
   }
 
-  // Synchronized impact audio cues
+  // Synchronized impact audio cues (strictly on projectile arrival for ranged/spell attacks)
+  const profile = cue.choreographyProfile;
+  const hitTargets = event.targets.filter((t) => t.hit);
+  const targetIds = event.targets.map((t) => t.targetId);
+  const glancingHit =
+    hitTargets.length > 0 &&
+    !anyCrit &&
+    hitTargets.every((t) => t.damage <= 4);
+
   if (anyHeal) {
     audioOut.push({
       kind: "heal",
       vfx: event.vfx,
       actorKind,
       skillKey: event.skillKey,
+      profile,
+      targetIds,
     });
   } else if (anyBuff) {
     audioOut.push({
@@ -1837,6 +2171,8 @@ function triggerBeatImpact(
       vfx: event.vfx,
       actorKind,
       skillKey: event.skillKey,
+      profile,
+      targetIds,
     });
   } else if (anyCrit) {
     audioOut.push({
@@ -1844,6 +2180,8 @@ function triggerBeatImpact(
       vfx: event.vfx,
       actorKind,
       skillKey: event.skillKey,
+      profile,
+      targetIds,
     });
   } else if (anyHit) {
     audioOut.push({
@@ -1851,6 +2189,9 @@ function triggerBeatImpact(
       vfx: event.vfx,
       actorKind,
       skillKey: event.skillKey,
+      profile,
+      targetIds,
+      glancingHit,
     });
   } else if (event.targets.length > 0) {
     audioOut.push({
@@ -1858,6 +2199,8 @@ function triggerBeatImpact(
       vfx: event.vfx,
       actorKind,
       skillKey: event.skillKey,
+      profile,
+      targetIds,
     });
   }
 
@@ -1867,6 +2210,8 @@ function triggerBeatImpact(
       vfx: event.vfx,
       actorKind,
       skillKey: event.skillKey,
+      profile,
+      targetIds,
     });
   }
 }
@@ -1965,17 +2310,35 @@ function rebuildActorOverrides(
       }
     } else if (beat.phase === "action") {
       const actionElapsed = elapsed - cue.windupMs;
-      const t = easeOutCubic(actionElapsed / Math.max(1, cue.actionMs));
-      const startX = -dir.dx * cue.pullbackPx;
-      const startY = -dir.dy * cue.pullbackPx + cue.windupLiftPx;
-      const endX = dir.dx * cue.lungePx;
-      const endY = dir.dy * cue.lungePx + cue.lungeLiftPx;
-      state.offsetX += startX + (endX - startX) * t;
-      state.offsetY += startY + (endY - startY) * t;
-      if (cue.lungePx > 0) {
-        const stretch = Math.sin(t * Math.PI) * 0.07;
-        state.scaleX = 1 + stretch;
-        state.scaleY = 1 - stretch * 0.5;
+      const rawT = clamp01(actionElapsed / Math.max(1, cue.actionMs));
+      const t = easeOutCubic(rawT);
+      if (cue.choreographyProfile === "crossbow") {
+        // Crisp backward shoulder recoil snapping right at shot release, then settling
+        const recoilKick = Math.sin(Math.min(1, rawT * 2.2) * Math.PI * 0.65);
+        state.offsetX += dir.dx * cue.lungePx * recoilKick;
+        state.offsetY += dir.dy * cue.lungePx * recoilKick;
+        state.scaleX = 1 - recoilKick * 0.04;
+        state.scaleY = 1 + recoilKick * 0.03;
+      } else {
+        const startX = -dir.dx * cue.pullbackPx;
+        const startY = -dir.dy * cue.pullbackPx + cue.windupLiftPx;
+        const endX = dir.dx * cue.lungePx;
+        const endY = dir.dy * cue.lungePx + cue.lungeLiftPx;
+        state.offsetX += startX + (endX - startX) * t;
+        state.offsetY += startY + (endY - startY) * t;
+        if (cue.choreographyProfile === "thrust") {
+          const stretch = Math.sin(t * Math.PI) * 0.05;
+          state.scaleX = 1 + stretch;
+          state.scaleY = 1 - stretch * 0.35;
+        } else if (cue.choreographyProfile === "hammer") {
+          const smash = Math.pow(rawT, 2);
+          state.scaleY = 1 + (1 - smash) * 0.06 - smash * 0.08;
+          state.scaleX = 1 - (1 - smash) * 0.03 + smash * 0.06;
+        } else if (cue.lungePx > 0) {
+          const stretch = Math.sin(t * Math.PI) * 0.07;
+          state.scaleX = 1 + stretch;
+          state.scaleY = 1 - stretch * 0.5;
+        }
       }
       if (cue.telegraphGlow) {
         state.telegraphAlpha = (1 - t) * 0.45;

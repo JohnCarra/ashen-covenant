@@ -248,6 +248,16 @@
           "startCol": 0,
           "fps": 5,
           "loop": true
+        },
+        "attack": {
+          "sheet": "assets/sprites/arch_warden_malakor_attack.png",
+          "frameWidth": 128,
+          "frameHeight": 120,
+          "frameCount": 1,
+          "row": 0,
+          "startCol": 0,
+          "fps": 10,
+          "loop": false
         }
       }
     },
@@ -264,6 +274,16 @@
           "startCol": 0,
           "fps": 4.5,
           "loop": true
+        },
+        "attack": {
+          "sheet": "assets/sprites/ash_golem_attack.png",
+          "frameWidth": 128,
+          "frameHeight": 120,
+          "frameCount": 1,
+          "row": 0,
+          "startCol": 0,
+          "fps": 10,
+          "loop": false
         }
       }
     },
@@ -280,6 +300,16 @@
           "startCol": 0,
           "fps": 6,
           "loop": true
+        },
+        "attack": {
+          "sheet": "assets/sprites/clay_hound_attack.png",
+          "frameWidth": 104,
+          "frameHeight": 80,
+          "frameCount": 1,
+          "row": 0,
+          "startCol": 0,
+          "fps": 12,
+          "loop": false
         }
       }
     },
@@ -296,6 +326,16 @@
           "startCol": 0,
           "fps": 5,
           "loop": true
+        },
+        "attack": {
+          "sheet": "assets/sprites/gate_captain_varek_attack.png",
+          "frameWidth": 128,
+          "frameHeight": 120,
+          "frameCount": 1,
+          "row": 0,
+          "startCol": 0,
+          "fps": 10,
+          "loop": false
         }
       }
     },
@@ -312,6 +352,16 @@
           "startCol": 0,
           "fps": 5.5,
           "loop": true
+        },
+        "attack": {
+          "sheet": "assets/sprites/guard_iron_warden_attack.png",
+          "frameWidth": 128,
+          "frameHeight": 104,
+          "frameCount": 1,
+          "row": 0,
+          "startCol": 0,
+          "fps": 12,
+          "loop": false
         }
       }
     },
@@ -328,6 +378,16 @@
           "startCol": 0,
           "fps": 5.5,
           "loop": true
+        },
+        "attack": {
+          "sheet": "assets/sprites/guard_vigil_arbalest_attack.png",
+          "frameWidth": 128,
+          "frameHeight": 104,
+          "frameCount": 1,
+          "row": 0,
+          "startCol": 0,
+          "fps": 12,
+          "loop": false
         }
       }
     },
@@ -344,6 +404,16 @@
           "startCol": 0,
           "fps": 5,
           "loop": true
+        },
+        "attack": {
+          "sheet": "assets/sprites/ironback_boar_attack.png",
+          "frameWidth": 104,
+          "frameHeight": 80,
+          "frameCount": 1,
+          "row": 0,
+          "startCol": 0,
+          "fps": 12,
+          "loop": false
         }
       }
     },
@@ -360,6 +430,16 @@
           "startCol": 0,
           "fps": 6,
           "loop": true
+        },
+        "cast": {
+          "sheet": "assets/sprites/lantern_wisp_attack.png",
+          "frameWidth": 128,
+          "frameHeight": 104,
+          "frameCount": 1,
+          "row": 0,
+          "startCol": 0,
+          "fps": 10,
+          "loop": false
         }
       }
     },
@@ -392,6 +472,16 @@
           "startCol": 0,
           "fps": 6,
           "loop": true
+        },
+        "attack": {
+          "sheet": "assets/sprites/ash_stalker_attack.png",
+          "frameWidth": 128,
+          "frameHeight": 96,
+          "frameCount": 1,
+          "row": 0,
+          "startCol": 0,
+          "fps": 12,
+          "loop": false
         }
       }
     },
@@ -408,6 +498,16 @@
           "startCol": 0,
           "fps": 6,
           "loop": true
+        },
+        "cast": {
+          "sheet": "assets/sprites/bile_crawler_attack.png",
+          "frameWidth": 128,
+          "frameHeight": 96,
+          "frameCount": 1,
+          "row": 0,
+          "startCol": 0,
+          "fps": 10,
+          "loop": false
         }
       }
     },
@@ -424,6 +524,16 @@
           "startCol": 0,
           "fps": 6,
           "loop": true
+        },
+        "cast": {
+          "sheet": "assets/sprites/cinder_weaver_attack.png",
+          "frameWidth": 96,
+          "frameHeight": 96,
+          "frameCount": 1,
+          "row": 0,
+          "startCol": 0,
+          "fps": 10,
+          "loop": false
         }
       }
     },
@@ -440,6 +550,16 @@
           "startCol": 0,
           "fps": 4.5,
           "loop": true
+        },
+        "attack": {
+          "sheet": "assets/sprites/obsidian_sentinel_attack.png",
+          "frameWidth": 96,
+          "frameHeight": 96,
+          "frameCount": 1,
+          "row": 0,
+          "startCol": 0,
+          "fps": 10,
+          "loop": false
         }
       }
     },
@@ -456,6 +576,16 @@
           "startCol": 0,
           "fps": 5.5,
           "loop": true
+        },
+        "attack": {
+          "sheet": "assets/sprites/outlands_raider_attack.png",
+          "frameWidth": 96,
+          "frameHeight": 96,
+          "frameCount": 1,
+          "row": 0,
+          "startCol": 0,
+          "fps": 12,
+          "loop": false
         }
       }
     },
@@ -536,6 +666,16 @@
           "startCol": 0,
           "fps": 5,
           "loop": true
+        },
+        "attack": {
+          "sheet": "assets/sprites/town_guard_attack.png",
+          "frameWidth": 128,
+          "frameHeight": 96,
+          "frameCount": 1,
+          "row": 0,
+          "startCol": 0,
+          "fps": 12,
+          "loop": false
         }
       }
     },
@@ -552,6 +692,16 @@
           "startCol": 0,
           "fps": 5,
           "loop": true
+        },
+        "attack": {
+          "sheet": "assets/sprites/town_guard_attack.png",
+          "frameWidth": 128,
+          "frameHeight": 96,
+          "frameCount": 1,
+          "row": 0,
+          "startCol": 0,
+          "fps": 12,
+          "loop": false
         }
       }
     },
@@ -616,6 +766,32 @@
           "startCol": 0,
           "fps": 5,
           "loop": true
+        }
+      }
+    },
+    "town_guard": {
+      "anchorX": 0.5,
+      "anchorY": 1,
+      "states": {
+        "idle": {
+          "sheet": "assets/sprites/anim/npc_guard_idle.png",
+          "frameWidth": 64,
+          "frameHeight": 96,
+          "frameCount": 4,
+          "row": 0,
+          "startCol": 0,
+          "fps": 5,
+          "loop": true
+        },
+        "attack": {
+          "sheet": "assets/sprites/town_guard_attack.png",
+          "frameWidth": 128,
+          "frameHeight": 96,
+          "frameCount": 1,
+          "row": 0,
+          "startCol": 0,
+          "fps": 12,
+          "loop": false
         }
       }
     }

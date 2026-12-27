@@ -627,6 +627,7 @@ const FALLBACK_COLORS: Readonly<Record<FigureKind, { body: string; accent: strin
   arch_warden_malakor: { body: "#353138", accent: "#ff7226", tall: true },
   iron_warden: { body: "#7c8494", accent: "#8c262c", tall: true },
   vigil_arbalest: { body: "#80262d", accent: "#d9b459", tall: true },
+  town_guard: { body: "#7e2a2c", accent: "#9aa7b5", tall: true },
 };
 
 /**
