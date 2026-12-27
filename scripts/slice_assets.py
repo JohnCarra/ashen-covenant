@@ -12,6 +12,9 @@ IDLE_BODY_H = 84
 QUAD_SIZE = (104, 80)   # Hound of Clay & Ironback Boar
 BOSS_SIZE = (128, 120)  # Gate-Captain Varek
 TILE_WIDTH = 64
+FLOOR_DIAMOND_HEIGHT = 32
+FLOOR_LIP_HEIGHT = 5
+PROP_SIZE = (96, 96)
 ICON_SIZE = (48, 48)
 VFX_SIZE = (64, 64)
 
@@ -147,6 +150,192 @@ def remove_white_bg_clean(
     return rgba
 
 
+def remove_foliage_white_bg(
+    img: Image.Image,
+    outer_white_thresh: int = 230,
+    interior_white_thresh: int = 225,
+    interior_chroma_tol: int = 22,
+) -> Image.Image:
+    """White-background removal tailored for foliage/tree sprites.
+
+    Clears BOTH outer border-connected white background AND every enclosed interior
+    low-saturation near-white pocket trapped inside closed branch/leaf loops (of any
+    area >= 1px), then defringes 1px neutral anti-halo edges bordering transparency.
+    """
+    rgba = remove_white_bg_clean(
+        img,
+        white_thresh=outer_white_thresh,
+        chroma_tol=26,
+        clear_interior_pockets=False,
+    )
+    w, h = rgba.size
+    px = rgba.load()
+
+    # 1. Seed every interior low-saturation near-white pocket pixel and flood-fill
+    #    outward into immediately adjacent anti-aliased neutral fringe pixels.
+    q: deque[tuple[int, int]] = deque()
+    queued = bytearray(w * h)
+    for y in range(h):
+        for x in range(w):
+            r, g, b, a = px[x, y]
+            if (
+                a > 0
+                and min(r, g, b) >= interior_white_thresh
+                and (max(r, g, b) - min(r, g, b)) <= interior_chroma_tol
+            ):
+                px[x, y] = (0, 0, 0, 0)
+                queued[y * w + x] = 1
+                q.append((x, y))
+
+    while q:
+        cx, cy = q.popleft()
+        for nx, ny in ((cx + 1, cy), (cx - 1, cy), (cx, cy + 1), (cx, cy - 1)):
+            if 0 <= nx < w and 0 <= ny < h:
+                nidx = ny * w + nx
+                if queued[nidx]:
+                    continue
+                nr, ng, nb, na = px[nx, ny]
+                if (
+                    na > 0
+                    and min(nr, ng, nb) >= 208
+                    and (max(nr, ng, nb) - min(nr, ng, nb)) <= 26
+                ):
+                    px[nx, ny] = (0, 0, 0, 0)
+                    queued[nidx] = 1
+                    q.append((nx, ny))
+
+    # 2. Two-pass 1px anti-halo defringing on newly exposed transparent edges.
+    for thresh, ctol, clear_fully in ((198, 28, True), (178, 22, False)):
+        flagged: list[tuple[int, int]] = []
+        for y in range(1, h - 1):
+            for x in range(1, w - 1):
+                r, g, b, a = px[x, y]
+                if a == 0:
+                    continue
+                if min(r, g, b) >= thresh and (max(r, g, b) - min(r, g, b)) <= ctol:
+                    if (
+                        px[x - 1, y][3] == 0
+                        or px[x + 1, y][3] == 0
+                        or px[x, y - 1][3] == 0
+                        or px[x, y + 1][3] == 0
+                    ):
+                        flagged.append((x, y))
+        for x, y in flagged:
+            if clear_fully:
+                px[x, y] = (0, 0, 0, 0)
+            else:
+                r, g, b, a = px[x, y]
+                if min(r, g, b) >= 192:
+                    px[x, y] = (0, 0, 0, 0)
+                else:
+                    # Soften remaining light neutral rim pixel so canopy edges stay crisp
+                    px[x, y] = (int(r * 0.72), int(g * 0.72), int(b * 0.72), int(a * 0.45))
+
+    return rgba
+
+
+def normalize_floor_diamond_tile(
+    spr: Image.Image,
+    target_w: int = TILE_WIDTH,
+    diamond_h: int = FLOOR_DIAMOND_HEIGHT,
+    lip_h: int = FLOOR_LIP_HEIGHT,
+) -> Image.Image:
+    """Normalize a flat isometric floor sprite to exact 64x37 (64x32 diamond + 5px lip).
+
+    Matches existing floor_cobble/floor_flagstone geometry pixel-for-pixel so adjacent
+    isometric floor diamonds tessellate cleanly with zero 1px seams or padding gaps.
+    """
+    w, h = spr.size
+    a_px = spr.getchannel("A").load()
+    mid_x = w // 2
+    probe_xs = [x for x in (mid_x - 1, mid_x, mid_x + 1) if 0 <= x < w]
+    top_candidates = [
+        y
+        for x in probe_xs
+        for y in range(h)
+        if a_px[x, y] > 128
+    ]
+    bot_candidates = [
+        y
+        for x in probe_xs
+        for y in range(h - 1, -1, -1)
+        if a_px[x, y] > 128
+    ]
+    top_y = min(top_candidates) if top_candidates else 0
+    bot_y = max(bot_candidates) if bot_candidates else h - 1
+    diamond_crop = spr.crop((0, top_y, w, bot_y + 1))
+
+    resized = diamond_crop.resize((target_w, diamond_h), Image.Resampling.LANCZOS)
+    rpx = resized.load()
+
+    # Enforce an exact solid 2:1 diamond mask with opaque perimeter pixels so
+    # adjacent diamonds never expose 1px anti-aliased background seams.
+    half_w = target_w / 2.0
+    half_h = diamond_h / 2.0
+    for y in range(diamond_h):
+        for x in range(target_w):
+            dist = abs((x + 0.5) - half_w) / half_w + abs((y + 0.5) - half_h) / half_h
+            r, g, b, a = rpx[x, y]
+            if dist <= 1.0 + 1e-6:
+                if a < 255:
+                    step_x = 1 if x < half_w else -1
+                    step_y = 1 if y < half_h else -1
+                    best_rgb = (r, g, b)
+                    best_a = a
+                    for dx, dy in (
+                        (step_x, 0),
+                        (0, step_y),
+                        (step_x, step_y),
+                        (step_x * 2, 0),
+                        (0, step_y * 2),
+                    ):
+                        nx, ny = x + dx, y + dy
+                        if 0 <= nx < target_w and 0 <= ny < diamond_h:
+                            nr, ng, nb, na = rpx[nx, ny]
+                            if na > best_a:
+                                best_rgb = (nr, ng, nb)
+                                best_a = na
+                                if na == 255:
+                                    break
+                    rpx[x, y] = (*best_rgb, 255)
+            else:
+                rpx[x, y] = (0, 0, 0, 0)
+
+    canvas = Image.new("RGBA", (target_w, diamond_h + lip_h), (0, 0, 0, 0))
+    canvas.paste(resized, (0, 0), resized)
+    cpx = canvas.load()
+
+    # Extrude a subtle 5px shaded earthen/turf lip below the bottom-left and bottom-right
+    # edges (matching floor_cobble/floor_flagstone 64x37 slab thickness and sealing seams).
+    for x in range(target_w):
+        bot = -1
+        for y in range(diamond_h - 1, -1, -1):
+            if cpx[x, y][3] > 200:
+                bot = y
+                break
+        if bot < 0:
+            continue
+        r0, g0, b0, _ = cpx[x, bot]
+        if bot > 0 and cpx[x, bot - 1][3] > 200:
+            r1, g1, b1, _ = cpx[x, bot - 1]
+            br, bg, bb = (r0 + r1) // 2, (g0 + g1) // 2, (b0 + b1) // 2
+        else:
+            br, bg, bb = r0, g0, b0
+        shade = 0.72 if x < target_w // 2 else 0.56
+        for dy in range(1, lip_h + 1):
+            ty = bot + dy
+            if ty < diamond_h + lip_h:
+                depth = 1.0 - (dy - 1) * 0.05
+                cpx[x, ty] = (
+                    max(0, int(br * shade * depth)),
+                    max(0, int(bg * shade * depth)),
+                    max(0, int(bb * shade * depth)),
+                    255,
+                )
+
+    return canvas
+
+
 def detect_horizontal_spans(
     rgba: Image.Image,
     expected_count: int,
@@ -255,6 +444,94 @@ def slice_attack_sheet(
             f"sprites/{name}.png",
             manifest,
         )
+
+
+def slice_outdoor_terrain(manifest: dict[str, dict[str, int]]) -> None:
+    """Slice raw_assets/outdoor_terrain.* into 4 normalized outdoor terrain tiles."""
+    sheet_path = find_optional_input_file("outdoor_terrain")
+    if sheet_path is None:
+        print("Skipping outdoor_terrain (not found in raw_assets/)")
+        return
+
+    print(f"Slicing {sheet_path.name} (4 outdoor terrain tiles)...")
+    rgba = remove_white_bg_clean(
+        Image.open(sheet_path),
+        white_thresh=232,
+        chroma_tol=26,
+        clear_interior_pockets=True,
+        min_pocket_area=12,
+    )
+    spans = detect_horizontal_spans(rgba, expected_count=4)
+    if len(spans) != 4:
+        raise RuntimeError(
+            f"{sheet_path.name}: expected 4 terrain tiles, detected {len(spans)}"
+        )
+
+    h = rgba.height
+    raw_sprites = [
+        trim_alpha(rgba.crop((x0, 0, x1 + 1, h)), alpha_thresh=18)
+        for x0, x1 in spans
+    ]
+    grass_raw, dirt_raw, timber_raw, ruined_raw = raw_sprites
+
+    # Normalize grass & dirt_road to exact 64x37 seamless 2:1 diamond tiles
+    save_asset(normalize_floor_diamond_tile(grass_raw), "tiles/grass.png", manifest)
+    save_asset(normalize_floor_diamond_tile(dirt_raw), "tiles/dirt_road.png", manifest)
+
+    # Calibrate wall blocks to the shared isometric diamond width so adjacent blocks lock
+    # together cleanly with zero gaps and bottom-center isometric anchoring.
+    diamond_ref_w = (grass_raw.width + dirt_raw.width + ruined_raw.width) / 3.0
+    world_scale = TILE_WIDTH / diamond_ref_w
+    save_asset(scale_by_factor(timber_raw, world_scale), "tiles/timber_wall.png", manifest)
+    save_asset(scale_by_factor(ruined_raw, world_scale), "tiles/ruined_wall.png", manifest)
+
+
+def slice_outdoor_trees(manifest: dict[str, dict[str, int]]) -> None:
+    """Slice raw_assets/outdoor_trees.* into 4 transparency-fixed 96x96 tree props."""
+    sheet_path = find_optional_input_file("outdoor_trees")
+    if sheet_path is None:
+        print("Skipping outdoor_trees (not found in raw_assets/)")
+        return
+
+    print(f"Slicing {sheet_path.name} (4 transparency-fixed outdoor trees)...")
+    rgba = remove_foliage_white_bg(Image.open(sheet_path))
+    spans = detect_horizontal_spans(rgba, expected_count=4)
+    if len(spans) != 4:
+        raise RuntimeError(
+            f"{sheet_path.name}: expected 4 tree sprites, detected {len(spans)}"
+        )
+
+    h = rgba.height
+    tree_names = ["ash_tree", "pine_tree", "oak_tree", "cinder_snag"]
+    trimmed = [
+        trim_alpha(rgba.crop((x0, 0, x1 + 1, h)), alpha_thresh=18)
+        for x0, x1 in spans
+    ]
+
+    # Share a unified scale across all 4 tree species so relative canopy heights
+    # (tall pine, broad oak, gnarled ash, shorter dead snag) stay consistent in-world.
+    max_w = max(spr.width for spr in trimmed)
+    max_h = max(spr.height for spr in trimmed)
+    usable_w = PROP_SIZE[0] - 4
+    usable_h = PROP_SIZE[1] - 4
+    shared_scale = min(usable_w / max_w, usable_h / max_h)
+
+    for name, spr in zip(tree_names, trimmed):
+        fitted = fit_canvas(
+            spr,
+            *PROP_SIZE,
+            anchor="bottom",
+            pad=2,
+            fixed_scale=shared_scale,
+        )
+        # Post-resize safeguard: remove any residual near-white pixels introduced by resampling
+        fpx = fitted.load()
+        for y in range(fitted.height):
+            for x in range(fitted.width):
+                r, g, b, a = fpx[x, y]
+                if a > 0 and min(r, g, b) >= 225 and (max(r, g, b) - min(r, g, b)) <= 22:
+                    fpx[x, y] = (0, 0, 0, 0)
+        save_asset(fitted, f"props/{name}.png", manifest)
 
 
 def merge_existing_subfolders(manifest: dict[str, dict[str, int]]) -> None:
@@ -518,6 +795,12 @@ def main() -> None:
     for names, imgs in zip(tile_names, tile_rows):
         for name, spr in zip(names, imgs):
             save_asset(scale_by_factor(spr, world_scale), f"{name}.png", manifest)
+
+    # 3b. Outdoor Terrain Tiles (grass, dirt_road, timber_wall, ruined_wall)
+    slice_outdoor_terrain(manifest)
+
+    # 3c. Transparency-Fixed Outdoor Tree Props (ash_tree, pine_tree, oak_tree, cinder_snag)
+    slice_outdoor_trees(manifest)
 
     # 4. Skill Icons & Spell VFX
     print("Slicing skills_vfx...")

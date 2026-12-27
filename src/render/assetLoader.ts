@@ -32,6 +32,8 @@ export const FLOOR_TILE_KEYS = {
   ash: "tiles/floor_ash.png",
   water: "tiles/floor_water.png",
   doorway: "tiles/floor_doorway.png",
+  grass: "tiles/grass.png",
+  dirt_road: "tiles/dirt_road.png",
 } as const;
 
 export const WALL_TILE_KEYS = {
@@ -39,7 +41,85 @@ export const WALL_TILE_KEYS = {
   cornerOuter: "tiles/wall_corner_outer.png",
   cornerInner: "tiles/wall_corner_inner.png",
   cross: "tiles/wall_cross.png",
+  timberWall: "tiles/timber_wall.png",
+  ruinedWall: "tiles/ruined_wall.png",
 } as const;
+
+export const OUTDOOR_TERRAIN_TILE_KEYS = {
+  grass: "tiles/grass.png",
+  dirt_road: "tiles/dirt_road.png",
+  timber_wall: "tiles/timber_wall.png",
+  ruined_wall: "tiles/ruined_wall.png",
+} as const;
+
+export const OUTDOOR_TREE_PROP_KEYS = {
+  ash_tree: "props/ash_tree.png",
+  pine_tree: "props/pine_tree.png",
+  oak_tree: "props/oak_tree.png",
+  cinder_snag: "props/cinder_snag.png",
+} as const;
+
+export type OutdoorTreeVariant = keyof typeof OUTDOOR_TREE_PROP_KEYS;
+
+export const BIOME_TREE_POOLS: Readonly<Record<string, readonly OutdoorTreeVariant[]>> = {
+  ashfall_outpost: ["oak_tree", "pine_tree", "ash_tree", "oak_tree", "pine_tree"],
+  ashen_causeway: ["oak_tree", "pine_tree", "ash_tree", "oak_tree", "pine_tree"],
+  ash_gate_camp: ["ash_tree", "pine_tree", "cinder_snag", "ash_tree", "pine_tree"],
+  cinderwood_ruins: ["cinder_snag", "ash_tree", "cinder_snag", "ash_tree", "cinder_snag"],
+};
+
+const DEFAULT_OUTDOOR_TREE_POOL: readonly OutdoorTreeVariant[] = [
+  "ash_tree",
+  "pine_tree",
+  "oak_tree",
+  "cinder_snag",
+];
+
+function hashZoneTile(zoneId: string, x: number, y: number, salt: number): number {
+  let h = (2166136261 ^ salt) >>> 0;
+  for (let i = 0; i < zoneId.length; i++) {
+    h ^= zoneId.charCodeAt(i);
+    h = Math.imul(h, 16777619) >>> 0;
+  }
+  h ^= Math.imul(x | 0, 374761393) >>> 0;
+  h = Math.imul(h, 16777619) >>> 0;
+  h ^= Math.imul(y | 0, 668265263) >>> 0;
+  h = Math.imul(h, 16777619) >>> 0;
+  h ^= h >>> 15;
+  h = Math.imul(h, 2246822519) >>> 0;
+  h ^= h >>> 13;
+  return h >>> 0;
+}
+
+/**
+ * Deterministically selects an outdoor tree species for a given `(zoneId, x, y)`
+ * coordinate using biome-weighted pools so outdoor maps exhibit natural canopy
+ * variety without requiring `.tmj` re-authoring.
+ */
+export function resolveOutdoorTreeVariant(
+  zoneId: string,
+  x: number,
+  y: number
+): OutdoorTreeVariant {
+  const pool = BIOME_TREE_POOLS[zoneId] ?? DEFAULT_OUTDOOR_TREE_POOL;
+  return pool[hashZoneTile(zoneId, x, y, 0x51a7) % pool.length];
+}
+
+export function getOutdoorTreeAssetKey(
+  zoneId: string,
+  x: number,
+  y: number
+): string {
+  return OUTDOOR_TREE_PROP_KEYS[resolveOutdoorTreeVariant(zoneId, x, y)];
+}
+
+export function shouldFlipOutdoorTree(
+  zoneId: string,
+  x: number,
+  y: number
+): boolean {
+  return (hashZoneTile(zoneId, x, y, 0x9e37) & 1) === 1;
+}
 
 export const PROP_TILE_KEYS = {
   pillar: "tiles/prop_pillar.png",
@@ -172,21 +252,33 @@ export function getAssetPath(key: string): string {
 }
 
 export const OPTIONAL_FLOOR_TILE_KEYS: Readonly<Record<string, string>> = {
-  grass: "tiles/floor_grass.png",
-  dirt_road: "tiles/floor_dirt_road.png",
+  grass: OUTDOOR_TERRAIN_TILE_KEYS.grass,
+  dirt_road: OUTDOOR_TERRAIN_TILE_KEYS.dirt_road,
 };
 
 export const OPTIONAL_PROP_TILE_KEYS: Readonly<Record<string, string>> = {
-  ruined_wall: "tiles/wall_ruined.png",
-  timber_wall: "tiles/wall_timber.png",
+  ruined_wall: OUTDOOR_TERRAIN_TILE_KEYS.ruined_wall,
+  timber_wall: OUTDOOR_TERRAIN_TILE_KEYS.timber_wall,
   forge: TOWN_PROP_KEYS.forge,
   market_stall: TOWN_PROP_KEYS.market_stall,
   bonfire: TOWN_PROP_KEYS.bonfire,
   ash_tree: TOWN_PROP_KEYS.ash_tree,
+  pine_tree: OUTDOOR_TREE_PROP_KEYS.pine_tree,
+  oak_tree: OUTDOOR_TREE_PROP_KEYS.oak_tree,
+  cinder_snag: OUTDOOR_TREE_PROP_KEYS.cinder_snag,
   boulder: TOWN_PROP_KEYS.boulder,
   supply_crates: TOWN_PROP_KEYS.supply_crates,
   town_gate: TOWN_PROP_KEYS.town_gate,
 };
+
+const FLOOR_ASSET_KEY_SET: ReadonlySet<string> = new Set([
+  ...Object.values(FLOOR_TILE_KEYS),
+  ...Object.values(OPTIONAL_FLOOR_TILE_KEYS),
+]);
+
+export function isFloorTileAssetKey(key: string): boolean {
+  return key.startsWith("tiles/floor_") || FLOOR_ASSET_KEY_SET.has(key);
+}
 
 export function getTownPropAssetKey(propType: TownPropKey): string {
   return TOWN_PROP_KEYS[propType];
@@ -377,7 +469,7 @@ function loadSingleImage(key: string): Promise<void> {
       loadedImages.set(key, img);
       failedKeys.delete(key);
       assetLoadVersion++;
-      if (key.startsWith("tiles/floor_")) {
+      if (isFloorTileAssetKey(key)) {
         floorAssetVersion++;
       }
       resolve();
@@ -435,8 +527,15 @@ export function startAssetPreload(onUpdate?: () => void): Promise<void> {
         }
         keySet.add(key);
       }
-      // Guarantee all 22 overhaul NPC, prop, and creature PNGs + 14 attack poses are always preloaded.
+      // Guarantee all 22 overhaul NPC, prop, and creature PNGs, 14 attack poses,
+      // and 0.35.0 outdoor terrain/tree PNGs are always preloaded.
       for (const key of ART_OVERHAUL_ASSET_KEYS) {
+        keySet.add(key);
+      }
+      for (const key of Object.values(OUTDOOR_TERRAIN_TILE_KEYS)) {
+        keySet.add(key);
+      }
+      for (const key of Object.values(OUTDOOR_TREE_PROP_KEYS)) {
         keySet.add(key);
       }
       for (const key of Object.values(ACTOR_ATTACK_SPRITE_KEYS)) {
@@ -465,9 +564,9 @@ export function startAssetPreload(onUpdate?: () => void): Promise<void> {
 
       // Kick off all loads concurrently; trigger a batch UI refresh when floor tiles
       // and when the full manifest finish so HUD portraits/icons swap in seamlessly.
-      const floorKeys = keys.filter((k) => k.startsWith("tiles/floor_"));
+      const floorKeys = keys.filter(isFloorTileAssetKey);
       const floorPromise = Promise.all(floorKeys.map(loadSingleImage));
-      const otherKeys = keys.filter((k) => !k.startsWith("tiles/floor_"));
+      const otherKeys = keys.filter((k) => !isFloorTileAssetKey(k));
       const otherPromise = Promise.all(otherKeys.map(loadSingleImage));
 
       await floorPromise;

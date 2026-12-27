@@ -58,10 +58,13 @@ import {
   FIRE_BURST_VFX_KEY,
   OPTIONAL_PROP_TILE_KEYS,
   TOWN_PROP_KEYS,
+  getOutdoorTreeAssetKey,
   getPropAssetKey,
   getVfxAssetKey,
   requestNpcSpriteOverride,
+  resolveOutdoorTreeVariant,
   shouldFlipExitArchway,
+  shouldFlipOutdoorTree,
   type WallDrawSpec,
 } from "./assetLoader";
 import {
@@ -1679,7 +1682,7 @@ export class PixiIsometricRenderer {
         const cy = (x + y) * hh;
         const isPillar = cache.pillarMask[idx] === 1;
         const style = cache.wallStyleMask[idx];
-        const length = isPillar ? 34 : style === 2 ? 46 : style === 1 ? 30 : 38;
+        const length = isPillar ? 34 : style === 2 ? 42 : style === 1 ? 38 : 38;
         const halfSpan = isPillar ? 14 : 26;
         emitProjectedQuad(cx, cy + 2, halfSpan, length);
         drewVisible = true;
@@ -1700,9 +1703,25 @@ export class PixiIsometricRenderer {
       const cx = (prop.position.x - prop.position.y) * hw;
       const cy = (prop.position.x + prop.position.y) * hh;
       if (prop.type === "ash_tree") {
-        // Soft angled canopy shadow projected along the unified sun vector
-        emitProjectedQuad(cx, cy + 4, 15, 36);
-        g.ellipse(cx + dx * 32, cy + 4 + dy * 32, 26, 13);
+        // Soft angled canopy shadow calibrated to the deterministic biome tree species
+        const treeVariant = resolveOutdoorTreeVariant(
+          session.zoneId,
+          prop.position.x,
+          prop.position.y
+        );
+        if (treeVariant === "oak_tree") {
+          emitProjectedQuad(cx, cy + 4, 17, 38);
+          g.ellipse(cx + dx * 34 * lengthScale, cy + 4 + dy * 34 * lengthScale, 30, 15);
+        } else if (treeVariant === "pine_tree") {
+          emitProjectedQuad(cx, cy + 4, 13, 42);
+          g.ellipse(cx + dx * 34 * lengthScale, cy + 4 + dy * 34 * lengthScale, 21, 11);
+        } else if (treeVariant === "cinder_snag") {
+          emitProjectedQuad(cx, cy + 4, 11, 30);
+          g.ellipse(cx + dx * 26 * lengthScale, cy + 4 + dy * 26 * lengthScale, 15, 8);
+        } else {
+          emitProjectedQuad(cx, cy + 4, 15, 36);
+          g.ellipse(cx + dx * 32 * lengthScale, cy + 4 + dy * 32 * lengthScale, 26, 13);
+        }
       } else if (prop.type === "market_stall" || prop.type === "town_gate") {
         emitProjectedQuad(cx, cy + 4, 24, 34);
       } else {
@@ -1726,7 +1745,7 @@ export class PixiIsometricRenderer {
         const cy = (x + y) * hh;
         const isPillar = cache.pillarMask[idx] === 1;
         const style = cache.wallStyleMask[idx];
-        const length = isPillar ? 34 : style === 2 ? 46 : style === 1 ? 30 : 38;
+        const length = isPillar ? 34 : style === 2 ? 42 : style === 1 ? 38 : 38;
         const halfSpan = isPillar ? 14 : 26;
         emitProjectedQuad(cx, cy + 2, halfSpan, length);
         drewExplored = true;
@@ -2394,7 +2413,9 @@ export class PixiIsometricRenderer {
           null,
           null,
           null,
-          null
+          null,
+          prop.position.x,
+          prop.position.y
         );
       } else if (prop.type === "boulder") {
         this.pushDrawable(
@@ -2936,20 +2957,41 @@ export class PixiIsometricRenderer {
           sp.alpha = visible ? 1 : 0.5;
           break;
         }
-        case DrawableKind.AshTree:
-          this.emitContactShadow(entry.sx, entry.sy, 26 * zoom, zoom, entry.vis === 2 ? 0.42 : 0.22, baseZ, 3, daylightShadowVec);
-          this.emitTownProp(
-            TOWN_PROP_KEYS.ash_tree,
+        case DrawableKind.AshTree: {
+          const treeVariant = resolveOutdoorTreeVariant(session.zoneId, entry.gx, entry.gy);
+          const treeKey = getOutdoorTreeAssetKey(session.zoneId, entry.gx, entry.gy);
+          const flipX = shouldFlipOutdoorTree(session.zoneId, entry.gx, entry.gy);
+          const shadowRadius =
+            treeVariant === "oak_tree"
+              ? 29
+              : treeVariant === "pine_tree"
+                ? 23
+                : treeVariant === "cinder_snag"
+                  ? 20
+                  : 26;
+          this.emitContactShadow(
             entry.sx,
             entry.sy,
-            86,
+            shadowRadius * zoom,
+            zoom,
+            entry.vis === 2 ? 0.42 : 0.22,
+            baseZ,
+            3,
+            daylightShadowVec
+          );
+          this.emitTownProp(
+            treeKey,
+            entry.sx,
+            entry.sy,
+            90,
             14,
             zoom,
-            false,
+            flipX,
             entry.vis === 2,
             baseZ + 1
           );
           break;
+        }
         case DrawableKind.Boulder:
           this.emitContactShadow(entry.sx, entry.sy, 22 * zoom, zoom, entry.vis === 2 ? 0.44 : 0.22, baseZ, 3, daylightShadowVec);
           this.emitTownProp(
@@ -3531,8 +3573,8 @@ export class PixiIsometricRenderer {
       if (optTex) {
         const s = TILE_IMG_SCALE * zoom;
         const sp = this.entitySpritePool!.acquire(optTex, zIndex);
-        sp.anchor.set(0.5, 0);
-        sp.position.set(Math.round(cx), Math.round(cy - 54 * s));
+        sp.anchor.set(0.5, 1);
+        sp.position.set(Math.round(cx), Math.round(cy + HALF_TILE_H * zoom));
         sp.scale.set(s, s);
         sp.alpha = wallAlpha;
         return;
