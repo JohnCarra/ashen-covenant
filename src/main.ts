@@ -162,6 +162,12 @@ import {
   type FloatingText,
   type SpellVfxEvent,
 } from "./render/canvasRenderer";
+import {
+  loadEffectsQuality,
+  saveEffectsQuality,
+  toggleEffectsQuality,
+  type EffectsQuality,
+} from "./render/pixiEffects";
 import { createPixiIsometricRenderer } from "./render/pixiRenderer";
 import {
   advanceCombatAnimations,
@@ -270,6 +276,7 @@ let worldMapSelectedZoneId: string = startingZone.id;
 let chapterVictoryOpen = false;
 let campaignVictoryOpen = false;
 let epilogueSlideIndex = 0;
+let effectsQuality: EffectsQuality = loadEffectsQuality();
 let walkPath: Position[] = [];
 let pendingInteraction:
   | { readonly type: "npc"; readonly id: string }
@@ -1675,6 +1682,7 @@ function syncHud(): void {
       activeTrainer,
       campaignVictoryOpen,
       sfxMuted: soundEngine.isMuted(),
+      effectsQuality,
       zoom: camera.zoom,
     },
     {
@@ -1874,6 +1882,17 @@ function syncHud(): void {
       onToggleMute() {
         const muted = soundEngine.toggleMute();
         showToast(muted ? "SFX muted." : "SFX enabled.");
+        syncHud();
+      },
+      onToggleEffectsQuality() {
+        effectsQuality = toggleEffectsQuality(effectsQuality);
+        saveEffectsQuality(effectsQuality);
+        soundEngine.play("ui_click");
+        showToast(
+          effectsQuality === "reduced"
+            ? "Effects: Reduced (filters disabled, trimmed particles)."
+            : "Effects: High (full lighting, bloom, and filters)."
+        );
         syncHud();
       },
       onSpendAttribute(key) {
@@ -4072,6 +4091,7 @@ function frame(nowMs: number): void {
     npcBarks,
     relics: getRelicsInZone(relicCatalog, session.zoneId),
     lightingPreset: getZoneLightingPreset(lightingCatalog, session.zoneId),
+    effectsQuality,
     actionAnimByUnitId,
     spellVfx,
     floatingTexts,

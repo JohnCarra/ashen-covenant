@@ -289,6 +289,9 @@ function createRadialGlowTexture(
   size: number,
   stops: readonly (readonly [number, string])[]
 ): Texture {
+  if (typeof document === "undefined") {
+    return Texture.WHITE;
+  }
   const c = document.createElement("canvas");
   c.width = size;
   c.height = size;

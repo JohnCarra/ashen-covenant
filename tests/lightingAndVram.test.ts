@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { Container, Graphics, Sprite, Texture } from "pixi.js";
+import { Container, Graphics, Rectangle, Sprite, Texture } from "pixi.js";
 import { describe, expect, it, vi } from "vitest";
 import {
   DEFAULT_LIGHTING_PRESET,
@@ -15,6 +15,15 @@ import {
   getRelicsInZone,
   getZoneLightingPreset,
 } from "../src/core";
+import {
+  AtmosphericEffectsSystem,
+  EFFECTS_QUALITY_STORAGE_KEY,
+  loadEffectsQuality,
+  resolveEffectsProfile,
+  saveEffectsQuality,
+  toggleEffectsQuality,
+  type StorageLike,
+} from "../src/render/pixiEffects";
 import {
   DynamicLightingSystem,
   computeAmbientMultiplyColor,
@@ -303,5 +312,154 @@ describe("zone transition VRAM teardown", () => {
     system.detachAndDestroy();
     expect(system.getLastActiveLightCount()).toBe(0);
     lightingLayer.destroy({ children: true });
+  });
+});
+
+describe("Phase 3 atmospheric effects, Corruption grading & Effects quality persistence", () => {
+  it("scales Corruption grading, additive VFX, shimmer, and particles by quality and backend", () => {
+    const highUnblemished = resolveEffectsProfile({
+      quality: "high",
+      corruptionTier: "unblemished",
+      ambientStyle: "ash",
+      heatShimmer: false,
+      isWebGL: true,
+    });
+    expect(highUnblemished.useAdditiveVfx).toBe(true);
+    expect(highUnblemished.useVfxBloomHalos).toBe(true);
+    expect(highUnblemished.applyCorruptionFilter).toBe(false);
+    expect(highUnblemished.applyHeatShimmer).toBe(false);
+    expect(highUnblemished.ambientParticleCount).toBeGreaterThan(25);
+
+    const highConsumedCrucible = resolveEffectsProfile({
+      quality: "high",
+      corruptionTier: "consumed",
+      ambientStyle: "embers",
+      heatShimmer: true,
+      isWebGL: true,
+    });
+    expect(highConsumedCrucible.applyCorruptionFilter).toBe(true);
+    expect(highConsumedCrucible.corruptionGradeAlpha).toBeGreaterThan(0.4);
+    expect(highConsumedCrucible.applyHeatShimmer).toBe(true);
+    expect(highConsumedCrucible.ambientParticleCount).toBeGreaterThan(30);
+
+    const highAshen = resolveEffectsProfile({
+      quality: "high",
+      corruptionTier: "ashen",
+      ambientStyle: "dust",
+      heatShimmer: false,
+      isWebGL: true,
+    });
+    const highFrayed = resolveEffectsProfile({
+      quality: "high",
+      corruptionTier: "frayed",
+      ambientStyle: "dust",
+      heatShimmer: false,
+      isWebGL: true,
+    });
+    expect(highAshen.corruptionGradeAlpha).toBeGreaterThan(0);
+    expect(highFrayed.corruptionGradeAlpha).toBeGreaterThan(highAshen.corruptionGradeAlpha);
+    expect(highConsumedCrucible.corruptionGradeAlpha).toBeGreaterThan(
+      highFrayed.corruptionGradeAlpha
+    );
+
+    // Reduced disables post-processing filters, bloom halos, and trims particle counts
+    const reduced = resolveEffectsProfile({
+      quality: "reduced",
+      corruptionTier: "consumed",
+      ambientStyle: "embers",
+      heatShimmer: true,
+      isWebGL: true,
+    });
+    expect(reduced.applyCorruptionFilter).toBe(false);
+    expect(reduced.applyHeatShimmer).toBe(false);
+    expect(reduced.useAdditiveVfx).toBe(false);
+    expect(reduced.useVfxBloomHalos).toBe(false);
+    expect(reduced.ambientParticleCount).toBeLessThan(
+      highConsumedCrucible.ambientParticleCount
+    );
+    expect(reduced.ambientParticleCount).toBeGreaterThan(0);
+
+    // Canvas fallback automatically skips WebGL-only filters
+    const canvasFallback = resolveEffectsProfile({
+      quality: "high",
+      corruptionTier: "consumed",
+      ambientStyle: "embers",
+      heatShimmer: true,
+      isWebGL: false,
+    });
+    expect(canvasFallback.applyCorruptionFilter).toBe(false);
+    expect(canvasFallback.applyHeatShimmer).toBe(false);
+  });
+
+  it("persists and toggles Effects: High / Reduced safely", () => {
+    const map = new Map<string, string>();
+    const fakeStorage: StorageLike = {
+      getItem: (k) => map.get(k) ?? null,
+      setItem: (k, v) => {
+        map.set(k, v);
+      },
+    };
+    expect(loadEffectsQuality(fakeStorage)).toBe("high");
+    const next = toggleEffectsQuality("high");
+    expect(next).toBe("reduced");
+    saveEffectsQuality(next, fakeStorage);
+    expect(map.get(EFFECTS_QUALITY_STORAGE_KEY)).toBe("reduced");
+    expect(loadEffectsQuality(fakeStorage)).toBe("reduced");
+    expect(toggleEffectsQuality(next)).toBe("high");
+
+    // Unknown or corrupted values fall back safely to "high"
+    map.set(EFFECTS_QUALITY_STORAGE_KEY, "ultra_invalid");
+    expect(loadEffectsQuality(fakeStorage)).toBe("high");
+    expect(loadEffectsQuality(null)).toBe("high");
+  });
+
+  it("attaches pooled ambient particles, syncs Corruption filters, and disposes cleanly", () => {
+    const worldRoot = new Container();
+    const vfxLayer = new Container();
+    worldRoot.addChild(vfxLayer);
+
+    const effects = new AtmosphericEffectsSystem();
+    effects.attachParticles(vfxLayer, Texture.WHITE);
+    expect(effects.getActivePoolCount()).toBeGreaterThanOrEqual(30);
+    expect(vfxLayer.children.length).toBe(1);
+
+    const highProfile = resolveEffectsProfile({
+      quality: "high",
+      corruptionTier: "frayed",
+      ambientStyle: "embers",
+      heatShimmer: true,
+      isWebGL: true,
+    });
+    effects.updateParticles(highProfile, 1.0, 1280, 720);
+    effects.updateParticles(highProfile, 1.05, 1280, 720);
+    // In headless Node (no DOM/WebGL context), syncPostProcessing degrades safely without throwing
+    effects.syncPostProcessing(
+      worldRoot,
+      new Rectangle(0, 0, 1280, 720),
+      highProfile,
+      "frayed",
+      1.0
+    );
+
+    const reducedProfile = resolveEffectsProfile({
+      quality: "reduced",
+      corruptionTier: "frayed",
+      ambientStyle: "embers",
+      heatShimmer: true,
+      isWebGL: true,
+    });
+    effects.updateParticles(reducedProfile, 1.5, 1280, 720);
+    effects.syncPostProcessing(
+      worldRoot,
+      new Rectangle(0, 0, 1280, 720),
+      reducedProfile,
+      "frayed",
+      1.5
+    );
+    expect(worldRoot.filters).toBeNull();
+
+    effects.disposeAll(worldRoot);
+    expect(effects.getActivePoolCount()).toBe(0);
+    worldRoot.destroy({ children: true });
   });
 });

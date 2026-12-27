@@ -77,6 +77,7 @@ import {
   renderPortraitCanvas,
 } from "../render/sprites";
 import { renderInventoryModal } from "./inventoryModal";
+import type { EffectsQuality } from "../render/pixiEffects";
 import { renderShopModal, type ShopTab } from "./shopModal";
 
 export type JournalTab = "quests" | "factions";
@@ -99,6 +100,7 @@ export interface HudCallbacks {
   readonly onBuyItem: (itemId: string) => void;
   readonly onSellItem: (itemId: string) => void;
   readonly onToggleMute: () => void;
+  readonly onToggleEffectsQuality: () => void;
   readonly onToggleWorldMap: () => void;
   readonly onToggleMode: () => void;
   readonly onEndTurn: () => void;
@@ -160,6 +162,7 @@ export interface HudViewState {
   readonly activeTrainer: ZoneNpc | null;
   readonly campaignVictoryOpen: boolean;
   readonly sfxMuted: boolean;
+  readonly effectsQuality: EffectsQuality;
   readonly zoom: number;
 }
 
@@ -1372,6 +1375,18 @@ export function renderHud(
   muteBtn.title = "Toggle Sound Effects";
   muteBtn.onclick = callbacks.onToggleMute;
 
+  const isReducedEffects = view.effectsQuality === "reduced";
+  const effectsBtn = el(
+    "button",
+    `crpg-btn crpg-btn-sm effects-toggle-btn${isReducedEffects ? " effects-reduced" : ""}`,
+    isReducedEffects ? "Effects: Reduced" : "Effects: High"
+  );
+  effectsBtn.type = "button";
+  effectsBtn.setAttribute("aria-pressed", isReducedEffects ? "true" : "false");
+  effectsBtn.title =
+    "Visual Effects Quality — High enables filters, bloom, and full ambient particles; Reduced disables post-processing filters and trims particles.";
+  effectsBtn.onclick = callbacks.onToggleEffectsQuality;
+
   const modeBtn = el(
     "button",
     `crpg-btn mode-medallion ${session.mode === "combat" ? "mode-combat" : "mode-peace"}`,
@@ -1418,6 +1433,7 @@ export function renderHud(
     modeBtn,
     endTurnBtn,
     muteBtn,
+    effectsBtn,
     saveBtn,
     loadBtn,
     newBtn

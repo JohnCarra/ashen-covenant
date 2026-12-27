@@ -18,8 +18,8 @@
 - [x] Pass all gates and commit Phase 2.
 
 ## Phase 3: Combat Bloom, Shaders, Particles & Polish (Commit 3)
-- [ ] Upgrade combat projectiles, hit flashes, summon bursts, and telegraphs to GPU additive/screen blend modes.
-- [ ] Wire subtle `ColorMatrixFilter` grading driven by player Corruption tier (`unblemished` through `consumed`).
-- [ ] Add pooled ambient particle emitters (ash motes, forge embers, cellar dust) and optional furnace heat shimmer.
-- [ ] Add persisted `Effects: High / Reduced` setting in `src/ui/` (no `innerHTML`).
-- [ ] Bump version to `0.30.0`, update docs/changelog, pass all CI gates, and open PR.
+- [x] Upgrade combat projectiles, hit flashes, summon bursts, and telegraphs to GPU additive/screen blend modes.
+- [x] Wire subtle `ColorMatrixFilter` grading driven by player Corruption tier (`unblemished` through `consumed`).
+- [x] Add pooled ambient particle emitters (ash motes, forge embers, cellar dust) and optional furnace heat shimmer.
+- [x] Add persisted `Effects: High / Reduced` setting in `src/ui/` (no `innerHTML`).
+- [x] Bump version to `0.30.0`, update docs/changelog, pass all CI gates, and open PR.

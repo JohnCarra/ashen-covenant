@@ -2943,6 +2943,16 @@ canvas#minimap-canvas {
   opacity: 0.78;
 }
 
+.effects-toggle-btn {
+  min-width: 96px;
+}
+
+.effects-toggle-btn.effects-reduced {
+  border-color: rgba(160, 140, 110, 0.5);
+  color: #c7bca8;
+  opacity: 0.84;
+}
+
 .wm-btn-trade {
   border: 1.5px solid #8a6424;
   background: linear-gradient(180deg, #ecd08c, #c49b4d);

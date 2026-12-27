@@ -3,6 +3,7 @@ import {
   Color,
   Container,
   Graphics,
+  Rectangle,
   Sprite,
   Text,
   Texture,
@@ -23,7 +24,11 @@ import {
   type ZoneNpc,
   type ZoneTrap,
 } from "../core/session";
-import { getRelicResolution, type RelicResolutionStatus } from "../core/relics";
+import {
+  getAshCorruptionTier,
+  getRelicResolution,
+  type RelicResolutionStatus,
+} from "../core/relics";
 import {
   ELDER_NPC_SPRITE_KEY,
   FIRE_BURST_VFX_KEY,
@@ -65,6 +70,11 @@ import {
   screenToWorld,
   worldToGrid,
 } from "./isoProjection";
+import {
+  AtmosphericEffectsSystem,
+  resolveEffectsProfile,
+  type ResolvedEffectsProfile,
+} from "./pixiEffects";
 import { DynamicLightingSystem } from "./pixiLighting";
 import {
   LIGHTING_PALETTES,
@@ -337,6 +347,7 @@ export class PixiIsometricRenderer {
   private readonly app = new Application();
   private readonly atlas = new PixiTextureAtlas();
   private readonly lightingSystem = new DynamicLightingSystem();
+  private readonly effectsSystem = new AtmosphericEffectsSystem();
   private readonly unsubscribeFloorInvalidation: () => void;
 
   private initPromise: Promise<void> | null = null;
@@ -357,6 +368,7 @@ export class PixiIsometricRenderer {
   private floorOverlayGraphics: Graphics | null = null;
 
   private entityGroundGraphics: Graphics | null = null;
+  private entityTelegraphGraphics: Graphics | null = null;
   private entitySpritePool: SpritePool | null = null;
   private entityGraphicsPool: GraphicsPool | null = null;
   private entityHudGraphics: Graphics | null = null;
@@ -364,6 +376,7 @@ export class PixiIsometricRenderer {
 
   private vfxSpritePool: SpritePool | null = null;
   private vfxGraphics: Graphics | null = null;
+  private vfxAdditiveGraphics: Graphics | null = null;
 
   private glazeGraphics: Graphics | null = null;
   private vignetteSprite: Sprite | null = null;
@@ -377,8 +390,11 @@ export class PixiIsometricRenderer {
   private lastExitFloorZoneId = "";
   private floorOverlayDirty = false;
   private entityGroundDirty = false;
+  private entityTelegraphDirty = false;
   private entityHudDirty = false;
   private vfxGraphicsDirty = false;
+  private vfxAdditiveGraphicsDirty = false;
+  private currentUseAdditiveVfx = true;
 
   // Cached Text/Bark displays (destroyed promptly on expiry or zone transition)
   private readonly entityLabelTexts = new Map<string, Text>();
@@ -535,12 +551,16 @@ export class PixiIsometricRenderer {
     // Y-sorted entities layer children
     this.entityGroundGraphics = new Graphics({ roundPixels: true });
     this.entityGroundGraphics.zIndex = -100000;
+    this.entityTelegraphGraphics = new Graphics({ roundPixels: true });
+    this.entityTelegraphGraphics.zIndex = -99999;
+    this.entityTelegraphGraphics.blendMode = "add";
     this.entityHudGraphics = new Graphics({ roundPixels: true });
     this.entityHudGraphics.zIndex = 100000;
     const entityHudSpriteGroup = new Container();
     entityHudSpriteGroup.zIndex = 99999;
     ySortedEntitiesLayer.addChild(
       this.entityGroundGraphics,
+      this.entityTelegraphGraphics,
       entityHudSpriteGroup,
       this.entityHudGraphics
     );
@@ -549,9 +569,12 @@ export class PixiIsometricRenderer {
     this.entityHudSpritePool = new SpritePool(entityHudSpriteGroup);
 
     // VFX layer children
+    this.effectsSystem.attachParticles(vfxLayer, this.atlas.getSoftCircleTexture());
     this.vfxSpritePool = new SpritePool(vfxLayer);
     this.vfxGraphics = new Graphics({ roundPixels: true });
-    vfxLayer.addChild(this.vfxGraphics);
+    this.vfxAdditiveGraphics = new Graphics({ roundPixels: true });
+    this.vfxAdditiveGraphics.blendMode = "add";
+    vfxLayer.addChild(this.vfxGraphics, this.vfxAdditiveGraphics);
 
     // Lighting layer children
     this.glazeGraphics = new Graphics({ roundPixels: true });
@@ -567,6 +590,7 @@ export class PixiIsometricRenderer {
    */
   public teardownZoneResources(): void {
     this.lightingSystem.detachAndDestroy();
+    this.effectsSystem.detachParticles();
     this.atlas.releaseZoneStatic();
 
     if (this.layers) {
@@ -593,6 +617,7 @@ export class PixiIsometricRenderer {
     this.exitFloorGraphics = null;
     this.floorOverlayGraphics = null;
     this.entityGroundGraphics = null;
+    this.entityTelegraphGraphics = null;
     this.entitySpritePool?.clearReferences();
     this.entitySpritePool = null;
     this.entityGraphicsPool?.clearReferences();
@@ -603,6 +628,7 @@ export class PixiIsometricRenderer {
     this.vfxSpritePool?.clearReferences();
     this.vfxSpritePool = null;
     this.vfxGraphics = null;
+    this.vfxAdditiveGraphics = null;
     this.glazeGraphics = null;
     this.vignetteSprite = null;
 
@@ -614,8 +640,10 @@ export class PixiIsometricRenderer {
     this.lastExitFloorZoneId = "";
     this.floorOverlayDirty = false;
     this.entityGroundDirty = false;
+    this.entityTelegraphDirty = false;
     this.entityHudDirty = false;
     this.vfxGraphicsDirty = false;
+    this.vfxAdditiveGraphicsDirty = false;
 
     this.entityLabelTexts.clear();
     this.activeEntityLabelKeys.clear();
@@ -673,6 +701,7 @@ export class PixiIsometricRenderer {
 
     const finishDestroy = (): void => {
       this.lightingSystem.detachAndDestroy();
+      this.effectsSystem.disposeAll(this.worldRoot);
       if (this.layers) {
         const {
           groundLayer,
@@ -821,12 +850,14 @@ export class PixiIsometricRenderer {
       !this.exitFloorGraphics ||
       !this.floorOverlayGraphics ||
       !this.entityGroundGraphics ||
+      !this.entityTelegraphGraphics ||
       !this.entitySpritePool ||
       !this.entityGraphicsPool ||
       !this.entityHudGraphics ||
       !this.entityHudSpritePool ||
       !this.vfxSpritePool ||
       !this.vfxGraphics ||
+      !this.vfxAdditiveGraphics ||
       !this.glazeGraphics ||
       !this.vignetteSprite
     ) {
@@ -946,10 +977,31 @@ export class PixiIsometricRenderer {
       cullBottom
     );
 
+    const activeLightingPreset = options.lightingPreset ?? DEFAULT_LIGHTING_PRESET;
+    const corruptionTier = getAshCorruptionTier(session.factions.corruption);
+    const effectsProfile = resolveEffectsProfile({
+      quality: options.effectsQuality ?? "high",
+      corruptionTier,
+      ambientStyle: activeLightingPreset.ambientParticles,
+      heatShimmer: activeLightingPreset.heatShimmer,
+      isWebGL: this.backendName === "webgl",
+    });
+    this.currentUseAdditiveVfx = effectsProfile.useAdditiveVfx;
+    this.entityTelegraphGraphics.blendMode = effectsProfile.useAdditiveVfx
+      ? "add"
+      : "normal";
+    this.vfxAdditiveGraphics.blendMode = effectsProfile.useAdditiveVfx
+      ? "add"
+      : "normal";
+
     // --- 2. Y-Sorted Entities Layer ---
     if (this.entityGroundDirty) {
       this.entityGroundGraphics.clear();
       this.entityGroundDirty = false;
+    }
+    if (this.entityTelegraphDirty) {
+      this.entityTelegraphGraphics.clear();
+      this.entityTelegraphDirty = false;
     }
     if (this.entityHudDirty) {
       this.entityHudGraphics.clear();
@@ -985,17 +1037,21 @@ export class PixiIsometricRenderer {
     this.entityHudSpritePool.endFrame();
     this.pruneEntityLabels();
 
-    // --- 3. VFX Layer ---
+    // --- 3. VFX Layer (Additive combat bloom + pooled ambient particles) ---
+    this.effectsSystem.updateParticles(effectsProfile, timeSeconds, vw, vh);
     this.vfxSpritePool.beginFrame();
     if (this.vfxGraphicsDirty) {
       this.vfxGraphics.clear();
       this.vfxGraphicsDirty = false;
     }
-    this.renderVfxLayer(options, camera, vw, vh, hw, hh, zoom);
+    if (this.vfxAdditiveGraphicsDirty) {
+      this.vfxAdditiveGraphics.clear();
+      this.vfxAdditiveGraphicsDirty = false;
+    }
+    this.renderVfxLayer(options, camera, vw, vh, hw, hh, zoom, effectsProfile);
     this.vfxSpritePool.endFrame();
 
     // --- 4. Lighting Layer ---
-    const activeLightingPreset = options.lightingPreset ?? DEFAULT_LIGHTING_PRESET;
     this.lightingSystem.update(
       this.app.renderer,
       session,
@@ -1042,6 +1098,17 @@ export class PixiIsometricRenderer {
 
     // --- 5. World Overlay Layer (Floating Popups & NPC Speech Barks) ---
     this.renderWorldOverlayLayer(session, options, camera, vw, vh, zoom);
+
+    // Corruption-tier ColorMatrixFilter & optional furnace heat shimmer on worldRoot
+    if (this.worldRoot) {
+      this.effectsSystem.syncPostProcessing(
+        this.worldRoot,
+        new Rectangle(0, 0, vw, vh),
+        effectsProfile,
+        corruptionTier,
+        timeSeconds
+      );
+    }
 
     // Flush the PixiJS stage synchronously to the canvas
     this.app.renderer.render({ container: this.app.stage });
@@ -3177,11 +3244,12 @@ export class PixiIsometricRenderer {
 
     if (telegraphAlpha > 0.01) {
       const col = parseColorHex(telegraphColor, 0xffd966);
-      gGround
+      const gTele = this.entityTelegraphGraphics!;
+      gTele
         .ellipse(baseAnchorX, baseAnchorY, 21 * zoom, 10 * zoom)
-        .fill({ color: col, alpha: Math.min(0.24, telegraphAlpha * 0.24) })
-        .stroke({ color: col, alpha: Math.min(1, telegraphAlpha), width: Math.max(1.6, 2.6 * zoom) });
-      this.entityGroundDirty = true;
+        .fill({ color: col, alpha: Math.min(0.32, telegraphAlpha * 0.3) })
+        .stroke({ color: col, alpha: Math.min(1, telegraphAlpha), width: Math.max(1.8, 2.8 * zoom) });
+      this.entityTelegraphDirty = true;
     }
 
     const clampedAlpha = Math.max(0, Math.min(1, spriteAlpha));
@@ -3238,7 +3306,7 @@ export class PixiIsometricRenderer {
         flashSp.position.set(anchorX, Math.floor(anchorY + footLift + bobPx));
         flashSp.scale.set((spec.flipX ? -scaleX : scaleX) * scale, scaleY * scale);
         flashSp.tint = flashTint;
-        flashSp.blendMode = "add";
+        flashSp.blendMode = this.currentUseAdditiveVfx ? "add" : "screen";
         flashSp.alpha = Math.max(0, Math.min(1, hitFlashAlpha * clampedAlpha));
       }
     } else {
@@ -3262,22 +3330,22 @@ export class PixiIsometricRenderer {
     }
 
     if (summonProgress !== null) {
-      this.entityHudDirty = true;
       const alpha = Math.max(0, 1 - summonProgress * summonProgress);
       const baseRx = (18 + summonProgress * 14) * zoom;
       const baseRy = baseRx * 0.48;
-      const gHud = this.entityHudGraphics!;
-      gHud
+      const gSummon = this.vfxAdditiveGraphics!;
+      this.vfxAdditiveGraphicsDirty = true;
+      gSummon
         .ellipse(baseAnchorX, baseAnchorY, baseRx, baseRy)
-        .stroke({ color: 0x6eeee6, alpha: alpha * 0.9, width: Math.max(1.5, 2.6 * zoom) });
-      gHud
+        .stroke({ color: 0x6eeee6, alpha: alpha * 0.95, width: Math.max(1.5, 2.8 * zoom) });
+      gSummon
         .ellipse(baseAnchorX, baseAnchorY, baseRx * 0.65, baseRy * 0.65)
-        .stroke({ color: 0xffda6c, alpha: alpha * 0.78, width: Math.max(1.2, 1.8 * zoom) });
+        .stroke({ color: 0xffda6c, alpha: alpha * 0.85, width: Math.max(1.2, 2 * zoom) });
       const scanY = baseAnchorY - summonProgress * drawH * 0.92;
       const scanRx = (16 - summonProgress * 5) * zoom;
-      gHud
+      gSummon
         .ellipse(baseAnchorX, scanY, scanRx, scanRx * 0.42)
-        .stroke({ color: 0x9cfff8, alpha, width: Math.max(1.5, 2.4 * zoom) });
+        .stroke({ color: 0x9cfff8, alpha, width: Math.max(1.6, 2.6 * zoom) });
     }
   }
 
@@ -3288,36 +3356,72 @@ export class PixiIsometricRenderer {
     vh: number,
     hw: number,
     hh: number,
-    zoom: number
+    zoom: number,
+    profile: ResolvedEffectsProfile
   ): void {
     const g = this.vfxGraphics!;
+    const gAdd = this.vfxAdditiveGraphics!;
     const pool = this.vfxSpritePool!;
-    const blendMode: BLEND_MODES = "normal";
+    const additiveMode: BLEND_MODES = profile.useAdditiveVfx ? "add" : "screen";
+    const screenMode: BLEND_MODES = "screen";
 
     // Legacy spellVfx
     for (let i = 0; i < options.spellVfx.length; i++) {
-      this.vfxGraphicsDirty = true;
-      this.renderLegacySpellVfx(g, pool, options.spellVfx[i], options.nowMs, camera, vw, vh, hw, hh, zoom, blendMode);
+      this.vfxAdditiveGraphicsDirty = true;
+      const fx = options.spellVfx[i];
+      const fxBlend =
+        fx.vfx === "heal_shimmer" || fx.vfx === "ward_shield"
+          ? screenMode
+          : additiveMode;
+      this.renderLegacySpellVfx(gAdd, pool, fx, options.nowMs, camera, vw, vh, hw, hh, zoom, fxBlend);
     }
 
     // Combat animation timeline projectiles, bursts & particles
     const combatAnim = options.combatAnim;
     if (combatAnim) {
-      if (
-        combatAnim.projectiles.length > 0 ||
-        combatAnim.vfxBursts.length > 0 ||
-        combatAnim.particles.length > 0
-      ) {
-        this.vfxGraphicsDirty = true;
-      }
       for (let i = 0; i < combatAnim.projectiles.length; i++) {
-        this.renderCombatProjectile(g, pool, combatAnim.projectiles[i], camera, vw, vh, zoom, blendMode);
+        const proj = combatAnim.projectiles[i];
+        const isPhysical = proj.style === "crossbow_bolt";
+        if (isPhysical) {
+          this.vfxGraphicsDirty = true;
+        } else {
+          this.vfxAdditiveGraphicsDirty = true;
+        }
+        this.renderCombatProjectile(
+          isPhysical ? g : gAdd,
+          pool,
+          proj,
+          camera,
+          vw,
+          vh,
+          zoom,
+          isPhysical ? "normal" : additiveMode,
+          profile.useVfxBloomHalos && !isPhysical
+        );
       }
       for (let i = 0; i < combatAnim.vfxBursts.length; i++) {
-        this.renderCombatVfxBurst(g, pool, combatAnim.vfxBursts[i], camera, vw, vh, zoom, hw, blendMode);
+        const burst = combatAnim.vfxBursts[i];
+        const isSoftScreen =
+          burst.style === "heal_shimmer" || burst.style === "ward_shield";
+        this.vfxAdditiveGraphicsDirty = true;
+        this.renderCombatVfxBurst(
+          gAdd,
+          pool,
+          burst,
+          camera,
+          vw,
+          vh,
+          zoom,
+          hw,
+          isSoftScreen ? screenMode : additiveMode,
+          profile.useVfxBloomHalos
+        );
       }
-      for (let i = 0; i < combatAnim.particles.length; i++) {
-        this.renderCombatParticle(g, combatAnim.particles[i], camera, vw, vh, zoom);
+      if (combatAnim.particles.length > 0) {
+        this.vfxAdditiveGraphicsDirty = true;
+        for (let i = 0; i < combatAnim.particles.length; i++) {
+          this.renderCombatParticle(gAdd, combatAnim.particles[i], camera, vw, vh, zoom);
+        }
       }
     }
   }
@@ -3495,7 +3599,8 @@ export class PixiIsometricRenderer {
     vw: number,
     vh: number,
     zoom: number,
-    blendMode: BLEND_MODES
+    blendMode: BLEND_MODES,
+    emitBloomHalo = false
   ): void {
     const from = gridToScreen(proj.fromGx, proj.fromGy, camera, vw, vh);
     const to = gridToScreen(proj.toGx, proj.toGy, camera, vw, vh);
@@ -3550,10 +3655,22 @@ export class PixiIsometricRenderer {
       .lineTo(px, py)
       .stroke({
         color: trailHex,
-        alpha: 0.72,
+        alpha: 0.78,
         width: Math.max(2, (proj.style === "blight_dart" ? 3 : 4.2) * zoom),
         cap: "round",
       });
+
+    if (emitBloomHalo) {
+      const bloom = pool.acquire(this.atlas.getSoftCircleTexture());
+      bloom.anchor.set(0.5, 0.5);
+      bloom.position.set(Math.floor(px), Math.floor(py));
+      const bloomSize = Math.floor(54 * zoom);
+      bloom.width = bloomSize;
+      bloom.height = bloomSize;
+      bloom.tint = parseColorHex(proj.color, 0xffa644);
+      bloom.blendMode = "add";
+      bloom.alpha = 0.42;
+    }
 
     const spriteTex = proj.spriteKey ? this.atlas.getAssetTexture(proj.spriteKey) : null;
     if (spriteTex) {
@@ -3585,7 +3702,8 @@ export class PixiIsometricRenderer {
     vh: number,
     zoom: number,
     hw: number,
-    blendMode: BLEND_MODES
+    blendMode: BLEND_MODES,
+    emitBloomHalo = false
   ): void {
     const t = burst.progress;
     const alpha = Math.max(0, 1 - t * t);
@@ -3598,6 +3716,18 @@ export class PixiIsometricRenderer {
     const accentTex = burst.accentSpriteKey
       ? this.atlas.getAssetTexture(burst.accentSpriteKey)
       : null;
+
+    if (emitBloomHalo) {
+      const bloom = pool.acquire(this.atlas.getSoftCircleTexture());
+      bloom.anchor.set(0.5, 0.5);
+      bloom.position.set(Math.floor(cx), Math.floor(cy));
+      const bloomSize = Math.floor((64 + t * 52) * zoom);
+      bloom.width = bloomSize;
+      bloom.height = bloomSize;
+      bloom.tint = parseColorHex(burst.color, 0xffb85c);
+      bloom.blendMode = "add";
+      bloom.alpha = Math.max(0, (1 - t) * 0.45);
+    }
 
     if (primaryTex) {
       if (

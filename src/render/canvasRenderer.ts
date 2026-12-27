@@ -5,6 +5,7 @@ import type { AshRelicDefinition } from "../core/relics";
 import type { SkillDefinition, SkillRangeTile, SkillVfx } from "../core/skills";
 import type { CameraState } from "./camera";
 import type { CombatAnimationTimeline } from "./combatAnimations";
+import type { EffectsQuality } from "./pixiEffects";
 import type { FigureKind } from "./sprites";
 
 export interface ActionAnimState {
@@ -66,6 +67,7 @@ export interface IsoRenderOptions {
   readonly npcBarks?: readonly FloatingNpcBark[];
   readonly relics?: readonly AshRelicDefinition[];
   readonly lightingPreset?: ZoneLightingPreset;
+  readonly effectsQuality?: EffectsQuality;
   readonly actionAnimByUnitId?: ReadonlyMap<string, ActionAnimState>;
   readonly spellVfx: readonly SpellVfxEvent[];
   readonly floatingTexts: readonly FloatingText[];
