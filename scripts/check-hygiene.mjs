@@ -542,6 +542,58 @@ function checkAudioManifest(violations) {
   return { sfxPaths, ambienceZones: mappedZones.size };
 }
 
+const VALID_ANIMATION_STATES = new Set(["idle", "walk", "attack", "cast", "hit", "death"]);
+
+function checkAnimationRegistry(violations) {
+  const animPath = path.join(DATA_DIR, "animations.json");
+  if (!fs.existsSync(animPath)) {
+    violations.push("data/animations.json — animation registry file is missing");
+    return { entities: 0, clips: 0 };
+  }
+  let registry;
+  try {
+    registry = readJson(animPath);
+  } catch (error) {
+    violations.push(`data/animations.json — invalid JSON: ${error.message}`);
+    return { entities: 0, clips: 0 };
+  }
+
+  const publicDir = path.join(ROOT, "public");
+  const entities = registry?.entities ?? {};
+  let entityCount = 0;
+  let clipCount = 0;
+  for (const [entityKey, entry] of Object.entries(entities)) {
+    entityCount++;
+    const states = entry?.states ?? {};
+    const stateEntries = Object.entries(states);
+    if (stateEntries.length === 0) {
+      violations.push(`data/animations.json — entity "${entityKey}" must define at least one clip state`);
+      continue;
+    }
+    for (const [stateName, clip] of stateEntries) {
+      if (!VALID_ANIMATION_STATES.has(stateName)) {
+        violations.push(`data/animations.json — entity "${entityKey}" has invalid animation state "${stateName}"`);
+        continue;
+      }
+      clipCount++;
+      const sheet = clip?.sheet;
+      if (typeof sheet !== "string" || !fs.existsSync(path.join(publicDir, sheet))) {
+        violations.push(`data/animations.json — ${entityKey}.${stateName} sheet "${sheet}" is missing under public/`);
+      }
+      if (!Number.isInteger(clip?.frameWidth) || clip.frameWidth < 1) {
+        violations.push(`data/animations.json — ${entityKey}.${stateName} frameWidth must be a positive integer`);
+      }
+      if (!Number.isInteger(clip?.frameHeight) || clip.frameHeight < 1) {
+        violations.push(`data/animations.json — ${entityKey}.${stateName} frameHeight must be a positive integer`);
+      }
+      if (typeof clip?.fps !== "number" || !Number.isFinite(clip.fps) || clip.fps <= 0) {
+        violations.push(`data/animations.json — ${entityKey}.${stateName} fps must be a positive number`);
+      }
+    }
+  }
+  return { entities: entityCount, clips: clipCount };
+}
+
 function checkChangelogVersionSync(violations) {
   const pkgPath = path.join(ROOT, "package.json");
   const changelogPath = path.join(ROOT, "CHANGELOG.md");
@@ -575,6 +627,7 @@ const mapCount = checkJsonNoBom(MAPS_DIR, violations, ".tmj");
 const invariantZoneCount = checkZoneInvariants(violations);
 const lightingZoneCount = checkLightingCoverage(violations);
 const audioCounts = checkAudioManifest(violations);
+const animCounts = checkAnimationRegistry(violations);
 const artCount = checkArtReferences(violations);
 const terminologyCount = checkLegacyTerminology(violations);
 const version = checkChangelogVersionSync(violations);
@@ -591,5 +644,5 @@ console.log(
   `Hygiene check passed (v${version}, ${coreCount} src/core files, ${uiCount} src/ui files, ${dataCount} data JSON files incl. ${zoneCount} data/zones/*.json zones, ${mapCount} maps/*.tmj sources).`,
 );
 console.log(
-  `Invariant guards passed (${invariantZoneCount} zones with reachable exits, transitions, world-map links & NPC art; ${lightingZoneCount}/${invariantZoneCount} zone lighting presets; ${audioCounts.sfxPaths} audio SFX refs & ${audioCounts.ambienceZones}/${invariantZoneCount} zone ambience beds; ${artCount} art references; ${terminologyCount} files free of retired terminology).`,
+  `Invariant guards passed (${invariantZoneCount} zones with reachable exits, transitions, world-map links & NPC art; ${lightingZoneCount}/${invariantZoneCount} zone lighting presets; ${audioCounts.sfxPaths} audio SFX refs & ${audioCounts.ambienceZones}/${invariantZoneCount} zone ambience beds; ${animCounts.entities} animated entities / ${animCounts.clips} clips; ${artCount} art references; ${terminologyCount} files free of retired terminology).`,
 );

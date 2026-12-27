@@ -1,6 +1,6 @@
 # Ashen Covenant — Game Design Document
 
-*Synced with release `0.30.0`.*
+*Synced with release `0.31.0`.*
 
 ---
 
@@ -38,10 +38,10 @@ A 3-Act, 11-zone campaign across **The Ashen Marches** and the **Daylight Outlan
 
 ## 3. Playable Classes & Progression
 
-Character creation lets players choose a name, pick one of three archetypes, allocate 3 starting Attribute Points (`Vitality`, `Soul-Breath`, `Power`, `Guile`), and select 4 starting skills from 6:
+Character creation lets players choose a name, pick one of three archetypes, allocate 3 starting Attribute Points (`Vitality`, `Soul-Breath`, `Power`, `Guile`), and select 4 starting skills from 7:
 
 - **Artificer (Binder):** 75 HP, 150 Max Soul-Breath, 7 AP/turn, +12 combat regen — largest Soul-Breath pool for fielding construct squads.
-- **Iron-Warden (Guardian):** 110 HP, 80 Max Soul-Breath, 7 AP/turn, +8 combat regen — +2 natural armor, frontline melee durability, protective wards.
+- **Iron-Warden (Guardian):** 110 HP, 80 Max Soul-Breath, 7 AP/turn, +8 combat regen — +2 natural armor, 3-AP armor-piercing melee strikes (+2 armor penetration), 1-tile Combat Stride per round, and protective wards.
 - **Ash-Hexer (Agent):** 85 HP, 130 Max Soul-Breath, 6 AP/turn, +10 combat regen — +3 bonus spell damage and +2 Persuasion & Lore for dialogue checks.
 
 ### Progression, Gear, Gold, Quests & Civil War Endings
@@ -70,10 +70,10 @@ Character creation lets players choose a name, pick one of three archetypes, all
 ## 5. Tactical Isometric Combat, Camera & Presentation
 
 - **Seamless Mode Switching:** Real-time 4-directional BFS exploration with shared party Fog of War transitions automatically into turn-based AP combat when hostiles enter sight (or manually via `F`).
-- **Skills, Tactical Statuses & Telegraphs:** 6 skills (`Melee Strike`, `Cinder Bolt`, `Mend Construct` healing + *Acid*/*Snare* cleanse, `Shatter Hex` 5-tile cross AoE + *Shattered*, `War-Ward` + *Warded*, `Blight Dart` + *Acid*) plus throwable tactical bombs (*Corrosive Acid Flask*, *Kiln Concussion Bomb*, *Cinder-Web Bolas*) and deterministic **Acid** (start-of-turn DoT + armor reduction), **Stun** (turn-skip), and **Snare** (root allowing attacks/spells) conditions, rendered with hotbar hover range/LoS grids (`getSkillRangeTiles`), Bresenham wall LoS, plain-English target damage pills (zero raw dice notation in UI), status badges/icons, and spell VFX.
+- **Skills, Melee Reliability, Tactical Statuses & Telegraphs:** 7 skills (`Melee Strike`, `Cinder Bolt`, `Mend Construct` healing + *Acid*/*Snare* cleanse, `Shatter Hex` 5-tile cross AoE + *Shattered*, `War-Ward` + *Warded*, `Blight Dart` once-per-turn toxic shot + *Acid*, and `Vanguard Lunge` range-3 armor-piercing gap-closer) paired with melee `+5` accuracy reliability, near-miss **Glancing Blows** (50% post-armor damage, min 1), **Combat Stride**, throwable tactical bombs (*Corrosive Acid Flask*, *Kiln Concussion Bomb*, *Cinder-Web Bolas*), and deterministic **Acid** (start-of-turn DoT + armor reduction), **Stun** (turn-skip), and **Snare** (root allowing attacks/spells) conditions, rendered with hotbar hover range/LoS grids (`getSkillRangeTiles`), Bresenham wall LoS, plain-English target damage pills (zero raw dice notation in UI), status badges/icons, and spell VFX.
 - **Interactive Dungeon Mechanics, Forges & Living Patrols (`0.21.0`–`0.22.0`):** Zones support optional `doors`, `levers`, `traps`, `forges`, and enemy `aggroRadius` / `patrolRoute` authored in JSON or Tiled object layers (`scripts/import-tiled.mjs`). Closed doors block movement, summon placement, Fog of War, and ranged Line of Sight until unlocked via keys, Mechanics checks, or linked levers; armed traps trigger damage and status effects (`burn`, `poison`, `snare`, `blast`); Forges open Peace-mode anvil crafting; patrolling enemies step along ping-pong waypoints in Peace Mode and engage Combat with alerts when the party enters their `aggroRadius` with clear LoS. All states persist across saves and zone travel.
 - **PixiJS v8 WebGL Renderer, Dynamic Lighting, Atmospheric VFX & 360° Camera (`0.30.0`):** 2:1 isometric PixiJS v8 WebGL scene graph (`groundLayer`, `ySortedEntitiesLayer`, `vfxLayer`, `lightingLayer`, `worldOverlayLayer`) with global nearest-neighbor pixel locking (`roundPixels: true`), explicit zone-transition VRAM teardown, Zod-validated per-zone lighting presets (`data/lighting.json`, `src/core/lighting.ts`) driving multiplicative ambient darkness and flickering radial point lights auto-bound to props, Exit Gates, player lantern, Ash Relics, and bound constructs, GPU additive/screen combat bloom, Corruption-tier `ColorMatrixFilter` grading, pooled ambient particles (ash motes, forge embers, cellar dust), optional furnace heat shimmer, a persisted **Effects: High / Reduced** HUD toggle, 2-tier occlusion-fading walls, and a pure 360° pan/zoom camera (`src/render/camera.ts`).
-- **Art & Procedural Audio:** Offline Python + Pillow pipeline (`scripts/slice_assets.py`) plus custom isometric sprite sheets produce 69 normalized PNGs (`21` core sprites calibrated to `128×104` / `84px` standing humanoid height, `10` distinct `64×96` town NPCs, `7` `96×96` daylight/town props, `5` `96×96` late-game construct & Outlands creature sprites, `14` dungeon tiles/walls/props, `6` skill icons, `6` VFX) plus `public/assets/manifest.json`, with procedural Canvas fallbacks preserved. Audio is synthesized at runtime via the Web Audio API (`src/audio/soundEngine.ts`) with zero external audio assets.
+- **Art, Data-Driven Animations & File-Backed CC0 Audio (`0.31.0`):** Offline Python + Pillow pipeline (`scripts/slice_assets.py`) produces 69 normalized PNGs (`public/assets/manifest.json`), wired into a Zod-validated PixiJS v8 frame-animation pipeline (`data/animations.json`, `src/render/animationPipeline.ts`, `animationSpeed = fps / 60`, nearest-neighbor pixel locking, explicit zone VRAM teardown, and seamless static-sprite + procedural lunge/bob fallback for unconfigured entities). Audio is powered by a file-backed CC0 Web Audio engine (`data/audio.json`, `src/audio/soundEngine.ts`) bundling 49 curated `.ogg` SFX and per-zone looping ambience beds with multi-variant selection, ±5% pitch/gain jitter, smooth zone crossfading, procedural synth fallback, and a persisted DOM-only **Audio Mixer** (Master / SFX / Ambience / Mute).
 
 ---
 
@@ -86,7 +86,7 @@ Character creation lets players choose a name, pick one of three archetypes, all
 
 ---
 
-## 7. Future Direction (`0.30.0`+)
+## 7. Future Direction (`0.31.0`+)
 
 - **Custom Outdoor Terrain Tiles:** Drop-in hand-painted outdoor terrain PNG tiles (`grass`, `dirt_road`, `timber_wall`, `ruined_wall`).
 - **Tooling & Regression Coverage:** ESLint/Prettier CI formatting gates plus expanded end-to-end save-migration fixtures.

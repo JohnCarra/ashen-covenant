@@ -17,9 +17,9 @@
 - [x] Add `tests/audioManifest.test.ts` validating `data/audio.json` schema, file existence, and fallback behavior; pass all gates and commit Phase 2.
 
 ## Phase 3: Data-Driven Animation Pipeline, Docs & PR (Commit 3)
-- [ ] Create Zod-validated `data/animations.json` schema supporting spritesheet/strip paths, frame dimensions, FPS, loop flags, and named states (`idle`, `walk`, `attack`, `cast`, `hit`, `death`) with an example/starter configuration that cleanly passes validation.
-- [ ] Wire PixiJS v8 `AnimatedSprite` support into `src/render/` (`animationSpeed = fps / 60`, crisp `nearest` scaling, clean state transitions, and explicit VRAM cleanup on zone transitions), falling back seamlessly to static sprites + procedural lunge/bob for unconfigured entities.
-- [ ] Add `scripts/check-hygiene.mjs` guard verifying any spritesheet paths declared in `data/animations.json` exist on disk.
-- [ ] Add `tests/animationPipeline.test.ts` covering schema validation, FPS-to-animationSpeed conversion, clip state transitions, and static-sprite fallback.
-- [ ] Bump `package.json` to `0.31.0`, run `npm run docs:sync`, update `CHANGELOG.md`, `README.md`, `CREDITS.md`, and `docs/GDD.md`.
-- [ ] Verify `npm run check:hygiene`, `npx tsc --noEmit`, `npm test`, `npm run test:e2e`, and `npm run build` all pass, check off `todos.md`, commit Phase 3, push, and open PR.
+- [x] Create Zod-validated `data/animations.json` schema supporting spritesheet/strip paths, frame dimensions, FPS, loop flags, and named states (`idle`, `walk`, `attack`, `cast`, `hit`, `death`) with an example/starter configuration that cleanly passes validation.
+- [x] Wire PixiJS v8 `AnimatedSprite` support into `src/render/` (`animationSpeed = fps / 60`, crisp `nearest` scaling, clean state transitions, and explicit VRAM cleanup on zone transitions), falling back seamlessly to static sprites + procedural lunge/bob for unconfigured entities.
+- [x] Add `scripts/check-hygiene.mjs` guard verifying any spritesheet paths declared in `data/animations.json` exist on disk.
+- [x] Add `tests/animationPipeline.test.ts` covering schema validation, FPS-to-animationSpeed conversion, clip state transitions, and static-sprite fallback.
+- [x] Bump `package.json` to `0.31.0`, run `npm run docs:sync`, update `CHANGELOG.md`, `README.md`, `CREDITS.md`, and `docs/GDD.md`.
+- [x] Verify `npm run check:hygiene`, `npx tsc --noEmit`, `npm test`, `npm run test:e2e`, and `npm run build` all pass, check off `todos.md`, commit Phase 3, push, and open PR.
