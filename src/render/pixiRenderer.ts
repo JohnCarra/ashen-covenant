@@ -4213,8 +4213,13 @@ export class PixiIsometricRenderer {
       effectiveAction === true ||
       effectiveAction === "attack" ||
       effectiveAction === "cast";
-    const spec = resolveEntitySprite(kind, facing, effectiveAction);
-    const tex = this.atlas.getAssetTexture(spec.key);
+    const primarySpec = resolveEntitySprite(kind, facing, effectiveAction);
+    const primaryTex = this.atlas.getAssetTexture(primarySpec.key);
+    const spec =
+      !primaryTex && actingActive
+        ? resolveEntitySprite(kind, facing, false)
+        : primarySpec;
+    const tex = primaryTex ?? this.atlas.getAssetTexture(spec.key);
     const animState = resolveAnimationState({
       pose: anim?.pose,
       isActing,

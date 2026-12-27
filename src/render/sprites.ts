@@ -5,6 +5,7 @@ import type {
   ZoneNpc,
 } from "../core/session";
 import {
+  ACTOR_ATTACK_SPRITE_KEYS,
   BOSS_SPRITE_KEYS,
   CREATURE_SPRITE_KEYS,
   ELDER_NPC_SPRITE_KEY,
@@ -32,7 +33,8 @@ export type FigureKind =
   | "gate_captain_varek"
   | "arch_warden_malakor"
   | "iron_warden"
-  | "vigil_arbalest";
+  | "vigil_arbalest"
+  | "town_guard";
 
 export const HUMANOID_DRAW_HEIGHT = 68;
 export const NPC_SPRITE_DRAW_HEIGHT = 60;
@@ -138,6 +140,18 @@ export function inferFigureKind(
   if (lower.includes("golem")) return "ash_golem";
   if (lower.includes("arbalest") || lower.includes("crossbow")) {
     return "vigil_arbalest";
+  }
+  if (
+    lower === "guard" ||
+    lower.startsWith("guard ") ||
+    lower.includes("town guard") ||
+    lower.includes("town_guard") ||
+    lower.includes("outpost guard") ||
+    lower.includes("sentry") ||
+    lower.includes("watchman") ||
+    lower.includes("taskmaster")
+  ) {
+    return "town_guard";
   }
   return "iron_warden";
 }
@@ -293,6 +307,16 @@ export function resolveEntitySprite(
       };
 
     case "clay_hound":
+      if (isActing) {
+        return {
+          key: ACTOR_ATTACK_SPRITE_KEYS.clay_hound,
+          flipX: facesLeft,
+          hasBakedShadow: false,
+          drawHeight: QUADRUPED_DRAW_HEIGHT,
+          feetOffsetY: 2,
+          barHeight: 48,
+        };
+      }
       return {
         key: "sprites/clay_hound.png",
         flipX: facesRight,
@@ -303,6 +327,16 @@ export function resolveEntitySprite(
       };
 
     case "lantern_wisp":
+      if (isActing) {
+        return {
+          key: ACTOR_ATTACK_SPRITE_KEYS.lantern_wisp,
+          flipX: facesLeft,
+          hasBakedShadow: false,
+          drawHeight: HUMANOID_DRAW_HEIGHT,
+          feetOffsetY: 2,
+          barHeight: 62,
+        };
+      }
       return {
         key: "sprites/lantern_wisp.png",
         flipX: false,
@@ -313,6 +347,16 @@ export function resolveEntitySprite(
       };
 
     case "ironback_boar":
+      if (isActing) {
+        return {
+          key: ACTOR_ATTACK_SPRITE_KEYS.ironback_boar,
+          flipX: facesRight,
+          hasBakedShadow: false,
+          drawHeight: QUADRUPED_DRAW_HEIGHT,
+          feetOffsetY: 2,
+          barHeight: 48,
+        };
+      }
       return {
         key: "sprites/ironback_boar.png",
         flipX: facesRight,
@@ -323,6 +367,16 @@ export function resolveEntitySprite(
       };
 
     case "ash_golem":
+      if (isActing) {
+        return {
+          key: ACTOR_ATTACK_SPRITE_KEYS.ash_golem,
+          flipX: facesRight,
+          hasBakedShadow: false,
+          drawHeight: GOLEM_DRAW_HEIGHT,
+          feetOffsetY: 2,
+          barHeight: 70,
+        };
+      }
       return {
         key: BOSS_SPRITE_KEYS.ashGolem,
         flipX: facesRight,
@@ -333,6 +387,16 @@ export function resolveEntitySprite(
       };
 
     case "obsidian_sentinel":
+      if (isActing) {
+        return {
+          key: ACTOR_ATTACK_SPRITE_KEYS.obsidian_sentinel,
+          flipX: facesLeft,
+          hasBakedShadow: false,
+          drawHeight: GOLEM_DRAW_HEIGHT,
+          feetOffsetY: 3,
+          barHeight: 74,
+        };
+      }
       return {
         key: CREATURE_SPRITE_KEYS.obsidian_sentinel,
         flipX: facesLeft,
@@ -343,6 +407,16 @@ export function resolveEntitySprite(
       };
 
     case "cinder_weaver":
+      if (isActing) {
+        return {
+          key: ACTOR_ATTACK_SPRITE_KEYS.cinder_weaver,
+          flipX: facesLeft,
+          hasBakedShadow: false,
+          drawHeight: CREATURE_CASTER_DRAW_HEIGHT,
+          feetOffsetY: 2,
+          barHeight: 68,
+        };
+      }
       return {
         key: CREATURE_SPRITE_KEYS.cinder_weaver,
         flipX: facesLeft,
@@ -353,6 +427,16 @@ export function resolveEntitySprite(
       };
 
     case "ash_stalker":
+      if (isActing) {
+        return {
+          key: ACTOR_ATTACK_SPRITE_KEYS.ash_stalker,
+          flipX: facesLeft,
+          hasBakedShadow: false,
+          drawHeight: CREATURE_BEAST_DRAW_HEIGHT,
+          feetOffsetY: 3,
+          barHeight: 50,
+        };
+      }
       return {
         key: CREATURE_SPRITE_KEYS.ash_stalker,
         flipX: facesLeft,
@@ -363,6 +447,16 @@ export function resolveEntitySprite(
       };
 
     case "outlands_raider":
+      if (isActing) {
+        return {
+          key: ACTOR_ATTACK_SPRITE_KEYS.outlands_raider,
+          flipX: facesLeft,
+          hasBakedShadow: false,
+          drawHeight: CREATURE_HUMANOID_DRAW_HEIGHT,
+          feetOffsetY: 2,
+          barHeight: 62,
+        };
+      }
       return {
         key: CREATURE_SPRITE_KEYS.outlands_raider,
         flipX: facesLeft,
@@ -373,6 +467,17 @@ export function resolveEntitySprite(
       };
 
     case "bile_crawler":
+      if (isActing) {
+        // Acid spit artwork sprays left naturally; mirror when facing right.
+        return {
+          key: ACTOR_ATTACK_SPRITE_KEYS.bile_crawler,
+          flipX: facesRight,
+          hasBakedShadow: false,
+          drawHeight: CREATURE_BEAST_DRAW_HEIGHT,
+          feetOffsetY: 3,
+          barHeight: 50,
+        };
+      }
       return {
         key: CREATURE_SPRITE_KEYS.bile_crawler,
         flipX: facesLeft,
@@ -393,6 +498,16 @@ export function resolveEntitySprite(
       };
 
     case "gate_captain_varek":
+      if (isActing) {
+        return {
+          key: ACTOR_ATTACK_SPRITE_KEYS.gate_captain_varek,
+          flipX: facesLeft,
+          hasBakedShadow: false,
+          drawHeight: BOSS_DRAW_HEIGHT,
+          feetOffsetY: 2,
+          barHeight: 72,
+        };
+      }
       return {
         key: BOSS_SPRITE_KEYS.varek,
         flipX: facesRight,
@@ -403,6 +518,16 @@ export function resolveEntitySprite(
       };
 
     case "arch_warden_malakor":
+      if (isActing) {
+        return {
+          key: ACTOR_ATTACK_SPRITE_KEYS.arch_warden_malakor,
+          flipX: facesRight,
+          hasBakedShadow: false,
+          drawHeight: BOSS_DRAW_HEIGHT,
+          feetOffsetY: 2,
+          barHeight: 72,
+        };
+      }
       return {
         key: BOSS_SPRITE_KEYS.archWardenMalakor,
         flipX: facesRight,
@@ -413,6 +538,16 @@ export function resolveEntitySprite(
       };
 
     case "vigil_arbalest":
+      if (isActing) {
+        return {
+          key: ACTOR_ATTACK_SPRITE_KEYS.vigil_arbalest,
+          flipX: facesLeft,
+          hasBakedShadow: false,
+          drawHeight: HUMANOID_DRAW_HEIGHT,
+          feetOffsetY: 2,
+          barHeight: 62,
+        };
+      }
       return {
         key: "sprites/guard_vigil_arbalest.png",
         flipX: facesLeft,
@@ -422,8 +557,38 @@ export function resolveEntitySprite(
         barHeight: 62,
       };
 
+    case "town_guard":
+      if (isActing) {
+        return {
+          key: ACTOR_ATTACK_SPRITE_KEYS.town_guard,
+          flipX: facesLeft,
+          hasBakedShadow: false,
+          drawHeight: NPC_SPRITE_DRAW_HEIGHT,
+          feetOffsetY: 2,
+          barHeight: 60,
+        };
+      }
+      return {
+        key: NPC_SPRITE_KEYS.guard,
+        flipX: facesLeft,
+        hasBakedShadow: false,
+        drawHeight: NPC_SPRITE_DRAW_HEIGHT,
+        feetOffsetY: 2,
+        barHeight: 60,
+      };
+
     case "iron_warden":
     default:
+      if (isActing) {
+        return {
+          key: ACTOR_ATTACK_SPRITE_KEYS.iron_warden,
+          flipX: facesLeft,
+          hasBakedShadow: false,
+          drawHeight: HUMANOID_DRAW_HEIGHT,
+          feetOffsetY: 2,
+          barHeight: 62,
+        };
+      }
       return {
         key: "sprites/guard_iron_warden.png",
         flipX: facesRight,
@@ -560,6 +725,13 @@ const PORTRAIT_CROP_SPECS: Readonly<Record<FigureKind, PortraitCropSpec>> = {
     sw: 60,
     sh: 58,
   },
+  town_guard: {
+    key: NPC_SPRITE_KEYS.guard,
+    sx: 10,
+    sy: 4,
+    sw: 44,
+    sh: 46,
+  },
 };
 
 const FALLBACK_COLORS: Readonly<Record<FigureKind, { body: string; accent: string; tall: boolean }>> = {
@@ -580,6 +752,7 @@ const FALLBACK_COLORS: Readonly<Record<FigureKind, { body: string; accent: strin
   arch_warden_malakor: { body: "#353138", accent: "#ff7226", tall: true },
   iron_warden: { body: "#7c8494", accent: "#8c262c", tall: true },
   vigil_arbalest: { body: "#80262d", accent: "#d9b459", tall: true },
+  town_guard: { body: "#7e2a2c", accent: "#9aa7b5", tall: true },
 };
 
 let wispGlowCache: HTMLCanvasElement | null = null;
@@ -1263,8 +1436,13 @@ export function drawIsometricFigure(
     effectiveAction === true ||
     effectiveAction === "attack" ||
     effectiveAction === "cast";
-  const spec = resolveEntitySprite(kind, facing, effectiveAction);
-  const customImg = getAsset(spec.key);
+  const primarySpec = resolveEntitySprite(kind, facing, effectiveAction);
+  const primaryImg = getAsset(primarySpec.key);
+  const spec =
+    !primaryImg && actingActive
+      ? resolveEntitySprite(kind, facing, false)
+      : primarySpec;
+  const customImg = primaryImg ?? getAsset(spec.key);
   const animOffsetX = (anim?.offsetX ?? 0) * zoom;
   const animOffsetY = (anim?.offsetY ?? 0) * zoom;
   const scaleX = anim?.scaleX ?? 1;

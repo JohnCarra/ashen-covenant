@@ -243,11 +243,19 @@ describe("FPS-to-animationSpeed math, strip slicing & state resolution", () => {
     expect(resolveClipWithFallback(registry, "artificer", "attack")?.resolvedState).toBe("cast");
     expect(resolveClipWithFallback(registry, "player_iron_warden", "attack")?.resolvedState).toBe("attack");
 
-    // Unconfigured hit/death states and unconfigured entities return null (static-sprite fallback)
+    // Dedicated 0.34.0 enemy, construct, creature, boss, and town guard attack poses resolve cleanly
+    expect(resolveClipWithFallback(registry, "ironback_boar", "attack")?.resolvedState).toBe("attack");
+    expect(resolveClipWithFallback(registry, "iron_warden", "attack")?.resolvedState).toBe("attack");
+    expect(resolveClipWithFallback(registry, "vigil_arbalest", "attack")?.resolvedState).toBe("attack");
+    expect(resolveClipWithFallback(registry, "town_guard", "attack")?.resolvedState).toBe("attack");
+    expect(resolveClipWithFallback(registry, "lantern_wisp", "attack")?.resolvedState).toBe("cast");
+    expect(resolveClipWithFallback(registry, "cinder_weaver", "cast")?.resolvedState).toBe("cast");
+
+    // Unconfigured hit/death states, non-combat NPCs, and unknown entities return null (static-sprite fallback)
     expect(resolveClipWithFallback(registry, "artificer", "hit")).toBeNull();
     expect(resolveClipWithFallback(registry, "artificer", "death")).toBeNull();
     expect(resolveClipWithFallback(registry, "unknown_actor", "idle")).toBeNull();
-    expect(resolveClipWithFallback(registry, "ironback_boar", "attack")).toBeNull();
+    expect(resolveClipWithFallback(registry, "veylan", "attack")).toBeNull();
   });
 
   it("staggers looping idle start frames deterministically per entity instance ID", () => {

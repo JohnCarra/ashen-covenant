@@ -98,6 +98,29 @@ export const CREATURE_SPRITE_KEYS = {
 
 export type CreatureSpriteKey = keyof typeof CREATURE_SPRITE_KEYS;
 
+export const ACTOR_ATTACK_SPRITE_KEYS = {
+  iron_warden: "sprites/guard_iron_warden_attack.png",
+  vigil_arbalest: "sprites/guard_vigil_arbalest_attack.png",
+  outlands_raider: "sprites/outlands_raider_attack.png",
+  gate_captain_varek: "sprites/gate_captain_varek_attack.png",
+  arch_warden_malakor: "sprites/arch_warden_malakor_attack.png",
+  clay_hound: "sprites/clay_hound_attack.png",
+  lantern_wisp: "sprites/lantern_wisp_attack.png",
+  ironback_boar: "sprites/ironback_boar_attack.png",
+  ash_golem: "sprites/ash_golem_attack.png",
+  obsidian_sentinel: "sprites/obsidian_sentinel_attack.png",
+  cinder_weaver: "sprites/cinder_weaver_attack.png",
+  ash_stalker: "sprites/ash_stalker_attack.png",
+  bile_crawler: "sprites/bile_crawler_attack.png",
+  town_guard: "sprites/town_guard_attack.png",
+} as const;
+
+export type ActorAttackSpriteKey = keyof typeof ACTOR_ATTACK_SPRITE_KEYS;
+
+export function getActorAttackSpriteKey(actor: ActorAttackSpriteKey): string {
+  return ACTOR_ATTACK_SPRITE_KEYS[actor];
+}
+
 export const ART_OVERHAUL_ASSET_KEYS: readonly string[] = [
   ...Object.values(NPC_SPRITE_KEYS),
   ...Object.values(TOWN_PROP_KEYS),
@@ -412,8 +435,11 @@ export function startAssetPreload(onUpdate?: () => void): Promise<void> {
         }
         keySet.add(key);
       }
-      // Guarantee all 22 overhaul NPC, prop, and creature PNGs are always preloaded.
+      // Guarantee all 22 overhaul NPC, prop, and creature PNGs + 14 attack poses are always preloaded.
       for (const key of ART_OVERHAUL_ASSET_KEYS) {
+        keySet.add(key);
+      }
+      for (const key of Object.values(ACTOR_ATTACK_SPRITE_KEYS)) {
         keySet.add(key);
       }
       // Guarantee all baked 2D animation strips referenced in data/animations.json are preloaded.

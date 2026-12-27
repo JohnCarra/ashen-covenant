@@ -12,6 +12,7 @@ import rawZoneIndex from "../data/zones/index.json";
 import rawManifest from "../public/assets/manifest.json";
 import { ZoneDefinitionSchema } from "../src/core";
 import {
+  ACTOR_ATTACK_SPRITE_KEYS,
   ART_OVERHAUL_ASSET_KEYS,
   BOSS_SPRITE_KEYS,
   CREATURE_SPRITE_KEYS,
@@ -202,6 +203,7 @@ describe("custom assets manifest & render mapping", () => {
       "arch_warden_malakor",
       "iron_warden",
       "vigil_arbalest",
+      "town_guard",
     ];
     for (const kind of allKinds) {
       for (const facing of ["nw", "ne", "sw", "se"] as const) {
@@ -243,6 +245,19 @@ describe("custom assets manifest & render mapping", () => {
     expect(resolveEntitySprite("clay_hound", "se").flipX).toBe(true);
     expect(resolveEntitySprite("vigil_arbalest", "se").flipX).toBe(false);
     expect(resolveEntitySprite("vigil_arbalest", "sw").flipX).toBe(true);
+
+    // All 14 dedicated 0.34.0 enemy, construct, creature, boss, and town guard attack poses exist & wire cleanly
+    expect(Object.keys(ACTOR_ATTACK_SPRITE_KEYS)).toHaveLength(14);
+    expect(inferFigureKind("Town Guard")).toBe("town_guard");
+    expect(inferFigureKind("Guard Garret")).toBe("town_guard");
+    const pngSig = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+    for (const [actorKind, key] of Object.entries(ACTOR_ATTACK_SPRITE_KEYS)) {
+      expect(manifest[key], `missing manifest entry for ${key}`).toBeDefined();
+      const filePath = path.join(PUBLIC_ASSETS_DIR, key);
+      expect(fs.existsSync(filePath), `missing PNG on disk: ${filePath}`).toBe(true);
+      expect(Array.from(fs.readFileSync(filePath).subarray(0, 8))).toEqual(pngSig);
+      expect(resolveEntitySprite(actorKind as FigureKind, "se", "attack").key).toBe(key);
+    }
   });
 
   it("verifies all 22 art-overhaul PNGs exist on disk, match manifest dimensions, and resolve cleanly", () => {

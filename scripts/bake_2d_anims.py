@@ -90,10 +90,40 @@ CREATURE_ACTOR_FPS: Dict[str, float] = {
     "bile_crawler": 6.0,
 }
 
-# Action-only source sprites that should not be baked into idle strips.
+# Action-only source sprites that should never be baked into idle loops.
 ACTION_ONLY_STEMS = frozenset(
     {"artificer_cast", "iron_warden_attack", "ash_hexer_attack"}
 )
+
+# Dedicated single-frame action-pose clips keyed by canonical entity_key.
+# Each entry maps entity_key -> (action_state, relative_sheet_under_public, fps).
+ACTOR_ACTION_CLIPS: Dict[str, Tuple[str, str, float]] = {
+    "iron_warden": ("attack", "assets/sprites/guard_iron_warden_attack.png", 12.0),
+    "vigil_arbalest": ("attack", "assets/sprites/guard_vigil_arbalest_attack.png", 12.0),
+    "outlands_raider": ("attack", "assets/sprites/outlands_raider_attack.png", 12.0),
+    "gate_captain_varek": ("attack", "assets/sprites/gate_captain_varek_attack.png", 10.0),
+    "arch_warden_malakor": ("attack", "assets/sprites/arch_warden_malakor_attack.png", 10.0),
+    "clay_hound": ("attack", "assets/sprites/clay_hound_attack.png", 12.0),
+    "lantern_wisp": ("cast", "assets/sprites/lantern_wisp_attack.png", 10.0),
+    "ironback_boar": ("attack", "assets/sprites/ironback_boar_attack.png", 12.0),
+    "ash_golem": ("attack", "assets/sprites/ash_golem_attack.png", 10.0),
+    "obsidian_sentinel": ("attack", "assets/sprites/obsidian_sentinel_attack.png", 10.0),
+    "cinder_weaver": ("cast", "assets/sprites/cinder_weaver_attack.png", 10.0),
+    "ash_stalker": ("attack", "assets/sprites/ash_stalker_attack.png", 12.0),
+    "bile_crawler": ("cast", "assets/sprites/bile_crawler_attack.png", 10.0),
+    "town_guard": ("attack", "assets/sprites/town_guard_attack.png", 12.0),
+    "npc_guard": ("attack", "assets/sprites/town_guard_attack.png", 12.0),
+    "npc_guard_captain": ("attack", "assets/sprites/town_guard_attack.png", 12.0),
+}
+
+
+def is_action_pose_stem(stem: str) -> bool:
+    """Return True for dedicated _attack / _cast sprites that must not be baked as idle loops."""
+    return (
+        stem in ACTION_ONLY_STEMS
+        or stem.endswith("_attack")
+        or stem.endswith("_cast")
+    )
 
 
 @dataclass(frozen=True)
@@ -307,13 +337,14 @@ def collect_bake_jobs() -> List[BakeJob]:
     sprites_dir = ASSETS_DIR / "sprites"
     for png_path in sorted(sprites_dir.glob("*.png")):
         stem = png_path.stem
-        if stem in seen_stems or stem in ACTION_ONLY_STEMS:
+        if stem in seen_stems or is_action_pose_stem(stem):
             continue
         if stem in SPRITE_ACTOR_MAP:
             entity_key, fps = SPRITE_ACTOR_MAP[stem]
         else:
             entity_key, fps = (stem, 5.5)
         seen_stems.add(stem)
+        act = ACTOR_ACTION_CLIPS.get(entity_key)
         jobs.append(
             BakeJob(
                 entity_key=entity_key,
@@ -321,6 +352,9 @@ def collect_bake_jobs() -> List[BakeJob]:
                 out_filename=f"{stem}_idle.png",
                 fps=fps,
                 hover=stem in HOVER_ACTOR_STEMS,
+                action_state=act[0] if act else None,
+                action_sheet=act[1] if act else None,
+                action_fps=act[2] if act else None,
             )
         )
 
@@ -328,7 +362,10 @@ def collect_bake_jobs() -> List[BakeJob]:
     creatures_dir = ASSETS_DIR / "creatures"
     for png_path in sorted(creatures_dir.glob("*.png")):
         stem = png_path.stem
+        if is_action_pose_stem(stem):
+            continue
         fps = CREATURE_ACTOR_FPS.get(stem, 5.5)
+        act = ACTOR_ACTION_CLIPS.get(stem)
         jobs.append(
             BakeJob(
                 entity_key=stem,
@@ -336,6 +373,9 @@ def collect_bake_jobs() -> List[BakeJob]:
                 out_filename=f"{stem}_idle.png",
                 fps=fps,
                 hover=stem in HOVER_ACTOR_STEMS,
+                action_state=act[0] if act else None,
+                action_sheet=act[1] if act else None,
+                action_fps=act[2] if act else None,
             )
         )
 
@@ -343,13 +383,37 @@ def collect_bake_jobs() -> List[BakeJob]:
     npcs_dir = ASSETS_DIR / "npcs"
     for png_path in sorted(npcs_dir.glob("*.png")):
         stem = png_path.stem
+        if is_action_pose_stem(stem):
+            continue
+        entity_key = f"npc_{stem}"
+        act = ACTOR_ACTION_CLIPS.get(entity_key)
         jobs.append(
             BakeJob(
-                entity_key=f"npc_{stem}",
+                entity_key=entity_key,
                 source_path=png_path,
                 out_filename=f"npc_{stem}_idle.png",
                 fps=5.0,
                 hover=False,
+                action_state=act[0] if act else None,
+                action_sheet=act[1] if act else None,
+                action_fps=act[2] if act else None,
+            )
+        )
+
+    # 5. Combat-ready Town Guard alias backed by npc_guard idle + town_guard_attack pose
+    guard_npc_path = npcs_dir / "guard.png"
+    if guard_npc_path.exists():
+        act = ACTOR_ACTION_CLIPS.get("town_guard")
+        jobs.append(
+            BakeJob(
+                entity_key="town_guard",
+                source_path=guard_npc_path,
+                out_filename="npc_guard_idle.png",
+                fps=5.0,
+                hover=False,
+                action_state=act[0] if act else None,
+                action_sheet=act[1] if act else None,
+                action_fps=act[2] if act else None,
             )
         )
 
