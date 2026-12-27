@@ -1,28 +1,90 @@
 import { z } from "zod";
-import type { Position } from "./grid";
+import type { GridMap, Position } from "./grid";
 import type { AshRelicDefinition } from "./relics";
 import { getRelicResolution } from "./relics";
-import type { GameSessionState } from "./session";
+import type { GameSessionState, ZoneDoor, ZoneProp } from "./session";
 
 const HEX_COLOR_PATTERN = /^#[0-9a-fA-F]{6}$/;
 
 export const AmbientParticleStyleSchema = z.enum(["none", "ash", "embers", "dust"]);
 export type AmbientParticleStyle = z.infer<typeof AmbientParticleStyleSchema>;
 
+export const LightingModeSchema = z.enum(["dungeon", "twilight", "daylight"]);
+export type LightingMode = z.infer<typeof LightingModeSchema>;
+
+export const PlayerLanternModeSchema = z.enum(["auto", "always", "off"]);
+export type PlayerLanternMode = z.infer<typeof PlayerLanternModeSchema>;
+
+export const SunVectorSchema = z.object({
+  x: z.number().finite(),
+  y: z.number().finite(),
+});
+export type SunVector = z.infer<typeof SunVectorSchema>;
+
+/** 2:1 isometric ground-plane ellipse vertical scale ratio. */
+export const ISO_LIGHT_SCALE_Y = 0.5;
+
+/**
+ * Exact ratio between a horizontal screen-space light radius at 1.0x zoom
+ * (HALF_TILE_W = 36) and its equivalent circular radius in 2D tile coordinates:
+ * a tile-space circle of radius R projects to a 2:1 isometric ellipse with
+ * horizontal radius R * sqrt(2) * 36 and vertical radius R * sqrt(2) * 18.
+ */
+export const ISO_TILE_RADIUS_PX_FACTOR = Math.SQRT2 * 36;
+
+/** Default northwest ~35° sun shadow vector used by sunlit daylight zones. */
+export const DEFAULT_DAYLIGHT_SUN_VECTOR: Readonly<SunVector> = Object.freeze({
+  x: -0.82,
+  y: -0.57,
+});
+
+export interface Point2D {
+  readonly x: number;
+  readonly y: number;
+}
+
+export interface OccluderSegment {
+  readonly ax: number;
+  readonly ay: number;
+  readonly bx: number;
+  readonly by: number;
+}
+
+export interface OccluderSourceInput {
+  readonly grid: GridMap;
+  readonly doors?: readonly Pick<ZoneDoor, "x" | "y" | "isOpen">[];
+  readonly props?: readonly Pick<ZoneProp, "type" | "position">[];
+}
+
+export interface DirectionalShadowVector {
+  readonly tileDx: number;
+  readonly tileDy: number;
+  readonly screenDx: number;
+  readonly screenDy: number;
+  readonly stretch: number;
+  readonly offsetPx: number;
+  readonly alphaScale: number;
+  readonly hasDirectionalLight: boolean;
+}
+
 export const ZoneLightingPresetSchema = z.object({
   zoneId: z.string().trim().min(1, "zoneId must be a non-empty string"),
+  lightingMode: LightingModeSchema.default("dungeon"),
   ambientTint: z
     .string()
     .regex(HEX_COLOR_PATTERN, "ambientTint must be a #RRGGBB hex color"),
   darknessOpacity: z.number().min(0).max(0.9),
   playerLantern: z.boolean().default(true),
-  playerLanternRadius: z.number().min(48).max(420).default(170),
+  playerLanternMode: PlayerLanternModeSchema.default("auto"),
+  playerLanternRadius: z.number().min(48).max(420).default(142),
   playerLanternColor: z
     .string()
     .regex(HEX_COLOR_PATTERN, "playerLanternColor must be a #RRGGBB hex color")
-    .default("#ffcb84"),
+    .default("#ffd099"),
   ambientParticles: AmbientParticleStyleSchema.default("none"),
   heatShimmer: z.boolean().default(false),
+  sunVector: SunVectorSchema.optional(),
+  cloudShadowOpacity: z.number().min(0).max(0.25).optional(),
 });
 
 export const ZoneLightingListSchema = z.array(ZoneLightingPresetSchema).min(1);
@@ -36,11 +98,13 @@ export interface LightingCatalog {
 
 export const DEFAULT_LIGHTING_PRESET: ZoneLightingPreset = Object.freeze({
   zoneId: "_default",
+  lightingMode: "dungeon",
   ambientTint: "#0c1222",
   darknessOpacity: 0.62,
   playerLantern: true,
-  playerLanternRadius: 185,
-  playerLanternColor: "#ffb866",
+  playerLanternMode: "auto",
+  playerLanternRadius: 142,
+  playerLanternColor: "#ffd099",
   ambientParticles: "ash",
   heatShimmer: false,
 });
@@ -115,6 +179,543 @@ export interface DynamicLightSource {
   readonly flickerAmp: number;
   readonly flickerSpeed: number;
   readonly phase: number;
+  readonly isDynamic?: boolean;
+}
+
+/**
+ * Converts a horizontal screen-space light radius (at zoom = 1.0) into its exact
+ * equivalent tile-space circular radius for 2D visibility raycasting.
+ */
+export function pxRadiusToTileRadius(radiusPx: number): number {
+  if (!Number.isFinite(radiusPx) || radiusPx <= 0) {
+    return 0;
+  }
+  return radiusPx / ISO_TILE_RADIUS_PX_FACTOR;
+}
+
+/**
+ * Produces a lightweight deterministic signature of door open/closed states so
+ * static light visibility polygons and masks rebuild ONLY when a door toggles.
+ */
+export function computeDoorStateSignature(
+  doors?: readonly Pick<ZoneDoor, "id" | "isOpen">[]
+): string {
+  if (!doors || doors.length === 0) {
+    return "";
+  }
+  let sig = "";
+  for (let i = 0; i < doors.length; i++) {
+    if (i > 0) sig += ",";
+    sig += `${doors[i].id}:${doors[i].isOpen ? "1" : "0"}`;
+  }
+  return sig;
+}
+
+/**
+ * Extracts merged 2D tile-space occluder edge segments from solid wall tiles,
+ * pillars, and closed doors. Tile (x, y) occupies [x - 0.5, x + 0.5] x [y - 0.5, y + 0.5],
+ * matching isometric diamond edges 1:1. Open doors emit no segments so light spills cleanly.
+ */
+export function extractOccluderSegments(
+  input: OccluderSourceInput
+): OccluderSegment[] {
+  const { grid, doors, props } = input;
+  const w = grid.width;
+  const h = grid.height;
+  const solid = new Uint8Array(w * h);
+
+  for (let y = 0; y < h; y++) {
+    const row = grid.tiles[y];
+    for (let x = 0; x < w; x++) {
+      if (row[x] === "wall") {
+        solid[y * w + x] = 1;
+      }
+    }
+  }
+
+  if (props) {
+    for (let i = 0; i < props.length; i++) {
+      const prop = props[i];
+      if (prop.type !== "pillar") continue;
+      const px = prop.position.x;
+      const py = prop.position.y;
+      if (px >= 0 && py >= 0 && px < w && py < h) {
+        solid[py * w + px] = 1;
+      }
+    }
+  }
+
+  if (doors) {
+    for (let i = 0; i < doors.length; i++) {
+      const door = doors[i];
+      if (door.isOpen) continue;
+      if (door.x >= 0 && door.y >= 0 && door.x < w && door.y < h) {
+        solid[door.y * w + door.x] = 1;
+      }
+    }
+  }
+
+  const isSolid = (x: number, y: number): boolean => {
+    if (x < 0 || y < 0 || x >= w || y >= h) return false;
+    return solid[y * w + x] === 1;
+  };
+
+  const segments: OccluderSegment[] = [];
+
+  // Merge collinear horizontal exposed edges (top y - 0.5, bottom y + 0.5)
+  for (let y = 0; y < h; y++) {
+    let topStart = -1;
+    let botStart = -1;
+    for (let x = 0; x <= w; x++) {
+      const curSolid = x < w && isSolid(x, y);
+      const hasTop = curSolid && !isSolid(x, y - 1);
+      const hasBot = curSolid && !isSolid(x, y + 1);
+
+      if (hasTop) {
+        if (topStart === -1) topStart = x;
+      } else if (topStart !== -1) {
+        segments.push({
+          ax: topStart - 0.5,
+          ay: y - 0.5,
+          bx: x - 0.5,
+          by: y - 0.5,
+        });
+        topStart = -1;
+      }
+
+      if (hasBot) {
+        if (botStart === -1) botStart = x;
+      } else if (botStart !== -1) {
+        segments.push({
+          ax: botStart - 0.5,
+          ay: y + 0.5,
+          bx: x - 0.5,
+          by: y + 0.5,
+        });
+        botStart = -1;
+      }
+    }
+  }
+
+  // Merge collinear vertical exposed edges (left x - 0.5, right x + 0.5)
+  for (let x = 0; x < w; x++) {
+    let leftStart = -1;
+    let rightStart = -1;
+    for (let y = 0; y <= h; y++) {
+      const curSolid = y < h && isSolid(x, y);
+      const hasLeft = curSolid && !isSolid(x - 1, y);
+      const hasRight = curSolid && !isSolid(x + 1, y);
+
+      if (hasLeft) {
+        if (leftStart === -1) leftStart = y;
+      } else if (leftStart !== -1) {
+        segments.push({
+          ax: x - 0.5,
+          ay: leftStart - 0.5,
+          bx: x - 0.5,
+          by: y - 0.5,
+        });
+        leftStart = -1;
+      }
+
+      if (hasRight) {
+        if (rightStart === -1) rightStart = y;
+      } else if (rightStart !== -1) {
+        segments.push({
+          ax: x + 0.5,
+          ay: rightStart - 0.5,
+          bx: x + 0.5,
+          by: y - 0.5,
+        });
+        rightStart = -1;
+      }
+    }
+  }
+
+  return segments;
+}
+
+function normalizeAngleRad(angle: number): number {
+  let a = angle;
+  while (a < -Math.PI) a += Math.PI * 2;
+  while (a >= Math.PI) a -= Math.PI * 2;
+  return a;
+}
+
+/**
+ * Checks whether the open line segment between `a` and `b` is unobstructed by
+ * any 2D occluder segment.
+ */
+export function hasSegmentLineOfSight(
+  a: Point2D,
+  b: Point2D,
+  segments: readonly OccluderSegment[]
+): boolean {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const distSq = dx * dx + dy * dy;
+  if (distSq <= 1e-10) return true;
+
+  const minX = Math.min(a.x, b.x) - 1e-5;
+  const maxX = Math.max(a.x, b.x) + 1e-5;
+  const minY = Math.min(a.y, b.y) - 1e-5;
+  const maxY = Math.max(a.y, b.y) + 1e-5;
+
+  for (let i = 0; i < segments.length; i++) {
+    const seg = segments[i];
+    if (
+      Math.max(seg.ax, seg.bx) < minX ||
+      Math.min(seg.ax, seg.bx) > maxX ||
+      Math.max(seg.ay, seg.by) < minY ||
+      Math.min(seg.ay, seg.by) > maxY
+    ) {
+      continue;
+    }
+    const sx = seg.bx - seg.ax;
+    const sy = seg.by - seg.ay;
+    const denom = dx * sy - dy * sx;
+    if (Math.abs(denom) < 1e-10) continue;
+
+    const qpx = seg.ax - a.x;
+    const qpy = seg.ay - a.y;
+    const t = (qpx * sy - qpy * sx) / denom;
+    const u = (qpx * dy - qpy * dx) / denom;
+    if (t > 1e-5 && t < 1 - 1e-5 && u >= -1e-5 && u <= 1 + 1e-5) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * Standard even-odd ray-casting point-in-polygon test in 2D tile space
+ * (treats points directly on polygon edges as inside).
+ */
+export function isPointInPolygon(
+  point: Point2D,
+  polygon: readonly Point2D[]
+): boolean {
+  const n = polygon.length;
+  if (n < 3) return false;
+
+  let inside = false;
+  for (let i = 0, j = n - 1; i < n; j = i++) {
+    const xi = polygon[i].x;
+    const yi = polygon[i].y;
+    const xj = polygon[j].x;
+    const yj = polygon[j].y;
+
+    // Boundary check
+    const dx = xj - xi;
+    const dy = yj - yi;
+    const lenSq = dx * dx + dy * dy;
+    if (lenSq > 1e-10) {
+      const proj = ((point.x - xi) * dx + (point.y - yi) * dy) / lenSq;
+      if (proj >= -1e-5 && proj <= 1 + 1e-5) {
+        const px = xi + proj * dx;
+        const py = yi + proj * dy;
+        if (Math.hypot(point.x - px, point.y - py) <= 1e-4) {
+          return true;
+        }
+      }
+    }
+
+    const intersect =
+      yi > point.y !== yj > point.y &&
+      point.x < ((xj - xi) * (point.y - yi)) / (yj - yi) + xi;
+    if (intersect) {
+      inside = !inside;
+    }
+  }
+  return inside;
+}
+
+/**
+ * Deterministic 2D raycast visibility-polygon solver. Casts rays toward every
+ * nearby occluder segment endpoint and segment-circle intersection with ±epsilon
+ * angular offsets (plus uniform perimeter rays), sorted by angle and strictly
+ * clamped to `radiusTiles`.
+ */
+export function computeVisibilityPolygon(
+  origin: Point2D,
+  radiusTiles: number,
+  segments: readonly OccluderSegment[],
+  options: {
+    readonly perimeterSteps?: number;
+    readonly epsilon?: number;
+  } = {}
+): Point2D[] {
+  if (!Number.isFinite(radiusTiles) || radiusTiles <= 1e-4) {
+    return [];
+  }
+
+  const ox = origin.x;
+  const oy = origin.y;
+  const r = radiusTiles;
+  const rSq = r * r;
+  const eps = options.epsilon ?? 0.00015;
+  const perimeterSteps = Math.max(8, Math.floor(options.perimeterSteps ?? 24));
+
+  const minX = ox - r;
+  const maxX = ox + r;
+  const minY = oy - r;
+  const maxY = oy + r;
+
+  const localSegments: OccluderSegment[] = [];
+  for (let i = 0; i < segments.length; i++) {
+    const seg = segments[i];
+    if (
+      Math.max(seg.ax, seg.bx) < minX ||
+      Math.min(seg.ax, seg.bx) > maxX ||
+      Math.max(seg.ay, seg.by) < minY ||
+      Math.min(seg.ay, seg.by) > maxY
+    ) {
+      continue;
+    }
+    const sx = seg.bx - seg.ax;
+    const sy = seg.by - seg.ay;
+    if (sx * sx + sy * sy < 1e-10) continue;
+    localSegments.push(seg);
+  }
+
+  const angles: number[] = [];
+  for (let i = 0; i < perimeterSteps; i++) {
+    angles.push(-Math.PI + (i * Math.PI * 2) / perimeterSteps);
+  }
+
+  const pushEndpointAngles = (px: number, py: number): void => {
+    const dx = px - ox;
+    const dy = py - oy;
+    if (dx * dx + dy * dy < 1e-10) return;
+    const base = Math.atan2(dy, dx);
+    angles.push(
+      normalizeAngleRad(base - eps),
+      normalizeAngleRad(base),
+      normalizeAngleRad(base + eps)
+    );
+  };
+
+  for (let i = 0; i < localSegments.length; i++) {
+    const seg = localSegments[i];
+    pushEndpointAngles(seg.ax, seg.ay);
+    pushEndpointAngles(seg.bx, seg.by);
+
+    // Include exact circle-segment intersections so long walls clip cleanly at light radius
+    const fx = seg.ax - ox;
+    const fy = seg.ay - oy;
+    const dx = seg.bx - seg.ax;
+    const dy = seg.by - seg.ay;
+    const a = dx * dx + dy * dy;
+    const b = 2 * (fx * dx + fy * dy);
+    const c = fx * fx + fy * fy - rSq;
+    const disc = b * b - 4 * a * c;
+    if (disc >= 0 && a > 1e-10) {
+      const sqrtDisc = Math.sqrt(disc);
+      const u1 = (-b - sqrtDisc) / (2 * a);
+      const u2 = (-b + sqrtDisc) / (2 * a);
+      if (u1 > 1e-5 && u1 < 1 - 1e-5) {
+        pushEndpointAngles(seg.ax + u1 * dx, seg.ay + u1 * dy);
+      }
+      if (u2 > 1e-5 && u2 < 1 - 1e-5) {
+        pushEndpointAngles(seg.ax + u2 * dx, seg.ay + u2 * dy);
+      }
+    }
+  }
+
+  angles.sort((a, b) => a - b);
+
+  const rawPoints: Point2D[] = [];
+  let lastAngle = -Infinity;
+  for (let i = 0; i < angles.length; i++) {
+    const angle = angles[i];
+    if (angle - lastAngle < 1e-6) continue;
+    lastAngle = angle;
+
+    const rdx = Math.cos(angle);
+    const rdy = Math.sin(angle);
+    let minT = r;
+
+    for (let s = 0; s < localSegments.length; s++) {
+      const seg = localSegments[s];
+      const sx = seg.bx - seg.ax;
+      const sy = seg.by - seg.ay;
+      const denom = rdx * sy - rdy * sx;
+      if (Math.abs(denom) < 1e-10) continue;
+
+      const qpx = seg.ax - ox;
+      const qpy = seg.ay - oy;
+      const t = (qpx * sy - qpy * sx) / denom;
+      const u = (qpx * rdy - qpy * rdx) / denom;
+      if (t >= 1e-6 && t < minT && u >= -1e-6 && u <= 1 + 1e-6) {
+        minT = t;
+      }
+    }
+
+    rawPoints.push({
+      x: ox + rdx * minT,
+      y: oy + rdy * minT,
+    });
+  }
+
+  // Prune consecutive near-duplicate vertices so Graphics triangulation stays clean
+  const points: Point2D[] = [];
+  for (let i = 0; i < rawPoints.length; i++) {
+    const pt = rawPoints[i];
+    const prev = points[points.length - 1];
+    if (prev && Math.hypot(pt.x - prev.x, pt.y - prev.y) < 1e-4) {
+      continue;
+    }
+    points.push(pt);
+  }
+  while (
+    points.length > 2 &&
+    Math.hypot(
+      points[0].x - points[points.length - 1].x,
+      points[0].y - points[points.length - 1].y
+    ) < 1e-4
+  ) {
+    points.pop();
+  }
+
+  return points;
+}
+
+const CENTERED_SHADOW_VECTOR: DirectionalShadowVector = Object.freeze({
+  tileDx: 0,
+  tileDy: 0,
+  screenDx: 0,
+  screenDy: 0,
+  stretch: 1,
+  offsetPx: 0,
+  alphaScale: 1,
+  hasDirectionalLight: false,
+});
+
+/**
+ * Computes a smooth directional ground shadow projection vector pointing away
+ * from the nearest unoccluded active light sources in indoor/twilight zones.
+ * Falls back smoothly to a centered contact shadow when unlit.
+ */
+export function computeDirectionalShadowVector(
+  actorPos: Point2D,
+  lights: readonly DynamicLightSource[],
+  occluders?: readonly OccluderSegment[],
+  options: {
+    readonly maxStretch?: number;
+    readonly maxOffsetPx?: number;
+  } = {}
+): DirectionalShadowVector {
+  if (lights.length === 0) {
+    return CENTERED_SHADOW_VECTOR;
+  }
+
+  let sumTx = 0;
+  let sumTy = 0;
+  let totalWeight = 0;
+  let peakWeight = 0;
+
+  for (let i = 0; i < lights.length; i++) {
+    const light = lights[i];
+    if (light.intensity <= 0.02) continue;
+
+    const tx = actorPos.x - light.gx;
+    const ty = actorPos.y - light.gy;
+    const dist = Math.hypot(tx, ty);
+    if (dist < 0.22) continue;
+
+    const radiusTiles = pxRadiusToTileRadius(light.radiusPx) * 1.15;
+    if (radiusTiles <= 0 || dist >= radiusTiles) continue;
+
+    if (
+      occluders &&
+      occluders.length > 0 &&
+      !hasSegmentLineOfSight({ x: light.gx, y: light.gy }, actorPos, occluders)
+    ) {
+      continue;
+    }
+
+    const falloff = 1 - dist / radiusTiles;
+    const weight = light.intensity * Math.pow(falloff, 1.35);
+    if (weight <= 0.02) continue;
+
+    sumTx += (tx / dist) * weight;
+    sumTy += (ty / dist) * weight;
+    totalWeight += weight;
+    if (weight > peakWeight) {
+      peakWeight = weight;
+    }
+  }
+
+  if (totalWeight <= 0.04) {
+    return CENTERED_SHADOW_VECTOR;
+  }
+
+  const mag = Math.hypot(sumTx, sumTy);
+  if (mag < 1e-4) {
+    return CENTERED_SHADOW_VECTOR;
+  }
+
+  const tileDx = sumTx / mag;
+  const tileDy = sumTy / mag;
+
+  // Project tile vector onto the 2:1 isometric ground plane
+  const rawSx = tileDx - tileDy;
+  const rawSy = (tileDx + tileDy) * ISO_LIGHT_SCALE_Y;
+  const isoMag = Math.hypot(rawSx, rawSy);
+  if (isoMag < 1e-4) {
+    return CENTERED_SHADOW_VECTOR;
+  }
+
+  const strength = Math.min(1, peakWeight * 1.2);
+  const maxStretch = options.maxStretch ?? 0.55;
+  const maxOffsetPx = options.maxOffsetPx ?? 7.5;
+
+  return {
+    tileDx,
+    tileDy,
+    screenDx: rawSx / isoMag,
+    screenDy: rawSy / isoMag,
+    stretch: 1 + strength * maxStretch,
+    offsetPx: strength * maxOffsetPx,
+    alphaScale: 0.86 + strength * 0.28,
+    hasDirectionalLight: true,
+  };
+}
+
+/**
+ * Computes a unified angled directional shadow vector for sunlit daylight zones
+ * from a configured sun shadow direction (default northwest ~35°).
+ */
+export function computeDaylightSunShadowVector(
+  sunVector?: SunVector
+): DirectionalShadowVector {
+  const vx =
+    sunVector && Number.isFinite(sunVector.x)
+      ? sunVector.x
+      : DEFAULT_DAYLIGHT_SUN_VECTOR.x;
+  const vy =
+    sunVector && Number.isFinite(sunVector.y)
+      ? sunVector.y
+      : DEFAULT_DAYLIGHT_SUN_VECTOR.y;
+  const mag = Math.hypot(vx, vy);
+  const screenDx = mag > 1e-4 ? vx / mag : DEFAULT_DAYLIGHT_SUN_VECTOR.x;
+  const screenDy = mag > 1e-4 ? vy / mag : DEFAULT_DAYLIGHT_SUN_VECTOR.y;
+
+  // Inverse isometric mapping back to unit tile direction for reference
+  const rawTx = screenDx + screenDy / ISO_LIGHT_SCALE_Y;
+  const rawTy = screenDy / ISO_LIGHT_SCALE_Y - screenDx;
+  const tMag = Math.hypot(rawTx, rawTy) || 1;
+
+  return {
+    tileDx: rawTx / tMag,
+    tileDy: rawTy / tMag,
+    screenDx,
+    screenDy,
+    stretch: 1.55,
+    offsetPx: 9,
+    alphaScale: 1,
+    hasDirectionalLight: true,
+  };
 }
 
 /**
@@ -195,6 +796,7 @@ export function collectZoneLightSources(
   options: {
     readonly relics?: readonly AshRelicDefinition[];
     readonly unitRenderPos?: ReadonlyMap<string, Position>;
+    readonly occluders?: readonly OccluderSegment[];
   } = {}
 ): DynamicLightSource[] {
   const lights: DynamicLightSource[] = [];
@@ -215,12 +817,13 @@ export function collectZoneLightSources(
         gx: prop.position.x,
         gy: prop.position.y,
         liftPx: 30,
-        radiusPx: 178,
-        color: "#ff983c",
+        radiusPx: 184,
+        color: "#ff9b42",
         intensity: 0.96 * visScale,
         flickerAmp: 0.12,
         flickerSpeed: 6.4,
         phase,
+        isDynamic: false,
       });
     } else if (prop.type === "bonfire") {
       lights.push({
@@ -229,12 +832,13 @@ export function collectZoneLightSources(
         gx: prop.position.x,
         gy: prop.position.y,
         liftPx: 24,
-        radiusPx: 245,
-        color: "#ff8a30",
+        radiusPx: 248,
+        color: "#ff8c34",
         intensity: 1.0 * visScale,
         flickerAmp: 0.14,
         flickerSpeed: 7.2,
         phase,
+        isDynamic: false,
       });
     } else if (prop.type === "vial_pedestal") {
       const drained =
@@ -252,6 +856,7 @@ export function collectZoneLightSources(
           flickerAmp: 0.08,
           flickerSpeed: 4.1,
           phase,
+          isDynamic: false,
         });
       }
     } else if (lowerId.includes("torch") || lowerId.includes("lantern")) {
@@ -261,12 +866,13 @@ export function collectZoneLightSources(
         gx: prop.position.x,
         gy: prop.position.y,
         liftPx: 28,
-        radiusPx: 145,
-        color: "#ffb45c",
-        intensity: 0.86 * visScale,
+        radiusPx: 148,
+        color: "#ffb660",
+        intensity: 0.88 * visScale,
         flickerAmp: 0.1,
         flickerSpeed: 5.8,
         phase,
+        isDynamic: false,
       });
     }
   }
@@ -289,6 +895,7 @@ export function collectZoneLightSources(
       flickerAmp: 0.12,
       flickerSpeed: 6.1,
       phase: forge.x * 1.4 + forge.y * 0.9,
+      isDynamic: false,
     });
   }
 
@@ -312,6 +919,7 @@ export function collectZoneLightSources(
       flickerAmp: 0.06,
       flickerSpeed: 3.1,
       phase: ex.x + ex.y,
+      isDynamic: false,
     });
   }
   const primaryExitKey = `${session.exitTile.x},${session.exitTile.y}`;
@@ -333,6 +941,7 @@ export function collectZoneLightSources(
         flickerAmp: 0.06,
         flickerSpeed: 3.1,
         phase: session.exitTile.x + session.exitTile.y,
+        isDynamic: false,
       });
     }
   }
@@ -360,30 +969,78 @@ export function collectZoneLightSources(
         flickerAmp: isSealed ? 0.04 : 0.1,
         flickerSpeed: isSealed ? 2.6 : 4.8,
         phase: relic.position.x * 2.1 + relic.position.y,
+        isDynamic: false,
       });
     }
   }
 
-  // 5. Live entities: Player lantern (in dark zones) & Soul-Breath construct auras
+  const staticLightCount = lights.length;
+
+  // 5. Live entities: Player lantern (suppressed in daylight, twilight, and already-lit rooms)
+  //    & Soul-Breath construct auras
   for (let i = 0; i < session.combat.units.length; i++) {
     const unit = session.combat.units[i];
     if (unit.hp <= 0) continue;
     const renderPos = options.unitRenderPos?.get(unit.id) ?? unit.position;
     if (unit.isPlayer) {
-      if (preset.playerLantern) {
-        lights.push({
-          id: `unit:player_lantern`,
-          kind: "player_lantern",
-          gx: renderPos.x,
-          gy: renderPos.y,
-          liftPx: 30,
-          radiusPx: preset.playerLanternRadius,
-          color: preset.playerLanternColor,
-          intensity: 0.94,
-          flickerAmp: 0.05,
-          flickerSpeed: 4.4,
-          phase: 0.4,
-        });
+      const lanternMode = preset.playerLanternMode ?? "auto";
+      const lanternAllowed =
+        preset.lightingMode !== "daylight" &&
+        preset.playerLantern &&
+        lanternMode !== "off";
+
+      if (lanternAllowed) {
+        let lanternFactor = 1;
+        if (lanternMode === "auto") {
+          // Disable player halo in lit rooms and twilight hubs to prevent muddy olive tints
+          if (preset.lightingMode !== "dungeon" || preset.darknessOpacity < 0.6) {
+            lanternFactor = 0;
+          } else {
+            let roomIllum = 0;
+            for (let s = 0; s < staticLightCount; s++) {
+              const sl = lights[s];
+              const radiusTiles = pxRadiusToTileRadius(sl.radiusPx);
+              if (radiusTiles <= 0) continue;
+              const dist = Math.hypot(renderPos.x - sl.gx, renderPos.y - sl.gy);
+              if (dist >= radiusTiles) continue;
+              if (
+                options.occluders &&
+                options.occluders.length > 0 &&
+                !hasSegmentLineOfSight(
+                  { x: sl.gx, y: sl.gy },
+                  { x: renderPos.x, y: renderPos.y },
+                  options.occluders
+                )
+              ) {
+                continue;
+              }
+              roomIllum += sl.intensity * (1 - dist / radiusTiles);
+            }
+            if (roomIllum >= 0.52) {
+              lanternFactor = 0;
+            } else {
+              lanternFactor = 1 - roomIllum / 0.52;
+            }
+          }
+        }
+
+        if (lanternFactor > 0.04) {
+          const shortRangeRadius = Math.min(preset.playerLanternRadius, 148);
+          lights.push({
+            id: `unit:player_lantern`,
+            kind: "player_lantern",
+            gx: renderPos.x,
+            gy: renderPos.y,
+            liftPx: 30,
+            radiusPx: shortRangeRadius,
+            color: preset.playerLanternColor,
+            intensity: 0.62 * lanternFactor,
+            flickerAmp: 0.04,
+            flickerSpeed: 4.2,
+            phase: 0.4,
+            isDynamic: true,
+          });
+        }
       }
       continue;
     }
@@ -404,6 +1061,7 @@ export function collectZoneLightSources(
         flickerAmp: 0.07,
         flickerSpeed: 4.0,
         phase: i * 1.9 + 0.7,
+        isDynamic: true,
       });
     }
   }

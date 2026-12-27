@@ -1,22 +1,30 @@
 import {
   Color,
   Container,
+  Graphics,
   RenderTexture,
   Sprite,
   Texture,
   type Renderer,
 } from "pixi.js";
 import {
+  ISO_LIGHT_SCALE_Y,
   collectZoneLightSources,
+  computeDoorStateSignature,
   computeOrganicFlameVariation,
+  computeVisibilityPolygon,
+  extractOccluderSegments,
+  pxRadiusToTileRadius,
   type DynamicLightKind,
   type DynamicLightSource,
+  type OccluderSegment,
+  type Point2D,
   type ZoneLightingPreset,
 } from "../core/lighting";
 import type { GameSessionState } from "../core/session";
 import type { CameraState } from "./camera";
 import type { IsoRenderOptions } from "./canvasRenderer";
-import { gridToScreen } from "./isoProjection";
+import { gridToScreen, gridToWorld } from "./isoProjection";
 
 /** Half-resolution offscreen lightmap scale for silky linear gradients with sharp pixel art. */
 export const LIGHTMAP_SCALE = 0.5;
@@ -71,17 +79,34 @@ function isHotFlameCoreKind(kind: DynamicLightKind): boolean {
   );
 }
 
+interface CachedLightEntry {
+  readonly id: string;
+  readonly wrapper: Container;
+  readonly sprite: Sprite;
+  readonly maskGraphics: Graphics;
+  readonly isDynamic: boolean;
+  cachedZoneId: string;
+  cachedDoorSig: string;
+  cachedTileX: number;
+  cachedTileY: number;
+  cachedRadiusPx: number;
+  polygon: readonly Point2D[];
+  lastSeenFrame: number;
+}
+
 /**
  * Manages the GPU offscreen half-resolution multiplicative lightmap (`RenderTexture`
  * with `scaleMode: "linear"`) rendered via PixiJS v8 options syntax
  * `renderer.render({ container, target, clear: true, clearColor })`, composited
- * over world geometry with standard GPU `blendMode = "multiply"`, plus a separate
- * restrained low-alpha `"add"` pass for hot flame cores and sparks.
+ * over world geometry with standard GPU `blendMode = "multiply"`, plus cached 2D
+ * visibility-polygon stencil masks (walls, pillars, closed doors), 2:1 isometric
+ * floor light projection, and a restrained low-alpha `"add"` pass for hot flame cores.
  */
 export class DynamicLightingSystem {
   private lightmapRT: RenderTexture | null = null;
   private lightStage: Container | null = null;
-  private readonly lightSprites: Sprite[] = [];
+  private worldLightContainer: Container | null = null;
+  private readonly cachedLights = new Map<string, CachedLightEntry>();
 
   private lightmapSprite: Sprite | null = null;
   private flameGlowContainer: Container | null = null;
@@ -93,10 +118,23 @@ export class DynamicLightingSystem {
   private lastActiveLightCount = 0;
   private lastRenderTargetAllocCount = 0;
 
+  // Cached occluder geometry & frame-prepared lights
+  private cachedZoneId = "";
+  private cachedDoorSig = "";
+  private cachedGridRef: GameSessionState["combat"]["grid"] | null = null;
+  private cachedPropsRef: GameSessionState["props"] | null = null;
+  private activeOccluders: OccluderSegment[] = [];
+  private activeLights: DynamicLightSource[] = [];
+  private frameCounter = 0;
+  private staticMaskRebuildCount = 0;
+  private dynamicMaskRebuildCount = 0;
+
   public attach(lightingLayer: Container): void {
     this.detachAndDestroy();
 
     this.lightStage = new Container({ label: "offscreenLightmapStage" });
+    this.worldLightContainer = new Container({ label: "worldSpaceLightMasks" });
+    this.lightStage.addChild(this.worldLightContainer);
 
     this.lightmapSprite = new Sprite({ texture: Texture.EMPTY, roundPixels: false });
     this.lightmapSprite.label = "multiplicativeLightmapSprite";
@@ -127,6 +165,103 @@ export class DynamicLightingSystem {
 
   public getRenderTargetAllocationCount(): number {
     return this.lastRenderTargetAllocCount;
+  }
+
+  public getStaticMaskRebuildCount(): number {
+    return this.staticMaskRebuildCount;
+  }
+
+  public getDynamicMaskRebuildCount(): number {
+    return this.dynamicMaskRebuildCount;
+  }
+
+  public getCachedMaskCount(): number {
+    return this.cachedLights.size;
+  }
+
+  public getActiveLights(): readonly DynamicLightSource[] {
+    return this.activeLights;
+  }
+
+  public getActiveOccluders(): readonly OccluderSegment[] {
+    return this.activeOccluders;
+  }
+
+  /**
+   * Returns cached light wrapper/mask pairs for deterministic teardown verification in tests.
+   */
+  public getCachedMaskBindings(): ReadonlyArray<{
+    readonly id: string;
+    readonly wrapper: Container;
+    readonly maskGraphics: Graphics;
+    readonly isDynamic: boolean;
+    readonly polygon: readonly Point2D[];
+  }> {
+    const out: Array<{
+      readonly id: string;
+      readonly wrapper: Container;
+      readonly maskGraphics: Graphics;
+      readonly isDynamic: boolean;
+      readonly polygon: readonly Point2D[];
+    }> = [];
+    for (const entry of this.cachedLights.values()) {
+      out.push({
+        id: entry.id,
+        wrapper: entry.wrapper,
+        maskGraphics: entry.maskGraphics,
+        isDynamic: entry.isDynamic,
+        polygon: entry.polygon,
+      });
+    }
+    return out;
+  }
+
+  /**
+   * Refreshes cached zone occluder segments (ONLY on zone change, geometry change,
+   * or door open/close toggle) and collects active light sources for the frame so
+   * both entity directional shadows and the lightmap share the same snapshot.
+   */
+  public prepareFrame(
+    session: GameSessionState,
+    options: Pick<IsoRenderOptions, "relics" | "unitRenderPos">,
+    preset: ZoneLightingPreset
+  ): {
+    readonly lights: readonly DynamicLightSource[];
+    readonly occluders: readonly OccluderSegment[];
+  } {
+    const doorSig = computeDoorStateSignature(session.doors);
+    const occludersDirty =
+      this.cachedZoneId !== session.zoneId ||
+      this.cachedDoorSig !== doorSig ||
+      this.cachedGridRef !== session.combat.grid ||
+      this.cachedPropsRef !== session.props;
+
+    if (occludersDirty) {
+      if (this.cachedZoneId !== "" && this.cachedZoneId !== session.zoneId) {
+        this.clearAllCachedLights();
+      }
+      this.cachedZoneId = session.zoneId;
+      this.cachedDoorSig = doorSig;
+      this.cachedGridRef = session.combat.grid;
+      this.cachedPropsRef = session.props;
+      this.activeOccluders = extractOccluderSegments({
+        grid: session.combat.grid,
+        doors: session.doors,
+        props: session.props,
+      });
+    }
+
+    if (preset.lightingMode === "daylight") {
+      this.activeLights = [];
+      return { lights: this.activeLights, occluders: this.activeOccluders };
+    }
+
+    this.activeLights = collectZoneLightSources(session, preset, {
+      relics: options.relics,
+      unitRenderPos: options.unitRenderPos,
+      occluders: this.activeOccluders,
+    });
+    return { lights: this.activeLights, occluders: this.activeOccluders };
   }
 
   /**
@@ -168,6 +303,65 @@ export class DynamicLightingSystem {
     this.lastLmH = 0;
   }
 
+  /**
+   * Strict PixiJS v8 mask cleanup: ALWAYS detaches `wrapper.mask = null` BEFORE
+   * destroying the mask Graphics and light container so PixiJS never logs
+   * destroyed-mask warnings.
+   */
+  private destroyLightEntry(entry: CachedLightEntry): void {
+    entry.wrapper.mask = null;
+    if (entry.maskGraphics.parent) {
+      entry.maskGraphics.parent.removeChild(entry.maskGraphics);
+    }
+    if (entry.wrapper.parent) {
+      entry.wrapper.parent.removeChild(entry.wrapper);
+    }
+    entry.maskGraphics.destroy();
+    entry.wrapper.destroy({ children: true });
+  }
+
+  private clearAllCachedLights(): void {
+    for (const entry of this.cachedLights.values()) {
+      this.destroyLightEntry(entry);
+    }
+    this.cachedLights.clear();
+  }
+
+  private rebuildEntryMaskGeometry(
+    entry: CachedLightEntry,
+    originGx: number,
+    originGy: number,
+    radiusPx: number
+  ): void {
+    // Allow generous margin for organic flame flicker peak (1 + 0.16) so the
+    // cached visibility polygon never clips the outer feather during flicker
+    const radiusTiles = pxRadiusToTileRadius(radiusPx * 1.18);
+    const polygon = computeVisibilityPolygon(
+      { x: originGx, y: originGy },
+      radiusTiles,
+      this.activeOccluders
+    );
+    entry.polygon = polygon;
+
+    const g = entry.maskGraphics;
+    g.clear();
+    if (polygon.length >= 3) {
+      const flatWorldPts: number[] = new Array(polygon.length * 2);
+      for (let i = 0; i < polygon.length; i++) {
+        const wp = gridToWorld(polygon[i].x, polygon[i].y);
+        flatWorldPts[i * 2] = wp.wx;
+        flatWorldPts[i * 2 + 1] = wp.wy;
+      }
+      g.poly(flatWorldPts, true).fill(0xffffff);
+    }
+
+    if (entry.isDynamic) {
+      this.dynamicMaskRebuildCount++;
+    } else {
+      this.staticMaskRebuildCount++;
+    }
+  }
+
   public update(
     renderer: Renderer,
     session: GameSessionState,
@@ -180,9 +374,27 @@ export class DynamicLightingSystem {
     lightingOptions?: {
       readonly darknessScale?: number;
       readonly allowHalos?: boolean;
+      readonly preparedFrame?: boolean;
     }
   ): void {
-    if (!this.lightmapSprite || !this.flameGlowContainer || !this.lightStage) {
+    if (
+      !this.lightmapSprite ||
+      !this.flameGlowContainer ||
+      !this.lightStage ||
+      !this.worldLightContainer
+    ) {
+      return;
+    }
+
+    // Complete bypass in dedicated daylight mode (no cave darkness multiply pass)
+    if (preset.lightingMode === "daylight") {
+      this.lightmapSprite.visible = false;
+      this.lightmapActive = false;
+      for (const entry of this.cachedLights.values()) {
+        entry.wrapper.visible = false;
+      }
+      this.hideUnusedSprites(this.flameGlowSprites, 0);
+      this.lastActiveLightCount = 0;
       return;
     }
 
@@ -199,7 +411,9 @@ export class DynamicLightingSystem {
     if (darkness <= 0.01) {
       this.lightmapSprite.visible = false;
       this.lightmapActive = false;
-      this.hideUnusedSprites(this.lightSprites, 0);
+      for (const entry of this.cachedLights.values()) {
+        entry.wrapper.visible = false;
+      }
       this.hideUnusedSprites(this.flameGlowSprites, 0);
       this.lastActiveLightCount = 0;
       return;
@@ -214,22 +428,38 @@ export class DynamicLightingSystem {
       return;
     }
 
-    const lights = collectZoneLightSources(session, preset, {
-      relics: options.relics,
-      unitRenderPos: options.unitRenderPos,
-    });
+    if (!lightingOptions?.preparedFrame) {
+      this.prepareFrame(session, options, preset);
+    }
+
+    const lights = this.activeLights;
     this.lastActiveLightCount = lights.length;
+    this.frameCounter++;
 
     const zoom = camera.zoom;
     const time = options.timeSeconds;
-    let usedLights = 0;
+    const camOriginX = vw / 2 - camera.x * zoom;
+    const camOriginY = vh / 2 - camera.y * zoom;
+
+    // Position world-space light container once per frame so cached world-space
+    // static masks follow camera pan/zoom with ZERO .clear() or geometry rebuilds
+    this.worldLightContainer.position.set(
+      camOriginX * LIGHTMAP_SCALE,
+      camOriginY * LIGHTMAP_SCALE
+    );
+    this.worldLightContainer.scale.set(
+      zoom * LIGHTMAP_SCALE,
+      zoom * LIGHTMAP_SCALE
+    );
+
     let usedFlameGlows = 0;
 
     for (let i = 0; i < lights.length; i++) {
       const light: DynamicLightSource = lights[i];
       const screen = gridToScreen(light.gx, light.gy, camera, vw, vh);
       const sx = screen.sx;
-      const sy = screen.sy - light.liftPx * zoom;
+      const syGround = screen.sy;
+      const syFlame = screen.sy - light.liftPx * zoom;
 
       const { radiusScale: radiusFlicker, intensityScale: intensityFlicker } =
         computeOrganicFlameVariation(
@@ -238,40 +468,102 @@ export class DynamicLightingSystem {
           light.flickerAmp,
           light.flickerSpeed
         );
-      const radiusScreen = light.radiusPx * zoom * radiusFlicker;
+      const radiusScreenX = light.radiusPx * zoom * radiusFlicker;
+      const radiusScreenY = radiusScreenX * ISO_LIGHT_SCALE_Y;
 
-      if (
-        sx + radiusScreen < 0 ||
-        sx - radiusScreen > vw ||
-        sy + radiusScreen < 0 ||
-        sy - radiusScreen > vh
-      ) {
+      const inView = !(
+        sx + radiusScreenX < 0 ||
+        sx - radiusScreenX > vw ||
+        syGround + radiusScreenY < 0 ||
+        syGround - radiusScreenY > vh
+      );
+
+      let entry = this.cachedLights.get(light.id);
+      if (!entry) {
+        const wrapper = new Container({ label: `lightWrap:${light.id}` });
+        const sprite = new Sprite({ texture: softCircleTexture, roundPixels: false });
+        sprite.anchor.set(0.5, 0.5);
+        sprite.blendMode = "add";
+        wrapper.addChild(sprite);
+
+        const maskGraphics = new Graphics({ roundPixels: false });
+        maskGraphics.label = `lightMask:${light.id}`;
+
+        // Add BOTH maskGraphics and wrapper to the display list before binding mask
+        this.worldLightContainer.addChild(maskGraphics);
+        this.worldLightContainer.addChild(wrapper);
+        wrapper.mask = maskGraphics;
+
+        entry = {
+          id: light.id,
+          wrapper,
+          sprite,
+          maskGraphics,
+          isDynamic: Boolean(light.isDynamic),
+          cachedZoneId: "",
+          cachedDoorSig: "",
+          cachedTileX: Number.NaN,
+          cachedTileY: Number.NaN,
+          cachedRadiusPx: Number.NaN,
+          polygon: [],
+          lastSeenFrame: this.frameCounter,
+        };
+        this.cachedLights.set(light.id, entry);
+      }
+
+      entry.lastSeenFrame = this.frameCounter;
+      if (entry.sprite.texture !== softCircleTexture) {
+        entry.sprite.texture = softCircleTexture;
+      }
+
+      const tileX = Math.round(light.gx);
+      const tileY = Math.round(light.gy);
+      const needsMaskRebuild = entry.isDynamic
+        ? entry.cachedZoneId !== this.cachedZoneId ||
+          entry.cachedDoorSig !== this.cachedDoorSig ||
+          entry.cachedTileX !== tileX ||
+          entry.cachedTileY !== tileY ||
+          Math.abs(entry.cachedRadiusPx - light.radiusPx) > 1
+        : entry.cachedZoneId !== this.cachedZoneId ||
+          entry.cachedDoorSig !== this.cachedDoorSig ||
+          Math.abs(entry.cachedRadiusPx - light.radiusPx) > 1;
+
+      if (needsMaskRebuild) {
+        this.rebuildEntryMaskGeometry(
+          entry,
+          entry.isDynamic ? tileX : light.gx,
+          entry.isDynamic ? tileY : light.gy,
+          light.radiusPx
+        );
+        entry.cachedZoneId = this.cachedZoneId;
+        entry.cachedDoorSig = this.cachedDoorSig;
+        entry.cachedTileX = tileX;
+        entry.cachedTileY = tileY;
+        entry.cachedRadiusPx = light.radiusPx;
+      }
+
+      if (!inView) {
+        entry.wrapper.visible = false;
         continue;
       }
 
       const colorNum = parseHexNumber(light.color, 0xffcb84);
+      const wp = gridToWorld(light.gx, light.gy);
 
-      // 1. Accumulate warm/cool radial light into offscreen lightmapRT with blendMode = "add"
-      let ls = this.lightSprites[usedLights];
-      if (!ls) {
-        ls = new Sprite({ texture: softCircleTexture, roundPixels: false });
-        ls.anchor.set(0.5, 0.5);
-        ls.blendMode = "add";
-        this.lightSprites.push(ls);
-        this.lightStage.addChild(ls);
-      } else if (ls.texture !== softCircleTexture) {
-        ls.texture = softCircleTexture;
-      }
-      usedLights++;
-      ls.visible = true;
-      ls.position.set(sx * LIGHTMAP_SCALE, sy * LIGHTMAP_SCALE);
-      const diamLm = Math.max(4, radiusScreen * 2 * LIGHTMAP_SCALE);
-      ls.width = diamLm;
-      ls.height = diamLm;
-      ls.tint = colorNum;
-      ls.alpha = Math.max(0, Math.min(0.95, light.intensity * intensityFlicker));
+      // 1. Project floor light gradient as a 2:1 isometric ellipse (scaleY = 0.5)
+      //    lying flat on the ground plane, masked by the cached visibility polygon
+      entry.wrapper.visible = true;
+      entry.sprite.position.set(wp.wx, wp.wy);
+      const diamWorldX = Math.max(8, light.radiusPx * 2 * radiusFlicker);
+      entry.sprite.width = diamWorldX;
+      entry.sprite.height = Math.max(4, diamWorldX * ISO_LIGHT_SCALE_Y);
+      entry.sprite.tint = colorNum;
+      entry.sprite.alpha = Math.max(
+        0,
+        Math.min(0.95, light.intensity * intensityFlicker)
+      );
 
-      // 2. Restrained low-alpha "add" core glow strictly for hot flame cores (never bleaching floor stonework)
+      // 2. Restrained low-alpha "add" core glow strictly for hot flame cores
       if (allowHalos && darkness >= 0.18 && isHotFlameCoreKind(light.kind)) {
         let fg = this.flameGlowSprites[usedFlameGlows];
         if (!fg) {
@@ -285,8 +577,8 @@ export class DynamicLightingSystem {
         }
         usedFlameGlows++;
         fg.visible = true;
-        fg.position.set(Math.round(sx), Math.round(sy));
-        const coreDiam = Math.max(10, radiusScreen * 0.34);
+        fg.position.set(Math.round(sx), Math.round(syFlame));
+        const coreDiam = Math.max(10, radiusScreenX * 0.34);
         fg.width = coreDiam;
         fg.height = coreDiam;
         fg.tint = colorNum;
@@ -297,10 +589,17 @@ export class DynamicLightingSystem {
       }
     }
 
-    this.hideUnusedSprites(this.lightSprites, usedLights);
+    // Prune lights that disappeared (e.g., absorbed relic, dismissed construct, lantern suppressed)
+    for (const [id, entry] of this.cachedLights) {
+      if (entry.lastSeenFrame !== this.frameCounter) {
+        this.destroyLightEntry(entry);
+        this.cachedLights.delete(id);
+      }
+    }
+
     this.hideUnusedSprites(this.flameGlowSprites, usedFlameGlows);
 
-    // Clear offscreen lightmapRT to the zone's deep dark ambient shadow color and accumulate lights
+    // Clear offscreen lightmapRT to the zone's deep dark ambient shadow color and accumulate masked lights
     const ambientColorHex = computeAmbientMultiplyColor(preset.ambientTint, darkness);
     renderer.render({
       container: this.lightStage,
@@ -323,16 +622,24 @@ export class DynamicLightingSystem {
   }
 
   public detachAndDestroy(): void {
+    // Detach every container mask BEFORE destroying masks, containers, or RenderTexture
+    this.clearAllCachedLights();
     this.releaseRenderTexture();
     if (this.lightStage) {
       this.lightStage.destroy({ children: true });
       this.lightStage = null;
     }
-    this.lightSprites.length = 0;
+    this.worldLightContainer = null;
     this.lightmapSprite = null;
     this.flameGlowContainer = null;
     this.flameGlowSprites.length = 0;
     this.lightmapActive = false;
     this.lastActiveLightCount = 0;
+    this.activeLights = [];
+    this.activeOccluders = [];
+    this.cachedZoneId = "";
+    this.cachedDoorSig = "";
+    this.cachedGridRef = null;
+    this.cachedPropsRef = null;
   }
 }

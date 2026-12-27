@@ -29,6 +29,7 @@ const factionCatalog = createFactionCatalog(readJson("factions.json"));
 const smokeZoneCatalog = createZoneCatalog([
   readJson("zones/foundry_cellar.json"),
   readJson("zones/ash_gate_camp.json"),
+  readJson("zones/ashfall_outpost.json"),
 ]);
 
 /**
@@ -85,15 +86,34 @@ function createAshGateCampSave(): string {
   return serializeSession(prepared);
 }
 
+function createAshfallOutpostSave(): string {
+  const base = markPrologueSeen(
+    createGameSession(smokeZoneCatalog.ashfall_outpost, factionCatalog)
+  );
+  const prepared: GameSessionState = {
+    ...base,
+    visitedZones: [
+      "foundry_quarters",
+      "foundry_cellar",
+      "foundry_courtyard",
+      "wardens_gate",
+      "ashfall_outpost",
+    ],
+  };
+  return serializeSession(prepared);
+}
+
 interface RuntimeDiagnostics {
   readonly pageErrors: string[];
   readonly consoleErrors: string[];
+  readonly maskWarnings: string[];
   readonly failedRequests: string[];
 }
 
 function attachDiagnostics(page: Page): RuntimeDiagnostics {
   const pageErrors: string[] = [];
   const consoleErrors: string[] = [];
+  const maskWarnings: string[] = [];
   const failedRequests: string[] = [];
 
   page.on("pageerror", (error) => {
@@ -102,6 +122,8 @@ function attachDiagnostics(page: Page): RuntimeDiagnostics {
   page.on("console", (msg) => {
     if (msg.type() === "error") {
       consoleErrors.push(msg.text());
+    } else if (msg.type() === "warning" && /mask|destroy/i.test(msg.text())) {
+      maskWarnings.push(msg.text());
     }
   });
   page.on("response", (response) => {
@@ -110,12 +132,13 @@ function attachDiagnostics(page: Page): RuntimeDiagnostics {
     }
   });
 
-  return { pageErrors, consoleErrors, failedRequests };
+  return { pageErrors, consoleErrors, maskWarnings, failedRequests };
 }
 
 function assertCleanDiagnostics(diag: RuntimeDiagnostics): void {
   expect(diag.pageErrors, "Expected zero uncaught pageerror events").toEqual([]);
   expect(diag.consoleErrors, "Expected zero console.error messages").toEqual([]);
+  expect(diag.maskWarnings, "Expected zero PixiJS mask/destroy warnings").toEqual([]);
   expect(diag.failedRequests, "Expected zero failed HTTP asset/module requests").toEqual([]);
 }
 
@@ -368,6 +391,65 @@ test.describe("Ashen Covenant — Browser E2E Smoke Suite", () => {
       Math.abs(metrics.domCount - initialDomCount),
       "Peace-mode town rendering should not accumulate DOM nodes"
     ).toBeLessThanOrEqual(25);
+
+    assertCleanDiagnostics(diag);
+  });
+
+  test("Ashfall Outpost renders cleanly in dedicated daylight mode with Effects toggle and zero warnings", async ({
+    page,
+  }) => {
+    const diag = attachDiagnostics(page);
+    const outpostSave = createAshfallOutpostSave();
+
+    await page.addInitScript(
+      ({ key, value }) => {
+        window.localStorage.setItem(key, value);
+      },
+      { key: SAVE_STORAGE_KEY, value: outpostSave }
+    );
+
+    await page.goto("/");
+    await page.getByRole("button", { name: "Continue" }).click();
+    await expect(page.locator("#game-canvas")).toBeVisible();
+
+    // Confirm loaded into Ashfall Outpost (daylight hub town)
+    await page.getByRole("button", { name: "Journal [J]" }).click();
+    const journalModal = page.getByRole("dialog", { name: "Journal, Quests and Factions" });
+    await expect(journalModal.locator(".modal-text").getByText(/Ashfall Outpost/)).toBeVisible();
+    await journalModal.getByRole("button", { name: "Close Journal" }).click();
+    await expect(journalModal).toBeHidden();
+
+    // Toggle Effects: High -> Reduced -> High in daylight mode (exercises cloud shadow & filter bypass)
+    await page.getByRole("button", { name: "System Menu" }).click();
+    const sysDialog = page.getByRole("dialog", { name: "System Menu" });
+    const effectsToggle = sysDialog.getByRole("button", { name: /Effects:/ });
+    await effectsToggle.click();
+    await expect(effectsToggle).toHaveText("Effects: Reduced");
+    await page.waitForTimeout(250);
+    await effectsToggle.click();
+    await expect(effectsToggle).toHaveText("Effects: High");
+    await sysDialog.getByRole("button", { name: "Close System Menu" }).click();
+
+    // Walk in town and verify smooth frame loop
+    const walkTarget = tileToViewportPoint({ x: 10, y: 17 }, { x: 10, y: 15 });
+    await page.mouse.click(walkTarget.x, walkTarget.y);
+    const frames = await page.evaluate(
+      () =>
+        new Promise<number>((resolve) => {
+          let count = 0;
+          const start = performance.now();
+          function tick(now: number): void {
+            count++;
+            if (now - start >= 600) {
+              resolve(count);
+              return;
+            }
+            window.requestAnimationFrame(tick);
+          }
+          window.requestAnimationFrame(tick);
+        })
+    );
+    expect(frames).toBeGreaterThanOrEqual(8);
 
     assertCleanDiagnostics(diag);
   });
