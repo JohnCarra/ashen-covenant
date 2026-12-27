@@ -18,7 +18,13 @@ import type { Combatant } from "../core/combat";
 import { isInBounds, manhattanDistance } from "../core/grid";
 import {
   DEFAULT_LIGHTING_PRESET,
+  computeDaylightSunShadowVector,
+  computeDirectionalShadowVector,
   computeOrganicFlameVariation,
+  type DirectionalShadowVector,
+  type DynamicLightSource,
+  type OccluderSegment,
+  type ZoneLightingPreset,
 } from "../core/lighting";
 import {
   getChestFlagId,
@@ -1042,6 +1048,11 @@ export class PixiIsometricRenderer {
     const hh = HALF_TILE_H * zoom;
 
     const activeLightingPreset = options.lightingPreset ?? DEFAULT_LIGHTING_PRESET;
+    const preparedLighting = this.lightingSystem.prepareFrame(
+      session,
+      options,
+      activeLightingPreset
+    );
     const corruptionTier = getAshCorruptionTier(session.factions.corruption);
     const effectsProfile = resolveEffectsProfile({
       quality: options.effectsQuality ?? "high",
@@ -1207,7 +1218,10 @@ export class PixiIsometricRenderer {
       cullLeft,
       cullRight,
       cullTop,
-      cullBottom
+      cullBottom,
+      activeLightingPreset,
+      preparedLighting.lights,
+      preparedLighting.occluders
     );
 
     this.entitySpritePool.endFrame();
@@ -1259,6 +1273,7 @@ export class PixiIsometricRenderer {
       {
         darknessScale: effectsProfile.ambientDarknessScale,
         allowHalos: effectsProfile.useLightHalos,
+        preparedFrame: true,
       }
     );
 
@@ -1882,19 +1897,49 @@ export class PixiIsometricRenderer {
     zoom: number,
     alpha: number,
     zIndex: number,
-    offsetY = 2
+    offsetY = 2,
+    shadowVec?: DirectionalShadowVector | null
   ): void {
-    const shadow = this.entitySpritePool!.acquire(
-      this.atlas.getDropShadowTexture(),
-      zIndex
-    );
+    const tex = this.atlas.getDropShadowTexture();
+    const clampedAlpha = Math.max(0, Math.min(1, alpha));
+
+    if (shadowVec && shadowVec.hasDirectionalLight && shadowVec.offsetPx > 0.25) {
+      // 1. Soft directional cast shadow projected away from the light source / sun
+      const castShadow = this.entitySpritePool!.acquire(tex, zIndex);
+      castShadow.anchor.set(0.5, 0.5);
+      const shiftX = shadowVec.screenDx * shadowVec.offsetPx * zoom;
+      const shiftY = shadowVec.screenDy * shadowVec.offsetPx * zoom;
+      castShadow.position.set(
+        Math.round(cx + shiftX),
+        Math.round(cy + offsetY * zoom + shiftY)
+      );
+      const castW = Math.max(8, Math.round(radiusX * 2 * shadowVec.stretch));
+      const castH = Math.max(4, Math.round(radiusX * 2 * ISO_SELECTION_RING_SCALE_Y * 0.92));
+      castShadow.width = castW;
+      castShadow.height = castH;
+      castShadow.rotation = Math.atan2(shadowVec.screenDy, shadowVec.screenDx);
+      castShadow.alpha = Math.min(0.82, clampedAlpha * 0.72 * shadowVec.alphaScale);
+
+      // 2. Tighter grounded contact shadow directly under the feet
+      const baseShadow = this.entitySpritePool!.acquire(tex, zIndex);
+      baseShadow.anchor.set(0.5, 0.5);
+      baseShadow.position.set(Math.round(cx), Math.round(cy + offsetY * zoom));
+      const baseW = Math.max(6, Math.round(radiusX * 1.72));
+      const baseH = Math.max(3, Math.round(baseW * ISO_SELECTION_RING_SCALE_Y));
+      baseShadow.width = baseW;
+      baseShadow.height = baseH;
+      baseShadow.alpha = clampedAlpha * 0.68;
+      return;
+    }
+
+    const shadow = this.entitySpritePool!.acquire(tex, zIndex);
     shadow.anchor.set(0.5, 0.5);
     shadow.position.set(Math.round(cx), Math.round(cy + offsetY * zoom));
     const diameterX = Math.max(6, Math.round(radiusX * 2));
     const diameterY = Math.max(3, Math.round(diameterX * ISO_SELECTION_RING_SCALE_Y));
     shadow.width = diameterX;
     shadow.height = diameterY;
-    shadow.alpha = Math.max(0, Math.min(1, alpha));
+    shadow.alpha = clampedAlpha;
   }
 
   private collectAndRenderEntities(
@@ -1916,7 +1961,10 @@ export class PixiIsometricRenderer {
     cullLeft: number,
     cullRight: number,
     cullTop: number,
-    cullBottom: number
+    cullBottom: number,
+    lightingPreset: ZoneLightingPreset,
+    activeLights: readonly DynamicLightSource[],
+    activeOccluders: readonly OccluderSegment[]
   ): void {
     const { grid } = session.combat;
     const w = grid.width;
@@ -2345,7 +2393,9 @@ export class PixiIsometricRenderer {
         null,
         null,
         null,
-        npc
+        npc,
+        renderPos.x,
+        renderPos.y
       );
     }
 
@@ -2459,11 +2509,18 @@ export class PixiIsometricRenderer {
         null,
         null,
         unit,
-        null
+        null,
+        renderPos.x,
+        renderPos.y
       );
     }
 
     this.sortDrawables();
+
+    const isDaylightMode = lightingPreset.lightingMode === "daylight";
+    const daylightShadowVec = isDaylightMode
+      ? computeDaylightSunShadowVector(lightingPreset.sunVector)
+      : null;
 
     // Render all Y-sorted entries with strictly increasing zIndex
     let zCursor = 1;
@@ -2770,6 +2827,13 @@ export class PixiIsometricRenderer {
             const renderNpc = resolveCanvasNpcForRender(entry.npc);
             const npcFacing = session.facingByUnitId[renderNpc.id] ?? "se";
             const questMarker = options.npcQuestMarkers?.get(renderNpc.id) ?? null;
+            const npcShadowVec = isDaylightMode
+              ? daylightShadowVec
+              : computeDirectionalShadowVector(
+                  { x: entry.gx, y: entry.gy },
+                  activeLights,
+                  activeOccluders
+                );
             this.emitNpc(
               renderNpc,
               entry.sx,
@@ -2779,7 +2843,8 @@ export class PixiIsometricRenderer {
               timeSeconds,
               entry.vis === 1 ? 0.55 : 1,
               questMarker,
-              baseZ
+              baseZ,
+              npcShadowVec
             );
           }
           break;
@@ -2889,6 +2954,14 @@ export class PixiIsometricRenderer {
                 Math.abs(renderPos.y - unit.position.y) > 0.02)
           );
 
+          const unitShadowVec = isDaylightMode
+            ? daylightShadowVec
+            : computeDirectionalShadowVector(
+                { x: entry.gx, y: entry.gy },
+                activeLights,
+                activeOccluders
+              );
+
           this.emitIsometricFigure(
             kind,
             sx,
@@ -2900,7 +2973,8 @@ export class PixiIsometricRenderer {
             override,
             baseZ,
             unit.id,
-            isMoving
+            isMoving,
+            unitShadowVec
           );
 
           // HP bar & tactical status badges
@@ -3436,7 +3510,8 @@ export class PixiIsometricRenderer {
     time: number,
     alpha: number,
     questMarker: NpcQuestMarker,
-    zIndex: number
+    zIndex: number,
+    shadowVec?: DirectionalShadowVector | null
   ): void {
     const anchorX = Math.floor(screenX);
     const anchorY = Math.floor(screenY);
@@ -3447,7 +3522,20 @@ export class PixiIsometricRenderer {
     const resolvedKey = resolveNpcSpriteKey(npc);
 
     if (resolvedKey === ELDER_NPC_SPRITE_KEY) {
-      this.emitIsometricFigure("veylan", screenX, screenY, zoom, facing, time, false, { alpha }, zIndex);
+      this.emitIsometricFigure(
+        "veylan",
+        screenX,
+        screenY,
+        zoom,
+        facing,
+        time,
+        false,
+        { alpha },
+        zIndex,
+        undefined,
+        false,
+        shadowVec
+      );
       if (questMarker) {
         this.emitNpcQuestMarker(npc.id, anchorX, anchorY - 67 * zoom, questMarker, zoom, time);
       }
@@ -3462,7 +3550,7 @@ export class PixiIsometricRenderer {
     }
 
     if (tex) {
-      this.emitContactShadow(anchorX, anchorY, 15 * zoom, zoom, 0.46 * alpha, zIndex, 2);
+      this.emitContactShadow(anchorX, anchorY, 15 * zoom, zoom, 0.46 * alpha, zIndex, 2, shadowVec);
 
       const targetH = NPC_SPRITE_DRAW_HEIGHT * zoom;
       const scale = targetH / Math.max(1, tex.height);
@@ -3479,7 +3567,20 @@ export class PixiIsometricRenderer {
     }
 
     // Fallback to pixel-art elder figure while NPC asset loads
-    this.emitIsometricFigure("veylan", screenX, screenY, zoom, facing, time, false, { alpha }, zIndex);
+    this.emitIsometricFigure(
+      "veylan",
+      screenX,
+      screenY,
+      zoom,
+      facing,
+      time,
+      false,
+      { alpha },
+      zIndex,
+      undefined,
+      false,
+      shadowVec
+    );
     if (questMarker) {
       this.emitNpcQuestMarker(npc.id, anchorX, anchorY - 67 * zoom, questMarker, zoom, time);
     }
@@ -3600,7 +3701,8 @@ export class PixiIsometricRenderer {
     anim?: FigureDrawAnimOptions,
     zIndex = 1,
     entityInstanceId?: string,
-    isMoving = false
+    isMoving = false,
+    shadowVec?: DirectionalShadowVector | null
   ): void {
     const effectiveAction: boolean | EntitySpritePose =
       anim?.pose && anim.pose !== "idle" ? anim.pose : isActing;
@@ -3721,7 +3823,8 @@ export class PixiIsometricRenderer {
         zoom,
         effectiveShadowAlpha,
         zIndex,
-        2
+        2,
+        shadowVec
       );
 
       activeAnimSprite.position.set(anchorX, Math.round(anchorY + footLift + bobPx));
@@ -3749,7 +3852,8 @@ export class PixiIsometricRenderer {
         zoom,
         effectiveShadowAlpha,
         zIndex,
-        2
+        2,
+        shadowVec
       );
 
       if (kind === "lantern_wisp" || kind === "cinder_weaver") {
@@ -3803,7 +3907,8 @@ export class PixiIsometricRenderer {
         zoom,
         shadowAlpha * clampedAlpha,
         zIndex,
-        2
+        2,
+        shadowVec
       );
 
       const fbTex = this.atlas.getFallbackSilhouetteTexture(kind);
