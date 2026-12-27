@@ -453,6 +453,64 @@ export function isPointInPolygon(
 }
 
 /**
+ * Filters 2D occluder segments down to only those whose bounding box and closest
+ * point intersect a light source's effective circular radius (`radiusTiles`).
+ * Keeps raycast visibility-polygon computation fast on large 36x36-40x40 maps.
+ */
+export function filterOccluderSegmentsInRadius(
+  origin: Point2D,
+  radiusTiles: number,
+  segments: readonly OccluderSegment[]
+): OccluderSegment[] {
+  if (!Number.isFinite(radiusTiles) || radiusTiles <= 1e-4 || segments.length === 0) {
+    return [];
+  }
+
+  const ox = origin.x;
+  const oy = origin.y;
+  const r = radiusTiles;
+  const rSq = r * r;
+  const minX = ox - r;
+  const maxX = ox + r;
+  const minY = oy - r;
+  const maxY = oy + r;
+
+  const localSegments: OccluderSegment[] = [];
+  for (let i = 0; i < segments.length; i++) {
+    const seg = segments[i];
+    if (
+      Math.max(seg.ax, seg.bx) < minX ||
+      Math.min(seg.ax, seg.bx) > maxX ||
+      Math.max(seg.ay, seg.by) < minY ||
+      Math.min(seg.ay, seg.by) > maxY
+    ) {
+      continue;
+    }
+    const sx = seg.bx - seg.ax;
+    const sy = seg.by - seg.ay;
+    const segLenSq = sx * sx + sy * sy;
+    if (segLenSq < 1e-10) continue;
+
+    // Exact closest-point distance check culls diagonal out-of-range segments inside AABB corners
+    const t = Math.max(
+      0,
+      Math.min(1, ((ox - seg.ax) * sx + (oy - seg.ay) * sy) / segLenSq)
+    );
+    const closestX = seg.ax + t * sx;
+    const closestY = seg.ay + t * sy;
+    const dx = closestX - ox;
+    const dy = closestY - oy;
+    if (dx * dx + dy * dy > rSq + 1e-6) {
+      continue;
+    }
+
+    localSegments.push(seg);
+  }
+
+  return localSegments;
+}
+
+/**
  * Deterministic 2D raycast visibility-polygon solver. Casts rays toward every
  * nearby occluder segment endpoint and segment-circle intersection with ±epsilon
  * angular offsets (plus uniform perimeter rays), sorted by angle and strictly
@@ -478,27 +536,7 @@ export function computeVisibilityPolygon(
   const eps = options.epsilon ?? 0.00015;
   const perimeterSteps = Math.max(8, Math.floor(options.perimeterSteps ?? 24));
 
-  const minX = ox - r;
-  const maxX = ox + r;
-  const minY = oy - r;
-  const maxY = oy + r;
-
-  const localSegments: OccluderSegment[] = [];
-  for (let i = 0; i < segments.length; i++) {
-    const seg = segments[i];
-    if (
-      Math.max(seg.ax, seg.bx) < minX ||
-      Math.min(seg.ax, seg.bx) > maxX ||
-      Math.max(seg.ay, seg.by) < minY ||
-      Math.min(seg.ay, seg.by) > maxY
-    ) {
-      continue;
-    }
-    const sx = seg.bx - seg.ax;
-    const sy = seg.by - seg.ay;
-    if (sx * sx + sy * sy < 1e-10) continue;
-    localSegments.push(seg);
-  }
+  const localSegments = filterOccluderSegmentsInRadius(origin, r, segments);
 
   const angles: number[] = [];
   for (let i = 0; i < perimeterSteps; i++) {

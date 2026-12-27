@@ -757,4 +757,171 @@ describe("custom assets manifest & render mapping", () => {
     expect(Object.hasOwn(OUTDOOR_TREE_PROP_KEYS, fallbackVariant)).toBe(true);
     expect(resolveOutdoorTreeVariant("unknown_wilderness", 7, 11)).toBe(fallbackVariant);
   });
+
+  it("verifies zero trapped flat pure-white background pockets remain across props, sprites, creatures, npcs, and baked anim strips while keeping shaded pixel art intact", () => {
+    const isPureWhiteBg = (
+      data: Uint8Array,
+      idx: number
+    ): boolean => {
+      const a = data[idx + 3];
+      if (a < 200) return false;
+      const r = data[idx];
+      const g = data[idx + 1];
+      const b = data[idx + 2];
+      const minC = Math.min(r, g, b);
+      const maxC = Math.max(r, g, b);
+      return minC >= 244 && maxC - minC <= 10;
+    };
+
+    const isEmissiveBorder = (data: Uint8Array, idx: number): boolean => {
+      const a = data[idx + 3];
+      if (a < 120) return false;
+      const r = data[idx];
+      const g = data[idx + 1];
+      const b = data[idx + 2];
+      const maxC = Math.max(r, g, b);
+      const minC = Math.min(r, g, b);
+      return maxC >= 180 && maxC - minC >= 24;
+    };
+
+    const countTrappedWhitePockets = (png: DecodedPngRgba): number[] => {
+      const { width: w, height: h, data } = png;
+      const seen = new Uint8Array(w * h);
+      const trappedSizes: number[] = [];
+
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          const pos = y * w + x;
+          if (seen[pos] || !isPureWhiteBg(data, pos * 4)) continue;
+
+          const comp: number[] = [];
+          const queue: number[] = [pos];
+          seen[pos] = 1;
+          for (let qHead = 0; qHead < queue.length; qHead++) {
+            const cur = queue[qHead];
+            comp.push(cur);
+            const cx = cur % w;
+            const cy = (cur - cx) / w;
+            const neighbors: Array<[number, number]> = [
+              [cx + 1, cy],
+              [cx - 1, cy],
+              [cx, cy + 1],
+              [cx, cy - 1],
+            ];
+            for (const [nx, ny] of neighbors) {
+              if (nx < 0 || nx >= w || ny < 0 || ny >= h) continue;
+              const npos = ny * w + nx;
+              if (!seen[npos] && isPureWhiteBg(data, npos * 4)) {
+                seen[npos] = 1;
+                queue.push(npos);
+              }
+            }
+          }
+
+          if (comp.length < 3) continue;
+
+          const compSet = new Set(comp);
+          let borderTotal = 0;
+          let borderEmissive = 0;
+          for (const cur of comp) {
+            const cx = cur % w;
+            const cy = (cur - cx) / w;
+            const neighbors: Array<[number, number]> = [
+              [cx + 1, cy],
+              [cx - 1, cy],
+              [cx, cy + 1],
+              [cx, cy - 1],
+            ];
+            for (const [nx, ny] of neighbors) {
+              if (nx < 0 || nx >= w || ny < 0 || ny >= h) continue;
+              const npos = ny * w + nx;
+              if (compSet.has(npos)) continue;
+              borderTotal++;
+              if (isEmissiveBorder(data, npos * 4)) {
+                borderEmissive++;
+              }
+            }
+          }
+
+          if (borderTotal > 0 && borderEmissive / borderTotal >= 0.4) {
+            continue;
+          }
+          trappedSizes.push(comp.length);
+        }
+      }
+
+      return trappedSizes;
+    };
+
+    const countOpaquePixels = (png: DecodedPngRgba): number => {
+      let count = 0;
+      for (let i = 3; i < png.data.length; i += 4) {
+        if (png.data[i] >= 200) count++;
+      }
+      return count;
+    };
+
+    const scanDirs = [
+      "props",
+      "sprites",
+      "sprites/anim",
+      "creatures",
+      "npcs",
+    ] as const;
+
+    let totalAudited = 0;
+    for (const relDir of scanDirs) {
+      const fullDir = path.join(PUBLIC_ASSETS_DIR, relDir);
+      const pngFiles = fs
+        .readdirSync(fullDir)
+        .filter((name) => name.endsWith(".png"))
+        .sort();
+
+      for (const fileName of pngFiles) {
+        totalAudited++;
+        const decoded = decodePngRgba(path.join(fullDir, fileName));
+        const pockets = countTrappedWhitePockets(decoded);
+        expect(
+          pockets,
+          `${relDir}/${fileName} still has trapped pure-white background pocket(s): ${pockets.join(", ")}`
+        ).toEqual([]);
+      }
+    }
+    expect(totalAudited).toBeGreaterThanOrEqual(80);
+
+    // Key sprites & props retain intact shaded pixel art (awning stripes, skull masks, flame cores)
+    const marketStall = decodePngRgba(
+      path.join(PUBLIC_ASSETS_DIR, "props/market_stall.png")
+    );
+    expect(countOpaquePixels(marketStall)).toBeGreaterThanOrEqual(4000);
+    // Verified under-awning interior gaps are transparent
+    expect(marketStall.data[(50 * marketStall.width + 44) * 4 + 3]).toBe(0);
+    expect(marketStall.data[(54 * marketStall.width + 23) * 4 + 3]).toBe(0);
+
+    const outlandsRaider = decodePngRgba(
+      path.join(PUBLIC_ASSETS_DIR, "creatures/outlands_raider.png")
+    );
+    expect(countOpaquePixels(outlandsRaider)).toBeGreaterThanOrEqual(2600);
+    // Verified crossbow limb/string gap is transparent
+    expect(outlandsRaider.data[(39 * outlandsRaider.width + 64) * 4 + 3]).toBe(0);
+    expect(outlandsRaider.data[(50 * outlandsRaider.width + 53) * 4 + 3]).toBe(0);
+
+    for (const hexerKey of [
+      "sprites/ash_hexer_front_left.png",
+      "sprites/ash_hexer_front_right.png",
+      "sprites/ash_hexer_back_left.png",
+      "sprites/ash_hexer_attack.png",
+    ]) {
+      const hexer = decodePngRgba(path.join(PUBLIC_ASSETS_DIR, hexerKey));
+      expect(
+        countOpaquePixels(hexer),
+        `${hexerKey} skull mask and cloak pixels must remain intact`
+      ).toBeGreaterThanOrEqual(2400);
+    }
+
+    const lanternWisp = decodePngRgba(
+      path.join(PUBLIC_ASSETS_DIR, "sprites/lantern_wisp.png")
+    );
+    expect(countOpaquePixels(lanternWisp)).toBeGreaterThanOrEqual(2100);
+  });
 });
