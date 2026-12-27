@@ -62,9 +62,9 @@ export const LIGHTING_PALETTES: Readonly<Record<ZoneLighting, LightingPalette>> 
     horizonBottom: "#556046",
     fogExploredFill: 0x222820,
     fogExploredAlpha: 0.42,
-    atmosphereGlazeColor: 0xd8cdb2,
-    atmosphereGlazeAlpha: 0.08,
-    vignetteAlpha: 0.24,
+    atmosphereGlazeColor: null,
+    atmosphereGlazeAlpha: 0,
+    vignetteAlpha: 0,
   },
 };
 
@@ -612,6 +612,7 @@ export class PixiTextureAtlas {
   private cinderGlowTex: Texture | null = null;
   private softCircleTex: Texture | null = null;
   private dropShadowTex: Texture | null = null;
+  private cloudShadowTex: Texture | null = null;
 
   private backdropTex: { vw: number; vh: number; lighting: ZoneLighting; texture: Texture } | null =
     null;
@@ -732,6 +733,54 @@ export class PixiTextureAtlas {
       this.dropShadowTex = makeCanvasTexture(c, "linear");
     }
     return this.dropShadowTex;
+  }
+
+  /**
+   * Generates a seamless tileable procedural cloud shadow texture (256x256,
+   * linear scaleMode) for slow-drifting low-opacity outdoor cloud shadows in
+   * `"daylight"` zones without requiring any external sprite asset.
+   */
+  public getCloudShadowTexture(): Texture {
+    if (this.cloudShadowTex) {
+      return this.cloudShadowTex;
+    }
+    if (typeof document === "undefined") {
+      return Texture.EMPTY;
+    }
+    const size = 256;
+    const c = document.createElement("canvas");
+    c.width = size;
+    c.height = size;
+    const ctx = c.getContext("2d");
+    if (ctx) {
+      const img = ctx.createImageData(size, size);
+      const data = img.data;
+      const twoPi = Math.PI * 2;
+      for (let y = 0; y < size; y++) {
+        const ny = (y / size) * twoPi;
+        for (let x = 0; x < size; x++) {
+          const nx = (x / size) * twoPi;
+          // Seamless periodic layered cloud wisps (guaranteed wrap-around continuity)
+          const n1 = Math.sin(nx + Math.cos(ny) * 0.85) * Math.cos(ny - Math.sin(nx) * 0.65);
+          const n2 =
+            Math.sin(nx * 2 + ny + 1.3) * 0.55 +
+            Math.cos(ny * 2 - nx + 0.7) * 0.45;
+          const n3 = Math.sin(nx * 3 - ny * 2 + 2.1) * 0.35;
+          const combined = (n1 * 0.52 + n2 * 0.34 + n3 * 0.14 + 1) * 0.5;
+          // Soft cloud patches with clear sunlit openings between them
+          const cloud = Math.max(0, Math.min(1, (combined - 0.42) / 0.44));
+          const smooth = cloud * cloud * (3 - 2 * cloud);
+          const idx = (y * size + x) * 4;
+          data[idx] = 18;
+          data[idx + 1] = 24;
+          data[idx + 2] = 34;
+          data[idx + 3] = Math.round(smooth * 255);
+        }
+      }
+      ctx.putImageData(img, 0, 0);
+    }
+    this.cloudShadowTex = makeCanvasTexture(c, "linear");
+    return this.cloudShadowTex;
   }
 
   public getBackdropTexture(
@@ -1447,6 +1496,7 @@ export class PixiTextureAtlas {
       this.cinderGlowTex,
       this.softCircleTex,
       this.dropShadowTex,
+      this.cloudShadowTex,
     ];
     for (const g of glows) {
       g?.destroy(true);
@@ -1458,5 +1508,6 @@ export class PixiTextureAtlas {
     this.cinderGlowTex = null;
     this.softCircleTex = null;
     this.dropShadowTex = null;
+    this.cloudShadowTex = null;
   }
 }

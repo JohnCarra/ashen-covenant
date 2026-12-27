@@ -9,9 +9,9 @@
 - [x] Pass `npm run check:hygiene`, `npx tsc --noEmit`, `npm test`, and commit Phase 1.
 
 ## Phase 2: Dedicated Daylight Rendering Mode, Tests, Docs & PR (Commit 2)
-- [ ] Extend Zod schema and `data/lighting.json` with `lightingMode` (`"dungeon"` | `"twilight"` | `"daylight"`) plus optional sun/cloud/lantern parameters for 100% of existing zones (setting `"daylight"` on `ashfall_outpost`, `ashen_causeway`, and `cinderwood_ruins`).
-- [ ] Bypass the multiplicative cave darkness lightmap, player lantern halo, and dungeon grimdark hue wash completely in `"daylight"` zones so sunlit towns and Outlands render crisp and natural (while keeping closed building interiors shadowed until opened).
-- [ ] Render consistent angled directional sun shadows for walls, buildings, trees, pillars, and actors in `"daylight"` zones along a unified sun angle, plus a subtle (5–8% opacity) slow-drifting procedural cloud shadow overlay (bypassed cleanly on `Effects: Reduced` or Canvas fallback).
-- [ ] Add `tests/lightingOcclusion.test.ts` covering wall/pillar/closed-door occlusion blocking, open-door light spill, `lightingMode` schema & 100% zone coverage, directional shadow vector math, and clean mask teardown (`mask = null` before destroy).
-- [ ] Bump `package.json` to `0.32.0`, run `npm run docs:sync`, update `CHANGELOG.md`, `README.md`, and `docs/GDD.md`.
-- [ ] Verify `npm run check:hygiene`, `npx tsc --noEmit`, `npm test`, `npm run test:e2e`, and `npm run build` all pass cleanly, check off `todos.md`, commit Phase 2, push, and open PR.
+- [x] Extend Zod schema and `data/lighting.json` with `lightingMode` (`"dungeon"` | `"twilight"` | `"daylight"`) plus optional sun/cloud/lantern parameters for 100% of existing zones (setting `"daylight"` on `ashfall_outpost`, `ashen_causeway`, and `cinderwood_ruins`).
+- [x] Bypass the multiplicative cave darkness lightmap, player lantern halo, and dungeon grimdark hue wash completely in `"daylight"` zones so sunlit towns and Outlands render crisp and natural (while keeping closed building interiors shadowed until opened).
+- [x] Render consistent angled directional sun shadows for walls, buildings, trees, pillars, and actors in `"daylight"` zones along a unified sun angle, plus a subtle (5–8% opacity) slow-drifting procedural cloud shadow overlay (bypassed cleanly on `Effects: Reduced` or Canvas fallback).
+- [x] Add `tests/lightingOcclusion.test.ts` covering wall/pillar/closed-door occlusion blocking, open-door light spill, `lightingMode` schema & 100% zone coverage, directional shadow vector math, and clean mask teardown (`mask = null` before destroy).
+- [x] Bump `package.json` to `0.32.0`, run `npm run docs:sync`, update `CHANGELOG.md`, `README.md`, and `docs/GDD.md`.
+- [x] Verify `npm run check:hygiene`, `npx tsc --noEmit`, `npm test`, `npm run test:e2e`, and `npm run build` all pass cleanly, check off `todos.md`, commit Phase 2, push, and open PR.

@@ -421,6 +421,7 @@ function checkLegacyTerminology(violations) {
 }
 
 const HEX_COLOR_PATTERN = /^#[0-9a-fA-F]{6}$/;
+const VALID_LIGHTING_MODES = new Set(["dungeon", "twilight", "daylight"]);
 
 function checkLightingCoverage(violations) {
   const indexPath = path.join(ZONES_DIR, "index.json");
@@ -460,6 +461,11 @@ function checkLightingCoverage(violations) {
     seen.add(zid);
     if (!zoneIds.includes(zid)) {
       violations.push(`data/lighting.json — preset references unregistered zone "${zid}"`);
+    }
+    if (typeof entry.lightingMode !== "string" || !VALID_LIGHTING_MODES.has(entry.lightingMode)) {
+      violations.push(
+        `data/lighting.json — zone "${zid}" lightingMode must be "dungeon", "twilight", or "daylight"`
+      );
     }
     if (typeof entry.ambientTint !== "string" || !HEX_COLOR_PATTERN.test(entry.ambientTint)) {
       violations.push(`data/lighting.json — zone "${zid}" ambientTint must be a #RRGGBB hex color`);

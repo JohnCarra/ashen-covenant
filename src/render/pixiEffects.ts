@@ -8,7 +8,7 @@ import {
   Texture,
   defaultFilterVert,
 } from "pixi.js";
-import type { AmbientParticleStyle } from "../core/lighting";
+import type { AmbientParticleStyle, LightingMode } from "../core/lighting";
 import type { AshCorruptionTier } from "../core/relics";
 
 export type EffectsQuality = "high" | "reduced";
@@ -70,6 +70,7 @@ export interface ResolvedEffectsProfile {
   readonly applyCorruptionFilter: boolean;
   readonly corruptionGradeAlpha: number;
   readonly applyHeatShimmer: boolean;
+  readonly useCloudShadows: boolean;
   readonly ambientParticleCount: number;
   readonly brazierEmbersPerSource: number;
   readonly shadowMistCount: number;
@@ -82,21 +83,24 @@ export function resolveEffectsProfile(options: {
   readonly ambientStyle: AmbientParticleStyle;
   readonly heatShimmer: boolean;
   readonly isWebGL: boolean;
+  readonly lightingMode?: LightingMode;
 }): ResolvedEffectsProfile {
   const isHigh = options.quality === "high";
   const canUseFilters = isHigh && options.isWebGL;
+  const isDaylight = options.lightingMode === "daylight";
 
   let corruptionGradeAlpha = 0;
   if (canUseFilters && options.corruptionTier !== "unblemished") {
     switch (options.corruptionTier) {
       case "ashen":
-        corruptionGradeAlpha = 0.22;
+        // Keep bright sunlit towns/Outlands crisp at low Corruption; apply only at higher tiers
+        corruptionGradeAlpha = isDaylight ? 0 : 0.22;
         break;
       case "frayed":
-        corruptionGradeAlpha = 0.36;
+        corruptionGradeAlpha = isDaylight ? 0.28 : 0.36;
         break;
       case "consumed":
-        corruptionGradeAlpha = 0.5;
+        corruptionGradeAlpha = isDaylight ? 0.44 : 0.5;
         break;
       default:
         corruptionGradeAlpha = 0;
@@ -120,17 +124,18 @@ export function resolveEffectsProfile(options: {
     quality: options.quality,
     useAdditiveVfx: isHigh,
     useVfxBloomHalos: isHigh,
-    useLightHalos: isHigh,
+    useLightHalos: isHigh && !isDaylight,
     useWaterShimmer: isHigh,
-    ambientDarknessScale: isHigh ? 1.0 : 0.72,
-    vignetteStrength: isHigh ? 1.0 : 0.4,
-    applyGrimdarkGrade: canUseFilters,
+    ambientDarknessScale: isDaylight ? 0 : isHigh ? 1.0 : 0.72,
+    vignetteStrength: isDaylight ? 0 : isHigh ? 1.0 : 0.4,
+    applyGrimdarkGrade: canUseFilters && !isDaylight,
     applyCorruptionFilter: corruptionGradeAlpha > 0,
     corruptionGradeAlpha,
     applyHeatShimmer: canUseFilters && options.heatShimmer,
+    useCloudShadows: isDaylight && canUseFilters,
     ambientParticleCount,
     brazierEmbersPerSource: isHigh ? 5 : 1,
-    shadowMistCount: isHigh ? 14 : 4,
+    shadowMistCount: isDaylight ? 0 : isHigh ? 14 : 4,
     ambientStyle: options.ambientStyle,
   };
 }
@@ -645,9 +650,11 @@ export class AtmosphericEffectsSystem {
     timeSeconds: number
   ): void {
     const canCompileShaders = typeof document !== "undefined";
-    const wantGrade = profile.applyGrimdarkGrade && canCompileShaders;
+    const wantFilter =
+      (profile.applyGrimdarkGrade || profile.applyCorruptionFilter) &&
+      canCompileShaders;
 
-    if (!wantGrade) {
+    if (!wantFilter) {
       if (this.filterApplied || worldRoot.filters !== null) {
         worldRoot.filters = null;
         worldRoot.filterArea = undefined;
@@ -702,9 +709,9 @@ export class AtmosphericEffectsSystem {
 
     gradeUniforms.uTime = timeSeconds;
     gradeUniforms.uShimmerStrength = profile.applyHeatShimmer ? 1.4 : 0;
-    gradeUniforms.uShadowCrush = 0.028;
-    gradeUniforms.uContrast = 0.16;
-    gradeUniforms.uSplitTone = 1.0;
+    gradeUniforms.uShadowCrush = profile.applyGrimdarkGrade ? 0.028 : 0;
+    gradeUniforms.uContrast = profile.applyGrimdarkGrade ? 0.16 : 0;
+    gradeUniforms.uSplitTone = profile.applyGrimdarkGrade ? 1.0 : 0;
     gradeUniforms.uCorruptionIntensity = profile.applyCorruptionFilter
       ? profile.corruptionGradeAlpha
       : 0;

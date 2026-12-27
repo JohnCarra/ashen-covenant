@@ -6,6 +6,7 @@ import {
   Sprite,
   Text,
   Texture,
+  TilingSprite,
   type BLEND_MODES,
 } from "pixi.js";
 import rawAnimationRegistry from "../../data/animations.json";
@@ -440,6 +441,7 @@ export class PixiIsometricRenderer {
   private backdropSprite: Sprite | null = null;
   private floorSprite: Sprite | null = null;
   private waterShimmerGraphics: Graphics | null = null;
+  private sunShadowGraphics: Graphics | null = null;
   private fogGraphics: Graphics | null = null;
   private exitFloorGraphics: Graphics | null = null;
   private trapOverlayGraphics: Graphics | null = null;
@@ -459,12 +461,15 @@ export class PixiIsometricRenderer {
 
   private glazeGraphics: Graphics | null = null;
   private vignetteSprite: Sprite | null = null;
+  private cloudShadowSprite: TilingSprite | null = null;
 
   // Geometry dirty-check caches so static Graphics aren't re-tessellated every frame
   private lastBackdropKey = "";
   private lastGlazeKey = "";
   private lastFogRef: GameSessionState["fog"] | null = null;
   private lastFogLighting = "";
+  private lastSunShadowFogRef: GameSessionState["fog"] | null = null;
+  private lastSunShadowKey = "";
   private lastExitFloorFogRef: GameSessionState["fog"] | null = null;
   private lastExitFloorZoneId = "";
   private waterShimmerDirty = false;
@@ -641,6 +646,8 @@ export class PixiIsometricRenderer {
     this.floorSprite = new Sprite({ texture: Texture.EMPTY, roundPixels: true });
     this.floorSprite.visible = false;
     this.waterShimmerGraphics = new Graphics({ roundPixels: true });
+    this.sunShadowGraphics = new Graphics({ roundPixels: false });
+    this.sunShadowGraphics.visible = false;
     this.fogGraphics = new Graphics({ roundPixels: true });
     this.exitFloorGraphics = new Graphics({ roundPixels: true });
     this.trapOverlayGraphics = new Graphics({ roundPixels: true });
@@ -649,6 +656,7 @@ export class PixiIsometricRenderer {
       this.backdropSprite,
       this.floorSprite,
       this.waterShimmerGraphics,
+      this.sunShadowGraphics,
       this.fogGraphics,
       this.exitFloorGraphics,
       this.trapOverlayGraphics
@@ -674,7 +682,14 @@ export class PixiIsometricRenderer {
     this.glazeGraphics = new Graphics({ roundPixels: true });
     this.vignetteSprite = new Sprite({ texture: Texture.EMPTY, roundPixels: true });
     this.vignetteSprite.visible = false;
-    lightingLayer.addChild(this.glazeGraphics, this.vignetteSprite);
+    this.cloudShadowSprite = new TilingSprite({
+      texture: Texture.EMPTY,
+      width: 1,
+      height: 1,
+    });
+    this.cloudShadowSprite.label = "daylightCloudShadows";
+    this.cloudShadowSprite.visible = false;
+    lightingLayer.addChild(this.glazeGraphics, this.vignetteSprite, this.cloudShadowSprite);
     this.lightingSystem.attach(lightingLayer);
 
     // VFX layer children (luminous spell bursts, embers & ambient particles above lighting)
@@ -731,6 +746,7 @@ export class PixiIsometricRenderer {
     this.backdropSprite = null;
     this.floorSprite = null;
     this.waterShimmerGraphics = null;
+    this.sunShadowGraphics = null;
     this.fogGraphics = null;
     this.exitFloorGraphics = null;
     this.trapOverlayGraphics = null;
@@ -751,11 +767,14 @@ export class PixiIsometricRenderer {
     this.vfxAdditiveGraphics = null;
     this.glazeGraphics = null;
     this.vignetteSprite = null;
+    this.cloudShadowSprite = null;
 
     this.lastBackdropKey = "";
     this.lastGlazeKey = "";
     this.lastFogRef = null;
     this.lastFogLighting = "";
+    this.lastSunShadowFogRef = null;
+    this.lastSunShadowKey = "";
     this.lastExitFloorFogRef = null;
     this.lastExitFloorZoneId = "";
     this.waterShimmerDirty = false;
@@ -995,6 +1014,7 @@ export class PixiIsometricRenderer {
       !this.backdropSprite ||
       !this.floorSprite ||
       !this.waterShimmerGraphics ||
+      !this.sunShadowGraphics ||
       !this.fogGraphics ||
       !this.exitFloorGraphics ||
       !this.trapOverlayGraphics ||
@@ -1010,7 +1030,8 @@ export class PixiIsometricRenderer {
       !this.vfxGraphics ||
       !this.vfxAdditiveGraphics ||
       !this.glazeGraphics ||
-      !this.vignetteSprite
+      !this.vignetteSprite ||
+      !this.cloudShadowSprite
     ) {
       return;
     }
@@ -1025,7 +1046,8 @@ export class PixiIsometricRenderer {
     );
     this.resize(vw, vh);
 
-    const lighting = session.zoneLighting ?? "dungeon";
+    const activeLightingPreset = options.lightingPreset ?? DEFAULT_LIGHTING_PRESET;
+    const lighting = activeLightingPreset.lightingMode ?? session.zoneLighting ?? "dungeon";
     const palette = LIGHTING_PALETTES[lighting];
     const { grid } = session.combat;
     const w = grid.width;
@@ -1047,7 +1069,6 @@ export class PixiIsometricRenderer {
     const hw = HALF_TILE_W * zoom;
     const hh = HALF_TILE_H * zoom;
 
-    const activeLightingPreset = options.lightingPreset ?? DEFAULT_LIGHTING_PRESET;
     const preparedLighting = this.lightingSystem.prepareFrame(
       session,
       options,
@@ -1060,6 +1081,7 @@ export class PixiIsometricRenderer {
       ambientStyle: activeLightingPreset.ambientParticles,
       heatShimmer: activeLightingPreset.heatShimmer,
       isWebGL: this.backendName === "webgl",
+      lightingMode: lighting,
     });
     this.currentUseAdditiveVfx = effectsProfile.useAdditiveVfx;
     this.entityTelegraphGraphics.blendMode = effectsProfile.useAdditiveVfx
@@ -1135,6 +1157,18 @@ export class PixiIsometricRenderer {
       cullRight,
       cullTop,
       cullBottom
+    );
+
+    // Cached world-space unified directional sun shadows for daylight zones (below fog so
+    // unentered closed building interiors remain properly shadowed until doors open)
+    this.syncDaylightSunShadows(
+      this.sunShadowGraphics,
+      session,
+      cache,
+      activeLightingPreset,
+      camOriginX,
+      camOriginY,
+      zoom
     );
 
     // World-space cached Fog-of-War overlay (re-tessellated ONLY when fog changes)
@@ -1278,8 +1312,8 @@ export class PixiIsometricRenderer {
     );
 
     const lightmapActive = this.lightingSystem.isLightmapActive();
-    if (lightmapActive) {
-      // Ambient tint is carried by the offscreen multiplicative lightmap
+    if (lightmapActive || lighting === "daylight") {
+      // Ambient tint is carried by the offscreen multiplicative lightmap (or bypassed in daylight)
       this.glazeGraphics.visible = false;
     } else {
       this.glazeGraphics.visible = true;
@@ -1295,7 +1329,40 @@ export class PixiIsometricRenderer {
       }
     }
 
-    if (effectiveVignetteAlpha > 0.01) {
+    // Subtle slow-drifting procedural cloud shadow overlay in sunlit daylight zones
+    // (cleanly bypassed on Effects: Reduced, Canvas fallback, or dungeon/twilight zones)
+    const cloudOpacity = Math.max(
+      0,
+      Math.min(0.12, activeLightingPreset.cloudShadowOpacity ?? 0.065)
+    );
+    if (
+      lighting === "daylight" &&
+      effectsProfile.useCloudShadows &&
+      cloudOpacity > 0.005
+    ) {
+      const cloudTex = this.atlas.getCloudShadowTexture();
+      if (cloudTex !== Texture.EMPTY) {
+        if (this.cloudShadowSprite.texture !== cloudTex) {
+          this.cloudShadowSprite.texture = cloudTex;
+        }
+        this.cloudShadowSprite.visible = true;
+        this.cloudShadowSprite.position.set(0, 0);
+        this.cloudShadowSprite.width = vw;
+        this.cloudShadowSprite.height = vh;
+        this.cloudShadowSprite.tileScale.set(2.4 * zoom, 1.35 * zoom);
+        this.cloudShadowSprite.tilePosition.set(
+          camOriginX + timeSeconds * 11,
+          camOriginY + timeSeconds * 5.5
+        );
+        this.cloudShadowSprite.alpha = cloudOpacity;
+      } else {
+        this.cloudShadowSprite.visible = false;
+      }
+    } else {
+      this.cloudShadowSprite.visible = false;
+    }
+
+    if (effectiveVignetteAlpha > 0.01 && lighting !== "daylight") {
       const vigTex = this.atlas.getVignetteTexture(vw, vh);
       if (this.vignetteSprite.texture !== vigTex) {
         this.vignetteSprite.texture = vigTex;
@@ -1438,6 +1505,134 @@ export class PixiIsometricRenderer {
     }
 
     this.waterShimmerDirty = drewAny;
+  }
+
+  private syncDaylightSunShadows(
+    g: Graphics,
+    session: GameSessionState,
+    cache: ZoneStaticData,
+    preset: ZoneLightingPreset,
+    ox: number,
+    oy: number,
+    zoom: number
+  ): void {
+    if (preset.lightingMode !== "daylight") {
+      g.visible = false;
+      return;
+    }
+
+    g.visible = true;
+    g.position.set(ox, oy);
+    g.scale.set(zoom, zoom);
+
+    const sunVec = computeDaylightSunShadowVector(preset.sunVector);
+    const key = `${session.zoneId}:${sunVec.screenDx.toFixed(3)},${sunVec.screenDy.toFixed(3)}`;
+    if (this.lastSunShadowFogRef === session.fog && this.lastSunShadowKey === key) {
+      return;
+    }
+    this.lastSunShadowFogRef = session.fog;
+    this.lastSunShadowKey = key;
+
+    g.clear();
+    const { grid } = session.combat;
+    const w = grid.width;
+    const h = grid.height;
+    const hw = HALF_TILE_W;
+    const hh = HALF_TILE_H;
+    const dx = sunVec.screenDx;
+    const dy = sunVec.screenDy;
+    // Perpendicular unit vector for shadow beam thickness
+    const px = -dy;
+    const py = dx;
+
+    let drewVisible = false;
+    let drewExplored = false;
+
+    const emitProjectedQuad = (
+      cx: number,
+      cy: number,
+      halfSpan: number,
+      length: number
+    ): void => {
+      const bx0 = cx + px * halfSpan;
+      const by0 = cy + py * halfSpan * 0.52;
+      const bx1 = cx - px * halfSpan;
+      const by1 = cy - py * halfSpan * 0.52;
+      const tx1 = bx1 + dx * length;
+      const ty1 = by1 + dy * length;
+      const tx0 = bx0 + dx * length;
+      const ty0 = by0 + dy * length;
+      g.poly([bx0, by0, bx1, by1, tx1, ty1, tx0, ty0]);
+    };
+
+    // Pass 1: Actively visible walls, buildings, pillars, and tall outdoor props
+    for (let y = 0; y < h; y++) {
+      const fogRow = session.fog[y];
+      const tileRow = grid.tiles[y];
+      for (let x = 0; x < w; x++) {
+        if ((fogRow?.[x] ?? 0) !== 2) continue;
+        if (tileRow[x] !== "wall") continue;
+        const idx = y * w + x;
+        const cx = (x - y) * hw;
+        const cy = (x + y) * hh;
+        const isPillar = cache.pillarMask[idx] === 1;
+        const style = cache.wallStyleMask[idx];
+        const length = isPillar ? 34 : style === 2 ? 46 : style === 1 ? 30 : 38;
+        const halfSpan = isPillar ? 14 : 26;
+        emitProjectedQuad(cx, cy + 2, halfSpan, length);
+        drewVisible = true;
+      }
+    }
+    for (let i = 0; i < session.props.length; i++) {
+      const prop = session.props[i];
+      if ((session.fog[prop.position.y]?.[prop.position.x] ?? 0) !== 2) continue;
+      if (
+        prop.type !== "ash_tree" &&
+        prop.type !== "market_stall" &&
+        prop.type !== "boulder" &&
+        prop.type !== "supply_crates" &&
+        prop.type !== "town_gate"
+      ) {
+        continue;
+      }
+      const cx = (prop.position.x - prop.position.y) * hw;
+      const cy = (prop.position.x + prop.position.y) * hh;
+      if (prop.type === "ash_tree") {
+        // Soft angled canopy shadow projected along the unified sun vector
+        emitProjectedQuad(cx, cy + 4, 15, 36);
+        g.ellipse(cx + dx * 32, cy + 4 + dy * 32, 26, 13);
+      } else if (prop.type === "market_stall" || prop.type === "town_gate") {
+        emitProjectedQuad(cx, cy + 4, 24, 34);
+      } else {
+        emitProjectedQuad(cx, cy + 3, 18, 22);
+      }
+      drewVisible = true;
+    }
+    if (drewVisible) {
+      g.fill({ color: 0x141c24, alpha: 0.22 });
+    }
+
+    // Pass 2: Dimmed explored-tile sun shadows (keeps explored terrain cohesive)
+    for (let y = 0; y < h; y++) {
+      const fogRow = session.fog[y];
+      const tileRow = grid.tiles[y];
+      for (let x = 0; x < w; x++) {
+        if ((fogRow?.[x] ?? 0) !== 1) continue;
+        if (tileRow[x] !== "wall") continue;
+        const idx = y * w + x;
+        const cx = (x - y) * hw;
+        const cy = (x + y) * hh;
+        const isPillar = cache.pillarMask[idx] === 1;
+        const style = cache.wallStyleMask[idx];
+        const length = isPillar ? 34 : style === 2 ? 46 : style === 1 ? 30 : 38;
+        const halfSpan = isPillar ? 14 : 26;
+        emitProjectedQuad(cx, cy + 2, halfSpan, length);
+        drewExplored = true;
+      }
+    }
+    if (drewExplored) {
+      g.fill({ color: 0x141c24, alpha: 0.1 });
+    }
   }
 
   private syncFogLayer(
@@ -2598,7 +2793,7 @@ export class PixiIsometricRenderer {
           break;
         }
         case DrawableKind.AshTree:
-          this.emitContactShadow(entry.sx, entry.sy, 26 * zoom, zoom, entry.vis === 2 ? 0.42 : 0.22, baseZ, 3);
+          this.emitContactShadow(entry.sx, entry.sy, 26 * zoom, zoom, entry.vis === 2 ? 0.42 : 0.22, baseZ, 3, daylightShadowVec);
           this.emitTownProp(
             TOWN_PROP_KEYS.ash_tree,
             entry.sx,
@@ -2612,7 +2807,7 @@ export class PixiIsometricRenderer {
           );
           break;
         case DrawableKind.Boulder:
-          this.emitContactShadow(entry.sx, entry.sy, 22 * zoom, zoom, entry.vis === 2 ? 0.44 : 0.22, baseZ, 3);
+          this.emitContactShadow(entry.sx, entry.sy, 22 * zoom, zoom, entry.vis === 2 ? 0.44 : 0.22, baseZ, 3, daylightShadowVec);
           this.emitTownProp(
             TOWN_PROP_KEYS.boulder,
             entry.sx,
@@ -2626,7 +2821,7 @@ export class PixiIsometricRenderer {
           );
           break;
         case DrawableKind.MarketStall:
-          this.emitContactShadow(entry.sx, entry.sy, 28 * zoom, zoom, entry.vis === 2 ? 0.44 : 0.22, baseZ, 4);
+          this.emitContactShadow(entry.sx, entry.sy, 28 * zoom, zoom, entry.vis === 2 ? 0.44 : 0.22, baseZ, 4, daylightShadowVec);
           this.emitTownProp(
             TOWN_PROP_KEYS.market_stall,
             entry.sx,
@@ -2672,7 +2867,7 @@ export class PixiIsometricRenderer {
           break;
         }
         case DrawableKind.SupplyCrates:
-          this.emitContactShadow(entry.sx, entry.sy, 21 * zoom, zoom, entry.vis === 2 ? 0.42 : 0.22, baseZ, 3);
+          this.emitContactShadow(entry.sx, entry.sy, 21 * zoom, zoom, entry.vis === 2 ? 0.42 : 0.22, baseZ, 3, daylightShadowVec);
           this.emitTownProp(
             TOWN_PROP_KEYS.supply_crates,
             entry.sx,
@@ -2686,7 +2881,7 @@ export class PixiIsometricRenderer {
           );
           break;
         case DrawableKind.TownGate:
-          this.emitContactShadow(entry.sx, entry.sy, 28 * zoom, zoom, entry.vis === 2 ? 0.4 : 0.2, baseZ, 4);
+          this.emitContactShadow(entry.sx, entry.sy, 28 * zoom, zoom, entry.vis === 2 ? 0.4 : 0.2, baseZ, 4, daylightShadowVec);
           this.emitTownProp(
             TOWN_PROP_KEYS.town_gate,
             entry.sx,
@@ -2778,7 +2973,7 @@ export class PixiIsometricRenderer {
           break;
         case DrawableKind.Forge: {
           const visible = entry.vis === 2;
-          this.emitContactShadow(entry.sx, entry.sy, 24 * zoom, zoom, visible ? 0.44 : 0.22, baseZ, 3);
+          this.emitContactShadow(entry.sx, entry.sy, 24 * zoom, zoom, visible ? 0.44 : 0.22, baseZ, 3, daylightShadowVec);
           if (visible) {
             const forgePhase = entry.gx * 1.4 + entry.gy * 0.9;
             const { radiusScale, intensityScale } = computeOrganicFlameVariation(
