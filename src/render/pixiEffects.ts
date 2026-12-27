@@ -62,6 +62,10 @@ export interface ResolvedEffectsProfile {
   readonly quality: EffectsQuality;
   readonly useAdditiveVfx: boolean;
   readonly useVfxBloomHalos: boolean;
+  readonly useLightHalos: boolean;
+  readonly useWaterShimmer: boolean;
+  readonly ambientDarknessScale: number;
+  readonly vignetteStrength: number;
   readonly applyCorruptionFilter: boolean;
   readonly corruptionGradeAlpha: number;
   readonly applyHeatShimmer: boolean;
@@ -80,7 +84,7 @@ export function resolveEffectsProfile(options: {
   const canUseFilters = isHigh && options.isWebGL;
 
   let corruptionGradeAlpha = 0;
-  if (canUseFilters) {
+  if (canUseFilters && options.corruptionTier !== "unblemished") {
     switch (options.corruptionTier) {
       case "ashen":
         corruptionGradeAlpha = 0.22;
@@ -91,7 +95,6 @@ export function resolveEffectsProfile(options: {
       case "consumed":
         corruptionGradeAlpha = 0.5;
         break;
-      case "unblemished":
       default:
         corruptionGradeAlpha = 0;
         break;
@@ -114,6 +117,10 @@ export function resolveEffectsProfile(options: {
     quality: options.quality,
     useAdditiveVfx: isHigh,
     useVfxBloomHalos: isHigh,
+    useLightHalos: isHigh,
+    useWaterShimmer: isHigh,
+    ambientDarknessScale: isHigh ? 1.0 : 0.6,
+    vignetteStrength: isHigh ? 1.0 : 0.4,
     applyCorruptionFilter: corruptionGradeAlpha > 0,
     corruptionGradeAlpha,
     applyHeatShimmer: canUseFilters && options.heatShimmer,
@@ -407,6 +414,7 @@ export class AtmosphericEffectsSystem {
         worldRoot.filters = nextFilters;
       } else {
         worldRoot.filters = null;
+        worldRoot.filterArea = undefined;
       }
     } else if (worldRoot.filters && worldRoot.filters.length > 0) {
       worldRoot.filterArea = screenRect;
@@ -425,6 +433,7 @@ export class AtmosphericEffectsSystem {
   public disposeFilters(worldRoot?: Container | null): void {
     if (worldRoot) {
       worldRoot.filters = null;
+      worldRoot.filterArea = undefined;
     }
     this.corruptionFilter?.destroy();
     this.corruptionFilter = null;

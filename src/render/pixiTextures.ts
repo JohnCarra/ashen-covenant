@@ -1,4 +1,4 @@
-import { CanvasSource, ImageSource, Texture, TextureStyle } from "pixi.js";
+import { CanvasSource, Filter, ImageSource, Texture, TextureStyle } from "pixi.js";
 import type { GameSessionState, SurfaceType, ZoneLighting } from "../core/session";
 import {
   WALL_TILE_KEYS,
@@ -31,28 +31,28 @@ export interface LightingPalette {
 
 export const LIGHTING_PALETTES: Readonly<Record<ZoneLighting, LightingPalette>> = {
   dungeon: {
-    voidBg: "#07080c",
-    voidBgHex: 0x07080c,
+    voidBg: "#06080f",
+    voidBgHex: 0x06080f,
     horizonTop: null,
     horizonMid: null,
     horizonBottom: null,
-    fogExploredFill: 0x06070a,
-    fogExploredAlpha: 0.56,
+    fogExploredFill: 0x0b101d,
+    fogExploredAlpha: 0.6,
     atmosphereGlazeColor: null,
     atmosphereGlazeAlpha: 0,
     vignetteAlpha: 1.0,
   },
   twilight: {
-    voidBg: "#222536",
-    voidBgHex: 0x222536,
-    horizonTop: "#332e47",
-    horizonMid: "#282b3f",
-    horizonBottom: "#1d2130",
-    fogExploredFill: 0x161a28,
-    fogExploredAlpha: 0.44,
-    atmosphereGlazeColor: 0xb098e0,
-    atmosphereGlazeAlpha: 0.08,
-    vignetteAlpha: 0.42,
+    voidBg: "#1b2033",
+    voidBgHex: 0x1b2033,
+    horizonTop: "#2c2a44",
+    horizonMid: "#22273c",
+    horizonBottom: "#171c2c",
+    fogExploredFill: 0x111728,
+    fogExploredAlpha: 0.48,
+    atmosphereGlazeColor: 0xa492dc,
+    atmosphereGlazeAlpha: 0.07,
+    vignetteAlpha: 0.44,
   },
   daylight: {
     voidBg: "#7b8c61",
@@ -64,23 +64,29 @@ export const LIGHTING_PALETTES: Readonly<Record<ZoneLighting, LightingPalette>> 
     fogExploredAlpha: 0.34,
     atmosphereGlazeColor: 0xfff0c4,
     atmosphereGlazeAlpha: 0.11,
-    vignetteAlpha: 0.14,
+    vignetteAlpha: 0.16,
   },
 };
 
 let pixelArtConfigured = false;
 
 /**
- * Configures global PixiJS v8 texture scaling to nearest-neighbor so all
- * isometric tiles and pixel-art sprites stay sharp at every zoom level.
+ * Configures global PixiJS v8 texture scaling to nearest-neighbor and filter
+ * resolution inheritance before texture loads so isometric tiles and pixel-art
+ * sprites stay sharp at every zoom preset and HiDPI resolution.
  */
 export function configurePixelArtDefaults(): void {
   TextureStyle.defaultOptions.scaleMode = "nearest";
+  Filter.defaultOptions.resolution = "inherit";
   pixelArtConfigured = true;
 }
 
 export function isPixelArtConfigured(): boolean {
-  return pixelArtConfigured && TextureStyle.defaultOptions.scaleMode === "nearest";
+  return (
+    pixelArtConfigured &&
+    TextureStyle.defaultOptions.scaleMode === "nearest" &&
+    Filter.defaultOptions.resolution === "inherit"
+  );
 }
 
 export interface ZoneStaticData {
@@ -102,6 +108,7 @@ export interface ZoneStaticData {
   readonly doorwayMask: Uint8Array;
   readonly wallSpecs: (readonly WallDrawSpec[] | null)[];
   readonly wallSpecKeys: (string | null)[];
+  readonly waterTiles: readonly { readonly x: number; readonly y: number }[];
   readonly exitFlipX: boolean;
 }
 
@@ -117,6 +124,232 @@ function tileHash(gx: number, gy: number, salt: number): number {
   let n = Math.imul(gx * 374761393 + gy * 668265263 + salt * 1442695041, 1274126177);
   n = (n ^ (n >>> 16)) >>> 0;
   return (n & 0xffff) / 0xffff;
+}
+
+/**
+ * Deterministic per-tile tint variation in [-0.045, +0.045] (±4.5%) so stone
+ * flagstones and cobblestones break up grid repetition organically.
+ */
+export function computeTileTintJitter(gx: number, gy: number): number {
+  return (tileHash(gx, gy, 91) * 2 - 1) * 0.045;
+}
+
+function applyTileTintJitter2D(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  gx: number,
+  gy: number,
+  surface: SurfaceType
+): void {
+  if (surface === "water") return;
+  const jitter = computeTileTintJitter(gx, gy);
+  if (Math.abs(jitter) < 0.004) return;
+  ctx.fillStyle =
+    jitter > 0
+      ? `rgba(255, 244, 224, ${jitter.toFixed(4)})`
+      : `rgba(8, 12, 22, ${(-jitter).toFixed(4)})`;
+  traceDiamond2D(ctx, cx, cy, HALF_TILE_W, HALF_TILE_H);
+  ctx.fill();
+}
+
+/**
+ * Bakes a darkened recessed stone lip along inner edges of a water tile
+ * bordering non-water floor or walls so basins sit visibly below the floor plane.
+ */
+function drawWaterInnerLip2D(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  shoreN: boolean,
+  shoreE: boolean,
+  shoreS: boolean,
+  shoreW: boolean
+): void {
+  const hw = HALF_TILE_W;
+  const hh = HALF_TILE_H;
+  const topX = cx;
+  const topY = cy - hh;
+  const rightX = cx + hw;
+  const rightY = cy;
+  const bottomX = cx;
+  const bottomY = cy + hh;
+  const leftX = cx - hw;
+  const leftY = cy;
+
+  ctx.save();
+  traceDiamond2D(ctx, cx, cy, hw, hh);
+  ctx.clip();
+
+  // Deepen recessed water interior subtly toward edges
+  if (shoreW) {
+    // Top-left shore (x - 1, y) casts the strongest recessed lip shadow
+    ctx.beginPath();
+    ctx.moveTo(leftX, leftY);
+    ctx.lineTo(topX, topY);
+    ctx.lineTo(topX, topY + 6);
+    ctx.lineTo(leftX + 10, leftY + 1);
+    ctx.closePath();
+    ctx.fillStyle = "rgba(4, 10, 18, 0.54)";
+    ctx.fill();
+  }
+  if (shoreN) {
+    // Top-right shore (x, y - 1) casts recessed lip shadow
+    ctx.beginPath();
+    ctx.moveTo(topX, topY);
+    ctx.lineTo(rightX, rightY);
+    ctx.lineTo(rightX - 10, rightY + 1);
+    ctx.lineTo(topX, topY + 6);
+    ctx.closePath();
+    ctx.fillStyle = "rgba(4, 10, 18, 0.48)";
+    ctx.fill();
+  }
+  if (shoreE) {
+    // Bottom-right shore (x + 1, y) subtle rim shadow
+    ctx.beginPath();
+    ctx.moveTo(rightX, rightY);
+    ctx.lineTo(bottomX, bottomY);
+    ctx.lineTo(bottomX, bottomY - 3.5);
+    ctx.lineTo(rightX - 7, rightY);
+    ctx.closePath();
+    ctx.fillStyle = "rgba(6, 14, 24, 0.34)";
+    ctx.fill();
+  }
+  if (shoreS) {
+    // Bottom-left shore (x, y + 1) subtle rim shadow
+    ctx.beginPath();
+    ctx.moveTo(bottomX, bottomY);
+    ctx.lineTo(leftX, leftY);
+    ctx.lineTo(leftX + 7, leftY);
+    ctx.lineTo(bottomX, bottomY - 3.5);
+    ctx.closePath();
+    ctx.fillStyle = "rgba(6, 14, 24, 0.34)";
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+/**
+ * Bakes subtle ambient occlusion strips along floor tile edges touching walls
+ * and a soft contact base shadow beneath pillars.
+ */
+function drawWallAndPillarBaseAo2D(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  wallN: boolean,
+  wallE: boolean,
+  wallS: boolean,
+  wallW: boolean,
+  isPillarTile: boolean
+): void {
+  const hw = HALF_TILE_W;
+  const hh = HALF_TILE_H;
+
+  if (isPillarTile) {
+    ctx.save();
+    ctx.translate(cx, cy + 2);
+    ctx.scale(1, 0.5);
+    const grad = ctx.createRadialGradient(0, 0, 4, 0, 0, 26);
+    grad.addColorStop(0, "rgba(4, 7, 14, 0.48)");
+    grad.addColorStop(0.6, "rgba(4, 7, 14, 0.2)");
+    grad.addColorStop(1, "rgba(4, 7, 14, 0)");
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(0, 0, 26, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    return;
+  }
+
+  if (!wallN && !wallE && !wallS && !wallW) return;
+
+  const topX = cx;
+  const topY = cy - hh;
+  const rightX = cx + hw;
+  const rightY = cy;
+  const bottomX = cx;
+  const bottomY = cy + hh;
+  const leftX = cx - hw;
+  const leftY = cy;
+
+  ctx.save();
+  traceDiamond2D(ctx, cx, cy, hw, hh);
+  ctx.clip();
+
+  if (wallW) {
+    // Wall to top-left casts soft inward AO strip
+    const grad = ctx.createLinearGradient(
+      (leftX + topX) / 2,
+      (leftY + topY) / 2,
+      cx,
+      cy
+    );
+    grad.addColorStop(0, "rgba(5, 8, 16, 0.36)");
+    grad.addColorStop(0.55, "rgba(5, 8, 16, 0.1)");
+    grad.addColorStop(1, "rgba(5, 8, 16, 0)");
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.moveTo(leftX, leftY);
+    ctx.lineTo(topX, topY);
+    ctx.lineTo(cx, cy);
+    ctx.closePath();
+    ctx.fill();
+  }
+  if (wallN) {
+    // Wall to top-right casts soft inward AO strip
+    const grad = ctx.createLinearGradient(
+      (topX + rightX) / 2,
+      (topY + rightY) / 2,
+      cx,
+      cy
+    );
+    grad.addColorStop(0, "rgba(5, 8, 16, 0.34)");
+    grad.addColorStop(0.55, "rgba(5, 8, 16, 0.09)");
+    grad.addColorStop(1, "rgba(5, 8, 16, 0)");
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.moveTo(topX, topY);
+    ctx.lineTo(rightX, rightY);
+    ctx.lineTo(cx, cy);
+    ctx.closePath();
+    ctx.fill();
+  }
+  if (wallE) {
+    const grad = ctx.createLinearGradient(
+      (rightX + bottomX) / 2,
+      (rightY + bottomY) / 2,
+      cx,
+      cy
+    );
+    grad.addColorStop(0, "rgba(5, 8, 16, 0.24)");
+    grad.addColorStop(0.45, "rgba(5, 8, 16, 0)");
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.moveTo(rightX, rightY);
+    ctx.lineTo(bottomX, bottomY);
+    ctx.lineTo(cx, cy);
+    ctx.closePath();
+    ctx.fill();
+  }
+  if (wallS) {
+    const grad = ctx.createLinearGradient(
+      (bottomX + leftX) / 2,
+      (bottomY + leftY) / 2,
+      cx,
+      cy
+    );
+    grad.addColorStop(0, "rgba(5, 8, 16, 0.24)");
+    grad.addColorStop(0.45, "rgba(5, 8, 16, 0)");
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.moveTo(bottomX, bottomY);
+    ctx.lineTo(leftX, leftY);
+    ctx.lineTo(cx, cy);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
 }
 
 function traceDiamond2D(
@@ -162,6 +395,7 @@ function drawStaticFloorTile2D(
       traceDiamond2D(ctx, cx, cy, hw, hh);
       ctx.fill();
     }
+    applyTileTintJitter2D(ctx, cx, cy, gx, gy, surface);
     return;
   }
 
@@ -262,6 +496,7 @@ function drawStaticFloorTile2D(
     traceDiamond2D(ctx, cx, cy, hw * 0.85, hh * 0.85);
     ctx.fill();
   }
+  applyTileTintJitter2D(ctx, cx, cy, gx, gy, surface);
 }
 
 function wallSpecsSignature(specs: readonly WallDrawSpec[]): string {
@@ -378,10 +613,10 @@ export class PixiTextureAtlas {
 
   public getBrazierGlowTexture(): Texture {
     if (!this.brazierGlowTex) {
-      this.brazierGlowTex = createRadialGlowTexture(112, [
-        [0, "rgba(255, 168, 68, 0.34)"],
-        [0.5, "rgba(220, 112, 34, 0.12)"],
-        [1, "rgba(220, 112, 34, 0)"],
+      this.brazierGlowTex = createRadialGlowTexture(96, [
+        [0, "rgba(255, 152, 52, 0.18)"],
+        [0.45, "rgba(218, 98, 28, 0.07)"],
+        [1, "rgba(218, 98, 28, 0)"],
       ]);
     }
     return this.brazierGlowTex;
@@ -445,14 +680,23 @@ export class PixiTextureAtlas {
   public getDropShadowTexture(): Texture {
     if (!this.dropShadowTex) {
       const c = document.createElement("canvas");
-      c.width = 48;
-      c.height = 24;
+      c.width = 64;
+      c.height = 32;
       const ctx = c.getContext("2d");
       if (ctx) {
-        ctx.fillStyle = "rgba(0, 0, 0, 1)";
+        ctx.save();
+        ctx.translate(32, 16);
+        ctx.scale(1, 0.5);
+        const grad = ctx.createRadialGradient(0, 0, 3, 0, 0, 28);
+        grad.addColorStop(0, "rgba(4, 6, 12, 0.92)");
+        grad.addColorStop(0.55, "rgba(4, 6, 12, 0.52)");
+        grad.addColorStop(0.85, "rgba(4, 6, 12, 0.14)");
+        grad.addColorStop(1, "rgba(4, 6, 12, 0)");
+        ctx.fillStyle = grad;
         ctx.beginPath();
-        ctx.ellipse(24, 12, 22, 10, 0, 0, Math.PI * 2);
+        ctx.arc(0, 0, 28, 0, Math.PI * 2);
         ctx.fill();
+        ctx.restore();
       }
       this.dropShadowTex = makeCanvasTexture(c, "linear");
     }
@@ -555,13 +799,15 @@ export class PixiTextureAtlas {
       const grad = ctx.createRadialGradient(
         tw / 2,
         th / 2,
-        tw * 0.16,
+        Math.min(tw, th) * 0.28,
         tw / 2,
         th / 2,
-        Math.max(tw, th) * 0.72
+        Math.max(tw, th) * 0.76
       );
-      grad.addColorStop(0, "rgba(18, 20, 26, 0)");
-      grad.addColorStop(1, "rgba(5, 6, 8, 0.52)");
+      grad.addColorStop(0, "rgba(6, 9, 18, 0)");
+      grad.addColorStop(0.58, "rgba(6, 9, 18, 0)");
+      grad.addColorStop(0.84, "rgba(6, 9, 18, 0.22)");
+      grad.addColorStop(1, "rgba(4, 6, 14, 0.56)");
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, tw, th);
     }
@@ -1003,6 +1249,19 @@ export class PixiTextureAtlas {
     const canvasW = Math.max(1, Math.ceil((w + h) * HALF_TILE_W + 16));
     const canvasH = Math.max(1, Math.ceil((w + h) * HALF_TILE_H + 28));
 
+    const waterMask = new Uint8Array(total);
+    const waterTiles: { readonly x: number; readonly y: number }[] = [];
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const idx = y * w + x;
+        const rawSurface = session.surfaces[y]?.[x] ?? "cobblestone";
+        if (wallMask[idx] === 0 && rawSurface === "water") {
+          waterMask[idx] = 1;
+          waterTiles.push({ x, y });
+        }
+      }
+    }
+
     const floorCanvas = document.createElement("canvas");
     floorCanvas.width = canvasW;
     floorCanvas.height = canvasH;
@@ -1021,16 +1280,46 @@ export class PixiTextureAtlas {
           const floorSurface =
             wallMask[idx] === 1 && rawSurface === "water" ? "cobblestone" : rawSurface;
           const wp = gridToWorld(x, y);
+          const tileCx = wp.wx - originX;
+          const tileCy = wp.wy - originY;
           drawStaticFloorTile2D(
             fctx,
-            wp.wx - originX,
-            wp.wy - originY,
+            tileCx,
+            tileCy,
             x,
             y,
             floorSurface,
             doorwayMask[idx] === 1,
             session.zoneLighting
           );
+
+          // Recessed darkened inner border lip on water tiles bordering stone/walls
+          if (waterMask[idx] === 1) {
+            const shoreN = y === 0 || waterMask[(y - 1) * w + x] === 0;
+            const shoreE = x + 1 >= w || waterMask[y * w + (x + 1)] === 0;
+            const shoreS = y + 1 >= h || waterMask[(y + 1) * w + x] === 0;
+            const shoreW = x === 0 || waterMask[y * w + (x - 1)] === 0;
+            drawWaterInnerLip2D(fctx, tileCx, tileCy, shoreN, shoreE, shoreS, shoreW);
+          }
+
+          // Subtle wall & pillar base ambient occlusion baked onto the floor plane
+          if (wallMask[idx] === 0) {
+            const isSolidAt = (nx: number, ny: number): boolean => {
+              if (nx < 0 || ny < 0 || nx >= w || ny >= h) return false;
+              const nIdx = ny * w + nx;
+              return wallMask[nIdx] === 1 || pillarMask[nIdx] === 1;
+            };
+            drawWallAndPillarBaseAo2D(
+              fctx,
+              tileCx,
+              tileCy,
+              isSolidAt(x, y - 1),
+              isSolidAt(x + 1, y),
+              isSolidAt(x, y + 1),
+              isSolidAt(x - 1, y),
+              pillarMask[idx] === 1
+            );
+          }
         }
       }
     }
@@ -1064,6 +1353,7 @@ export class PixiTextureAtlas {
       doorwayMask,
       wallSpecs,
       wallSpecKeys,
+      waterTiles,
       exitFlipX,
     };
     return this.zoneStatic;

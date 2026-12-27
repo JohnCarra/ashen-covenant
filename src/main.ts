@@ -144,18 +144,19 @@ import {
   beginPointerDrag,
   centerCameraOnWorldPoint,
   clampCameraToBounds,
-  computeWheelZoomFactor,
   createIdleDragState,
   getZoneWorldBounds,
+  normalizeWheelDelta,
   panCamera,
   panCameraByDirection,
-  stepCameraZoom,
+  stepCameraZoomPreset,
   updatePointerDrag,
   zoomCameraAtScreenPoint,
   type CameraDragState,
   type CameraState,
   type WorldBounds,
 } from "./render/camera";
+import { configurePixelArtDefaults } from "./render/pixiTextures";
 import {
   type ActionAnimState,
   type FloatingNpcBark,
@@ -929,6 +930,7 @@ if (!app) {
 
 const canvas = document.createElement("canvas");
 canvas.id = "game-canvas";
+configurePixelArtDefaults();
 const isoRenderer = createPixiIsometricRenderer(canvas);
 void isoRenderer.init(viewportW, viewportH);
 window.addEventListener("beforeunload", () => {
@@ -1045,12 +1047,11 @@ function zoomCameraByButton(direction: -1 | 0 | 1): void {
       bounds
     );
   } else {
-    camera = stepCameraZoom(
+    camera = stepCameraZoomPreset(
       camera,
       direction,
       metrics.width,
       metrics.height,
-      undefined,
       bounds
     );
   }
@@ -2761,6 +2762,9 @@ document.addEventListener("visibilitychange", () => {
   }
 });
 
+let wheelZoomAccum = 0;
+let lastWheelZoomMs = 0;
+
 canvas.addEventListener(
   "wheel",
   (event) => {
@@ -2775,24 +2779,35 @@ canvas.addEventListener(
     const metrics = getCanvasViewportMetrics();
     const sx = event.clientX - metrics.left;
     const sy = event.clientY - metrics.top;
-    const factor = computeWheelZoomFactor(
-      {
-        deltaY: event.deltaY,
-        deltaMode: event.deltaMode,
-        ctrlKey: event.ctrlKey,
-        metaKey: event.metaKey,
-      },
+    const deltaPx = normalizeWheelDelta(
+      event.deltaY,
+      event.deltaMode,
       metrics.height
     );
-    if (factor === 1) return;
-    camera = zoomCameraAtScreenPoint(
+    if (deltaPx === 0) return;
+
+    const now = performance.now();
+    if (
+      now - lastWheelZoomMs > 240 ||
+      (wheelZoomAccum !== 0 && Math.sign(wheelZoomAccum) !== Math.sign(deltaPx))
+    ) {
+      wheelZoomAccum = 0;
+    }
+    lastWheelZoomMs = now;
+    wheelZoomAccum += deltaPx;
+    if (Math.abs(wheelZoomAccum) < 40) return;
+
+    const direction: 1 | -1 = wheelZoomAccum < 0 ? 1 : -1;
+    wheelZoomAccum = 0;
+
+    camera = stepCameraZoomPreset(
       camera,
-      camera.zoom * factor,
-      sx,
-      sy,
+      direction,
       metrics.width,
       metrics.height,
-      getActiveZoneBounds()
+      getActiveZoneBounds(),
+      sx,
+      sy
     );
     hoveredTile = screenToTile(
       sx,

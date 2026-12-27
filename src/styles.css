@@ -42,6 +42,8 @@ canvas#game-canvas {
   display: block;
   cursor: pointer;
   touch-action: none;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
 }
 
 canvas#game-canvas.camera-dragging {

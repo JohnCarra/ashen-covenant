@@ -50,6 +50,7 @@ import {
   applyCameraShakeOffset,
   clampCameraToBounds,
   getZoneWorldBounds,
+  roundCameraScreenOrigin,
   type CameraState,
 } from "./camera";
 import {
@@ -101,6 +102,20 @@ import {
 
 const WALL_OCCLUDED_ALPHA = 0.35;
 const TILE_IMG_SCALE = HALF_TILE_W / 32; // 1.125
+
+/** Flattened isometric vertical aspect ratio for selection rings and contact shadows. */
+export const ISO_SELECTION_RING_SCALE_Y = 0.5;
+
+export function computeSelectionRingRadii(
+  baseRadius: number,
+  zoom: number
+): { readonly rx: number; readonly ry: number } {
+  const rx = baseRadius * zoom;
+  return {
+    rx,
+    ry: rx * ISO_SELECTION_RING_SCALE_Y,
+  };
+}
 
 export interface SceneGraphLayers {
   readonly groundLayer: Container;
@@ -407,8 +422,10 @@ export class PixiIsometricRenderer {
   private backdropBg: Graphics | null = null;
   private backdropSprite: Sprite | null = null;
   private floorSprite: Sprite | null = null;
+  private waterShimmerGraphics: Graphics | null = null;
   private fogGraphics: Graphics | null = null;
   private exitFloorGraphics: Graphics | null = null;
+  private trapOverlayGraphics: Graphics | null = null;
   private floorOverlayGraphics: Graphics | null = null;
 
   private entityGroundGraphics: Graphics | null = null;
@@ -417,6 +434,7 @@ export class PixiIsometricRenderer {
   private entityGraphicsPool: GraphicsPool | null = null;
   private entityHudGraphics: Graphics | null = null;
   private entityHudSpritePool: SpritePool | null = null;
+  private entityLabelGroup: Container | null = null;
 
   private vfxSpritePool: SpritePool | null = null;
   private vfxGraphics: Graphics | null = null;
@@ -432,6 +450,8 @@ export class PixiIsometricRenderer {
   private lastFogLighting = "";
   private lastExitFloorFogRef: GameSessionState["fog"] | null = null;
   private lastExitFloorZoneId = "";
+  private waterShimmerDirty = false;
+  private trapOverlayDirty = false;
   private floorOverlayDirty = false;
   private entityGroundDirty = false;
   private entityTelegraphDirty = false;
@@ -470,6 +490,9 @@ export class PixiIsometricRenderer {
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
+    if (this.canvas && "style" in this.canvas && this.canvas.style) {
+      this.canvas.style.imageRendering = "pixelated";
+    }
     configurePixelArtDefaults();
     this.unsubscribeFloorInvalidation = subscribeFloorCacheInvalidation(() => {
       this.atlas.releaseZoneStatic();
@@ -527,6 +550,10 @@ export class PixiIsometricRenderer {
       return;
     }
 
+    if (this.canvas && "style" in this.canvas && this.canvas.style) {
+      this.canvas.style.imageRendering = "pixelated";
+    }
+
     this.lastVw = vw;
     this.lastVh = vh;
     this.lastDpr = dpr;
@@ -579,43 +606,29 @@ export class PixiIsometricRenderer {
       worldOverlayLayer,
     };
 
-    // Ground layer children
+    // Ground layer children (affected by dynamic lighting)
     this.backdropBg = new Graphics({ roundPixels: true });
     this.backdropSprite = new Sprite({ texture: Texture.EMPTY, roundPixels: true });
     this.backdropSprite.visible = false;
     this.floorSprite = new Sprite({ texture: Texture.EMPTY, roundPixels: true });
     this.floorSprite.visible = false;
+    this.waterShimmerGraphics = new Graphics({ roundPixels: true });
     this.fogGraphics = new Graphics({ roundPixels: true });
     this.exitFloorGraphics = new Graphics({ roundPixels: true });
-    this.floorOverlayGraphics = new Graphics({ roundPixels: true });
+    this.trapOverlayGraphics = new Graphics({ roundPixels: true });
     groundLayer.addChild(
       this.backdropBg,
       this.backdropSprite,
       this.floorSprite,
+      this.waterShimmerGraphics,
       this.fogGraphics,
       this.exitFloorGraphics,
-      this.floorOverlayGraphics
+      this.trapOverlayGraphics
     );
 
-    // Y-sorted entities layer children
-    this.entityGroundGraphics = new Graphics({ roundPixels: true });
-    this.entityGroundGraphics.zIndex = -100000;
-    this.entityTelegraphGraphics = new Graphics({ roundPixels: true });
-    this.entityTelegraphGraphics.zIndex = -99999;
-    this.entityTelegraphGraphics.blendMode = "add";
-    this.entityHudGraphics = new Graphics({ roundPixels: true });
-    this.entityHudGraphics.zIndex = 100000;
-    const entityHudSpriteGroup = new Container();
-    entityHudSpriteGroup.zIndex = 99999;
-    ySortedEntitiesLayer.addChild(
-      this.entityGroundGraphics,
-      this.entityTelegraphGraphics,
-      entityHudSpriteGroup,
-      this.entityHudGraphics
-    );
+    // Y-sorted entities layer children (contact shadows, walls, props, actors)
     this.entitySpritePool = new SpritePool(ySortedEntitiesLayer);
     this.entityGraphicsPool = new GraphicsPool(ySortedEntitiesLayer);
-    this.entityHudSpritePool = new SpritePool(entityHudSpriteGroup);
 
     // VFX layer children
     this.effectsSystem.attachParticles(vfxLayer, this.atlas.getSoftCircleTexture());
@@ -631,6 +644,25 @@ export class PixiIsometricRenderer {
     this.vignetteSprite.visible = false;
     lightingLayer.addChild(this.glazeGraphics, this.vignetteSprite);
     this.lightingSystem.attach(lightingLayer);
+
+    // World overlay layer children (strictly ABOVE lightingLayer so tactical grids,
+    // isometric selection rings, telegraphs, HP bars, quest markers & popups stay crisp)
+    this.floorOverlayGraphics = new Graphics({ roundPixels: true });
+    this.entityGroundGraphics = new Graphics({ roundPixels: true });
+    this.entityTelegraphGraphics = new Graphics({ roundPixels: true });
+    this.entityTelegraphGraphics.blendMode = "add";
+    const entityHudSpriteGroup = new Container({ label: "entityHudBars" });
+    this.entityHudGraphics = new Graphics({ roundPixels: true });
+    this.entityLabelGroup = new Container({ label: "entityLabels" });
+    worldOverlayLayer.addChild(
+      this.floorOverlayGraphics,
+      this.entityGroundGraphics,
+      this.entityTelegraphGraphics,
+      entityHudSpriteGroup,
+      this.entityHudGraphics,
+      this.entityLabelGroup
+    );
+    this.entityHudSpritePool = new SpritePool(entityHudSpriteGroup);
   }
 
   /**
@@ -663,8 +695,10 @@ export class PixiIsometricRenderer {
     this.backdropBg = null;
     this.backdropSprite = null;
     this.floorSprite = null;
+    this.waterShimmerGraphics = null;
     this.fogGraphics = null;
     this.exitFloorGraphics = null;
+    this.trapOverlayGraphics = null;
     this.floorOverlayGraphics = null;
     this.entityGroundGraphics = null;
     this.entityTelegraphGraphics = null;
@@ -675,6 +709,7 @@ export class PixiIsometricRenderer {
     this.entityHudGraphics = null;
     this.entityHudSpritePool?.clearReferences();
     this.entityHudSpritePool = null;
+    this.entityLabelGroup = null;
     this.vfxSpritePool?.clearReferences();
     this.vfxSpritePool = null;
     this.vfxGraphics = null;
@@ -688,6 +723,8 @@ export class PixiIsometricRenderer {
     this.lastFogLighting = "";
     this.lastExitFloorFogRef = null;
     this.lastExitFloorZoneId = "";
+    this.waterShimmerDirty = false;
+    this.trapOverlayDirty = false;
     this.floorOverlayDirty = false;
     this.entityGroundDirty = false;
     this.entityTelegraphDirty = false;
@@ -896,8 +933,10 @@ export class PixiIsometricRenderer {
       !this.backdropBg ||
       !this.backdropSprite ||
       !this.floorSprite ||
+      !this.waterShimmerGraphics ||
       !this.fogGraphics ||
       !this.exitFloorGraphics ||
+      !this.trapOverlayGraphics ||
       !this.floorOverlayGraphics ||
       !this.entityGroundGraphics ||
       !this.entityTelegraphGraphics ||
@@ -905,6 +944,7 @@ export class PixiIsometricRenderer {
       !this.entityGraphicsPool ||
       !this.entityHudGraphics ||
       !this.entityHudSpritePool ||
+      !this.entityLabelGroup ||
       !this.vfxSpritePool ||
       !this.vfxGraphics ||
       !this.vfxAdditiveGraphics ||
@@ -936,13 +976,32 @@ export class PixiIsometricRenderer {
       getZoneWorldBounds(w, h)
     );
     const shake = options.combatAnim?.cameraShake;
-    const camera =
+    const rawCamera =
       shake && (shake.offsetX !== 0 || shake.offsetY !== 0)
         ? applyCameraShakeOffset(baseCamera, shake.offsetX, shake.offsetY)
         : baseCamera;
+    const { ox: camOriginX, oy: camOriginY, snappedCamera: camera } =
+      roundCameraScreenOrigin(rawCamera, vw, vh);
     const zoom = camera.zoom;
     const hw = HALF_TILE_W * zoom;
     const hh = HALF_TILE_H * zoom;
+
+    const activeLightingPreset = options.lightingPreset ?? DEFAULT_LIGHTING_PRESET;
+    const corruptionTier = getAshCorruptionTier(session.factions.corruption);
+    const effectsProfile = resolveEffectsProfile({
+      quality: options.effectsQuality ?? "high",
+      corruptionTier,
+      ambientStyle: activeLightingPreset.ambientParticles,
+      heatShimmer: activeLightingPreset.heatShimmer,
+      isWebGL: this.backendName === "webgl",
+    });
+    this.currentUseAdditiveVfx = effectsProfile.useAdditiveVfx;
+    this.entityTelegraphGraphics.blendMode = effectsProfile.useAdditiveVfx
+      ? "add"
+      : "normal";
+    this.vfxAdditiveGraphics.blendMode = effectsProfile.useAdditiveVfx
+      ? "add"
+      : "normal";
 
     // --- 1. Ground Layer ---
     const backdropTex = this.atlas.getBackdropTexture(vw, vh, lighting);
@@ -972,8 +1031,8 @@ export class PixiIsometricRenderer {
     }
     this.floorSprite.visible = true;
     this.floorSprite.position.set(
-      Math.floor((cache.originX - camera.x) * zoom + vw / 2),
-      Math.floor((cache.originY - camera.y) * zoom + vh / 2)
+      Math.round(cache.originX * zoom) + camOriginX,
+      Math.round(cache.originY * zoom) + camOriginY
     );
     this.floorSprite.scale.set(zoom, zoom);
 
@@ -994,13 +1053,31 @@ export class PixiIsometricRenderer {
     const cullTop = -hh * 4;
     const cullBottom = vh + Math.max(hh * 5, 160 * zoom);
 
+    // Subtle animated water shimmer/displacement in groundLayer (skipped in Effects: Reduced)
+    this.renderWaterShimmer(
+      this.waterShimmerGraphics,
+      session,
+      cache,
+      camOriginX,
+      camOriginY,
+      hw,
+      hh,
+      zoom,
+      timeSeconds,
+      effectsProfile.useWaterShimmer,
+      cullLeft,
+      cullRight,
+      cullTop,
+      cullBottom
+    );
+
     // World-space cached Fog-of-War overlay (re-tessellated ONLY when fog changes)
     this.syncFogLayer(
       this.fogGraphics,
       session,
-      camera,
-      vw,
-      vh,
+      camOriginX,
+      camOriginY,
+      zoom,
       lighting,
       palette.voidBgHex,
       palette.fogExploredFill,
@@ -1008,14 +1085,24 @@ export class PixiIsometricRenderer {
     );
 
     // World-space cached Exit Floor pulse (re-tessellated ONLY when fog/zone changes)
-    this.syncExitFloorLayer(this.exitFloorGraphics, session, camera, vw, vh, timeSeconds);
+    this.syncExitFloorLayer(
+      this.exitFloorGraphics,
+      session,
+      camOriginX,
+      camOriginY,
+      zoom,
+      timeSeconds
+    );
 
-    // Floor overlays: detected traps, tile highlights, walk path, hover
+    // Detected traps in groundLayer; tactical tile grid in worldOverlayLayer above lighting
     this.renderFloorOverlays(
+      this.trapOverlayGraphics,
       this.floorOverlayGraphics,
       session,
       options,
       camera,
+      camOriginX,
+      camOriginY,
       vw,
       vh,
       hw,
@@ -1026,23 +1113,6 @@ export class PixiIsometricRenderer {
       cullTop,
       cullBottom
     );
-
-    const activeLightingPreset = options.lightingPreset ?? DEFAULT_LIGHTING_PRESET;
-    const corruptionTier = getAshCorruptionTier(session.factions.corruption);
-    const effectsProfile = resolveEffectsProfile({
-      quality: options.effectsQuality ?? "high",
-      corruptionTier,
-      ambientStyle: activeLightingPreset.ambientParticles,
-      heatShimmer: activeLightingPreset.heatShimmer,
-      isWebGL: this.backendName === "webgl",
-    });
-    this.currentUseAdditiveVfx = effectsProfile.useAdditiveVfx;
-    this.entityTelegraphGraphics.blendMode = effectsProfile.useAdditiveVfx
-      ? "add"
-      : "normal";
-    this.vfxAdditiveGraphics.blendMode = effectsProfile.useAdditiveVfx
-      ? "add"
-      : "normal";
 
     // --- 2. Y-Sorted Entities Layer ---
     if (this.entityGroundDirty) {
@@ -1068,6 +1138,8 @@ export class PixiIsometricRenderer {
       options,
       cache,
       camera,
+      camOriginX,
+      camOriginY,
       vw,
       vh,
       hw,
@@ -1104,6 +1176,7 @@ export class PixiIsometricRenderer {
     this.vfxSpritePool.endFrame();
 
     // --- 4. Lighting Layer ---
+    const effectiveVignetteAlpha = palette.vignetteAlpha * effectsProfile.vignetteStrength;
     this.lightingSystem.update(
       this.app.renderer,
       session,
@@ -1113,7 +1186,11 @@ export class PixiIsometricRenderer {
       vw,
       vh,
       this.atlas.getSoftCircleTexture(),
-      palette.vignetteAlpha
+      effectiveVignetteAlpha,
+      {
+        darknessScale: effectsProfile.ambientDarknessScale,
+        allowHalos: effectsProfile.useLightHalos,
+      }
     );
 
     const lightmapActive = this.lightingSystem.isLightmapActive();
@@ -1133,13 +1210,13 @@ export class PixiIsometricRenderer {
         }
         this.lastGlazeKey = glazeKey;
       }
-      if (palette.vignetteAlpha > 0) {
+      if (effectiveVignetteAlpha > 0.01) {
         const vigTex = this.atlas.getVignetteTexture(vw, vh);
         if (this.vignetteSprite.texture !== vigTex) {
           this.vignetteSprite.texture = vigTex;
         }
         this.vignetteSprite.visible = true;
-        this.vignetteSprite.alpha = palette.vignetteAlpha;
+        this.vignetteSprite.alpha = effectiveVignetteAlpha;
         this.vignetteSprite.position.set(0, 0);
         this.vignetteSprite.width = vw;
         this.vignetteSprite.height = vh;
@@ -1166,22 +1243,79 @@ export class PixiIsometricRenderer {
     this.app.renderer.render({ container: this.app.stage });
   }
 
+  private renderWaterShimmer(
+    g: Graphics,
+    session: GameSessionState,
+    cache: ZoneStaticData,
+    ox: number,
+    oy: number,
+    hw: number,
+    hh: number,
+    zoom: number,
+    timeSeconds: number,
+    enabled: boolean,
+    cullLeft: number,
+    cullRight: number,
+    cullTop: number,
+    cullBottom: number
+  ): void {
+    if (!enabled || cache.waterTiles.length === 0) {
+      if (this.waterShimmerDirty) {
+        g.clear();
+        this.waterShimmerDirty = false;
+      }
+      return;
+    }
+
+    g.clear();
+    let drewAny = false;
+    const isDaylight = session.zoneLighting === "daylight";
+    const highlightColor = isDaylight ? 0x9ce2f2 : 0x62b4cc;
+    const strokeW = Math.max(1, 1.3 * zoom);
+
+    for (let i = 0; i < cache.waterTiles.length; i++) {
+      const tile = cache.waterTiles[i];
+      const vis = session.fog[tile.y]?.[tile.x] ?? 0;
+      if (vis === 0) continue;
+      const sx = (tile.x - tile.y) * hw + ox;
+      const sy = (tile.x + tile.y) * hh + oy;
+      if (sx < cullLeft || sx > cullRight || sy < cullTop || sy > cullBottom) continue;
+
+      const phase = tile.x * 1.43 + tile.y * 2.17;
+      const driftA = Math.sin(timeSeconds * 1.9 + phase) * 5.5 * zoom;
+      const driftB = Math.cos(timeSeconds * 1.45 + phase * 1.3) * 4.5 * zoom;
+      const shimmerAlpha =
+        (vis === 2 ? 0.24 : 0.1) *
+        (0.65 + 0.35 * Math.sin(timeSeconds * 2.4 + phase * 0.9));
+
+      const y1 = sy - hh * 0.22 + Math.sin(timeSeconds * 1.6 + phase) * 1.5 * zoom;
+      const y2 = sy + hh * 0.24 + Math.cos(timeSeconds * 1.3 + phase) * 1.5 * zoom;
+      const span1 = hw * 0.28;
+      const span2 = hw * 0.22;
+
+      g.moveTo(sx - span1 + driftA, y1)
+        .lineTo(sx + span1 + driftA, y1)
+        .moveTo(sx - span2 + driftB, y2)
+        .lineTo(sx + span2 + driftB, y2)
+        .stroke({ color: highlightColor, alpha: shimmerAlpha, width: strokeW });
+      drewAny = true;
+    }
+
+    this.waterShimmerDirty = drewAny;
+  }
+
   private syncFogLayer(
     g: Graphics,
     session: GameSessionState,
-    camera: CameraState,
-    vw: number,
-    vh: number,
+    ox: number,
+    oy: number,
+    zoom: number,
     lighting: string,
     voidBgHex: number,
     fogExploredFill: number,
     fogExploredAlpha: number
   ): void {
-    const zoom = camera.zoom;
-    g.position.set(
-      Math.round(-camera.x * zoom + vw / 2),
-      Math.round(-camera.y * zoom + vh / 2)
-    );
+    g.position.set(ox, oy);
     g.scale.set(zoom, zoom);
 
     if (this.lastFogRef === session.fog && this.lastFogLighting === lighting) {
@@ -1225,16 +1359,12 @@ export class PixiIsometricRenderer {
   private syncExitFloorLayer(
     g: Graphics,
     session: GameSessionState,
-    camera: CameraState,
-    vw: number,
-    vh: number,
+    ox: number,
+    oy: number,
+    zoom: number,
     timeSeconds: number
   ): void {
-    const zoom = camera.zoom;
-    g.position.set(
-      Math.round(-camera.x * zoom + vw / 2),
-      Math.round(-camera.y * zoom + vh / 2)
-    );
+    g.position.set(ox, oy);
     g.scale.set(zoom, zoom);
     g.alpha = 0.78 + Math.sin(timeSeconds * 3.5) * 0.22;
 
@@ -1283,10 +1413,13 @@ export class PixiIsometricRenderer {
   }
 
   private renderFloorOverlays(
+    trapG: Graphics,
     g: Graphics,
     session: GameSessionState,
     options: IsoRenderOptions,
     camera: CameraState,
+    ox: number,
+    oy: number,
     vw: number,
     vh: number,
     hw: number,
@@ -1297,7 +1430,31 @@ export class PixiIsometricRenderer {
     cullTop: number,
     cullBottom: number
   ): void {
+    const { timeSeconds } = options;
+    const { grid } = session.combat;
+
+    // Detected traps in groundLayer (lit in world space)
     const hasTraps = session.traps.some((tr) => tr.detected);
+    if (!hasTraps) {
+      if (this.trapOverlayDirty) {
+        trapG.clear();
+        this.trapOverlayDirty = false;
+      }
+    } else {
+      trapG.clear();
+      this.trapOverlayDirty = true;
+      for (let i = 0; i < session.traps.length; i++) {
+        const trap = session.traps[i];
+        if (!trap.detected) continue;
+        const vis = session.fog[trap.y]?.[trap.x] ?? 0;
+        if (vis === 0) continue;
+        const sx = (trap.x - trap.y) * hw + ox;
+        const sy = (trap.x + trap.y) * hh + oy;
+        if (sx < cullLeft || sx > cullRight || sy < cullTop || sy > cullBottom) continue;
+        this.drawDetectedTrap(trapG, sx, sy, hw, hh, zoom, timeSeconds, trap, vis === 2);
+      }
+    }
+
     const hasHighlights =
       (options.summonValidTiles && options.summonValidTiles.length > 0) ||
       Boolean(options.previewSkill ?? options.armedSkill) ||
@@ -1307,7 +1464,7 @@ export class PixiIsometricRenderer {
       options.hoveredTile !== null &&
       (session.fog[options.hoveredTile.y]?.[options.hoveredTile.x] ?? 0) > 0;
 
-    if (!hasTraps && !hasHighlights && !hasWalk && !hasHover) {
+    if (!hasHighlights && !hasWalk && !hasHover) {
       if (this.floorOverlayDirty) {
         g.clear();
         this.floorOverlayDirty = false;
@@ -1317,22 +1474,6 @@ export class PixiIsometricRenderer {
 
     g.clear();
     this.floorOverlayDirty = true;
-    const { timeSeconds } = options;
-    const { grid } = session.combat;
-    const ox = -camera.x * zoom + vw / 2;
-    const oy = -camera.y * zoom + vh / 2;
-
-    // Detected traps beneath actors & walls
-    for (let i = 0; i < session.traps.length; i++) {
-      const trap = session.traps[i];
-      if (!trap.detected) continue;
-      const vis = session.fog[trap.y]?.[trap.x] ?? 0;
-      if (vis === 0) continue;
-      const sx = (trap.x - trap.y) * hw + ox;
-      const sy = (trap.x + trap.y) * hh + oy;
-      if (sx < cullLeft || sx > cullRight || sy < cullTop || sy > cullBottom) continue;
-      this.drawDetectedTrap(g, sx, sy, hw, hh, zoom, timeSeconds, trap, vis === 2);
-    }
 
     // Tile highlights: summon placement OR move tiles OR skill range grid + AoE preview
     const summonTiles = options.summonValidTiles;
@@ -1613,11 +1754,35 @@ export class PixiIsometricRenderer {
       .stroke({ color: palette.stroke, alpha: dim, width: Math.max(1.2, 1.6 * zoom) });
   }
 
+  private emitContactShadow(
+    cx: number,
+    cy: number,
+    radiusX: number,
+    zoom: number,
+    alpha: number,
+    zIndex: number,
+    offsetY = 2
+  ): void {
+    const shadow = this.entitySpritePool!.acquire(
+      this.atlas.getDropShadowTexture(),
+      zIndex
+    );
+    shadow.anchor.set(0.5, 0.5);
+    shadow.position.set(Math.round(cx), Math.round(cy + offsetY * zoom));
+    const diameterX = Math.max(6, Math.round(radiusX * 2));
+    const diameterY = Math.max(3, Math.round(diameterX * ISO_SELECTION_RING_SCALE_Y));
+    shadow.width = diameterX;
+    shadow.height = diameterY;
+    shadow.alpha = Math.max(0, Math.min(1, alpha));
+  }
+
   private collectAndRenderEntities(
     session: GameSessionState,
     options: IsoRenderOptions,
     cache: ZoneStaticData,
     camera: CameraState,
+    ox: number,
+    oy: number,
     vw: number,
     vh: number,
     hw: number,
@@ -1635,8 +1800,6 @@ export class PixiIsometricRenderer {
     const { grid } = session.combat;
     const w = grid.width;
     const h = grid.height;
-    const ox = -camera.x * zoom + vw / 2;
-    const oy = -camera.y * zoom + vh / 2;
     const { timeSeconds } = options;
     const lighting = session.zoneLighting ?? "dungeon";
     const armedSkill = options.armedSkill;
@@ -2188,7 +2351,7 @@ export class PixiIsometricRenderer {
     for (let i = 0; i < this.drawableCount; i++) {
       const entry = this.drawablePool[i];
       const baseZ = zCursor;
-      zCursor += 4;
+      zCursor += 6;
 
       switch (entry.kind) {
         case DrawableKind.Wall: {
@@ -2242,20 +2405,21 @@ export class PixiIsometricRenderer {
           const visible = entry.vis === 2;
           if (!opened && visible) {
             const pulse = 0.22 + Math.sin(timeSeconds * 4.2) * 0.12;
-            gGround
-              .ellipse(entry.sx, entry.sy - 10 * zoom, 22 * zoom, 14 * zoom)
+            const glowG = this.entityGraphicsPool!.acquire(baseZ);
+            glowG
+              .ellipse(entry.sx, entry.sy - 10 * zoom, 22 * zoom, 11 * zoom)
               .fill({ color: isOwned ? 0xe85c4a : 0xf4c65c, alpha: isOwned ? pulse + 0.08 : pulse });
-            this.entityGroundDirty = true;
           }
           const tex = this.atlas.getChestTexture(opened, isOwned);
-          const sp = this.entitySpritePool!.acquire(tex, baseZ);
+          const sp = this.entitySpritePool!.acquire(tex, baseZ + 1);
           sp.anchor.set(0.5, 48 / 64);
-          sp.position.set(Math.floor(entry.sx), Math.floor(entry.sy));
+          sp.position.set(Math.round(entry.sx), Math.round(entry.sy));
           sp.scale.set(zoom, zoom);
           sp.alpha = visible ? 1 : 0.5;
           break;
         }
         case DrawableKind.AshTree:
+          this.emitContactShadow(entry.sx, entry.sy, 26 * zoom, zoom, entry.vis === 2 ? 0.42 : 0.22, baseZ, 3);
           this.emitTownProp(
             TOWN_PROP_KEYS.ash_tree,
             entry.sx,
@@ -2265,10 +2429,11 @@ export class PixiIsometricRenderer {
             zoom,
             false,
             entry.vis === 2,
-            baseZ
+            baseZ + 1
           );
           break;
         case DrawableKind.Boulder:
+          this.emitContactShadow(entry.sx, entry.sy, 22 * zoom, zoom, entry.vis === 2 ? 0.44 : 0.22, baseZ, 3);
           this.emitTownProp(
             TOWN_PROP_KEYS.boulder,
             entry.sx,
@@ -2278,10 +2443,11 @@ export class PixiIsometricRenderer {
             zoom,
             false,
             entry.vis === 2,
-            baseZ
+            baseZ + 1
           );
           break;
         case DrawableKind.MarketStall:
+          this.emitContactShadow(entry.sx, entry.sy, 28 * zoom, zoom, entry.vis === 2 ? 0.44 : 0.22, baseZ, 4);
           this.emitTownProp(
             TOWN_PROP_KEYS.market_stall,
             entry.sx,
@@ -2291,17 +2457,18 @@ export class PixiIsometricRenderer {
             zoom,
             false,
             entry.vis === 2,
-            baseZ
+            baseZ + 1
           );
           break;
         case DrawableKind.Bonfire: {
           const visible = entry.vis === 2;
+          this.emitContactShadow(entry.sx, entry.sy, 22 * zoom, zoom, visible ? 0.36 : 0.2, baseZ, 3);
           if (visible) {
-            const flick = 0.78 + Math.sin(timeSeconds * 7.5 + entry.extra) * 0.2;
-            const glow = this.entitySpritePool!.acquire(this.atlas.getBrazierGlowTexture(), baseZ);
+            const flick = (0.58 + Math.sin(timeSeconds * 7.5 + entry.extra) * 0.16);
+            const glow = this.entitySpritePool!.acquire(this.atlas.getBrazierGlowTexture(), baseZ + 1);
             glow.anchor.set(0.5, 0.5);
-            glow.position.set(Math.floor(entry.sx), Math.floor(entry.sy - 26 * zoom));
-            const glowSize = Math.floor(118 * zoom);
+            glow.position.set(Math.round(entry.sx), Math.round(entry.sy - 26 * zoom));
+            const glowSize = Math.round(92 * zoom);
             glow.width = glowSize;
             glow.height = glowSize;
             glow.alpha = flick;
@@ -2315,11 +2482,12 @@ export class PixiIsometricRenderer {
             zoom,
             false,
             visible,
-            baseZ + 1
+            baseZ + 2
           );
           break;
         }
         case DrawableKind.SupplyCrates:
+          this.emitContactShadow(entry.sx, entry.sy, 21 * zoom, zoom, entry.vis === 2 ? 0.42 : 0.22, baseZ, 3);
           this.emitTownProp(
             TOWN_PROP_KEYS.supply_crates,
             entry.sx,
@@ -2329,10 +2497,11 @@ export class PixiIsometricRenderer {
             zoom,
             false,
             entry.vis === 2,
-            baseZ
+            baseZ + 1
           );
           break;
         case DrawableKind.TownGate:
+          this.emitContactShadow(entry.sx, entry.sy, 28 * zoom, zoom, entry.vis === 2 ? 0.4 : 0.2, baseZ, 4);
           this.emitTownProp(
             TOWN_PROP_KEYS.town_gate,
             entry.sx,
@@ -2342,7 +2511,7 @@ export class PixiIsometricRenderer {
             zoom,
             entry.flag === 1,
             entry.vis === 2,
-            baseZ
+            baseZ + 1
           );
           break;
         case DrawableKind.AshRelic: {
@@ -2424,12 +2593,13 @@ export class PixiIsometricRenderer {
           break;
         case DrawableKind.Forge: {
           const visible = entry.vis === 2;
+          this.emitContactShadow(entry.sx, entry.sy, 24 * zoom, zoom, visible ? 0.44 : 0.22, baseZ, 3);
           if (visible) {
-            const flick = 0.72 + Math.sin(timeSeconds * 6.5) * 0.2;
-            const glow = this.entitySpritePool!.acquire(this.atlas.getBrazierGlowTexture(), baseZ);
+            const flick = 0.56 + Math.sin(timeSeconds * 6.5) * 0.14;
+            const glow = this.entitySpritePool!.acquire(this.atlas.getBrazierGlowTexture(), baseZ + 1);
             glow.anchor.set(0.5, 0.5);
-            glow.position.set(Math.floor(entry.sx), Math.floor(entry.sy - 32 * zoom));
-            const glowSize = Math.floor(104 * zoom);
+            glow.position.set(Math.round(entry.sx), Math.round(entry.sy - 32 * zoom));
+            const glowSize = Math.round(84 * zoom);
             glow.width = glowSize;
             glow.height = glowSize;
             glow.alpha = flick;
@@ -2443,7 +2613,7 @@ export class PixiIsometricRenderer {
             zoom,
             false,
             visible,
-            baseZ + 1
+            baseZ + 2
           );
           break;
         }
@@ -2478,12 +2648,13 @@ export class PixiIsometricRenderer {
             );
           }
           break;
-        case DrawableKind.Corpse:
-          gGround
-            .ellipse(entry.sx, entry.sy, 12 * zoom, 6 * zoom)
+        case DrawableKind.Corpse: {
+          const corpseG = this.entityGraphicsPool!.acquire(baseZ);
+          corpseG
+            .ellipse(Math.round(entry.sx), Math.round(entry.sy), 12 * zoom, 6 * zoom)
             .fill({ color: 0x544c44, alpha: 0.58 });
-          this.entityGroundDirty = true;
           break;
+        }
         case DrawableKind.DeathFade:
           if (entry.deathFade) {
             const df = entry.deathFade;
@@ -2521,24 +2692,30 @@ export class PixiIsometricRenderer {
           const override = combatAnim?.actorOverrides.get(unit.id);
 
           if (isHealable) {
-            const pulse = 0.7 + Math.sin(timeSeconds * 6) * 0.28;
+            const pulse = 0.72 + Math.sin(timeSeconds * 6) * 0.24;
+            const ring = computeSelectionRingRadii(21, zoom);
             gGround
-              .ellipse(sx, sy, 20 * zoom, 10 * zoom)
-              .stroke({ color: 0x74ee9e, alpha: pulse, width: 2.8 });
+              .ellipse(sx, sy, ring.rx, ring.ry)
+              .stroke({ color: 0x74ee9e, alpha: pulse, width: 2.6 });
             this.entityGroundDirty = true;
           } else if (isSelected) {
+            const ring = computeSelectionRingRadii(20, zoom);
             gGround
-              .ellipse(sx, sy, 18 * zoom, 9 * zoom)
-              .stroke({ color: 0x62e6de, width: 2.4 });
+              .ellipse(sx, sy, ring.rx + 1.5 * zoom, ring.ry + 0.75 * zoom)
+              .stroke({ color: 0x62e6de, alpha: 0.24, width: 3.4 });
+            gGround
+              .ellipse(sx, sy, ring.rx, ring.ry)
+              .stroke({ color: 0x6ef2ea, alpha: 0.96, width: 2.2 });
             this.entityGroundDirty = true;
           } else if (isAttackable) {
-            const pulse = 0.65 + Math.sin(timeSeconds * 6) * 0.3;
+            const pulse = 0.68 + Math.sin(timeSeconds * 6) * 0.28;
+            const ring = computeSelectionRingRadii(20, zoom);
             gGround
-              .ellipse(sx, sy, 19 * zoom, 9.5 * zoom)
+              .ellipse(sx, sy, ring.rx, ring.ry)
               .stroke({
                 color: inAoePreview ? 0xe284ff : 0xf55c5c,
                 alpha: pulse,
-                width: inAoePreview ? 3.2 : 2.6,
+                width: inAoePreview ? 3.0 : 2.5,
               });
             this.entityGroundDirty = true;
           }
@@ -2755,7 +2932,7 @@ export class PixiIsometricRenderer {
         const s = TILE_IMG_SCALE * zoom;
         const sp = this.entitySpritePool!.acquire(optTex, zIndex);
         sp.anchor.set(0.5, 0);
-        sp.position.set(Math.floor(cx), Math.floor(cy - 54 * s));
+        sp.position.set(Math.round(cx), Math.round(cy - 54 * s));
         sp.scale.set(s, s);
         sp.alpha = wallAlpha;
         return;
@@ -2763,7 +2940,7 @@ export class PixiIsometricRenderer {
       const proc = this.atlas.getProceduralWallTexture(wallStyle, false, dimmed);
       const sp = this.entitySpritePool!.acquire(proc.texture, zIndex);
       sp.anchor.set(proc.anchorX / proc.width, proc.anchorY / proc.height);
-      sp.position.set(Math.floor(cx), Math.floor(cy));
+      sp.position.set(Math.round(cx), Math.round(cy));
       sp.scale.set(zoom, zoom);
       sp.alpha = occluded ? WALL_OCCLUDED_ALPHA : 1;
       return;
@@ -2775,7 +2952,7 @@ export class PixiIsometricRenderer {
         const s = TILE_IMG_SCALE * zoom;
         const sp = this.entitySpritePool!.acquire(pillarTex, zIndex);
         sp.anchor.set(0.5, 0);
-        sp.position.set(Math.floor(cx), Math.floor(cy - 54 * s));
+        sp.position.set(Math.round(cx), Math.round(cy - 54 * s));
         sp.scale.set(s, s);
         sp.alpha = wallAlpha;
         return;
@@ -2785,7 +2962,7 @@ export class PixiIsometricRenderer {
       if (baked) {
         const sp = this.entitySpritePool!.acquire(baked.texture, zIndex);
         sp.anchor.set(baked.anchorX / baked.width, baked.anchorY / baked.height);
-        sp.position.set(Math.floor(cx), Math.floor(cy));
+        sp.position.set(Math.round(cx), Math.round(cy));
         sp.scale.set(zoom, zoom);
         sp.alpha = wallAlpha;
         return;
@@ -2795,7 +2972,7 @@ export class PixiIsometricRenderer {
     const fallback = this.atlas.getProceduralWallTexture(0, isPillar, dimmed);
     const sp = this.entitySpritePool!.acquire(fallback.texture, zIndex);
     sp.anchor.set(fallback.anchorX / fallback.width, fallback.anchorY / fallback.height);
-    sp.position.set(Math.floor(cx), Math.floor(cy));
+    sp.position.set(Math.round(cx), Math.round(cy));
     sp.scale.set(zoom, zoom);
     sp.alpha = occluded ? WALL_OCCLUDED_ALPHA : 1;
   }
@@ -2809,12 +2986,13 @@ export class PixiIsometricRenderer {
     phase: number,
     zIndex: number
   ): void {
+    this.emitContactShadow(cx, cy, 17 * zoom, zoom, visible ? 0.42 : 0.22, zIndex, 2);
     if (visible) {
-      const flick = 0.78 + Math.sin(time * 8 + phase) * 0.22;
-      const glow = this.entitySpritePool!.acquire(this.atlas.getBrazierGlowTexture(), zIndex);
+      const flick = 0.58 + Math.sin(time * 8 + phase) * 0.16;
+      const glow = this.entitySpritePool!.acquire(this.atlas.getBrazierGlowTexture(), zIndex + 1);
       glow.anchor.set(0.5, 0.5);
-      glow.position.set(Math.floor(cx), Math.floor(cy - 36 * zoom));
-      const glowSize = Math.floor(104 * zoom);
+      glow.position.set(Math.round(cx), Math.round(cy - 36 * zoom));
+      const glowSize = Math.round(76 * zoom);
       glow.width = glowSize;
       glow.height = glowSize;
       glow.alpha = flick;
@@ -2822,15 +3000,15 @@ export class PixiIsometricRenderer {
     const tex = this.atlas.getAssetTexture(getPropAssetKey("brazier"));
     if (tex) {
       const s = TILE_IMG_SCALE * zoom;
-      const sp = this.entitySpritePool!.acquire(tex, zIndex + 1);
+      const sp = this.entitySpritePool!.acquire(tex, zIndex + 2);
       sp.anchor.set(0.5, 0);
-      sp.position.set(Math.floor(cx), Math.floor(cy - 54 * s));
+      sp.position.set(Math.round(cx), Math.round(cy - 54 * s));
       sp.scale.set(s, s);
       sp.alpha = visible ? 1 : 0.45;
       return;
     }
-    const g = this.entityGraphicsPool!.acquire(zIndex + 1);
-    g.position.set(Math.floor(cx), Math.floor(cy));
+    const g = this.entityGraphicsPool!.acquire(zIndex + 2);
+    g.position.set(Math.round(cx), Math.round(cy));
     g.scale.set(zoom, zoom);
     g.alpha = visible ? 1 : 0.45;
     g.rect(-5, -14, 10, 14).fill(0x2b2f38);
@@ -2849,12 +3027,13 @@ export class PixiIsometricRenderer {
     visible: boolean,
     zIndex: number
   ): void {
+    this.emitContactShadow(cx, cy, 18 * zoom, zoom, visible ? 0.44 : 0.22, zIndex, 2);
     if (!drained && visible) {
-      const pulse = 0.68 + Math.sin(time * 4.2) * 0.25;
-      const glow = this.entitySpritePool!.acquire(this.atlas.getVialGlowTexture(), zIndex);
+      const pulse = 0.54 + Math.sin(time * 4.2) * 0.18;
+      const glow = this.entitySpritePool!.acquire(this.atlas.getVialGlowTexture(), zIndex + 1);
       glow.anchor.set(0.5, 0.5);
-      glow.position.set(Math.floor(cx), Math.floor(cy - 34 * zoom));
-      const glowSize = Math.floor(92 * zoom);
+      glow.position.set(Math.round(cx), Math.round(cy - 34 * zoom));
+      const glowSize = Math.round(82 * zoom);
       glow.width = glowSize;
       glow.height = glowSize;
       glow.alpha = pulse;
@@ -2863,15 +3042,15 @@ export class PixiIsometricRenderer {
     if (tex) {
       const s = TILE_IMG_SCALE * zoom;
       const anchorY = drained ? 30 : 47;
-      const sp = this.entitySpritePool!.acquire(tex, zIndex + 1);
+      const sp = this.entitySpritePool!.acquire(tex, zIndex + 2);
       sp.anchor.set(0.5, 0);
-      sp.position.set(Math.floor(cx), Math.floor(cy - anchorY * s));
+      sp.position.set(Math.round(cx), Math.round(cy - anchorY * s));
       sp.scale.set(s, s);
       sp.alpha = visible ? 1 : 0.45;
       return;
     }
-    const g = this.entityGraphicsPool!.acquire(zIndex + 1);
-    g.position.set(Math.floor(cx), Math.floor(cy));
+    const g = this.entityGraphicsPool!.acquire(zIndex + 2);
+    g.position.set(Math.round(cx), Math.round(cy));
     g.scale.set(zoom, zoom);
     g.alpha = visible ? 1 : 0.45;
     g.rect(-10, -18, 20, 18).fill(0x4d4c52);
@@ -2895,14 +3074,14 @@ export class PixiIsometricRenderer {
       const scale = drawH / Math.max(1, tex.height);
       const sp = this.entitySpritePool!.acquire(tex, zIndex);
       sp.anchor.set(0.5, 1);
-      sp.position.set(Math.floor(cx), Math.floor(cy + footOffsetPx * zoom));
+      sp.position.set(Math.round(cx), Math.round(cy + footOffsetPx * zoom));
       sp.scale.set(flipX ? -scale : scale, scale);
       sp.alpha = visible ? 1 : 0.5;
       return;
     }
     // Minimal fallback while PNG loads
     const g = this.entityGraphicsPool!.acquire(zIndex);
-    g.position.set(Math.floor(cx), Math.floor(cy));
+    g.position.set(Math.round(cx), Math.round(cy));
     g.scale.set(zoom, zoom);
     g.alpha = visible ? 1 : 0.5;
     g.ellipse(0, 4, 18, 8).fill({ color: 0x000000, alpha: 0.36 });
@@ -2920,53 +3099,54 @@ export class PixiIsometricRenderer {
     labelKey: string,
     zIndex: number
   ): void {
-    const pulse = (useTownGate ? 0.55 : 0.65) + Math.sin(time * 3.0) * 0.25;
-    const glow = this.entitySpritePool!.acquire(this.atlas.getExitGlowTexture(), zIndex);
+    this.emitContactShadow(cx, cy, 24 * zoom, zoom, 0.36, zIndex, 3);
+    const pulse = (useTownGate ? 0.45 : 0.55) + Math.sin(time * 3.0) * 0.2;
+    const glow = this.entitySpritePool!.acquire(this.atlas.getExitGlowTexture(), zIndex + 1);
     glow.anchor.set(0.5, 0.5);
-    glow.position.set(Math.floor(cx), Math.floor(cy - 28 * zoom));
-    const glowSize = Math.floor(96 * zoom);
+    glow.position.set(Math.round(cx), Math.round(cy - 28 * zoom));
+    const glowSize = Math.round(88 * zoom);
     glow.width = glowSize;
     glow.height = glowSize;
     glow.alpha = pulse;
 
-    let labelY = Math.floor(cy - 54 * zoom);
+    let labelY = Math.round(cy - 54 * zoom);
     const townGateTex = useTownGate
       ? this.atlas.getAssetTexture(TOWN_PROP_KEYS.town_gate)
       : null;
     if (townGateTex) {
       const drawH = Math.max(1, Math.round(82 * zoom));
       const scale = drawH / Math.max(1, townGateTex.height);
-      const sp = this.entitySpritePool!.acquire(townGateTex, zIndex + 1);
+      const sp = this.entitySpritePool!.acquire(townGateTex, zIndex + 2);
       sp.anchor.set(0.5, 1);
-      sp.position.set(Math.floor(cx), Math.floor(cy + 13 * zoom));
+      sp.position.set(Math.round(cx), Math.round(cy + 13 * zoom));
       sp.scale.set(flipX ? -scale : scale, scale);
-      labelY = Math.floor(cy - drawH + 9 * zoom);
+      labelY = Math.round(cy - drawH + 9 * zoom);
     } else {
       const archTex = this.atlas.getAssetTexture(getPropAssetKey("exit_archway"));
       if (archTex) {
         const s = 1.2 * zoom;
-        const sp = this.entitySpritePool!.acquire(archTex, zIndex + 1);
+        const sp = this.entitySpritePool!.acquire(archTex, zIndex + 2);
         sp.anchor.set(0.5, 0);
-        sp.position.set(Math.floor(cx), Math.floor(cy - 52 * s));
+        sp.position.set(Math.round(cx), Math.round(cy - 52 * s));
         sp.scale.set(flipX ? -s : s, s);
-        labelY = Math.floor(cy - 58 * s);
+        labelY = Math.round(cy - 58 * s);
       } else {
-        const g = this.entityGraphicsPool!.acquire(zIndex + 1);
-        g.position.set(Math.floor(cx), Math.floor(cy));
+        const g = this.entityGraphicsPool!.acquire(zIndex + 2);
+        g.position.set(Math.round(cx), Math.round(cy));
         g.scale.set(zoom, zoom);
         g.arc(0, -20, 16, Math.PI, Math.PI * 2)
           .lineTo(16, 2)
           .moveTo(-16, -20)
           .lineTo(-16, 2)
           .stroke({ color: 0x8ce8a5, width: 3 });
-        labelY = Math.floor(cy - 42 * zoom);
+        labelY = Math.round(cy - 42 * zoom);
       }
     }
 
     this.placeEntityLabel(
       labelKey,
       label.toUpperCase(),
-      Math.floor(cx),
+      Math.round(cx),
       labelY,
       useTownGate ? "#f2ffe8" : "#d9ffe3",
       9,
@@ -3137,18 +3317,13 @@ export class PixiIsometricRenderer {
     }
 
     if (tex) {
-      const shadow = this.entitySpritePool!.acquire(this.atlas.getDropShadowTexture(), zIndex - 1);
-      shadow.anchor.set(0.5, 0.5);
-      shadow.position.set(anchorX, Math.floor(anchorY + 2));
-      shadow.width = Math.max(4, Math.round(28 * zoom));
-      shadow.height = Math.max(2, Math.round(12 * zoom));
-      shadow.alpha = 0.42 * alpha;
+      this.emitContactShadow(anchorX, anchorY, 15 * zoom, zoom, 0.46 * alpha, zIndex, 2);
 
       const targetH = NPC_SPRITE_DRAW_HEIGHT * zoom;
       const scale = targetH / Math.max(1, tex.height);
-      const sp = this.entitySpritePool!.acquire(tex, zIndex);
+      const sp = this.entitySpritePool!.acquire(tex, zIndex + 1);
       sp.anchor.set(0.5, 1);
-      sp.position.set(anchorX, Math.floor(anchorY + 2 * zoom + bobPx));
+      sp.position.set(anchorX, Math.round(anchorY + 2 * zoom + bobPx));
       sp.scale.set(facesLeft ? -scale : scale, scale);
       sp.alpha = alpha;
 
@@ -3215,8 +3390,7 @@ export class PixiIsometricRenderer {
         anchor: 0.5,
         roundPixels: true,
       });
-      label.zIndex = 100001;
-      this.layers!.ySortedEntitiesLayer.addChild(label);
+      this.entityLabelGroup!.addChild(label);
       this.entityLabelTexts.set(key, label);
     } else {
       if (label.text !== content) label.text = content;
@@ -3289,10 +3463,10 @@ export class PixiIsometricRenderer {
     const telegraphColor = anim?.telegraphColor ?? "#ffd966";
     const summonProgress = anim?.summonProgress ?? null;
 
-    const baseAnchorX = Math.floor(screenX);
-    const baseAnchorY = Math.floor(screenY);
-    const anchorX = Math.floor(screenX + animOffsetX);
-    const anchorY = Math.floor(screenY + animOffsetY);
+    const baseAnchorX = Math.round(screenX);
+    const baseAnchorY = Math.round(screenY);
+    const anchorX = Math.round(screenX + animOffsetX);
+    const anchorY = Math.round(screenY + animOffsetY);
 
     let bobPx = 0;
     let shadowAlpha = 0.44;
@@ -3327,8 +3501,9 @@ export class PixiIsometricRenderer {
     if (telegraphAlpha > 0.01) {
       const col = parseColorHex(telegraphColor, 0xffd966);
       const gTele = this.entityTelegraphGraphics!;
+      const teleRing = computeSelectionRingRadii(22, zoom);
       gTele
-        .ellipse(baseAnchorX, baseAnchorY, 21 * zoom, 10 * zoom)
+        .ellipse(baseAnchorX, baseAnchorY, teleRing.rx, teleRing.ry)
         .fill({ color: col, alpha: Math.min(0.32, telegraphAlpha * 0.3) })
         .stroke({ color: col, alpha: Math.min(1, telegraphAlpha), width: Math.max(1.8, 2.8 * zoom) });
       this.entityTelegraphDirty = true;
@@ -3344,9 +3519,12 @@ export class PixiIsometricRenderer {
             resolvedAnim,
             animBaseTex,
             this.layers.ySortedEntitiesLayer,
-            zIndex + 1
+            zIndex + 2
           )
         : null;
+
+    const effectiveShadowAlpha =
+      (spec.hasBakedShadow ? shadowAlpha * 0.58 : shadowAlpha) * clampedAlpha;
 
     if (activeAnimSprite && resolvedAnim) {
       const targetHeight = resolvedAnim.entry.drawHeight ?? spec.drawHeight;
@@ -3357,24 +3535,25 @@ export class PixiIsometricRenderer {
       );
       const flipX = facing === "sw" || facing === "nw";
 
-      if (!spec.hasBakedShadow) {
-        const shadow = this.entitySpritePool!.acquire(this.atlas.getDropShadowTexture(), zIndex - 1);
-        shadow.anchor.set(0.5, 0.5);
-        shadow.position.set(anchorX, Math.floor(baseAnchorY + 2));
-        shadow.width = Math.max(4, Math.round(shadowRx * scaleX * 2));
-        shadow.height = Math.max(2, Math.round(shadowRx * 0.84));
-        shadow.alpha = shadowAlpha * clampedAlpha;
-      }
+      this.emitContactShadow(
+        anchorX,
+        baseAnchorY,
+        shadowRx * scaleX,
+        zoom,
+        effectiveShadowAlpha,
+        zIndex,
+        2
+      );
 
-      activeAnimSprite.position.set(anchorX, Math.floor(anchorY + footLift + bobPx));
+      activeAnimSprite.position.set(anchorX, Math.round(anchorY + footLift + bobPx));
       activeAnimSprite.scale.set((flipX ? -scaleX : scaleX) * scale, scaleY * scale);
       activeAnimSprite.alpha = clampedAlpha;
 
       if (hitFlashAlpha > 0.02) {
         const flashTint = parseColorHex(hitFlashColor, 0xff665c);
-        const flashSp = this.entitySpritePool!.acquire(activeAnimSprite.texture, zIndex + 2);
+        const flashSp = this.entitySpritePool!.acquire(activeAnimSprite.texture, zIndex + 3);
         flashSp.anchor.set(resolvedAnim.entry.anchorX, resolvedAnim.entry.anchorY);
-        flashSp.position.set(anchorX, Math.floor(anchorY + footLift + bobPx));
+        flashSp.position.set(anchorX, Math.round(anchorY + footLift + bobPx));
         flashSp.scale.set((flipX ? -scaleX : scaleX) * scale, scaleY * scale);
         flashSp.tint = flashTint;
         flashSp.blendMode = this.currentUseAdditiveVfx ? "add" : "screen";
@@ -3384,31 +3563,33 @@ export class PixiIsometricRenderer {
       const scale = (spec.drawHeight * zoom) / Math.max(1, tex.height);
       const footLift = Math.round(spec.feetOffsetY * zoom);
 
-      if (!spec.hasBakedShadow) {
-        const shadow = this.entitySpritePool!.acquire(this.atlas.getDropShadowTexture(), zIndex - 1);
-        shadow.anchor.set(0.5, 0.5);
-        shadow.position.set(anchorX, Math.floor(baseAnchorY + 2));
-        shadow.width = Math.max(4, Math.round(shadowRx * scaleX * 2));
-        shadow.height = Math.max(2, Math.round(shadowRx * 0.84));
-        shadow.alpha = shadowAlpha * clampedAlpha;
-      }
+      this.emitContactShadow(
+        anchorX,
+        baseAnchorY,
+        shadowRx * scaleX,
+        zoom,
+        effectiveShadowAlpha,
+        zIndex,
+        2
+      );
 
       if (kind === "lantern_wisp" || kind === "cinder_weaver") {
-        const haloSize = Math.floor(60 * zoom);
-        const haloY = Math.floor(anchorY - drawH * 0.36 + bobPx);
+        const haloSize = Math.round(56 * zoom);
+        const haloY = Math.round(anchorY - drawH * 0.36 + bobPx);
         const haloTex =
           kind === "cinder_weaver"
             ? this.atlas.getCinderWeaverGlowTexture()
             : this.atlas.getWispGlowTexture();
-        const halo = this.entitySpritePool!.acquire(haloTex, zIndex);
+        const halo = this.entitySpritePool!.acquire(haloTex, zIndex + 1);
         halo.anchor.set(0.5, 0.5);
         halo.position.set(anchorX, haloY);
         halo.width = haloSize;
         halo.height = haloSize;
-        halo.alpha = clampedAlpha;
+        halo.alpha = clampedAlpha * 0.78;
       } else if (kind === "obsidian_sentinel") {
+        const auraRing = computeSelectionRingRadii(22, zoom);
         gGround
-          .ellipse(anchorX, baseAnchorY, 22 * zoom, 10 * zoom)
+          .ellipse(anchorX, baseAnchorY, auraRing.rx, auraRing.ry)
           .stroke({
             color: 0x6bf4ff,
             alpha: 0.48 * clampedAlpha,
@@ -3417,18 +3598,18 @@ export class PixiIsometricRenderer {
         this.entityGroundDirty = true;
       }
 
-      const sp = this.entitySpritePool!.acquire(tex, zIndex + 1);
+      const sp = this.entitySpritePool!.acquire(tex, zIndex + 2);
       sp.anchor.set(0.5, 1);
-      sp.position.set(anchorX, Math.floor(anchorY + footLift + bobPx));
+      sp.position.set(anchorX, Math.round(anchorY + footLift + bobPx));
       sp.scale.set((spec.flipX ? -scaleX : scaleX) * scale, scaleY * scale);
       sp.alpha = clampedAlpha;
 
       // Hit-flash additive GPU overlay
       if (hitFlashAlpha > 0.02) {
         const flashTint = parseColorHex(hitFlashColor, 0xff665c);
-        const flashSp = this.entitySpritePool!.acquire(tex, zIndex + 2);
+        const flashSp = this.entitySpritePool!.acquire(tex, zIndex + 3);
         flashSp.anchor.set(0.5, 1);
-        flashSp.position.set(anchorX, Math.floor(anchorY + footLift + bobPx));
+        flashSp.position.set(anchorX, Math.round(anchorY + footLift + bobPx));
         flashSp.scale.set((spec.flipX ? -scaleX : scaleX) * scale, scaleY * scale);
         flashSp.tint = flashTint;
         flashSp.blendMode = this.currentUseAdditiveVfx ? "add" : "screen";
@@ -3436,17 +3617,20 @@ export class PixiIsometricRenderer {
       }
     } else {
       // Fallback silhouette sprite while PNG loads
-      const shadow = this.entitySpritePool!.acquire(this.atlas.getDropShadowTexture(), zIndex - 1);
-      shadow.anchor.set(0.5, 0.5);
-      shadow.position.set(anchorX, Math.floor(baseAnchorY + 2));
-      shadow.width = Math.max(4, Math.round(shadowRx * scaleX * 2));
-      shadow.height = Math.max(2, Math.round(shadowRx * 0.84));
-      shadow.alpha = shadowAlpha * clampedAlpha;
+      this.emitContactShadow(
+        anchorX,
+        baseAnchorY,
+        shadowRx * scaleX,
+        zoom,
+        shadowAlpha * clampedAlpha,
+        zIndex,
+        2
+      );
 
       const fbTex = this.atlas.getFallbackSilhouetteTexture(kind);
-      const sp = this.entitySpritePool!.acquire(fbTex, zIndex + 1);
+      const sp = this.entitySpritePool!.acquire(fbTex, zIndex + 2);
       sp.anchor.set(0.5, 74 / 84);
-      sp.position.set(anchorX, Math.floor(anchorY + bobPx));
+      sp.position.set(anchorX, Math.round(anchorY + bobPx));
       sp.scale.set(scaleX * zoom, scaleY * zoom);
       sp.alpha = clampedAlpha;
       if (hitFlashAlpha > 0.02) {

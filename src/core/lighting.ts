@@ -36,11 +36,11 @@ export interface LightingCatalog {
 
 export const DEFAULT_LIGHTING_PRESET: ZoneLightingPreset = Object.freeze({
   zoneId: "_default",
-  ambientTint: "#1a1f30",
-  darknessOpacity: 0.42,
+  ambientTint: "#121828",
+  darknessOpacity: 0.44,
   playerLantern: true,
   playerLanternRadius: 170,
-  playerLanternColor: "#ffcb84",
+  playerLanternColor: "#ffc074",
   ambientParticles: "ash",
   heatShimmer: false,
 });
