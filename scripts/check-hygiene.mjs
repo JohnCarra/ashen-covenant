@@ -28,8 +28,13 @@ const CORE_FORBIDDEN = [
       /\b(window|document|navigator|HTMLElement|HTMLCanvasElement|CanvasRenderingContext2D|localStorage|sessionStorage|AudioContext|webkitAudioContext)\b/,
   },
   {
+    name: "pixi.js import in src/core/",
+    pattern:
+      /(?:from\s+|import\s*\(?\s*|require\s*\(\s*)["'](?:pixi\.js(?:\/[^"']*)?|@pixi\/[^"']*)["']/,
+  },
+  {
     name: "forbidden layer import in src/core/",
-    pattern: /from\s+["'](?:\.\.\/(?:render|ui|audio)\/|pixi)/,
+    pattern: /from\s+["'](?:\.\.\/(?:render|ui|audio)\/)/,
   },
 ];
 
@@ -415,6 +420,68 @@ function checkLegacyTerminology(violations) {
   return files.length;
 }
 
+const HEX_COLOR_PATTERN = /^#[0-9a-fA-F]{6}$/;
+
+function checkLightingCoverage(violations) {
+  const indexPath = path.join(ZONES_DIR, "index.json");
+  const lightingPath = path.join(DATA_DIR, "lighting.json");
+  if (!fs.existsSync(lightingPath)) {
+    violations.push("data/lighting.json — lighting preset file is missing");
+    return 0;
+  }
+  if (!fs.existsSync(indexPath)) {
+    return 0; // reported by checkZoneManifest
+  }
+  let zoneIds;
+  let lightingEntries;
+  try {
+    zoneIds = readJson(indexPath).zones ?? [];
+    lightingEntries = readJson(lightingPath);
+  } catch (error) {
+    violations.push(`data/lighting.json — invalid JSON: ${error.message}`);
+    return 0;
+  }
+  if (!Array.isArray(lightingEntries)) {
+    violations.push("data/lighting.json — root value must be an array of zone lighting presets");
+    return 0;
+  }
+
+  const seen = new Set();
+  for (const entry of lightingEntries) {
+    const zid = typeof entry?.zoneId === "string" ? entry.zoneId.trim() : "";
+    if (!zid) {
+      violations.push("data/lighting.json — entry is missing a valid zoneId");
+      continue;
+    }
+    if (seen.has(zid)) {
+      violations.push(`data/lighting.json — duplicate lighting preset for zone "${zid}"`);
+      continue;
+    }
+    seen.add(zid);
+    if (!zoneIds.includes(zid)) {
+      violations.push(`data/lighting.json — preset references unregistered zone "${zid}"`);
+    }
+    if (typeof entry.ambientTint !== "string" || !HEX_COLOR_PATTERN.test(entry.ambientTint)) {
+      violations.push(`data/lighting.json — zone "${zid}" ambientTint must be a #RRGGBB hex color`);
+    }
+    if (
+      typeof entry.darknessOpacity !== "number" ||
+      !Number.isFinite(entry.darknessOpacity) ||
+      entry.darknessOpacity < 0 ||
+      entry.darknessOpacity > 0.9
+    ) {
+      violations.push(`data/lighting.json — zone "${zid}" darknessOpacity must be between 0 and 0.9`);
+    }
+  }
+
+  for (const zoneId of zoneIds) {
+    if (!seen.has(zoneId)) {
+      violations.push(`data/lighting.json — missing lighting preset for registered zone "${zoneId}"`);
+    }
+  }
+  return seen.size;
+}
+
 function checkChangelogVersionSync(violations) {
   const pkgPath = path.join(ROOT, "package.json");
   const changelogPath = path.join(ROOT, "CHANGELOG.md");
@@ -446,6 +513,7 @@ const dataCount = checkJsonNoBom(DATA_DIR, violations);
 const zoneCount = checkZoneManifest(violations);
 const mapCount = checkJsonNoBom(MAPS_DIR, violations, ".tmj");
 const invariantZoneCount = checkZoneInvariants(violations);
+const lightingZoneCount = checkLightingCoverage(violations);
 const artCount = checkArtReferences(violations);
 const terminologyCount = checkLegacyTerminology(violations);
 const version = checkChangelogVersionSync(violations);
@@ -462,5 +530,5 @@ console.log(
   `Hygiene check passed (v${version}, ${coreCount} src/core files, ${uiCount} src/ui files, ${dataCount} data JSON files incl. ${zoneCount} data/zones/*.json zones, ${mapCount} maps/*.tmj sources).`,
 );
 console.log(
-  `Invariant guards passed (${invariantZoneCount} zones with reachable exits, transitions, world-map links & NPC art; ${artCount} art references; ${terminologyCount} files free of retired terminology).`,
+  `Invariant guards passed (${invariantZoneCount} zones with reachable exits, transitions, world-map links & NPC art; ${lightingZoneCount}/${invariantZoneCount} zone lighting presets; ${artCount} art references; ${terminologyCount} files free of retired terminology).`,
 );

@@ -672,6 +672,22 @@ export {
 } from "./zoneRegistry";
 
 export {
+  AmbientParticleStyleSchema,
+  ZoneLightingPresetSchema,
+  ZoneLightingListSchema,
+  DEFAULT_LIGHTING_PRESET,
+  createLightingCatalog,
+  getZoneLightingPreset,
+  computeFlickerMultiplier,
+  collectZoneLightSources,
+  type AmbientParticleStyle,
+  type ZoneLightingPreset,
+  type LightingCatalog,
+  type DynamicLightKind,
+  type DynamicLightSource,
+} from "./lighting";
+
+export {
   PrologueSlideSchema,
   StoryActSchema,
   StoryDefinitionSchema,

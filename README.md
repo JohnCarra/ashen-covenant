@@ -4,7 +4,7 @@
 [![CodeQL](https://github.com/JohnCarra/ashen-covenant/actions/workflows/codeql.yml/badge.svg)](https://github.com/JohnCarra/ashen-covenant/actions/workflows/codeql.yml)
 [![Deploy to GitHub Pages](https://github.com/JohnCarra/ashen-covenant/actions/workflows/pages.yml/badge.svg)](https://github.com/JohnCarra/ashen-covenant/actions/workflows/pages.yml)
 
-A medieval fantasy turn-based isometric CRPG featuring construct binding, five-way faction politics, and tactical grid combat, built with a pure headless TypeScript simulation (`src/core/`), Zod-validated JSON content (`data/`) and saves (`src/core/persistence.ts`), custom isometric PNG art, a zero-asset procedural Web Audio synthesizer, Vitest unit tests (`tests/`), and a full-viewport Canvas 2D browser client bundled with Vite.
+A medieval fantasy turn-based isometric CRPG featuring construct binding, five-way faction politics, and tactical grid combat, built with a pure headless TypeScript simulation (`src/core/`), Zod-validated JSON content (`data/`) and saves (`src/core/persistence.ts`), custom isometric PNG art, a zero-asset procedural Web Audio synthesizer, Vitest unit tests (`tests/`), and a full-viewport PixiJS v8 WebGL browser client bundled with Vite.
 
 **Live Play (GitHub Pages):** https://johncarra.github.io/ashen-covenant/  
 *(100% client-side static build — no backend, accounts, or tracking. Deploys automatically when PRs merge into `main`.)*
@@ -16,14 +16,14 @@ A medieval fantasy turn-based isometric CRPG featuring construct binding, five-w
 | Layer | Technology |
 | --- | --- |
 | Core Simulation | Pure TypeScript (`^7.1.2`, strict mode), Mulberry32 deterministic PRNG, Zod (`^4.6.7`) |
-| Client & Build | HTML5 Canvas 2D (2:1 isometric), Vite (`^8.4.5`), Web Audio API |
+| Client & Build | PixiJS v8 (`8.24.0`, WebGL2 + nearest-neighbor pixel locking & Canvas fallback), Vite (`^8.4.5`), Web Audio API |
 | Testing | Vitest (`^5.1.2`) + V8 coverage (`src/core/`), Playwright (`^1.66.1`, Chromium) browser E2E smoke tests |
 | Art Pipeline | Python 3 + Pillow (`scripts/slice_assets.py`) → 69 PNGs + `public/assets/manifest.json` |
 | CI/CD & Security | GitHub Actions (Node.js 24, SHA-pinned, parallel quality/E2E/build jobs), CodeQL (`security-extended`), Dependabot, `npm audit`, `npm run check:hygiene` |
 
 ---
 
-## Current State (`0.29.1`)
+## Current State (`0.30.0`)
 
 `main` ships a playable **3-Act / Chapters 1–3** branching campaign across **The Ashen Marches** and the **Daylight Outlands**, opening with a 3-slide Indentured Apprentice prologue, playable *Apprentice Quarters* intro room, lore-backed Zone/Act transitions, and the main quest spine **"The Indenture & The Fractured Seal"**:
 
@@ -31,13 +31,13 @@ A medieval fantasy turn-based isometric CRPG featuring construct binding, five-w
 <!-- AUTO-STATS:START -->
 | Metric | Count |
 | --- | --- |
-| Release Version | `0.29.1` |
+| Release Version | `0.30.0` |
 | Playable Zones | 11 (18 NPCs) |
 | Factions / Dialogues | 8 factions · 18 dialogue trees |
 | Quests & Items | 18 quests · 32 items |
-| Pure Core Modules | 31 modules (`src/core/`) · 25 Zod JSON files |
+| Pure Core Modules | 32 modules (`src/core/`) · 26 Zod JSON files |
 | Bundled Art Assets | 69 PNGs (36 sprites) |
-| Automated Test Suites | 35 Vitest suites (`tests/`) |
+| Automated Test Suites | 36 Vitest suites (`tests/`) |
 <!-- AUTO-STATS:END -->
 
 - **11 Playable Zones (Intro Quarters + Chapters 1–2 Under-Foundry + Early Starter Camp + Optional Side Vault + Chapter 3 Daylight Outlands):**
@@ -66,7 +66,7 @@ A medieval fantasy turn-based isometric CRPG featuring construct binding, five-w
 - **6 Skills, Spells & Tactical Statuses:** `Melee Strike`, `Cinder Bolt`, `Mend Construct` (heals & cleanses *Acid*/*Snare*), `Shatter Hex` (5-tile cross AoE + *Shattered* debuff), `War-Ward` (*Warded* mitigation buff), and `Blight Dart` (inflicts *Acid*), alongside deterministic **Acid** (start-of-turn DoT + armor reduction), **Stun** (turn-skip), and **Snare** (root allowing attacks/spells) conditions, plain-English tooltips, hotbar hover range/LoS grids, target damage pills, and spell VFX.
 - **Forge / Anvil Crafting & Living Patrols (`src/core/crafting.ts`, `src/core/patrol.ts`):** Interactive **Forges** in *Foundry Courtyard* and *The Smuggler's Alcove* open a plain-English Forge Crafting modal combining 4 reagents (*Cinder Core*, *Tempered Ash-Steel*, *Vial of Corrosive Bile*, *Runed Band*), base gear, and Gold across 5 Zod-validated recipes (`data/recipes.json`) into upgraded equipment and throwable tactical bombs (*Corrosive Acid Flask*, *Kiln Concussion Bomb*, *Cinder-Web Bolas*). Patrolling enemies step along ping-pong waypoints in Peace Mode (respecting closed doors and obstacles) and trigger Combat Mode with alerts when the party enters their `aggroRadius` with clear Line of Sight.
 - **Interactive Dungeon Mechanics & Mechanics Skill (`src/core/interactivity.ts`):** Closed doors block movement, summon placement, Fog of War, and ranged Line of Sight until unlocked via keys, Mechanics checks, or linked levers; moving within 2 tiles passively scans for armed traps in LoS; stepping on armed traps triggers damage and status effects (`burn`, `poison`, `snare`, `blast`), while clicking adjacent detected traps disarms them for bonus XP (with plain-English hover tooltips, procedural SFX, and full save/zone-snapshot persistence).
-- **Isometric Exploration, 360° Camera & Kinetic Tactical Combat:** Full-screen 2:1 Canvas 2D viewport with pre-baked floor caching, frustum culling, pure 360° pan/zoom camera controller (`src/render/camera.ts`) with micro-screen-shake and minimap zoom controls, real-time BFS exploration with shared party Fog of War, automatic seamless transition into turn-based AP combat, Bresenham wall LoS, 2-tier stacked walls with automatic actor occlusion fade, sequenced combat animations (`src/render/combatAnimations.ts`) with class `attack`/`cast` frames, archetype telegraphs/lunges/projectiles across all enemies/constructs/bosses, silhouette hit-flashes, summon materialization rings, death collapse fades, `Q`/`E` party cycling, and a double-tap unused-AP End Turn guard.
+- **PixiJS v8 WebGL Isometric Renderer, Dynamic Lighting, Atmospheric VFX & 360° Camera (`0.30.0`):** Full-screen 2:1 PixiJS v8 (`preference: "webgl"`, `roundPixels: true`, `TextureStyle.defaultOptions.scaleMode = "nearest"`) 5-layer scene graph (`groundLayer`, `ySortedEntitiesLayer`, `vfxLayer`, `lightingLayer`, `worldOverlayLayer`) with pre-baked floor caching, frustum culling, explicit zone-transition VRAM teardown, Zod-validated per-zone lighting presets (`data/lighting.json`) with multiplicative darkness and flickering radial point lights auto-bound to props/relics/constructs/player lantern, GPU additive/screen combat bloom, Corruption-tier `ColorMatrixFilter` mood grading, pooled ambient particle emitters (ash motes, forge embers, cellar dust), optional furnace heat shimmer, a persisted **Effects: High / Reduced** HUD toggle, pure 360° pan/zoom camera (`src/render/camera.ts`), 2-tier occlusion-fading walls, sequenced combat animations (`src/render/combatAnimations.ts`), `Q`/`E` party cycling, and a double-tap unused-AP End Turn guard.
 - **Progression, Gear, Gold & Quests:** XP leveling (+2 Attribute Points per level), **27 handcrafted items** (18 equipment items across `weapon`, `armor`, and `relic` slots—including forgeable gear, Chapter 2 rares *Crucible Edge*, *Sanctum Aegis Plate*, *Heart of the Kiln*, and 3 exclusive faction rewards *Justiciar's Oath-Halberd*, *Hearthbound Ward-Mantle*, and *Arbiter's Silver Seal*—5 consumables including **Crimson Draught**, **Aether Vial**, and throwable tactical bombs, plus 4 crafting reagents), visual **Paper-Doll Character & Gear** modal, loot chests, seeded enemy drops, Gold economy with faction-standing merchant discounts/markups (`-15%` allied to `+15%` hostile), and **12 auto-tracking quests** including 4 competing, mutually exclusive civil-war decrees.
 - **Prologue, Zone/Act Transitions & 3-Act Main Quest Spine (`0.28.0`, `src/core/story.ts`, `data/story.json`, `data/transitions.json`):** Post-character-creation 3-slide dark-ember **Prologue** with class-flavored narration, progress dots, and keyboard navigation (`Enter`/`Space`/`Escape`), lore-backed **Zone & Act Transition** overlays (first-visit readable with **Continue**, repeat-visit fast 650ms auto-fade with click-to-skip), and the 3-Act main storyline **"The Indenture & The Fractured Seal"** (*Act I: The Broken Kilns*, *Act II: The Price of Freedom*, *Act III: The Outlands Threshold*) tracked stage-by-stage in the Journal and tied directly into faction envoys and formal allegiance.
 - **Factions, Reputation & Allegiance Engine (`0.27.0`, `src/core/factions.ts`, `data/factions.json`):** Three rival political powers (**The Iron Covenant** — Order/Loyalist, **The Ashbound** — Rebel/Outlands, **The Free Artificers** — Pragmatist/Guild) alongside five regional civil-war houses, with `-100..+100` standing, five reputation tiers (*Hostile*, *Suspicious*, *Neutral*, *Trusted*, *Allied*), cross-faction rival ripples, a global **Order vs. Rebel** axis (`-100..+100`), irreversible formal allegiance locking before Envoy Kaelen in *Ashfall Outpost*, tier-based vendor/trainer price modifiers (`-15%` Allied to `+20%` Suspicious) with Hostile refusal and faction-gated stock/training, three mutually exclusive allegiance quests, subtle faction tags on gated dialogue choices, a DOM-only **Factions & Allegiance** Journal tab, and **5 corruption-aware campaign endings** (`src/core/endings.ts`) rendered as multi-slide Victory Epilogues.
@@ -113,6 +113,7 @@ See [CHANGELOG.md](CHANGELOG.md) for detailed release notes across every version
 | `0.28.0` | Prologue, Intro Room, Zone Transitions & 3-Act Main Storyline (`src/core/story.ts`, `data/story.json`, `data/transitions.json`, `maps/foundry_quarters.tmj`): 3-slide Indentured Apprentice prologue with class-flavored lines, playable *Apprentice Quarters* starting room with **Taskmaster Brann** (class-reactive greeting + first 3-way faction/order choice) and Apprentice Footlocker, lore-backed Zone/Act transition overlays (first-visit Continue + repeat-visit quick fade), 3-Act main quest **"The Indenture & The Fractured Seal"** with stage checklists, and backwards-compatible `seenPrologue`/`visitedZones` save migration |
 | `0.29.0` | Cellar Exit Gate fix, camp chatter/perf optimization, Unstable Ash Relics & Modular Epilogue (`src/core/relics.ts`, `src/core/epilogue.ts`, `data/relics.json`, `data/epilogue.json`): restored clickable `foundry_cellar` Exit Gate to *Foundry Courtyard*; enforced 18–30s per-NPC bark cooldowns, max 2 active bubbles, proximity gating, and backdrop/text-layout/HUD-sync optimizations in *Ash-Gate Camp* & *Ashfall Outpost*; added 6 Unstable Ash Relics (Absorb vs. Seal), 4 Corruption tiers, `minCorruption`/`maxCorruption`/`corruptionHijack` dialogue warping, and a 4–5 slide Modular Epilogue Slide Deck with backwards-compatible save migration |
 | `0.29.1` | QA, Regression, Playwright E2E & CI/CD Hardening: full-campaign headless integration suite across all 3 faction paths × low/high Corruption (`tests/integration/campaignPaths.test.ts`), frozen legacy-save JSON fixtures (`tests/fixtures/saves/`, `tests/integration/saveMigration.test.ts`), map/transition/art/terminology hygiene guards (`scripts/check-hygiene.mjs`), Vitest V8 coverage thresholds (`npm run test:coverage`), Playwright Chromium E2E smoke suite (`tests/e2e/smoke.spec.ts`, `npm run test:e2e`), and parallel least-privilege GitHub Actions CI (`quality-and-tests`, `playwright-e2e`, `build-check`) |
+| `0.30.0` | PixiJS v8 WebGL Renderer, Dynamic Zone Lighting & Atmospheric VFX Overhaul: migrated `src/render/` onto PixiJS v8 (`pixi.js@8.24.0`) with nearest-neighbor pixel locking, structured 5-layer scene graph, explicit zone-transition VRAM teardown, and `src/core/` `pixi.js` import guard; added Zod-validated `data/lighting.json` (`src/core/lighting.ts`, `src/render/pixiLighting.ts`) with 100% zone coverage, multiplicative ambient darkness, and flickering radial lights auto-bound to braziers, bonfires, forges, Exit Gates, player lantern, Ash Relics, and bound constructs; upgraded combat VFX and telegraphs to GPU additive/screen bloom, added Corruption-tier `ColorMatrixFilter` grading, pooled ambient particle emitters, furnace heat shimmer, and a persisted DOM-only **Effects: High / Reduced** toggle (`src/render/pixiEffects.ts`, `src/ui/hud.ts`) |
 
 ---
 
@@ -149,7 +150,7 @@ See [CHANGELOG.md](CHANGELOG.md) for detailed release notes across every version
 ```text
 ashen-covenant/
 ├── src/
-│   ├── core/               # Pure headless TypeScript simulation (31 modules; ZERO DOM/Canvas/Audio/Storage)
+│   ├── core/               # Pure headless TypeScript simulation (32 modules; ZERO DOM/Canvas/PixiJS/Audio/Storage)
 │   │   ├── binding.ts          # Soul-Breath capacity locking, bind/unbind/kill rules
 │   │   ├── classes.ts          # Playable classes, attribute allocation, stat computation
 │   │   ├── combat.ts           # Grid combat, AP, turns, LoS, AoE, Acid/Stun/Snare & hit/crit/armor math
@@ -163,6 +164,7 @@ ashen-covenant/
 │   │   ├── grid.ts             # Coordinates, Manhattan distance, BFS pathing, Bresenham LoS
 │   │   ├── interactivity.ts    # Doors, levers, traps, Mechanics skill checks, LoS/movement blocking & tooltips
 │   │   ├── items.ts            # Equipment/consumable/reagent schemas, XP/level curve, gold & drops
+│   │   ├── lighting.ts         # Zod zone lighting presets, sinusoidal flicker math & dynamic light auto-binding
 │   │   ├── patrol.ts           # Peace-mode ping-pong enemy patrol stepping & LoS aggroRadius combat trigger
 │   │   ├── persistence.ts      # Strict Zod safeParse save serialization & migration defaults
 │   │   ├── progression.ts      # XP, leveling, attribute allocation, equipment, potions & tactical bombs
@@ -182,9 +184,10 @@ ashen-covenant/
 │   │   ├── zoneSchema.ts       # Dependency-free Zod zone schemas (shared by core & Node tooling)
 │   │   └── index.ts            # Public core barrel export
 │   ├── data/               # Bundler-side data loaders (zoneData.ts via import.meta.glob)
-│   ├── render/             # Canvas 2D isometric renderer, 360° camera, combat animations, minimap & asset loader
+│   ├── render/             # PixiJS v8 WebGL isometric renderer, dynamic lighting, GPU VFX, camera & asset loader
 │   │   ├── assetLoader.ts, camera.ts, canvasRenderer.ts, combatAnimations.ts,
-│   │   ├── isoProjection.ts, minimapRenderer.ts, sprites.ts
+│   │   ├── isoProjection.ts, minimapRenderer.ts, pixiEffects.ts, pixiLighting.ts,
+│   │   ├── pixiRenderer.ts, pixiTextures.ts, sprites.ts
 │   ├── ui/                 # Safe zero-innerHTML HUD, paper-doll inventory, shop, title, transitions & world map
 │   │   ├── hud.ts, inventoryModal.ts, shopModal.ts, titleFlow.ts, transitionOverlay.ts, worldMap.ts
 │   ├── audio/              # Procedural Web Audio SFX synthesizer (soundEngine.ts)
@@ -192,7 +195,7 @@ ashen-covenant/
 │   └── styles.css          # Medieval wrought-iron & parchment UI styling
 ├── data/                   # Zod-validated UTF-8 (no BOM) JSON game data
 │   ├── classes.json, constructs.json, dialogue.json, epilogue.json, factions.json,
-│   ├── items.json, quests.json, recipes.json, relics.json, skills.json, story.json, transitions.json, worldMap.json
+│   ├── items.json, lighting.json, quests.json, recipes.json, relics.json, skills.json, story.json, transitions.json, worldMap.json
 │   └── zones/              # Modular per-zone JSON files (<zoneId>.json) + ordered index.json manifest
 ├── maps/                   # Tiled isometric JSON source maps (*.tmj) & tileset mapping guide (README.md)
 ├── public/assets/          # 69 bundled PNGs + manifest.json (creatures, icons, npcs, props, sprites, tiles, vfx)
@@ -211,7 +214,7 @@ ashen-covenant/
 ```
 
 ### Design Invariants (Enforced in CI)
-- **`src/core/` purity:** Zero DOM, Canvas, `AudioContext`, or `localStorage` imports; state is immutable and JSON-serializable (`npm run check:hygiene`).
+- **`src/core/` purity:** Zero DOM, Canvas, `pixi.js`, `AudioContext`, or `localStorage` imports; state is immutable and JSON-serializable (`npm run check:hygiene`).
 - **Safe plain-English UI:** `src/ui/` enforces zero `innerHTML` / `outerHTML` / `insertAdjacentHTML` / `eval` sinks and formats combat math into readable ranges with zero raw dice notation like `2d6+4` (`npm run check:hygiene`).
 - **Validated data, maps & saves:** All `data/*.json`, `data/zones/*.json`, and `maps/*.tmj` files are UTF-8 (no BOM) and validated with **Zod**; `tests/zoneIntegrity.test.ts` runs automated BFS flood-fill reachability checks across every registered zone in CI; `localStorage` saves pass strict **Zod `safeParse`** deserialization in `src/core/persistence.ts`.
 

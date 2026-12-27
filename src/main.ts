@@ -4,6 +4,7 @@ import rawDialogue from "../data/dialogue.json";
 import rawEpilogue from "../data/epilogue.json";
 import rawFactions from "../data/factions.json";
 import rawItems from "../data/items.json";
+import rawLighting from "../data/lighting.json";
 import rawQuests from "../data/quests.json";
 import rawRecipes from "../data/recipes.json";
 import rawRelics from "../data/relics.json";
@@ -39,6 +40,7 @@ import {
   createFactionCatalog,
   createGameSession,
   createItemCatalog,
+  createLightingCatalog,
   createQuestCatalog,
   createRecipeCatalog,
   createRelicCatalog,
@@ -86,6 +88,7 @@ import {
   getValidSkillTargets,
   getValidSummonTiles,
   getWorldMapState,
+  getZoneLightingPreset,
   getZoneTransition,
   getActForZone,
   interactWithDoor,
@@ -154,12 +157,18 @@ import {
   type WorldBounds,
 } from "./render/camera";
 import {
-  renderIsometricCanvas,
   type ActionAnimState,
   type FloatingNpcBark,
   type FloatingText,
   type SpellVfxEvent,
 } from "./render/canvasRenderer";
+import {
+  loadEffectsQuality,
+  saveEffectsQuality,
+  toggleEffectsQuality,
+  type EffectsQuality,
+} from "./render/pixiEffects";
+import { createPixiIsometricRenderer } from "./render/pixiRenderer";
 import {
   advanceCombatAnimations,
   clearCombatAnimations,
@@ -221,6 +230,10 @@ const recipeCatalog = createRecipeCatalog(rawRecipes, itemCatalog);
 const questCatalog = createQuestCatalog(rawQuests);
 const classCatalog = createClassCatalog(rawClasses, skillCatalog);
 const zoneCatalog = createZoneCatalog(rawZones);
+const lightingCatalog = createLightingCatalog(
+  rawLighting,
+  Object.keys(zoneCatalog)
+);
 const relicCatalog = createRelicCatalog(rawRelics, zoneCatalog);
 const epilogueCatalog = createEpilogueCatalog(rawEpilogue);
 const storyCatalog = createStoryCatalog(rawStory);
@@ -263,6 +276,7 @@ let worldMapSelectedZoneId: string = startingZone.id;
 let chapterVictoryOpen = false;
 let campaignVictoryOpen = false;
 let epilogueSlideIndex = 0;
+let effectsQuality: EffectsQuality = loadEffectsQuality();
 let walkPath: Position[] = [];
 let pendingInteraction:
   | { readonly type: "npc"; readonly id: string }
@@ -914,6 +928,11 @@ if (!app) {
 
 const canvas = document.createElement("canvas");
 canvas.id = "game-canvas";
+const isoRenderer = createPixiIsometricRenderer(canvas);
+void isoRenderer.init(viewportW, viewportH);
+window.addEventListener("beforeunload", () => {
+  isoRenderer.dispose();
+});
 
 function getActiveZoneBounds(): WorldBounds {
   return getZoneWorldBounds(
@@ -964,6 +983,7 @@ function syncCanvasDisplaySize(): void {
   viewportH = Math.max(1, window.innerHeight || 720);
   canvas.style.width = `${viewportW}px`;
   canvas.style.height = `${viewportH}px`;
+  isoRenderer.resize(viewportW, viewportH);
   camera = clampCameraToBounds(camera, getActiveZoneBounds());
   invalidateFrameCaches();
   if (worldMapOpen) {
@@ -1292,6 +1312,7 @@ function applyZoneArrival(
   floatingTexts = [];
   actionAnimByUnitId.clear();
   clearCombatAnimations(combatAnim);
+  isoRenderer.onZoneTransition(session.zoneId);
   invalidateFrameCaches();
   shapeMenuOpen = false;
   journalOpen = false;
@@ -1661,6 +1682,7 @@ function syncHud(): void {
       activeTrainer,
       campaignVictoryOpen,
       sfxMuted: soundEngine.isMuted(),
+      effectsQuality,
       zoom: camera.zoom,
     },
     {
@@ -1860,6 +1882,17 @@ function syncHud(): void {
       onToggleMute() {
         const muted = soundEngine.toggleMute();
         showToast(muted ? "SFX muted." : "SFX enabled.");
+        syncHud();
+      },
+      onToggleEffectsQuality() {
+        effectsQuality = toggleEffectsQuality(effectsQuality);
+        saveEffectsQuality(effectsQuality);
+        soundEngine.play("ui_click");
+        showToast(
+          effectsQuality === "reduced"
+            ? "Effects: Reduced (filters disabled, trimmed particles)."
+            : "Effects: High (full lighting, bloom, and filters)."
+        );
         syncHud();
       },
       onSpendAttribute(key) {
@@ -4034,7 +4067,7 @@ function frame(nowMs: number): void {
     updateTacticalPill(hudRoots, null);
   }
 
-  renderIsometricCanvas(canvas, session, {
+  isoRenderer.render(session, {
     camera,
     reachableTiles: cachedReachableTiles,
     attackableIds: cachedAttackableIds,
@@ -4057,6 +4090,8 @@ function frame(nowMs: number): void {
     npcQuestMarkers: refreshNpcQuestMarkers(),
     npcBarks,
     relics: getRelicsInZone(relicCatalog, session.zoneId),
+    lightingPreset: getZoneLightingPreset(lightingCatalog, session.zoneId),
+    effectsQuality,
     actionAnimByUnitId,
     spellVfx,
     floatingTexts,

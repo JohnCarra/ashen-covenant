@@ -6,15 +6,17 @@ const PREVIEW_URL = `http://127.0.0.1:${PREVIEW_PORT}`;
 
 export default defineConfig({
   testDir: "./tests/e2e",
-  fullyParallel: true,
+  fullyParallel: false,
   forbidOnly: isCI,
   retries: isCI ? 2 : 0,
-  workers: isCI ? 1 : undefined,
+  workers: 1,
   timeout: 30_000,
   expect: {
     timeout: 10_000,
   },
-  reporter: isCI ? [["github"], ["html", { open: "never" }]] : "list",
+  reporter: isCI
+    ? [["github"], ["html", { open: "never" }]]
+    : [["list"], ["html", { open: "never" }]],
   use: {
     baseURL: PREVIEW_URL,
     viewport: { width: 1280, height: 720 },

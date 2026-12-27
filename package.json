@@ -1,8 +1,8 @@
 {
   "name": "ashen-covenant",
-  "version": "0.29.1",
+  "version": "0.30.0",
   "private": true,
-  "description": "Medieval fantasy turn-based isometric CRPG featuring construct binding, faction politics, and tactical grid combat, built with headless TypeScript, Canvas 2D, Vite, and Vitest.",
+  "description": "Medieval fantasy turn-based isometric CRPG featuring construct binding, faction politics, and tactical grid combat, built with headless TypeScript, PixiJS v8 WebGL, Vite, and Vitest.",
   "type": "module",
   "engines": {
     "node": ">=24"
@@ -31,10 +31,12 @@
     "isometric",
     "typescript",
     "vite",
-    "canvas"
+    "pixijs",
+    "webgl"
   ],
   "license": "ISC",
   "dependencies": {
+    "pixi.js": "^8.24.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {

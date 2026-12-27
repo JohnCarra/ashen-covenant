@@ -2,6 +2,22 @@
 
 All notable changes to **Ashen Covenant** are documented in this file.
 
+## [0.30.0] — PixiJS v8 WebGL Renderer, Dynamic Zone Lighting & Atmospheric VFX Overhaul
+### Phase 1: 1:1 PixiJS v8 WebGL Renderer Parity Swap
+- Installed `pixi.js@8.24.0` and migrated the full-viewport isometric renderer from HTML5 Canvas 2D to a PixiJS v8 `Application` (`src/render/pixiRenderer.ts`, `src/render/pixiTextures.ts`) configured with `preference: "webgl"`, `roundPixels: true`, global `TextureStyle.defaultOptions.scaleMode = "nearest"`, and seamless Canvas fallback for software-only CI environments while keeping `src/core/` 100% headless.
+- Structured the scene graph into five explicit layers (`groundLayer`, `ySortedEntitiesLayer`, `vfxLayer`, `lightingLayer`, `worldOverlayLayer`) preserving 1:1 parity across isometric tiles, Y-sorted sprites/constructs, 2-tier occlusion-fading walls, 360° camera pan/zoom, combat timelines, projectiles, hit flashes, micro-shake, floating popups, and NPC speech barks without altering the `src/core/` snapshot contract.
+- Wired explicit VRAM teardown (`destroy({ children: true })` and transient zone texture disposal) on every zone transition and renderer disposal, added a dedicated `pixi.js` import guard for `src/core/` in `scripts/check-hygiene.mjs`, and hardened `playwright.config.ts` (`open: "never"`, single-worker WebGL stability) for clean headless Chromium E2E runs.
+
+### Phase 2: Data-Driven Zone Lighting & Flickering Point Lights
+- Created Zod-validated `data/lighting.json` and pure headless `src/core/lighting.ts` (`ZoneLightingPresetSchema`, `createLightingCatalog`, `computeFlickerMultiplier`, `collectZoneLightSources`) defining per-zone ambient tint, darkness opacity, player lantern settings, ambient particle style, and furnace shimmer across all 11 zones, enforced at 100% zone coverage by a new invariant guard in `scripts/check-hygiene.mjs`.
+- Implemented `src/render/pixiLighting.ts` (`DynamicLightingSystem`) rendering a single-pass multiplicative ambient darkness lightmap with soft flickering radial point-light cutouts automatically bound to existing Tiled props (braziers, bonfires, forges, undrained vials, lanterns/torches, Exit Gate beacons) and live entities (player lantern in dark zones, glowing Ash Relics, Soul-Breath construct auras) with zero map re-authoring required.
+- Added `tests/lightingAndVram.test.ts` covering `data/lighting.json` schema validation, 100% zone coverage, sinusoidal flicker determinism, dynamic light auto-binding, and zone-transition VRAM cleanup.
+
+### Phase 3: Additive Combat Bloom, Corruption Shaders, Ambient Particles & Effects Toggle
+- Upgraded combat projectiles, hit flashes, construct summon bursts, and tactical telegraphs in `src/render/pixiRenderer.ts` to GPU `"add"` / `"screen"` blend modes with luminous impact and projectile bloom halos.
+- Added `src/render/pixiEffects.ts` (`AtmosphericEffectsSystem`, `resolveEffectsProfile`) wiring a subtle `ColorMatrixFilter` color grade scaled by the player's Corruption tier (`unblemished` through `consumed`), a pooled PixiJS `ParticleContainer` for drifting ash motes, rising forge embers, and cellar dust, and an optional custom GLSL furnace heat shimmer filter for *The Crucible Sanctum*.
+- Added a DOM-only persisted **Effects: High / Reduced** toggle (`localStorage`, zero `innerHTML`) in `src/ui/hud.ts` and `src/main.ts` that disables post-processing filters and trims ambient particle budgets when set to Reduced; bumped `package.json` to `0.30.0` and synced `README.md` (`npm run docs:sync`) and `docs/GDD.md`.
+
 ## [0.29.1] — QA, Regression, Playwright E2E & CI/CD Hardening
 ### Full-Campaign Integration, Frozen Legacy Save Fixtures & Invariant Guards
 - Added headless full-campaign integration suite (`tests/integration/campaignPaths.test.ts`, 9 tests) driving fresh Binders from *Apprentice Quarters* through the `foundry_cellar` Exit Gate, *Foundry Courtyard*, *Warden's Gate*, *Ashfall Outpost*, *Ash-Gate Camp*, and *The Ashen Causeway* across all 3 formal faction allegiance paths (`iron_covenant`, `ashbound`, `free_artificers`) and low (sealed relics) vs. high (absorbed relics) Corruption arcs into the Modular Epilogue, plus determinism and rival-lockout checks.

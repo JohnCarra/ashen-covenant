@@ -1,0 +1,112 @@
+[
+  {
+    "zoneId": "foundry_quarters",
+    "ambientTint": "#261d1c",
+    "darknessOpacity": 0.36,
+    "playerLantern": true,
+    "playerLanternRadius": 165,
+    "playerLanternColor": "#ffca82",
+    "ambientParticles": "dust",
+    "heatShimmer": false
+  },
+  {
+    "zoneId": "foundry_cellar",
+    "ambientTint": "#181d2c",
+    "darknessOpacity": 0.56,
+    "playerLantern": true,
+    "playerLanternRadius": 175,
+    "playerLanternColor": "#ffc878",
+    "ambientParticles": "dust",
+    "heatShimmer": false
+  },
+  {
+    "zoneId": "foundry_courtyard",
+    "ambientTint": "#242838",
+    "darknessOpacity": 0.24,
+    "playerLantern": true,
+    "playerLanternRadius": 160,
+    "playerLanternColor": "#ffd296",
+    "ambientParticles": "ash",
+    "heatShimmer": false
+  },
+  {
+    "zoneId": "smugglers_alcove",
+    "ambientTint": "#141926",
+    "darknessOpacity": 0.62,
+    "playerLantern": true,
+    "playerLanternRadius": 180,
+    "playerLanternColor": "#ffc674",
+    "ambientParticles": "dust",
+    "heatShimmer": false
+  },
+  {
+    "zoneId": "wardens_gate",
+    "ambientTint": "#202436",
+    "darknessOpacity": 0.32,
+    "playerLantern": true,
+    "playerLanternRadius": 168,
+    "playerLanternColor": "#ffce8a",
+    "ambientParticles": "ash",
+    "heatShimmer": false
+  },
+  {
+    "zoneId": "sunken_cistern",
+    "ambientTint": "#122132",
+    "darknessOpacity": 0.6,
+    "playerLantern": true,
+    "playerLanternRadius": 175,
+    "playerLanternColor": "#ffd498",
+    "ambientParticles": "dust",
+    "heatShimmer": false
+  },
+  {
+    "zoneId": "crucible_sanctum",
+    "ambientTint": "#2b1618",
+    "darknessOpacity": 0.48,
+    "playerLantern": true,
+    "playerLanternRadius": 172,
+    "playerLanternColor": "#ffae66",
+    "ambientParticles": "embers",
+    "heatShimmer": true
+  },
+  {
+    "zoneId": "ashfall_outpost",
+    "ambientTint": "#fff4dc",
+    "darknessOpacity": 0.04,
+    "playerLantern": false,
+    "playerLanternRadius": 140,
+    "playerLanternColor": "#ffe2ad",
+    "ambientParticles": "ash",
+    "heatShimmer": false
+  },
+  {
+    "zoneId": "ash_gate_camp",
+    "ambientTint": "#22243b",
+    "darknessOpacity": 0.3,
+    "playerLantern": true,
+    "playerLanternRadius": 165,
+    "playerLanternColor": "#ffc880",
+    "ambientParticles": "embers",
+    "heatShimmer": false
+  },
+  {
+    "zoneId": "ashen_causeway",
+    "ambientTint": "#f2e8d4",
+    "darknessOpacity": 0.06,
+    "playerLantern": false,
+    "playerLanternRadius": 140,
+    "playerLanternColor": "#ffe2ad",
+    "ambientParticles": "ash",
+    "heatShimmer": false
+  },
+  {
+    "zoneId": "cinderwood_ruins",
+    "ambientTint": "#dcd2c0",
+    "darknessOpacity": 0.1,
+    "playerLantern": false,
+    "playerLanternRadius": 140,
+    "playerLanternColor": "#ffdca0",
+    "ambientParticles": "ash",
+    "heatShimmer": false
+  }
+]
