@@ -154,12 +154,12 @@ import {
   type WorldBounds,
 } from "./render/camera";
 import {
-  renderIsometricCanvas,
   type ActionAnimState,
   type FloatingNpcBark,
   type FloatingText,
   type SpellVfxEvent,
 } from "./render/canvasRenderer";
+import { createPixiIsometricRenderer } from "./render/pixiRenderer";
 import {
   advanceCombatAnimations,
   clearCombatAnimations,
@@ -914,6 +914,11 @@ if (!app) {
 
 const canvas = document.createElement("canvas");
 canvas.id = "game-canvas";
+const isoRenderer = createPixiIsometricRenderer(canvas);
+void isoRenderer.init(viewportW, viewportH);
+window.addEventListener("beforeunload", () => {
+  isoRenderer.dispose();
+});
 
 function getActiveZoneBounds(): WorldBounds {
   return getZoneWorldBounds(
@@ -964,6 +969,7 @@ function syncCanvasDisplaySize(): void {
   viewportH = Math.max(1, window.innerHeight || 720);
   canvas.style.width = `${viewportW}px`;
   canvas.style.height = `${viewportH}px`;
+  isoRenderer.resize(viewportW, viewportH);
   camera = clampCameraToBounds(camera, getActiveZoneBounds());
   invalidateFrameCaches();
   if (worldMapOpen) {
@@ -1292,6 +1298,7 @@ function applyZoneArrival(
   floatingTexts = [];
   actionAnimByUnitId.clear();
   clearCombatAnimations(combatAnim);
+  isoRenderer.onZoneTransition(session.zoneId);
   invalidateFrameCaches();
   shapeMenuOpen = false;
   journalOpen = false;
@@ -4034,7 +4041,7 @@ function frame(nowMs: number): void {
     updateTacticalPill(hudRoots, null);
   }
 
-  renderIsometricCanvas(canvas, session, {
+  isoRenderer.render(session, {
     camera,
     reachableTiles: cachedReachableTiles,
     attackableIds: cachedAttackableIds,

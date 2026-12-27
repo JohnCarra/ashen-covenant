@@ -28,8 +28,13 @@ const CORE_FORBIDDEN = [
       /\b(window|document|navigator|HTMLElement|HTMLCanvasElement|CanvasRenderingContext2D|localStorage|sessionStorage|AudioContext|webkitAudioContext)\b/,
   },
   {
+    name: "pixi.js import in src/core/",
+    pattern:
+      /(?:from\s+|import\s*\(?\s*|require\s*\(\s*)["'](?:pixi\.js(?:\/[^"']*)?|@pixi\/[^"']*)["']/,
+  },
+  {
     name: "forbidden layer import in src/core/",
-    pattern: /from\s+["'](?:\.\.\/(?:render|ui|audio)\/|pixi)/,
+    pattern: /from\s+["'](?:\.\.\/(?:render|ui|audio)\/)/,
   },
 ];
 
