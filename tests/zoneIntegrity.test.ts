@@ -507,3 +507,56 @@ describe("assembleZoneList (pure registry)", () => {
     expect(getZoneFileName("smugglers_alcove")).toBe("smugglers_alcove.json");
   });
 });
+
+describe("0.36.0 scaled towns, outdoor combat zones & safe arrival buffers", () => {
+  const byId = new Map(diskZones.map((zone) => [zone.id, zone]));
+
+  it("verifies scaled dimensions (>= 30x30) for expanded frontier towns and outdoor combat zones", () => {
+    const expectedMinSizes: ReadonlyArray<readonly [string, number, number]> = [
+      ["ash_gate_camp", 30, 30],
+      ["ashfall_outpost", 40, 40],
+      ["foundry_courtyard", 36, 36],
+      ["ashen_causeway", 40, 40],
+    ];
+
+    for (const [zoneId, minW, minH] of expectedMinSizes) {
+      const zone = byId.get(zoneId);
+      expect(zone, `missing zone ${zoneId}`).toBeDefined();
+      if (!zone) continue;
+      expect(zone.width, `${zoneId} width`).toBeGreaterThanOrEqual(minW);
+      expect(zone.height, `${zoneId} height`).toBeGreaterThanOrEqual(minH);
+    }
+  });
+
+  it("enforces safe aggro-free arrival buffers (>= 7 tiles outside aggroRadius & patrol loops) on expanded outdoor combat zones", () => {
+    const DEFAULT_VISION_RADIUS = 7;
+    const MIN_SAFE_BUFFER = 7;
+
+    for (const zoneId of ["foundry_courtyard", "ashen_causeway"] as const) {
+      const zone = byId.get(zoneId);
+      expect(zone, `missing zone ${zoneId}`).toBeDefined();
+      if (!zone) continue;
+
+      const entrySpawns: Array<{ label: string; pos: Pos }> = [
+        { label: "playerStart", pos: zone.playerStart },
+        ...Object.entries(zone.spawns ?? {}).map(([label, pos]) => ({ label, pos })),
+      ];
+      expect(zone.enemies.length).toBeGreaterThan(0);
+
+      for (const spawn of entrySpawns) {
+        for (const enemy of zone.enemies) {
+          const aggro = enemy.aggroRadius ?? DEFAULT_VISION_RADIUS;
+          const minRequiredDist = aggro + MIN_SAFE_BUFFER;
+          const checkPoints: Pos[] = [enemy.position, ...(enemy.patrolRoute ?? [])];
+          for (const pt of checkPoints) {
+            const dist = Math.hypot(pt.x - spawn.pos.x, pt.y - spawn.pos.y);
+            expect(
+              dist,
+              `${zoneId}: enemy ${enemy.id} point (${pt.x},${pt.y}) is too close to entry spawn "${spawn.label}" (${spawn.pos.x},${spawn.pos.y}) — dist=${dist.toFixed(2)}, need >= ${minRequiredDist} (aggro ${aggro} + ${MIN_SAFE_BUFFER})`
+            ).toBeGreaterThanOrEqual(minRequiredDist);
+          }
+        }
+      }
+    }
+  });
+});

@@ -15,8 +15,8 @@
 - [x] Pass `npm run check:hygiene`, `npx tsc --noEmit`, `npm test`, and commit Phase 2.
 
 ## Phase 3: Scale Outdoor Combat Zones with Safe Exploration Buffers, Tests, Docs & PR (Commit 3)
-- [ ] Expand `data/zones/foundry_courtyard.json` from `20x20` to `36x36` with a safe entry scouting zone (>= 7 tiles clear of enemy aggroRadius), main courtyard lane + ruined flanking side route, spaced enemy pockets, and all existing pedestals, chests, traps, forge, and portals preserved.
-- [ ] Expand `maps/ashen_causeway.tmj` from `20x20` to `40x40` (compiled via `npm run import:tiled`) with a safe arrival stretch, fortified checkpoint gate + flanking wooded bypass trail, spaced-out patrol pockets, and optional exploration stashes/traps.
-- [ ] Add/expand tests in `tests/zoneIntegrity.test.ts` verifying scaled dimensions (`>= 30` for expanded zones), safe arrival buffers (no hostile enemy within aggroRadius of entry spawns on expanded combat zones), and full BFS reachability across every zone, plus confirm `tests/integration/campaignPaths.test.ts` and `tests/integration/saveMigration.test.ts` pass.
-- [ ] Bump `package.json` to `0.36.0`, run `npm run docs:sync`, update `CHANGELOG.md`, `README.md`, and `docs/GDD.md`.
-- [ ] Verify `npm run check:hygiene`, `npx tsc --noEmit`, `npm test`, `npm run test:e2e`, and `npm run build` all pass cleanly, check off `todos.md`, commit Phase 3, push, and open PR.
+- [x] Expand `data/zones/foundry_courtyard.json` from `20x20` to `36x36` with a safe entry scouting zone (>= 7 tiles clear of enemy aggroRadius), main courtyard lane + ruined flanking side route, spaced enemy pockets, and all existing pedestals, chests, traps, forge, and portals preserved.
+- [x] Expand `maps/ashen_causeway.tmj` from `20x20` to `40x40` (compiled via `npm run import:tiled`) with a safe arrival stretch, fortified checkpoint gate + flanking wooded bypass trail, spaced-out patrol pockets, and optional exploration stashes/traps.
+- [x] Add/expand tests in `tests/zoneIntegrity.test.ts` verifying scaled dimensions (`>= 30` for expanded zones), safe arrival buffers (no hostile enemy within aggroRadius of entry spawns on expanded combat zones), and full BFS reachability across every zone, plus confirm `tests/integration/campaignPaths.test.ts` and `tests/integration/saveMigration.test.ts` pass.
+- [x] Bump `package.json` to `0.36.0`, run `npm run docs:sync`, update `CHANGELOG.md`, `README.md`, and `docs/GDD.md`.
+- [x] Verify `npm run check:hygiene`, `npx tsc --noEmit`, `npm test`, `npm run test:e2e`, and `npm run build` all pass cleanly, check off `todos.md`, commit Phase 3, push, and open PR.

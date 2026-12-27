@@ -166,12 +166,12 @@ describe("World Map catalog validation & 20x20 zones", () => {
     ).toThrow(/zoneCatalog/);
   });
 
-  it("loads foundry_courtyard and wardens_gate (20x20) with walkable reachability and peaceful starts", () => {
+  it("loads foundry_courtyard (36x36) and wardens_gate (20x20) with walkable reachability and peaceful starts", () => {
     const courtyard = zoneCatalog.foundry_courtyard;
     const gate = zoneCatalog.wardens_gate;
 
-    expect(courtyard.width).toBe(20);
-    expect(courtyard.height).toBe(20);
+    expect(courtyard.width).toBe(36);
+    expect(courtyard.height).toBe(36);
     expect(courtyard.enemies).toHaveLength(3);
     expect(courtyard.enemies.filter((e) => e.name === "Iron Warden")).toHaveLength(2);
     expect(courtyard.enemies.filter((e) => e.name === "Vigil Arbalest")).toHaveLength(1);
