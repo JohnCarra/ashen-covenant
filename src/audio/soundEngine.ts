@@ -1,3 +1,14 @@
+import rawAudioManifest from "../../data/audio.json";
+import {
+  DEFAULT_AUDIO_VOLUMES,
+  clampVolume,
+  computeJitterMultiplier,
+  createAudioManifest,
+  selectVariantIndex,
+  type AudioManifest,
+  type AudioVolumeSettings,
+} from "./audioManifest";
+
 export type SoundId =
   | "ui_click"
   | "footstep"
@@ -33,26 +44,70 @@ export type SoundId =
   | "leadership_success";
 
 const MUTE_STORAGE_KEY = "ashen_covenant_sfx_muted_v1";
+const AUDIO_SETTINGS_STORAGE_KEY = "ashen_covenant_audio_settings_v1";
+const PROCEDURAL_FALLBACK_GAIN = 0.42;
 
 type AudioContextCtor = typeof AudioContext;
 
-function readInitialMuted(): boolean {
+interface ActiveAmbienceHandle {
+  readonly file: string;
+  readonly source: AudioBufferSourceNode;
+  readonly gain: GainNode;
+  readonly baseVolume: number;
+}
+
+const DEFAULT_MANIFEST: AudioManifest = createAudioManifest(rawAudioManifest);
+
+function resolveAudioUrl(relativePath: string): string {
+  const clean = relativePath.replace(/^\/+/, "");
+  const base =
+    typeof import.meta !== "undefined" &&
+    import.meta.env &&
+    typeof import.meta.env.BASE_URL === "string"
+      ? import.meta.env.BASE_URL
+      : "/";
+  const normalizedBase = base.endsWith("/") ? base : `${base}/`;
+  return `${normalizedBase}${clean}`;
+}
+
+function readInitialAudioSettings(): AudioVolumeSettings {
   try {
     if (typeof window === "undefined" || !window.localStorage) {
-      return false;
+      return { ...DEFAULT_AUDIO_VOLUMES };
     }
-    return window.localStorage.getItem(MUTE_STORAGE_KEY) === "1";
+    const legacyMuted = window.localStorage.getItem(MUTE_STORAGE_KEY) === "1";
+    const raw = window.localStorage.getItem(AUDIO_SETTINGS_STORAGE_KEY);
+    if (!raw) {
+      return {
+        ...DEFAULT_AUDIO_VOLUMES,
+        muted: legacyMuted,
+      };
+    }
+    const parsed = JSON.parse(raw) as Partial<AudioVolumeSettings>;
+    return {
+      master: clampVolume(Number(parsed.master), DEFAULT_AUDIO_VOLUMES.master),
+      sfx: clampVolume(Number(parsed.sfx), DEFAULT_AUDIO_VOLUMES.sfx),
+      ambience: clampVolume(
+        Number(parsed.ambience),
+        DEFAULT_AUDIO_VOLUMES.ambience
+      ),
+      muted: typeof parsed.muted === "boolean" ? parsed.muted : legacyMuted,
+    };
   } catch {
-    return false;
+    return { ...DEFAULT_AUDIO_VOLUMES };
   }
 }
 
-function writeMuted(muted: boolean): void {
+function writeAudioSettings(settings: AudioVolumeSettings): void {
   try {
     if (typeof window === "undefined" || !window.localStorage) {
       return;
     }
-    window.localStorage.setItem(MUTE_STORAGE_KEY, muted ? "1" : "0");
+    window.localStorage.setItem(
+      AUDIO_SETTINGS_STORAGE_KEY,
+      JSON.stringify(settings)
+    );
+    window.localStorage.setItem(MUTE_STORAGE_KEY, settings.muted ? "1" : "0");
   } catch {
     // Ignore storage errors (private mode, quotas, headless).
   }
@@ -70,41 +125,88 @@ function getAudioContextCtor(): AudioContextCtor | null {
 }
 
 /**
- * Zero-asset procedural Web Audio synthesizer for dark-fantasy retro CRPG SFX.
- * Lazily unlocks on first user gesture and safely no-ops in headless/test runtimes.
+ * File-backed Web Audio engine driven by `data/audio.json`, with multi-variant
+ * selection, subtle pitch/gain jitter, smooth zone ambience crossfading,
+ * persisted Master/SFX/Ambience volumes, and seamless procedural synth fallback
+ * for unmapped or still-decoding cues. Safely no-ops in headless/test runtimes.
  */
 export class SoundEngine {
+  private readonly manifest: AudioManifest;
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
+  private sfxGain: GainNode | null = null;
+  private ambienceGain: GainNode | null = null;
+  private proceduralGain: GainNode | null = null;
   private noiseBuffer: AudioBuffer | null = null;
-  private muted: boolean;
+  private readonly bufferCache = new Map<string, AudioBuffer>();
+  private readonly pendingLoads = new Map<string, Promise<AudioBuffer | null>>();
+  private readonly lastVariantByCue = new Map<string, number>();
+  private activeAmbience: ActiveAmbienceHandle | null = null;
+  private desiredAmbienceZoneId: string | null = null;
+  private ambienceTransitionSeq = 0;
+  private preloadedCatalog = false;
+  private volumes: AudioVolumeSettings;
   private unlocked = false;
 
-  constructor() {
-    this.muted = readInitialMuted();
+  constructor(manifest: AudioManifest = DEFAULT_MANIFEST) {
+    this.manifest = manifest;
+    this.volumes = readInitialAudioSettings();
+  }
+
+  public getManifest(): AudioManifest {
+    return this.manifest;
+  }
+
+  public hasFileCue(id: SoundId): boolean {
+    const cue = this.manifest.sfx[id];
+    return Boolean(cue && cue.files.length > 0);
+  }
+
+  public getZoneAmbiencePath(zoneId: string): string | null {
+    return this.manifest.ambience[zoneId]?.file ?? null;
+  }
+
+  public getCurrentAmbienceZoneId(): string | null {
+    return this.desiredAmbienceZoneId;
+  }
+
+  public getVolumes(): AudioVolumeSettings {
+    return { ...this.volumes };
   }
 
   public isMuted(): boolean {
-    return this.muted;
+    return this.volumes.muted;
   }
 
   public setMuted(muted: boolean): void {
-    this.muted = muted;
-    writeMuted(muted);
-    if (this.masterGain && this.ctx) {
-      try {
-        this.masterGain.gain.setValueAtTime(
-          muted ? 0 : 0.34,
-          this.ctx.currentTime
-        );
-      } catch {
-        // Ignore scheduling errors.
-      }
-    }
+    this.volumes = { ...this.volumes, muted };
+    writeAudioSettings(this.volumes);
+    this.applyGainValues();
+  }
+
+  public setMasterVolume(value: number): void {
+    const master = clampVolume(value, this.volumes.master);
+    this.volumes = { ...this.volumes, master };
+    writeAudioSettings(this.volumes);
+    this.applyGainValues();
+  }
+
+  public setSfxVolume(value: number): void {
+    const sfx = clampVolume(value, this.volumes.sfx);
+    this.volumes = { ...this.volumes, sfx };
+    writeAudioSettings(this.volumes);
+    this.applyGainValues();
+  }
+
+  public setAmbienceVolume(value: number): void {
+    const ambience = clampVolume(value, this.volumes.ambience);
+    this.volumes = { ...this.volumes, ambience };
+    writeAudioSettings(this.volumes);
+    this.applyGainValues();
   }
 
   public toggleMute(): boolean {
-    const next = !this.muted;
+    const next = !this.volumes.muted;
     this.setMuted(next);
     if (!next) {
       this.unlock();
@@ -114,9 +216,6 @@ export class SoundEngine {
   }
 
   public unlock(): void {
-    if (this.unlocked && this.ctx && this.ctx.state === "running") {
-      return;
-    }
     const Ctor = getAudioContextCtor();
     if (!Ctor) {
       return;
@@ -125,35 +224,314 @@ export class SoundEngine {
       if (!this.ctx) {
         this.ctx = new Ctor();
         this.masterGain = this.ctx.createGain();
-        this.masterGain.gain.value = this.muted ? 0 : 0.34;
+        this.sfxGain = this.ctx.createGain();
+        this.ambienceGain = this.ctx.createGain();
+        this.proceduralGain = this.ctx.createGain();
+
+        this.proceduralGain.gain.value = PROCEDURAL_FALLBACK_GAIN;
+        this.proceduralGain.connect(this.sfxGain);
+        this.sfxGain.connect(this.masterGain);
+        this.ambienceGain.connect(this.masterGain);
         this.masterGain.connect(this.ctx.destination);
+        this.applyGainValues();
       }
       if (this.ctx.state === "suspended") {
-        void this.ctx.resume().catch(() => undefined);
+        void this.ctx
+          .resume()
+          .then(() => {
+            if (this.desiredAmbienceZoneId && !this.activeAmbience) {
+              void this.transitionAmbience(this.desiredAmbienceZoneId);
+            }
+          })
+          .catch(() => undefined);
+      } else if (this.desiredAmbienceZoneId && !this.activeAmbience) {
+        void this.transitionAmbience(this.desiredAmbienceZoneId);
       }
       this.unlocked = true;
+      if (!this.preloadedCatalog) {
+        this.preloadedCatalog = true;
+        this.warmCommonSfx();
+      }
     } catch {
       this.ctx = null;
       this.masterGain = null;
+      this.sfxGain = null;
+      this.ambienceGain = null;
+      this.proceduralGain = null;
     }
   }
 
-  public play(id: SoundId): void {
-    if (this.muted) {
+  public setZoneAmbience(zoneId: string | null): void {
+    this.desiredAmbienceZoneId = zoneId;
+    if (!this.ctx || !this.ambienceGain || this.ctx.state === "closed") {
       return;
     }
-    if (!this.ctx || !this.masterGain) {
+    void this.transitionAmbience(zoneId);
+  }
+
+  public stopAmbience(fadeMs = 450): void {
+    this.desiredAmbienceZoneId = null;
+    this.ambienceTransitionSeq += 1;
+    this.fadeOutActiveAmbience(fadeMs);
+  }
+
+  public play(id: SoundId): void {
+    if (this.volumes.muted || this.volumes.master <= 0 || this.volumes.sfx <= 0) {
+      return;
+    }
+    if (!this.ctx || !this.sfxGain || !this.proceduralGain) {
       this.unlock();
     }
     const ctx = this.ctx;
-    const out = this.masterGain;
-    if (!ctx || !out || ctx.state === "closed") {
+    const sfxOut = this.sfxGain;
+    const procOut = this.proceduralGain;
+    if (!ctx || !sfxOut || !procOut || ctx.state === "closed") {
       return;
     }
     if (ctx.state === "suspended") {
       void ctx.resume().catch(() => undefined);
     }
 
+    const cue = this.manifest.sfx[id];
+    if (cue && cue.files.length > 0) {
+      const idx = selectVariantIndex(
+        cue.files.length,
+        this.lastVariantByCue.get(id),
+        Math.random()
+      );
+      this.lastVariantByCue.set(id, idx);
+      const chosenFile = cue.files[idx];
+      let buffer = this.bufferCache.get(chosenFile);
+      if (!buffer) {
+        void this.loadAudioBuffer(chosenFile);
+        for (const fallbackFile of cue.files) {
+          const cached = this.bufferCache.get(fallbackFile);
+          if (cached) {
+            buffer = cached;
+            break;
+          }
+        }
+      }
+      if (buffer) {
+        this.playDecodedSfx(
+          ctx,
+          sfxOut,
+          buffer,
+          cue.volume,
+          cue.pitchJitter,
+          cue.gainJitter
+        );
+        return;
+      }
+    }
+
+    // Graceful procedural fallback for unmapped cues or cold-cache first shot
+    this.playProceduralFallback(id, ctx, procOut);
+  }
+
+  private applyGainValues(): void {
+    if (!this.ctx || !this.masterGain || !this.sfxGain || !this.ambienceGain) {
+      return;
+    }
+    const now = this.ctx.currentTime;
+    const masterVal = this.volumes.muted ? 0 : this.volumes.master;
+    try {
+      this.masterGain.gain.setTargetAtTime(masterVal, now, 0.02);
+      this.sfxGain.gain.setTargetAtTime(this.volumes.sfx, now, 0.02);
+      this.ambienceGain.gain.setTargetAtTime(this.volumes.ambience, now, 0.03);
+    } catch {
+      try {
+        this.masterGain.gain.setValueAtTime(masterVal, now);
+        this.sfxGain.gain.setValueAtTime(this.volumes.sfx, now);
+        this.ambienceGain.gain.setValueAtTime(this.volumes.ambience, now);
+      } catch {
+        // Ignore scheduling errors.
+      }
+    }
+  }
+
+  private warmCommonSfx(): void {
+    const priorityCues: readonly SoundId[] = [
+      "ui_click",
+      "footstep",
+      "melee_swing",
+      "melee_hit",
+      "ranged_shoot",
+      "spell_fire",
+      "spell_arcane",
+      "door_open",
+      "loot",
+    ];
+    for (const cueId of priorityCues) {
+      const cue = this.manifest.sfx[cueId];
+      if (!cue) continue;
+      for (const file of cue.files) {
+        void this.loadAudioBuffer(file);
+      }
+    }
+  }
+
+  private async loadAudioBuffer(relativePath: string): Promise<AudioBuffer | null> {
+    const existing = this.bufferCache.get(relativePath);
+    if (existing) {
+      return existing;
+    }
+    const pending = this.pendingLoads.get(relativePath);
+    if (pending) {
+      return pending;
+    }
+    const ctx = this.ctx;
+    if (!ctx || typeof fetch !== "function") {
+      return null;
+    }
+
+    const promise = (async () => {
+      try {
+        const response = await fetch(resolveAudioUrl(relativePath));
+        if (!response.ok) {
+          return null;
+        }
+        const rawBytes = await response.arrayBuffer();
+        const decoded = await ctx.decodeAudioData(rawBytes);
+        this.bufferCache.set(relativePath, decoded);
+        return decoded;
+      } catch {
+        return null;
+      } finally {
+        this.pendingLoads.delete(relativePath);
+      }
+    })();
+
+    this.pendingLoads.set(relativePath, promise);
+    return promise;
+  }
+
+  private playDecodedSfx(
+    ctx: AudioContext,
+    out: GainNode,
+    buffer: AudioBuffer,
+    volume: number,
+    pitchJitter: number,
+    gainJitter: number
+  ): void {
+    try {
+      const src = ctx.createBufferSource();
+      src.buffer = buffer;
+      src.playbackRate.value = computeJitterMultiplier(pitchJitter, Math.random());
+
+      const shotGain = ctx.createGain();
+      shotGain.gain.value = Math.max(
+        0,
+        volume * computeJitterMultiplier(gainJitter, Math.random())
+      );
+
+      src.connect(shotGain);
+      shotGain.connect(out);
+      src.start(ctx.currentTime);
+    } catch {
+      // Safe no-op on Web Audio driver quirk.
+    }
+  }
+
+  private fadeOutActiveAmbience(fadeMs: number): void {
+    const active = this.activeAmbience;
+    this.activeAmbience = null;
+    if (!active || !this.ctx) {
+      return;
+    }
+    const now = this.ctx.currentTime;
+    const fadeSec = Math.max(0.05, fadeMs / 1000);
+    try {
+      active.gain.gain.cancelScheduledValues(now);
+      active.gain.gain.setValueAtTime(
+        Math.max(0.0001, active.gain.gain.value),
+        now
+      );
+      active.gain.gain.linearRampToValueAtTime(0.0001, now + fadeSec);
+      active.source.stop(now + fadeSec + 0.05);
+    } catch {
+      try {
+        active.source.stop();
+      } catch {
+        // Ignore already-stopped source.
+      }
+    }
+  }
+
+  private async transitionAmbience(zoneId: string | null): Promise<void> {
+    const seq = ++this.ambienceTransitionSeq;
+    const fadeMs =
+      (zoneId ? this.manifest.ambience[zoneId]?.crossfadeMs : undefined) ??
+      this.manifest.defaultCrossfadeMs;
+
+    if (!zoneId) {
+      this.fadeOutActiveAmbience(fadeMs);
+      return;
+    }
+
+    const entry = this.manifest.ambience[zoneId];
+    if (!entry) {
+      this.fadeOutActiveAmbience(fadeMs);
+      return;
+    }
+
+    // Seamless continuation if the neighboring zone shares the exact same bed
+    if (this.activeAmbience && this.activeAmbience.file === entry.file) {
+      if (this.ctx) {
+        const now = this.ctx.currentTime;
+        try {
+          this.activeAmbience.gain.gain.cancelScheduledValues(now);
+          this.activeAmbience.gain.gain.setTargetAtTime(entry.volume, now, 0.25);
+        } catch {
+          // Ignore scheduling quirks.
+        }
+      }
+      return;
+    }
+
+    const buffer = await this.loadAudioBuffer(entry.file);
+    if (seq !== this.ambienceTransitionSeq) {
+      return;
+    }
+    const ctx = this.ctx;
+    const ambOut = this.ambienceGain;
+    if (!buffer || !ctx || !ambOut || ctx.state === "closed") {
+      return;
+    }
+
+    this.fadeOutActiveAmbience(fadeMs);
+
+    try {
+      const source = ctx.createBufferSource();
+      source.buffer = buffer;
+      source.loop = entry.loop;
+
+      const gain = ctx.createGain();
+      const now = ctx.currentTime;
+      const fadeSec = Math.max(0.05, fadeMs / 1000);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(Math.max(0.0001, entry.volume), now + fadeSec);
+
+      source.connect(gain);
+      gain.connect(ambOut);
+      source.start(now);
+
+      this.activeAmbience = {
+        file: entry.file,
+        source,
+        gain,
+        baseVolume: entry.volume,
+      };
+    } catch {
+      // Safe no-op if browser blocks playback prior to gesture.
+    }
+  }
+
+  private playProceduralFallback(
+    id: SoundId,
+    ctx: AudioContext,
+    out: AudioNode
+  ): void {
     const now = ctx.currentTime;
     try {
       switch (id) {
@@ -264,7 +642,6 @@ export class SoundEngine {
     const length = Math.max(1, Math.floor(ctx.sampleRate * 0.45));
     const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
     const data = buffer.getChannelData(0);
-    // Deterministic-feeling gritty noise burst
     let seed = 0x51a7b3d;
     for (let i = 0; i < length; i++) {
       seed = (seed * 1664525 + 1013904223) >>> 0;
@@ -295,7 +672,10 @@ export class SoundEngine {
       );
     }
     gain.gain.setValueAtTime(0.0001, startTime);
-    gain.gain.linearRampToValueAtTime(peakGain, startTime + Math.min(0.015, duration * 0.25));
+    gain.gain.linearRampToValueAtTime(
+      peakGain,
+      startTime + Math.min(0.015, duration * 0.25)
+    );
     gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
     osc.connect(gain);
     gain.connect(out);
@@ -360,53 +740,45 @@ export class SoundEngine {
   }
 
   private synthMeleeHit(ctx: AudioContext, out: AudioNode, now: number): void {
-    // Low punch + metallic clang
     this.tone(ctx, out, "triangle", 170, 52, now, 0.13, 0.34);
     this.tone(ctx, out, "square", 640, 290, now, 0.065, 0.1);
     this.noiseBurst(ctx, out, "bandpass", 1500, 650, 2.2, now, 0.09, 0.22);
   }
 
   private synthMeleeSwing(ctx: AudioContext, out: AudioNode, now: number): void {
-    // Crisp weapon whoosh on lunge
     this.noiseBurst(ctx, out, "bandpass", 920, 340, 1.5, now, 0.085, 0.16);
     this.tone(ctx, out, "triangle", 260, 110, now, 0.07, 0.08);
   }
 
   private synthRangedShoot(ctx: AudioContext, out: AudioNode, now: number): void {
-    // Taut crossbow string twang + bolt zip
     this.tone(ctx, out, "triangle", 520, 180, now, 0.09, 0.18);
     this.noiseBurst(ctx, out, "highpass", 2200, 900, 1.4, now, 0.065, 0.16);
   }
 
   private synthCritHit(ctx: AudioContext, out: AudioNode, now: number): void {
-    // Heavy steel crunch + resonant accent chime
     this.tone(ctx, out, "triangle", 145, 42, now, 0.18, 0.4);
     this.tone(ctx, out, "square", 880, 440, now, 0.1, 0.14);
     this.noiseBurst(ctx, out, "bandpass", 1900, 520, 2.0, now, 0.13, 0.28);
   }
 
   private synthActorDeath(ctx: AudioContext, out: AudioNode, now: number): void {
-    // Low descending collapse thud
     this.tone(ctx, out, "sine", 140, 46, now, 0.24, 0.28);
     this.noiseBurst(ctx, out, "lowpass", 460, 140, 1.2, now + 0.04, 0.16, 0.16);
   }
 
   private synthSpellFire(ctx: AudioContext, out: AudioNode, now: number): void {
-    // Filtered whoosh + cinder crackle
     this.noiseBurst(ctx, out, "bandpass", 1400, 260, 1.4, now, 0.28, 0.28);
     this.tone(ctx, out, "sawtooth", 240, 95, now, 0.2, 0.1);
     this.noiseBurst(ctx, out, "highpass", 2400, 1200, 1.0, now + 0.05, 0.14, 0.11);
   }
 
   private synthSpellArcane(ctx: AudioContext, out: AudioNode, now: number): void {
-    // Resonant dark chime shimmer
     this.tone(ctx, out, "sine", 494, 587, now, 0.24, 0.16);
     this.tone(ctx, out, "triangle", 740, 988, now + 0.04, 0.22, 0.12);
     this.tone(ctx, out, "sine", 1175, 880, now + 0.08, 0.26, 0.08);
   }
 
   private synthHeal(ctx: AudioContext, out: AudioNode, now: number): void {
-    // Warm ascending harmonic triad (D major)
     const notes = [293.66, 369.99, 440.0, 587.33];
     notes.forEach((freq, i) => {
       this.tone(ctx, out, "sine", freq, freq * 1.005, now + i * 0.06, 0.26, 0.14);
@@ -414,20 +786,17 @@ export class SoundEngine {
   }
 
   private synthShape(ctx: AudioContext, out: AudioNode, now: number): void {
-    // Deep resonant hum + bright binding spark
     this.tone(ctx, out, "sawtooth", 82, 110, now, 0.36, 0.16);
     this.tone(ctx, out, "triangle", 164, 220, now, 0.34, 0.12);
     this.tone(ctx, out, "sine", 660, 1046, now + 0.14, 0.2, 0.14);
   }
 
   private synthLoot(ctx: AudioContext, out: AudioNode, now: number): void {
-    // Crisp coin/latch chime
     this.tone(ctx, out, "triangle", 987.77, 987.77, now, 0.09, 0.17);
     this.tone(ctx, out, "sine", 1318.51, 1318.51, now + 0.065, 0.22, 0.18);
   }
 
   private synthLevelUp(ctx: AudioContext, out: AudioNode, now: number): void {
-    // Medieval brass/bell fanfare
     const chord = [
       { freq: 293.66, t: 0.0, d: 0.16 },
       { freq: 369.99, t: 0.11, d: 0.16 },
@@ -451,14 +820,12 @@ export class SoundEngine {
   }
 
   private synthDoorOpen(ctx: AudioContext, out: AudioNode, now: number): void {
-    // Heavy iron gate / stone grind + solid latch release
     this.noiseBurst(ctx, out, "bandpass", 420, 190, 2.0, now, 0.28, 0.22);
     this.tone(ctx, out, "sawtooth", 110, 74, now, 0.26, 0.12);
     this.tone(ctx, out, "triangle", 540, 320, now + 0.04, 0.07, 0.11);
   }
 
   private synthDoorLocked(ctx: AudioContext, out: AudioNode, now: number): void {
-    // Double dull iron latch rattle
     this.tone(ctx, out, "square", 210, 145, now, 0.055, 0.12);
     this.noiseBurst(ctx, out, "bandpass", 920, 520, 2.8, now, 0.05, 0.14);
     this.tone(ctx, out, "square", 190, 130, now + 0.085, 0.06, 0.12);
@@ -466,33 +833,28 @@ export class SoundEngine {
   }
 
   private synthLeverPull(ctx: AudioContext, out: AudioNode, now: number): void {
-    // Mechanical iron ratchet click + heavy lock throw
     this.tone(ctx, out, "triangle", 420, 680, now, 0.055, 0.15);
     this.noiseBurst(ctx, out, "bandpass", 1100, 380, 2.2, now + 0.04, 0.11, 0.18);
     this.tone(ctx, out, "sine", 140, 62, now + 0.08, 0.14, 0.24);
   }
 
   private synthTrapDetect(ctx: AudioContext, out: AudioNode, now: number): void {
-    // Crisp cautionary glint chime
     this.tone(ctx, out, "sine", 880, 1174.66, now, 0.09, 0.13);
     this.tone(ctx, out, "triangle", 1318.51, 1318.51, now + 0.07, 0.14, 0.11);
   }
 
   private synthTrapDisarm(ctx: AudioContext, out: AudioNode, now: number): void {
-    // Precision spring click + relieved soft chime
     this.tone(ctx, out, "triangle", 940, 520, now, 0.05, 0.13);
     this.tone(ctx, out, "sine", 587.33, 880, now + 0.06, 0.16, 0.14);
   }
 
   private synthTrapTrigger(ctx: AudioContext, out: AudioNode, now: number): void {
-    // Sharp snap + explosive blast crunch
     this.tone(ctx, out, "sawtooth", 260, 54, now, 0.24, 0.28);
     this.tone(ctx, out, "square", 720, 190, now, 0.09, 0.15);
     this.noiseBurst(ctx, out, "bandpass", 1800, 240, 1.3, now, 0.28, 0.34);
   }
 
   private synthForgeCraft(ctx: AudioContext, out: AudioNode, now: number): void {
-    // Ringing hammer-on-anvil strike + brief quench steam hiss
     this.tone(ctx, out, "triangle", 1046.5, 987.77, now, 0.26, 0.22);
     this.tone(ctx, out, "sine", 2093, 1975.5, now, 0.22, 0.12);
     this.tone(ctx, out, "square", 523.25, 392, now, 0.08, 0.1);
@@ -500,32 +862,27 @@ export class SoundEngine {
   }
 
   private synthStatusAcid(ctx: AudioContext, out: AudioNode, now: number): void {
-    // Caustic bubbling hiss + descending corrosive sizzle
     this.noiseBurst(ctx, out, "bandpass", 2200, 820, 2.4, now, 0.24, 0.22);
     this.tone(ctx, out, "sawtooth", 340, 140, now + 0.03, 0.18, 0.1);
   }
 
   private synthStatusStun(ctx: AudioContext, out: AudioNode, now: number): void {
-    // Heavy percussive shock thud + disorienting metallic ring
     this.tone(ctx, out, "triangle", 190, 62, now, 0.16, 0.3);
     this.tone(ctx, out, "sine", 780, 620, now + 0.03, 0.26, 0.14);
     this.tone(ctx, out, "sine", 830, 660, now + 0.05, 0.24, 0.11);
   }
 
   private synthStatusSnare(ctx: AudioContext, out: AudioNode, now: number): void {
-    // Iron jaw / chain cinch snap
     this.tone(ctx, out, "square", 520, 180, now, 0.07, 0.18);
     this.noiseBurst(ctx, out, "bandpass", 1700, 740, 3.0, now + 0.02, 0.12, 0.2);
   }
 
   private synthEnemyAlert(ctx: AudioContext, out: AudioNode, now: number): void {
-    // Crisp two-tone patrol warning sting
     this.tone(ctx, out, "triangle", 523.25, 523.25, now, 0.09, 0.2);
     this.tone(ctx, out, "sawtooth", 783.99, 740, now + 0.085, 0.16, 0.18);
   }
 
   private synthTownRest(ctx: AudioContext, out: AudioNode, now: number): void {
-    // Warm sunlit hearth chord (gentle harp-like ascending fifth + octave)
     const notes = [261.63, 329.63, 392.0, 523.25];
     notes.forEach((freq, i) => {
       this.tone(ctx, out, "sine", freq, freq, now + i * 0.075, 0.34, 0.13);
@@ -534,7 +891,6 @@ export class SoundEngine {
   }
 
   private synthTrainSkill(ctx: AudioContext, out: AudioNode, now: number): void {
-    // Crisp martial-scholarly mastery chime
     this.tone(ctx, out, "triangle", 440.0, 440.0, now, 0.12, 0.16);
     this.tone(ctx, out, "triangle", 554.37, 554.37, now + 0.08, 0.14, 0.16);
     this.tone(ctx, out, "sine", 659.25, 880.0, now + 0.16, 0.28, 0.18);
@@ -542,7 +898,6 @@ export class SoundEngine {
   }
 
   private synthCrimeAlert(ctx: AudioContext, out: AudioNode, now: number): void {
-    // Urgent town-watch alarm horn double-blast
     this.tone(ctx, out, "sawtooth", 311.13, 293.66, now, 0.18, 0.22);
     this.tone(ctx, out, "square", 622.25, 587.33, now, 0.16, 0.11);
     this.tone(ctx, out, "sawtooth", 277.18, 233.08, now + 0.2, 0.26, 0.24);
@@ -554,7 +909,6 @@ export class SoundEngine {
     out: AudioNode,
     now: number
   ): void {
-    // Crystalline forge resonance + ascending arcane chime
     const notes = [329.63, 440.0, 554.37, 659.25];
     notes.forEach((freq, i) => {
       this.tone(ctx, out, "triangle", freq, freq * 1.01, now + i * 0.075, 0.24, 0.15);
@@ -567,7 +921,6 @@ export class SoundEngine {
     out: AudioNode,
     now: number
   ): void {
-    // Descending ethereal dissolution chime + soft Soul-Breath reclaim whoosh
     this.tone(ctx, out, "sine", 587.33, 293.66, now, 0.26, 0.15);
     this.tone(ctx, out, "triangle", 440.0, 220.0, now + 0.05, 0.24, 0.11);
     this.noiseBurst(ctx, out, "bandpass", 1400, 380, 1.8, now + 0.02, 0.22, 0.13);
@@ -578,7 +931,6 @@ export class SoundEngine {
     out: AudioNode,
     now: number
   ): void {
-    // Commanding noble brass-bell triad (confident authority chord)
     this.tone(ctx, out, "triangle", 261.63, 261.63, now, 0.22, 0.18);
     this.tone(ctx, out, "triangle", 392.0, 392.0, now + 0.07, 0.24, 0.18);
     this.tone(ctx, out, "sine", 523.25, 523.25, now + 0.15, 0.34, 0.19);

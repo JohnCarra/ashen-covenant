@@ -482,6 +482,66 @@ function checkLightingCoverage(violations) {
   return seen.size;
 }
 
+function checkAudioManifest(violations) {
+  const indexPath = path.join(ZONES_DIR, "index.json");
+  const audioPath = path.join(DATA_DIR, "audio.json");
+  if (!fs.existsSync(audioPath)) {
+    violations.push("data/audio.json — audio manifest file is missing");
+    return { sfxPaths: 0, ambienceZones: 0 };
+  }
+  if (!fs.existsSync(indexPath)) {
+    return { sfxPaths: 0, ambienceZones: 0 };
+  }
+
+  let zoneIds;
+  let audioManifest;
+  try {
+    zoneIds = readJson(indexPath).zones ?? [];
+    audioManifest = readJson(audioPath);
+  } catch (error) {
+    violations.push(`data/audio.json — invalid JSON: ${error.message}`);
+    return { sfxPaths: 0, ambienceZones: 0 };
+  }
+
+  const publicDir = path.join(ROOT, "public");
+  let sfxPaths = 0;
+  const sfxEntries = audioManifest?.sfx ?? {};
+  for (const [cueId, cue] of Object.entries(sfxEntries)) {
+    const files = Array.isArray(cue?.files) ? cue.files : [];
+    if (files.length === 0) {
+      violations.push(`data/audio.json — sfx.${cueId} must list at least one audio file`);
+      continue;
+    }
+    for (const relFile of files) {
+      sfxPaths++;
+      if (typeof relFile !== "string" || !fs.existsSync(path.join(publicDir, relFile))) {
+        violations.push(`data/audio.json — sfx.${cueId} file "${relFile}" is missing under public/`);
+      }
+    }
+  }
+
+  const ambienceEntries = audioManifest?.ambience ?? {};
+  const mappedZones = new Set();
+  for (const [zoneId, entry] of Object.entries(ambienceEntries)) {
+    mappedZones.add(zoneId);
+    if (!zoneIds.includes(zoneId)) {
+      violations.push(`data/audio.json — ambience references unregistered zone "${zoneId}"`);
+    }
+    const relFile = entry?.file;
+    if (typeof relFile !== "string" || !fs.existsSync(path.join(publicDir, relFile))) {
+      violations.push(`data/audio.json — ambience.${zoneId} file "${relFile}" is missing under public/`);
+    }
+  }
+
+  for (const zoneId of zoneIds) {
+    if (!mappedZones.has(zoneId)) {
+      violations.push(`data/audio.json — missing ambience mapping for registered zone "${zoneId}"`);
+    }
+  }
+
+  return { sfxPaths, ambienceZones: mappedZones.size };
+}
+
 function checkChangelogVersionSync(violations) {
   const pkgPath = path.join(ROOT, "package.json");
   const changelogPath = path.join(ROOT, "CHANGELOG.md");
@@ -514,6 +574,7 @@ const zoneCount = checkZoneManifest(violations);
 const mapCount = checkJsonNoBom(MAPS_DIR, violations, ".tmj");
 const invariantZoneCount = checkZoneInvariants(violations);
 const lightingZoneCount = checkLightingCoverage(violations);
+const audioCounts = checkAudioManifest(violations);
 const artCount = checkArtReferences(violations);
 const terminologyCount = checkLegacyTerminology(violations);
 const version = checkChangelogVersionSync(violations);
@@ -530,5 +591,5 @@ console.log(
   `Hygiene check passed (v${version}, ${coreCount} src/core files, ${uiCount} src/ui files, ${dataCount} data JSON files incl. ${zoneCount} data/zones/*.json zones, ${mapCount} maps/*.tmj sources).`,
 );
 console.log(
-  `Invariant guards passed (${invariantZoneCount} zones with reachable exits, transitions, world-map links & NPC art; ${lightingZoneCount}/${invariantZoneCount} zone lighting presets; ${artCount} art references; ${terminologyCount} files free of retired terminology).`,
+  `Invariant guards passed (${invariantZoneCount} zones with reachable exits, transitions, world-map links & NPC art; ${lightingZoneCount}/${invariantZoneCount} zone lighting presets; ${audioCounts.sfxPaths} audio SFX refs & ${audioCounts.ambienceZones}/${invariantZoneCount} zone ambience beds; ${artCount} art references; ${terminologyCount} files free of retired terminology).`,
 );

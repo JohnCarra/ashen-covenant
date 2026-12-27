@@ -263,6 +263,7 @@ let armedBombId: string | null = null;
 let hoveredSkillId: string | null = null;
 let pendingSummonTemplateId: string | null = null;
 let shapeMenuOpen = false;
+let audioMenuOpen = false;
 let journalOpen = false;
 let journalTab: JournalTab = "factions";
 let inventoryOpen = false;
@@ -1313,8 +1314,10 @@ function applyZoneArrival(
   actionAnimByUnitId.clear();
   clearCombatAnimations(combatAnim);
   isoRenderer.onZoneTransition(session.zoneId);
+  soundEngine.setZoneAmbience(session.zoneId);
   invalidateFrameCaches();
   shapeMenuOpen = false;
+  audioMenuOpen = false;
   journalOpen = false;
   inventoryOpen = false;
   shopOpen = false;
@@ -1432,6 +1435,7 @@ function loadSavedRun(): boolean {
     actionAnimByUnitId.clear();
     clearCombatAnimations(combatAnim);
     shapeMenuOpen = false;
+    audioMenuOpen = false;
     journalOpen = false;
     inventoryOpen = false;
     shopOpen = false;
@@ -1443,6 +1447,7 @@ function loadSavedRun(): boolean {
     campaignVictoryOpen = false;
     dismissZoneTransition();
     worldMapSelectedZoneId = session.zoneId;
+    soundEngine.setZoneAmbience(session.zoneId);
     unitRenderPos.clear();
     for (const unit of session.combat.units) {
       unitRenderPos.set(unit.id, { ...unit.position });
@@ -1470,6 +1475,7 @@ function returnToTitle(): void {
   pendingInteraction = null;
   clearCombatAnimations(combatAnim);
   shapeMenuOpen = false;
+  audioMenuOpen = false;
   journalOpen = false;
   inventoryOpen = false;
   shopOpen = false;
@@ -1480,6 +1486,7 @@ function returnToTitle(): void {
   chapterVictoryOpen = false;
   campaignVictoryOpen = false;
   clearInteractionInputs();
+  soundEngine.stopAmbience();
   creationDraft = createInitialCreationDraft(classCatalog);
   syncHud();
   syncWorldMapOverlay();
@@ -1489,6 +1496,7 @@ function returnToTitle(): void {
 function finishPrologue(): void {
   session = markPrologueSeen(session);
   appScreen = "playing";
+  soundEngine.setZoneAmbience(session.zoneId);
   syncHud();
   syncFlow();
   showZoneTransition(session.zoneId, true, null);
@@ -1682,6 +1690,8 @@ function syncHud(): void {
       activeTrainer,
       campaignVictoryOpen,
       sfxMuted: soundEngine.isMuted(),
+      audioMenuOpen,
+      audioVolumes: soundEngine.getVolumes(),
       effectsQuality,
       zoom: camera.zoom,
     },
@@ -1881,8 +1891,30 @@ function syncHud(): void {
       },
       onToggleMute() {
         const muted = soundEngine.toggleMute();
-        showToast(muted ? "SFX muted." : "SFX enabled.");
+        showToast(muted ? "Audio muted." : "Audio enabled.");
         syncHud();
+      },
+      onToggleAudioMenu() {
+        audioMenuOpen = !audioMenuOpen;
+        if (audioMenuOpen) {
+          shapeMenuOpen = false;
+        }
+        soundEngine.play("ui_click");
+        syncHud();
+      },
+      onCloseAudioMenu() {
+        if (!audioMenuOpen) return;
+        audioMenuOpen = false;
+        syncHud();
+      },
+      onSetMasterVolume(value) {
+        soundEngine.setMasterVolume(value);
+      },
+      onSetSfxVolume(value) {
+        soundEngine.setSfxVolume(value);
+      },
+      onSetAmbienceVolume(value) {
+        soundEngine.setAmbienceVolume(value);
       },
       onToggleEffectsQuality() {
         effectsQuality = toggleEffectsQuality(effectsQuality);
@@ -2569,22 +2601,34 @@ function modalIsOpen(): boolean {
   );
 }
 
-// Lazy Web Audio unlock & click-outside dismiss for the Shape Construct popover
+// Lazy Web Audio unlock & click-outside dismiss for HUD popovers
 document.addEventListener(
   "pointerdown",
   (event) => {
     soundEngine.unlock();
-    if (appScreen !== "playing" || !shapeMenuOpen) return;
+    if (appScreen !== "playing" || (!shapeMenuOpen && !audioMenuOpen)) return;
     const target = event.target as HTMLElement | null;
     if (!target) return;
+    let changed = false;
     if (
-      target.closest(".shape-popover") ||
-      target.closest(".shape-toggle-btn")
+      shapeMenuOpen &&
+      !target.closest(".shape-popover") &&
+      !target.closest(".shape-toggle-btn")
     ) {
-      return;
+      shapeMenuOpen = false;
+      changed = true;
     }
-    shapeMenuOpen = false;
-    syncHud();
+    if (
+      audioMenuOpen &&
+      !target.closest(".audio-popover") &&
+      !target.closest(".sfx-toggle-btn")
+    ) {
+      audioMenuOpen = false;
+      changed = true;
+    }
+    if (changed) {
+      syncHud();
+    }
   },
   { passive: true }
 );

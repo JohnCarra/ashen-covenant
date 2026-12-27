@@ -1,0 +1,20 @@
+Ashen Covenant — Curated Audio Assets License Notice
+====================================================
+
+All audio clips under public/assets/audio/ are dedicated to the public domain
+under Creative Commons Zero (CC0 1.0 Universal):
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Curated SFX (`public/assets/audio/sfx/*.ogg`):
+- Source: Kenney CC0 Audio Collections (RPG Audio, Impact Sounds, Interface Sounds)
+- Author: Kenney (https://kenney.nl)
+- License: CC0 1.0 Universal (Public Domain Dedication)
+- Format: Ogg Vorbis (.ogg)
+
+Curated Zone Ambience Loops (`public/assets/audio/ambience/*.ogg`):
+- Source: Open-licensed CC0 Atmospheric Dungeon & Outlands Ambience Loops
+- License: CC0 1.0 Universal (Public Domain Dedication)
+- Format: Ogg Vorbis (.ogg)
+
+Only the specific clips referenced by `data/audio.json` are bundled into
+`public/assets/audio/`. Unselected source packs remain untracked.

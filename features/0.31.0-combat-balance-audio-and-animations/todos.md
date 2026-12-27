@@ -8,13 +8,13 @@
 - [x] Pass `npm run check:hygiene`, `npx tsc --noEmit`, `npm test`, and commit Phase 1.
 
 ## Phase 2: File-Backed CC0 Audio Engine (Commit 2)
-- [ ] Inventory staged CC0 audio under `raw_assets/audio/` (and `assets_raw/audio/` if present) across SFX and ambience packs.
-- [ ] Curate and copy ONLY referenced clips into `public/assets/audio/` (transcoding selected `.wav` files to mono `.ogg` via `ffmpeg` if available on PATH) and record CC0 license info in `public/assets/audio/LICENSES.txt` and `CREDITS.md`.
-- [ ] Create Zod-validated `data/audio.json` mapping semantic SFX cues (footsteps, melee swings/impacts, ranged shots, spells/poison, UI clicks, doors/loot) and per-zone looping ambience beds (resolving zone IDs via `data/transitions.json` or map filenames without reading `data/zones.json` in full).
-- [ ] Refactor audio playback to file-backed loading with multi-variant selection, ±5% pitch/gain jitter, smooth zone-transition ambience crossfading, user-gesture unlock handling, and clean fallback to existing procedural synth when a cue has no file.
-- [ ] Add DOM-only persisted Master / SFX / Ambience volume sliders (plus mute) in `src/ui/` (zero `innerHTML`).
-- [ ] Add `scripts/check-hygiene.mjs` guard verifying every file path in `data/audio.json` exists under `public/` and every zone ID has a valid ambience mapping.
-- [ ] Add `tests/audioManifest.test.ts` validating `data/audio.json` schema, file existence, and fallback behavior; pass all gates and commit Phase 2.
+- [x] Inventory staged CC0 audio under `raw_assets/audio/` (and `assets_raw/audio/` if present) across SFX and ambience packs.
+- [x] Curate and copy ONLY referenced clips into `public/assets/audio/` (transcoding selected `.wav` files to mono `.ogg` via `ffmpeg` if available on PATH) and record CC0 license info in `public/assets/audio/LICENSES.txt` and `CREDITS.md`.
+- [x] Create Zod-validated `data/audio.json` mapping semantic SFX cues (footsteps, melee swings/impacts, ranged shots, spells/poison, UI clicks, doors/loot) and per-zone looping ambience beds (resolving zone IDs via `data/transitions.json` or map filenames without reading `data/zones.json` in full).
+- [x] Refactor audio playback to file-backed loading with multi-variant selection, ±5% pitch/gain jitter, smooth zone-transition ambience crossfading, user-gesture unlock handling, and clean fallback to existing procedural synth when a cue has no file.
+- [x] Add DOM-only persisted Master / SFX / Ambience volume sliders (plus mute) in `src/ui/` (zero `innerHTML`).
+- [x] Add `scripts/check-hygiene.mjs` guard verifying every file path in `data/audio.json` exists under `public/` and every zone ID has a valid ambience mapping.
+- [x] Add `tests/audioManifest.test.ts` validating `data/audio.json` schema, file existence, and fallback behavior; pass all gates and commit Phase 2.
 
 ## Phase 3: Data-Driven Animation Pipeline, Docs & PR (Commit 3)
 - [ ] Create Zod-validated `data/animations.json` schema supporting spritesheet/strip paths, frame dimensions, FPS, loop flags, and named states (`idle`, `walk`, `attack`, `cast`, `hit`, `death`) with an example/starter configuration that cleanly passes validation.
