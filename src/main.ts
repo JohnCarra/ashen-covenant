@@ -4,6 +4,7 @@ import rawDialogue from "../data/dialogue.json";
 import rawEpilogue from "../data/epilogue.json";
 import rawFactions from "../data/factions.json";
 import rawItems from "../data/items.json";
+import rawLighting from "../data/lighting.json";
 import rawQuests from "../data/quests.json";
 import rawRecipes from "../data/recipes.json";
 import rawRelics from "../data/relics.json";
@@ -39,6 +40,7 @@ import {
   createFactionCatalog,
   createGameSession,
   createItemCatalog,
+  createLightingCatalog,
   createQuestCatalog,
   createRecipeCatalog,
   createRelicCatalog,
@@ -86,6 +88,7 @@ import {
   getValidSkillTargets,
   getValidSummonTiles,
   getWorldMapState,
+  getZoneLightingPreset,
   getZoneTransition,
   getActForZone,
   interactWithDoor,
@@ -221,6 +224,10 @@ const recipeCatalog = createRecipeCatalog(rawRecipes, itemCatalog);
 const questCatalog = createQuestCatalog(rawQuests);
 const classCatalog = createClassCatalog(rawClasses, skillCatalog);
 const zoneCatalog = createZoneCatalog(rawZones);
+const lightingCatalog = createLightingCatalog(
+  rawLighting,
+  Object.keys(zoneCatalog)
+);
 const relicCatalog = createRelicCatalog(rawRelics, zoneCatalog);
 const epilogueCatalog = createEpilogueCatalog(rawEpilogue);
 const storyCatalog = createStoryCatalog(rawStory);
@@ -4064,6 +4071,7 @@ function frame(nowMs: number): void {
     npcQuestMarkers: refreshNpcQuestMarkers(),
     npcBarks,
     relics: getRelicsInZone(relicCatalog, session.zoneId),
+    lightingPreset: getZoneLightingPreset(lightingCatalog, session.zoneId),
     actionAnimByUnitId,
     spellVfx,
     floatingTexts,

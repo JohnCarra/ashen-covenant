@@ -10,12 +10,12 @@
 - [x] Pass all gates: `npm run check:hygiene`, `npx tsc --noEmit`, `npm test`, Playwright E2E, and `npm run build`.
 
 ## Phase 2: Data-Driven Zone Lighting (Commit 2)
-- [ ] Create Zod schema and `data/lighting.json` with ambient tint/darkness presets for all existing zones.
-- [ ] Add hygiene guard in `scripts/check-hygiene.mjs` verifying every zone ID has a valid `data/lighting.json` entry.
-- [ ] Implement multiplicative ambient darkness layer and radial point-light cutouts with subtle sinusoidal flicker.
-- [ ] Auto-bind lights to Tiled props (torches, braziers, lanterns, Exit Gates) and live entities (player lantern, Ash Relics, Soul-Breath constructs).
-- [ ] Add unit/integration tests for `data/lighting.json` validation and zone transition VRAM cleanup.
-- [ ] Pass all gates and commit Phase 2.
+- [x] Create Zod schema and `data/lighting.json` with ambient tint/darkness presets for all existing zones.
+- [x] Add hygiene guard in `scripts/check-hygiene.mjs` verifying every zone ID has a valid `data/lighting.json` entry.
+- [x] Implement multiplicative ambient darkness layer and radial point-light cutouts with subtle sinusoidal flicker.
+- [x] Auto-bind lights to Tiled props (torches, braziers, lanterns, Exit Gates) and live entities (player lantern, Ash Relics, Soul-Breath constructs).
+- [x] Add unit/integration tests for `data/lighting.json` validation and zone transition VRAM cleanup.
+- [x] Pass all gates and commit Phase 2.
 
 ## Phase 3: Combat Bloom, Shaders, Particles & Polish (Commit 3)
 - [ ] Upgrade combat projectiles, hit flashes, summon bursts, and telegraphs to GPU additive/screen blend modes.

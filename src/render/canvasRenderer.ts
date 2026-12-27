@@ -1,4 +1,5 @@
 import type { Position } from "../core/grid";
+import type { ZoneLightingPreset } from "../core/lighting";
 import type { NpcQuestMarker, ZoneNpc } from "../core/session";
 import type { AshRelicDefinition } from "../core/relics";
 import type { SkillDefinition, SkillRangeTile, SkillVfx } from "../core/skills";
@@ -64,6 +65,7 @@ export interface IsoRenderOptions {
   readonly npcQuestMarkers?: ReadonlyMap<string, NpcQuestMarker>;
   readonly npcBarks?: readonly FloatingNpcBark[];
   readonly relics?: readonly AshRelicDefinition[];
+  readonly lightingPreset?: ZoneLightingPreset;
   readonly actionAnimByUnitId?: ReadonlyMap<string, ActionAnimState>;
   readonly spellVfx: readonly SpellVfxEvent[];
   readonly floatingTexts: readonly FloatingText[];

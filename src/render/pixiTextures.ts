@@ -542,23 +542,25 @@ export class PixiTextureAtlas {
       this.vignetteTex.texture.destroy(true);
       this.vignetteTex = null;
     }
+    const tw = Math.max(32, Math.ceil(vw / 2));
+    const th = Math.max(32, Math.ceil(vh / 2));
     const c = document.createElement("canvas");
-    c.width = Math.max(1, vw);
-    c.height = Math.max(1, vh);
+    c.width = tw;
+    c.height = th;
     const ctx = c.getContext("2d");
     if (ctx) {
       const grad = ctx.createRadialGradient(
-        vw / 2,
-        vh / 2,
-        vw * 0.16,
-        vw / 2,
-        vh / 2,
-        Math.max(vw, vh) * 0.72
+        tw / 2,
+        th / 2,
+        tw * 0.16,
+        tw / 2,
+        th / 2,
+        Math.max(tw, th) * 0.72
       );
       grad.addColorStop(0, "rgba(18, 20, 26, 0)");
       grad.addColorStop(1, "rgba(5, 6, 8, 0.52)");
       ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, vw, vh);
+      ctx.fillRect(0, 0, tw, th);
     }
     const texture = makeCanvasTexture(c, "linear");
     this.vignetteTex = { vw, vh, texture };

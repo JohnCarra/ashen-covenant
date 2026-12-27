@@ -10,6 +10,7 @@ import {
 } from "pixi.js";
 import type { Combatant } from "../core/combat";
 import { isInBounds, manhattanDistance } from "../core/grid";
+import { DEFAULT_LIGHTING_PRESET } from "../core/lighting";
 import {
   getChestFlagId,
   type FacingDirection,
@@ -64,6 +65,7 @@ import {
   screenToWorld,
   worldToGrid,
 } from "./isoProjection";
+import { DynamicLightingSystem } from "./pixiLighting";
 import {
   LIGHTING_PALETTES,
   PixiTextureAtlas,
@@ -99,6 +101,7 @@ export interface PixiRendererStats {
   readonly activeZoneId: string | null;
   readonly zoneTeardownCount: number;
   readonly cachedAssetTextureCount: number;
+  readonly activeDynamicLightCount: number;
 }
 
 const enum DrawableKind {
@@ -179,7 +182,9 @@ class SpritePool {
     sprite.blendMode = "normal";
     sprite.anchor.set(0, 0);
     sprite.scale.set(1, 1);
-    sprite.zIndex = zIndex;
+    if (sprite.zIndex !== zIndex) {
+      sprite.zIndex = zIndex;
+    }
     return sprite;
   }
 
@@ -331,6 +336,7 @@ export class PixiIsometricRenderer {
   private readonly canvas: HTMLCanvasElement;
   private readonly app = new Application();
   private readonly atlas = new PixiTextureAtlas();
+  private readonly lightingSystem = new DynamicLightingSystem();
   private readonly unsubscribeFloorInvalidation: () => void;
 
   private initPromise: Promise<void> | null = null;
@@ -552,6 +558,7 @@ export class PixiIsometricRenderer {
     this.vignetteSprite = new Sprite({ texture: Texture.EMPTY, roundPixels: true });
     this.vignetteSprite.visible = false;
     lightingLayer.addChild(this.glazeGraphics, this.vignetteSprite);
+    this.lightingSystem.attach(lightingLayer);
   }
 
   /**
@@ -559,6 +566,7 @@ export class PixiIsometricRenderer {
    * on zone transition to prevent GPU/VRAM leaks, then recreates clean scene layers.
    */
   public teardownZoneResources(): void {
+    this.lightingSystem.detachAndDestroy();
     this.atlas.releaseZoneStatic();
 
     if (this.layers) {
@@ -654,6 +662,7 @@ export class PixiIsometricRenderer {
       activeZoneId: this.activeZoneId,
       zoneTeardownCount: this.zoneTeardownCount,
       cachedAssetTextureCount: this.atlas.getAssetTextureCount(),
+      activeDynamicLightCount: this.lightingSystem.getLastActiveLightCount(),
     };
   }
 
@@ -663,6 +672,7 @@ export class PixiIsometricRenderer {
     this.unsubscribeFloorInvalidation();
 
     const finishDestroy = (): void => {
+      this.lightingSystem.detachAndDestroy();
       if (this.layers) {
         const {
           groundLayer,
@@ -985,28 +995,49 @@ export class PixiIsometricRenderer {
     this.vfxSpritePool.endFrame();
 
     // --- 4. Lighting Layer ---
-    const glazeKey = `${vw}x${vh}:${palette.atmosphereGlazeColor ?? "none"}:${palette.atmosphereGlazeAlpha}`;
-    if (this.lastGlazeKey !== glazeKey) {
-      this.glazeGraphics.clear();
-      if (palette.atmosphereGlazeColor !== null && palette.atmosphereGlazeAlpha > 0) {
-        this.glazeGraphics
-          .rect(0, 0, vw, vh)
-          .fill({ color: palette.atmosphereGlazeColor, alpha: palette.atmosphereGlazeAlpha });
-      }
-      this.lastGlazeKey = glazeKey;
-    }
-    if (palette.vignetteAlpha > 0) {
-      const vigTex = this.atlas.getVignetteTexture(vw, vh);
-      if (this.vignetteSprite.texture !== vigTex) {
-        this.vignetteSprite.texture = vigTex;
-      }
-      this.vignetteSprite.visible = true;
-      this.vignetteSprite.alpha = palette.vignetteAlpha;
-      this.vignetteSprite.position.set(0, 0);
-      this.vignetteSprite.width = vw;
-      this.vignetteSprite.height = vh;
-    } else {
+    const activeLightingPreset = options.lightingPreset ?? DEFAULT_LIGHTING_PRESET;
+    this.lightingSystem.update(
+      this.app.renderer,
+      session,
+      options,
+      activeLightingPreset,
+      camera,
+      vw,
+      vh,
+      this.atlas.getSoftCircleTexture(),
+      palette.vignetteAlpha
+    );
+
+    const lightmapActive = this.lightingSystem.isLightmapActive();
+    if (lightmapActive) {
+      // Ambient tint and edge vignette are already composited inside the single-pass lightmap
+      this.glazeGraphics.visible = false;
       this.vignetteSprite.visible = false;
+    } else {
+      this.glazeGraphics.visible = true;
+      const glazeKey = `${vw}x${vh}:${palette.atmosphereGlazeColor ?? "none"}:${palette.atmosphereGlazeAlpha}`;
+      if (this.lastGlazeKey !== glazeKey) {
+        this.glazeGraphics.clear();
+        if (palette.atmosphereGlazeColor !== null && palette.atmosphereGlazeAlpha > 0) {
+          this.glazeGraphics
+            .rect(0, 0, vw, vh)
+            .fill({ color: palette.atmosphereGlazeColor, alpha: palette.atmosphereGlazeAlpha });
+        }
+        this.lastGlazeKey = glazeKey;
+      }
+      if (palette.vignetteAlpha > 0) {
+        const vigTex = this.atlas.getVignetteTexture(vw, vh);
+        if (this.vignetteSprite.texture !== vigTex) {
+          this.vignetteSprite.texture = vigTex;
+        }
+        this.vignetteSprite.visible = true;
+        this.vignetteSprite.alpha = palette.vignetteAlpha;
+        this.vignetteSprite.position.set(0, 0);
+        this.vignetteSprite.width = vw;
+        this.vignetteSprite.height = vh;
+      } else {
+        this.vignetteSprite.visible = false;
+      }
     }
 
     // --- 5. World Overlay Layer (Floating Popups & NPC Speech Barks) ---

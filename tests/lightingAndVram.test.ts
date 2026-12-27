@@ -1,0 +1,307 @@
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { Container, Graphics, Sprite, Texture } from "pixi.js";
+import { describe, expect, it, vi } from "vitest";
+import {
+  DEFAULT_LIGHTING_PRESET,
+  collectZoneLightSources,
+  computeFlickerMultiplier,
+  createFactionCatalog,
+  createGameSession,
+  createLightingCatalog,
+  createRelicCatalog,
+  createZoneCatalog,
+  getRelicsInZone,
+  getZoneLightingPreset,
+} from "../src/core";
+import {
+  DynamicLightingSystem,
+  computeAmbientMultiplyColor,
+} from "../src/render/pixiLighting";
+import { PixiIsometricRenderer } from "../src/render/pixiRenderer";
+
+const TEST_DIR = path.dirname(fileURLToPath(import.meta.url));
+const DATA_DIR = path.resolve(TEST_DIR, "../data");
+
+function readJson(relPath: string): unknown {
+  return JSON.parse(fs.readFileSync(path.join(DATA_DIR, relPath), "utf8"));
+}
+
+const zoneIndex = readJson("zones/index.json") as { zones: string[] };
+const rawLighting = readJson("lighting.json");
+const factionCatalog = createFactionCatalog(readJson("factions.json"));
+const cellarAndCampZones = createZoneCatalog([
+  readJson("zones/foundry_cellar.json"),
+  readJson("zones/ash_gate_camp.json"),
+  readJson("zones/ashfall_outpost.json"),
+]);
+const rawRelics = readJson("relics.json") as Array<{ zoneId: string }>;
+
+describe("data/lighting.json schema & 100% zone coverage", () => {
+  it("validates data/lighting.json against every registered zone in data/zones/index.json", () => {
+    const catalog = createLightingCatalog(rawLighting, zoneIndex.zones);
+    expect(catalog.list.length).toBe(zoneIndex.zones.length);
+    for (const zoneId of zoneIndex.zones) {
+      const preset = getZoneLightingPreset(catalog, zoneId);
+      expect(preset.zoneId).toBe(zoneId);
+      expect(preset.ambientTint).toMatch(/^#[0-9a-fA-F]{6}$/);
+      expect(preset.darknessOpacity).toBeGreaterThanOrEqual(0);
+      expect(preset.darknessOpacity).toBeLessThanOrEqual(0.9);
+    }
+  });
+
+  it("assigns dark dungeon lighting to cellar/cistern and bright daylight to ashfall_outpost", () => {
+    const catalog = createLightingCatalog(rawLighting, zoneIndex.zones);
+    const cellar = getZoneLightingPreset(catalog, "foundry_cellar");
+    const outpost = getZoneLightingPreset(catalog, "ashfall_outpost");
+    expect(cellar.darknessOpacity).toBeGreaterThanOrEqual(0.45);
+    expect(cellar.playerLantern).toBe(true);
+    expect(outpost.darknessOpacity).toBeLessThanOrEqual(0.1);
+    expect(outpost.playerLantern).toBe(false);
+  });
+
+  it("falls back safely to DEFAULT_LIGHTING_PRESET for unknown zone IDs", () => {
+    const catalog = createLightingCatalog(rawLighting);
+    expect(getZoneLightingPreset(catalog, "nonexistent_zone")).toBe(
+      DEFAULT_LIGHTING_PRESET
+    );
+  });
+
+  it("rejects duplicate zoneIds, invalid hex colors, out-of-range darkness, and incomplete coverage", () => {
+    expect(() =>
+      createLightingCatalog([
+        { zoneId: "a", ambientTint: "#112233", darknessOpacity: 0.4 },
+        { zoneId: "a", ambientTint: "#223344", darknessOpacity: 0.5 },
+      ])
+    ).toThrow(/Duplicate zone lighting preset/);
+
+    expect(() =>
+      createLightingCatalog([
+        { zoneId: "a", ambientTint: "not-a-hex", darknessOpacity: 0.4 },
+      ])
+    ).toThrow();
+
+    expect(() =>
+      createLightingCatalog([
+        { zoneId: "a", ambientTint: "#112233", darknessOpacity: 0.95 },
+      ])
+    ).toThrow();
+
+    expect(() =>
+      createLightingCatalog(
+        [{ zoneId: "a", ambientTint: "#112233", darknessOpacity: 0.4 }],
+        ["a", "b"]
+      )
+    ).toThrow(/Missing data\/lighting\.json preset for zone "b"/);
+
+    expect(() =>
+      createLightingCatalog(
+        [
+          { zoneId: "a", ambientTint: "#112233", darknessOpacity: 0.4 },
+          { zoneId: "extra", ambientTint: "#112233", darknessOpacity: 0.4 },
+        ],
+        ["a"]
+      )
+    ).toThrow(/unknown zone "extra"/);
+  });
+});
+
+describe("dynamic lighting math & auto-binding", () => {
+  it("computes deterministic bounded sinusoidal flicker", () => {
+    expect(computeFlickerMultiplier(1.5, 0.5, 0, 6)).toBe(1);
+    const samples = [0, 0.2, 0.4, 0.6, 0.8, 1.0, 1.2].map((t) =>
+      computeFlickerMultiplier(t, 1.2, 0.12, 6.4)
+    );
+    for (const val of samples) {
+      expect(val).toBeGreaterThanOrEqual(0.85);
+      expect(val).toBeLessThanOrEqual(1.15);
+    }
+    const min = Math.min(...samples);
+    const max = Math.max(...samples);
+    expect(max - min).toBeGreaterThan(0.05);
+  });
+
+  it("interpolates multiplicative ambient color cleanly between white and ambientTint", () => {
+    expect(computeAmbientMultiplyColor("#102030", 0)).toBe(0xffffff);
+    const dark = computeAmbientMultiplyColor("#000000", 0.5);
+    // Each channel ~128 (0x80)
+    expect((dark >> 16) & 0xff).toBeGreaterThanOrEqual(127);
+    expect((dark >> 16) & 0xff).toBeLessThanOrEqual(128);
+  });
+
+  it("auto-binds braziers, bonfires, forges, exits, player lantern, relics, and bound constructs", () => {
+    const catalog = createLightingCatalog(rawLighting);
+
+    // 1. Dark cellar: player lantern + visible braziers + glowing Ash Relic + bound construct
+    const cellarBase = createGameSession(
+      cellarAndCampZones.foundry_cellar,
+      factionCatalog
+    );
+    const fullyLitFog = cellarBase.fog.map((row) => row.map(() => 2 as const));
+    const player = cellarBase.combat.units.find((u) => u.isPlayer === true)!;
+    const cellarRelics = createRelicCatalog(
+      rawRelics.filter((r) => r.zoneId === "foundry_cellar")
+    );
+    const withConstruct = {
+      ...cellarBase,
+      fog: fullyLitFog,
+      combat: {
+        ...cellarBase.combat,
+        units: [
+          ...cellarBase.combat.units,
+          {
+            ...player,
+            id: "construct_wisp_1",
+            name: "Lantern Wisp",
+            isPlayer: false,
+            faction: "player" as const,
+            position: { x: player.position.x + 1, y: player.position.y },
+          },
+        ],
+      },
+    };
+
+    const cellarPreset = getZoneLightingPreset(catalog, "foundry_cellar");
+    const cellarLights = collectZoneLightSources(withConstruct, cellarPreset, {
+      relics: getRelicsInZone(cellarRelics, "foundry_cellar"),
+    });
+
+    expect(cellarLights.some((l) => l.kind === "player_lantern")).toBe(true);
+    expect(cellarLights.some((l) => l.kind === "brazier")).toBe(true);
+    expect(cellarLights.some((l) => l.kind === "exit_beacon")).toBe(true);
+    expect(cellarLights.some((l) => l.kind === "construct_aura")).toBe(true);
+    expect(cellarLights.some((l) => l.kind === "ash_relic")).toBe(true);
+
+    // Absorbed relic stops emitting light
+    const relicIds = getRelicsInZone(cellarRelics, "foundry_cellar").map((r) => r.id);
+    const afterAbsorb = collectZoneLightSources(
+      { ...withConstruct, consumedRelics: relicIds },
+      cellarPreset,
+      { relics: getRelicsInZone(cellarRelics, "foundry_cellar") }
+    );
+    expect(afterAbsorb.some((l) => l.kind === "ash_relic")).toBe(false);
+
+    // 2. Ash-Gate Camp: bonfire + forge + exit beacon + player lantern
+    const campSession = createGameSession(
+      cellarAndCampZones.ash_gate_camp,
+      factionCatalog
+    );
+    const campLit = {
+      ...campSession,
+      fog: campSession.fog.map((row) => row.map(() => 2 as const)),
+    };
+    const campLights = collectZoneLightSources(
+      campLit,
+      getZoneLightingPreset(catalog, "ash_gate_camp")
+    );
+    expect(campLights.some((l) => l.kind === "bonfire")).toBe(true);
+    expect(campLights.some((l) => l.kind === "forge")).toBe(true);
+
+    // 3. Daylight outpost disables player lantern
+    const outpostSession = createGameSession(
+      cellarAndCampZones.ashfall_outpost,
+      factionCatalog
+    );
+    const outpostLights = collectZoneLightSources(
+      outpostSession,
+      getZoneLightingPreset(catalog, "ashfall_outpost")
+    );
+    expect(outpostLights.some((l) => l.kind === "player_lantern")).toBe(false);
+
+    // 4. Unexplored fog hides distant static props
+    const pitchBlackFog = cellarBase.fog.map((row) => row.map(() => 0 as const));
+    const foggedLights = collectZoneLightSources(
+      { ...cellarBase, fog: pitchBlackFog },
+      cellarPreset
+    );
+    expect(foggedLights.some((l) => l.kind === "brazier")).toBe(false);
+    expect(foggedLights.some((l) => l.kind === "player_lantern")).toBe(true);
+  });
+});
+
+describe("zone transition VRAM teardown", () => {
+  it("destroys all 5 scene graph layer containers with { children: true } on zone transition", () => {
+    const fakeCanvas = {} as HTMLCanvasElement;
+    const renderer = new PixiIsometricRenderer(fakeCanvas);
+
+    // Construct a mock 5-layer scene graph mirroring PixiIsometricRenderer internals
+    const worldRoot = new Container();
+    const groundLayer = new Container();
+    const ySortedEntitiesLayer = new Container();
+    const vfxLayer = new Container();
+    const lightingLayer = new Container();
+    const worldOverlayLayer = new Container();
+    groundLayer.addChild(new Sprite(Texture.EMPTY), new Graphics());
+    ySortedEntitiesLayer.addChild(new Sprite(Texture.EMPTY));
+    vfxLayer.addChild(new Graphics());
+    lightingLayer.addChild(new Sprite(Texture.EMPTY));
+    worldOverlayLayer.addChild(new Container());
+    worldRoot.addChild(
+      groundLayer,
+      ySortedEntitiesLayer,
+      vfxLayer,
+      lightingLayer,
+      worldOverlayLayer
+    );
+
+    const spies = [
+      vi.spyOn(groundLayer, "destroy"),
+      vi.spyOn(ySortedEntitiesLayer, "destroy"),
+      vi.spyOn(vfxLayer, "destroy"),
+      vi.spyOn(lightingLayer, "destroy"),
+      vi.spyOn(worldOverlayLayer, "destroy"),
+    ];
+
+    const internal = renderer as unknown as {
+      worldRoot: Container | null;
+      layers: {
+        groundLayer: Container;
+        ySortedEntitiesLayer: Container;
+        vfxLayer: Container;
+        lightingLayer: Container;
+        worldOverlayLayer: Container;
+      } | null;
+      initialized: boolean;
+    };
+    internal.worldRoot = worldRoot;
+    internal.layers = {
+      groundLayer,
+      ySortedEntitiesLayer,
+      vfxLayer,
+      lightingLayer,
+      worldOverlayLayer,
+    };
+    internal.initialized = true;
+
+    renderer.onZoneTransition("foundry_courtyard");
+
+    for (const spy of spies) {
+      expect(spy).toHaveBeenCalledWith({ children: true });
+    }
+    const stats = renderer.getStats();
+    expect(stats.zoneTeardownCount).toBe(1);
+    expect(stats.activeZoneId).toBe("foundry_courtyard");
+    // Fresh layers were rebuilt for the incoming zone
+    const rebuilt = renderer.getLayers();
+    expect(rebuilt).not.toBeNull();
+    expect(rebuilt!.groundLayer).not.toBe(groundLayer);
+    expect(rebuilt!.lightingLayer).not.toBe(lightingLayer);
+
+    // Triggering a second zone transition increments teardown cleanly
+    renderer.onZoneTransition("wardens_gate");
+    expect(renderer.getStats().zoneTeardownCount).toBe(2);
+    expect(renderer.getStats().activeZoneId).toBe("wardens_gate");
+  });
+
+  it("detaches and destroys DynamicLightingSystem offscreen stage cleanly", () => {
+    const lightingLayer = new Container();
+    const system = new DynamicLightingSystem();
+    system.attach(lightingLayer);
+    expect(lightingLayer.children.length).toBe(2);
+
+    system.detachAndDestroy();
+    expect(system.getLastActiveLightCount()).toBe(0);
+    lightingLayer.destroy({ children: true });
+  });
+});
