@@ -180,6 +180,55 @@ test.describe("Ashen Covenant — Browser E2E Smoke Suite", () => {
     await expect(page.locator(".roster-title")).toHaveText("Party");
     await expect(page.getByRole("button", { name: "Journal [J]" })).toBeVisible();
 
+    // Verify PARTY header and [Q/E] badge fit cleanly without clipping
+    const rosterHeaderBox = await page.locator(".roster-header").boundingBox();
+    const rosterHintBox = await page.locator(".roster-hint").boundingBox();
+    expect(rosterHeaderBox).not.toBeNull();
+    expect(rosterHintBox).not.toBeNull();
+    expect(rosterHintBox!.x + rosterHintBox!.width).toBeLessThanOrEqual(
+      rosterHeaderBox!.x + rosterHeaderBox!.width + 1
+    );
+
+    // Verify compact idle HUD bottom dock height and collapsible Combat Log
+    const bottomDock = page.locator(".bottom-dock");
+    const idleDockBox = await bottomDock.boundingBox();
+    expect(idleDockBox).not.toBeNull();
+    expect(idleDockBox!.height).toBeLessThan(165);
+    await expect(page.locator(".chronicle-box")).toHaveClass(/chronicle-collapsed/);
+
+    await page.getByRole("button", { name: "Expand Combat Log" }).click();
+    await expect(page.locator(".chronicle-box")).toHaveClass(/chronicle-expanded/);
+    await page.getByRole("button", { name: "Collapse Combat Log" }).click();
+    await expect(page.locator(".chronicle-box")).toHaveClass(/chronicle-collapsed/);
+
+    // Verify crisp pixel-friendly zoom presets (100% -> 150% -> 200% -> 150% -> 100%)
+    const zoomResetBtn = page.locator(".minimap-zoom-reset");
+    await expect(zoomResetBtn).toHaveText("100%");
+    await page.getByRole("button", { name: "Zoom in" }).click();
+    await expect(zoomResetBtn).toHaveText("150%");
+    await page.getByRole("button", { name: "Zoom in" }).click();
+    await expect(zoomResetBtn).toHaveText("200%");
+    await page.getByRole("button", { name: "Zoom out" }).click();
+    await expect(zoomResetBtn).toHaveText("150%");
+    await zoomResetBtn.click();
+    await expect(zoomResetBtn).toHaveText("100%");
+
+    // Verify System Menu drawer consolidates Save/Load/New, Effects toggle & Audio sliders
+    await page.getByRole("button", { name: "System Menu" }).click();
+    const sysDialog = page.getByRole("dialog", { name: "System Menu" });
+    await expect(sysDialog).toBeVisible();
+    await expect(sysDialog.getByRole("button", { name: "Save" })).toBeVisible();
+    await expect(sysDialog.getByRole("button", { name: "Load" })).toBeVisible();
+    await expect(sysDialog.getByRole("button", { name: "New Game" })).toBeVisible();
+    const effectsToggle = sysDialog.getByRole("button", { name: /Effects:/ });
+    await expect(effectsToggle).toHaveText("Effects: High");
+    await effectsToggle.click();
+    await expect(effectsToggle).toHaveText("Effects: Reduced");
+    await effectsToggle.click();
+    await expect(effectsToggle).toHaveText("Effects: High");
+    await sysDialog.getByRole("button", { name: "Close System Menu" }).click();
+    await expect(sysDialog).toBeHidden();
+
     // Verify current zone via Journal modal, then close it
     await page.getByRole("button", { name: "Journal [J]" }).click();
     const journalModal = page.getByRole("dialog", { name: "Journal, Quests and Factions" });

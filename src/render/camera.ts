@@ -24,6 +24,9 @@ export const WHEEL_ZOOM_SENSITIVITY = 0.0018;
 export const PINCH_ZOOM_SENSITIVITY = 0.008;
 export const ZOOM_BUTTON_FACTOR = 1.15;
 
+/** Clean pixel-friendly zoom stops (100%, 150%, 200%) for sharp diagonal isometric edges. */
+export const CRISP_ZOOM_PRESETS: readonly number[] = Object.freeze([1.0, 1.5, 2.0]);
+
 export const CAMERA_BOUNDS_MARGIN_PX = 120;
 export const DRAG_DEADZONE_PX = 6;
 export const PAN_SPEED_PX_PER_SEC = 480;
@@ -224,6 +227,105 @@ export function stepCameraZoom(
     viewportHeight,
     bounds
   );
+}
+
+/**
+ * Snaps an arbitrary zoom value to the closest pixel-friendly zoom preset.
+ */
+export function snapZoomToPreset(
+  zoom: number,
+  presets: readonly number[] = CRISP_ZOOM_PRESETS
+): number {
+  if (presets.length === 0) {
+    return clampZoom(zoom);
+  }
+  if (!Number.isFinite(zoom)) {
+    return presets[0];
+  }
+  let best = presets[0];
+  let bestDiff = Math.abs(zoom - best);
+  for (let i = 1; i < presets.length; i++) {
+    const diff = Math.abs(zoom - presets[i]);
+    if (diff < bestDiff) {
+      best = presets[i];
+      bestDiff = diff;
+    }
+  }
+  return best;
+}
+
+/**
+ * Steps camera zoom cleanly between pixel-friendly presets (100%, 150%, 200%),
+ * anchored at the cursor or viewport center so isometric tile edges remain crisp.
+ */
+export function stepCameraZoomPreset(
+  camera: CameraState,
+  direction: 1 | -1,
+  viewportWidth: number,
+  viewportHeight: number,
+  bounds?: WorldBounds,
+  anchorSx?: number,
+  anchorSy?: number,
+  presets: readonly number[] = CRISP_ZOOM_PRESETS
+): CameraState {
+  if (presets.length === 0) {
+    return bounds ? clampCameraToBounds(camera, bounds) : camera;
+  }
+  const currentZoom = clampZoom(camera.zoom);
+  let nearestIdx = 0;
+  let nearestDiff = Math.abs(currentZoom - presets[0]);
+  for (let i = 1; i < presets.length; i++) {
+    const diff = Math.abs(currentZoom - presets[i]);
+    if (diff < nearestDiff) {
+      nearestIdx = i;
+      nearestDiff = diff;
+    }
+  }
+  const nextIdx = Math.max(0, Math.min(presets.length - 1, nearestIdx + direction));
+  const targetZoom = presets[nextIdx];
+  const sx =
+    anchorSx !== undefined && Number.isFinite(anchorSx)
+      ? anchorSx
+      : viewportWidth / 2;
+  const sy =
+    anchorSy !== undefined && Number.isFinite(anchorSy)
+      ? anchorSy
+      : viewportHeight / 2;
+  return zoomCameraAtScreenPoint(
+    camera,
+    targetZoom,
+    sx,
+    sy,
+    viewportWidth,
+    viewportHeight,
+    bounds
+  );
+}
+
+export interface RoundedCameraOrigin {
+  readonly ox: number;
+  readonly oy: number;
+  readonly snappedCamera: CameraState;
+}
+
+/**
+ * Integer-rounds the world-to-screen camera origin `(ox, oy)` via `Math.round`
+ * so pixel-art floor tiles, walls, and overlays never land on fractional subpixels.
+ */
+export function roundCameraScreenOrigin(
+  camera: CameraState,
+  viewportWidth: number,
+  viewportHeight: number
+): RoundedCameraOrigin {
+  const zoom = clampZoom(camera.zoom);
+  const ox = Math.round(-camera.x * zoom + viewportWidth / 2);
+  const oy = Math.round(-camera.y * zoom + viewportHeight / 2);
+  const snappedCamera: CameraState = {
+    x: (viewportWidth / 2 - ox) / zoom,
+    y: (viewportHeight / 2 - oy) / zoom,
+    zoom,
+  };
+  return { ox, oy, snappedCamera };
 }
 
 /**

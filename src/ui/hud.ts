@@ -106,6 +106,9 @@ export interface HudCallbacks {
   readonly onToggleMute: () => void;
   readonly onToggleAudioMenu?: () => void;
   readonly onCloseAudioMenu?: () => void;
+  readonly onToggleSystemMenu?: () => void;
+  readonly onCloseSystemMenu?: () => void;
+  readonly onToggleChronicle?: () => void;
   readonly onSetMasterVolume?: (value: number) => void;
   readonly onSetSfxVolume?: (value: number) => void;
   readonly onSetAmbienceVolume?: (value: number) => void;
@@ -172,6 +175,8 @@ export interface HudViewState {
   readonly campaignVictoryOpen: boolean;
   readonly sfxMuted: boolean;
   readonly audioMenuOpen?: boolean;
+  readonly systemMenuOpen?: boolean;
+  readonly chronicleExpanded?: boolean;
   readonly audioVolumes?: AudioVolumeSettings;
   readonly effectsQuality: EffectsQuality;
   readonly zoom: number;
@@ -1126,18 +1131,66 @@ export function renderHud(
     roots.bottomDock.appendChild(pop);
   }
 
-  if (view.audioMenuOpen) {
+  if (view.systemMenuOpen || view.audioMenuOpen) {
     const volumes = view.audioVolumes ?? {
       ...DEFAULT_AUDIO_VOLUMES,
       muted: view.sfxMuted,
     };
-    const audioPop = el("div", "audio-popover crpg-frame");
-    audioPop.setAttribute("role", "dialog");
-    audioPop.setAttribute("aria-label", "Audio Mixer");
+    const isReducedEffects = view.effectsQuality === "reduced";
+    const sysPop = el("div", "system-popover crpg-frame");
+    sysPop.setAttribute("role", "dialog");
+    sysPop.setAttribute("aria-label", "System Menu");
 
     const titleRow = el("div", "shape-popover-title");
-    titleRow.appendChild(el("span", "shape-popover-heading", "Audio Mixer"));
-    const rightMeta = el("span", "shape-popover-right");
+    titleRow.appendChild(el("span", "shape-popover-heading", "System & Settings"));
+    const closeBtn = el("button", "shape-close-btn", "×");
+    closeBtn.type = "button";
+    closeBtn.title = "Close System Menu";
+    closeBtn.setAttribute("aria-label", "Close System Menu");
+    closeBtn.onclick = () => {
+      callbacks.onCloseSystemMenu?.();
+      callbacks.onCloseAudioMenu?.();
+    };
+    titleRow.appendChild(closeBtn);
+    sysPop.appendChild(titleRow);
+
+    const sessionSection = el("div", "system-section");
+    sessionSection.appendChild(el("div", "system-section-label", "Session"));
+    const sessionRow = el("div", "system-btn-row");
+    const saveBtn = el("button", "crpg-btn crpg-btn-sm", "Save");
+    saveBtn.type = "button";
+    saveBtn.onclick = callbacks.onSave;
+
+    const loadBtn = el("button", "crpg-btn crpg-btn-sm", "Load");
+    loadBtn.type = "button";
+    loadBtn.disabled = !view.hasSave;
+    loadBtn.onclick = callbacks.onLoad;
+
+    const newBtn = el("button", "crpg-btn crpg-btn-sm", "New Game");
+    newBtn.type = "button";
+    newBtn.onclick = callbacks.onNewGame;
+    sessionRow.append(saveBtn, loadBtn, newBtn);
+    sessionSection.appendChild(sessionRow);
+    sysPop.appendChild(sessionSection);
+
+    const visualSection = el("div", "system-section");
+    visualSection.appendChild(el("div", "system-section-label", "Visuals"));
+    const effectsBtn = el(
+      "button",
+      `crpg-btn crpg-btn-sm effects-toggle-btn${isReducedEffects ? " effects-reduced" : ""}`,
+      isReducedEffects ? "Effects: Reduced" : "Effects: High"
+    );
+    effectsBtn.type = "button";
+    effectsBtn.setAttribute("aria-pressed", isReducedEffects ? "true" : "false");
+    effectsBtn.title =
+      "Visual Effects Quality — High enables full lighting, shimmer, bloom, and ambient particles; Reduced lightens ambient darkness, disables post-processing filters, and trims particles.";
+    effectsBtn.onclick = callbacks.onToggleEffectsQuality;
+    visualSection.appendChild(effectsBtn);
+    sysPop.appendChild(visualSection);
+
+    const audioSection = el("div", "system-section");
+    const audioHeader = el("div", "system-audio-header");
+    audioHeader.appendChild(el("span", "system-section-label", "Audio"));
     const popMuteBtn = el(
       "button",
       `crpg-btn crpg-btn-sm sfx-toggle-btn${volumes.muted ? " sfx-muted" : ""}`,
@@ -1146,15 +1199,8 @@ export function renderHud(
     popMuteBtn.type = "button";
     popMuteBtn.setAttribute("aria-pressed", volumes.muted ? "true" : "false");
     popMuteBtn.onclick = callbacks.onToggleMute;
-
-    const closeBtn = el("button", "shape-close-btn", "×");
-    closeBtn.type = "button";
-    closeBtn.title = "Close Audio Mixer";
-    closeBtn.setAttribute("aria-label", "Close Audio Mixer");
-    closeBtn.onclick = () => callbacks.onCloseAudioMenu?.();
-    rightMeta.append(popMuteBtn, closeBtn);
-    titleRow.appendChild(rightMeta);
-    audioPop.appendChild(titleRow);
+    audioHeader.appendChild(popMuteBtn);
+    audioSection.appendChild(audioHeader);
 
     const buildSliderRow = (
       labelText: string,
@@ -1180,19 +1226,53 @@ export function renderHud(
       return row;
     };
 
-    audioPop.append(
+    audioSection.append(
       buildSliderRow("Master", volumes.master, callbacks.onSetMasterVolume),
       buildSliderRow("SFX", volumes.sfx, callbacks.onSetSfxVolume),
       buildSliderRow("Ambience", volumes.ambience, callbacks.onSetAmbienceVolume)
     );
+    sysPop.appendChild(audioSection);
 
-    roots.bottomDock.appendChild(audioPop);
+    roots.bottomDock.appendChild(sysPop);
   }
 
-  const chronicle = el("div", "chronicle-box crpg-frame");
-  const recent = [...session.log].reverse().slice(0, 12);
-  for (const entry of recent) {
-    chronicle.appendChild(el("div", "chronicle-entry", entry));
+  const chronicleExpanded = Boolean(view.chronicleExpanded);
+  const recent = [...session.log].reverse().slice(0, 16);
+  const latestLine = recent[0] ?? "Ready.";
+  const chronicle = el(
+    "div",
+    `chronicle-box crpg-frame ${chronicleExpanded ? "chronicle-expanded" : "chronicle-collapsed"}`
+  );
+  if (chronicleExpanded) {
+    const header = el("div", "chronicle-header");
+    header.appendChild(el("span", "chronicle-title", "Combat Log"));
+    const toggleBtn = el("button", "chronicle-toggle-btn", "Hide ▾");
+    toggleBtn.type = "button";
+    toggleBtn.setAttribute("aria-expanded", "true");
+    toggleBtn.setAttribute("aria-label", "Collapse Combat Log");
+    toggleBtn.onclick = () => callbacks.onToggleChronicle?.();
+    header.appendChild(toggleBtn);
+    chronicle.appendChild(header);
+
+    const list = el("div", "chronicle-entries");
+    for (const entry of recent) {
+      list.appendChild(el("div", "chronicle-entry", entry));
+    }
+    chronicle.appendChild(list);
+  } else {
+    const bar = el("div", "chronicle-bar");
+    bar.appendChild(el("div", "chronicle-latest", latestLine));
+    const toggleBtn = el("button", "chronicle-toggle-btn", "Log ▴");
+    toggleBtn.type = "button";
+    toggleBtn.setAttribute("aria-expanded", "false");
+    toggleBtn.setAttribute("aria-label", "Expand Combat Log");
+    toggleBtn.onclick = (event) => {
+      event.stopPropagation();
+      callbacks.onToggleChronicle?.();
+    };
+    bar.onclick = () => callbacks.onToggleChronicle?.();
+    bar.appendChild(toggleBtn);
+    chronicle.appendChild(bar);
   }
   roots.bottomDock.appendChild(chronicle);
 
@@ -1439,28 +1519,6 @@ export function renderHud(
     : "Open Overworld Map (M, Peace Mode only)";
   mapBtn.onclick = callbacks.onToggleWorldMap;
 
-  const muteBtn = el(
-    "button",
-    `crpg-btn crpg-btn-sm sfx-toggle-btn${view.sfxMuted ? " sfx-muted" : ""}${view.audioMenuOpen ? " btn-active" : ""}`,
-    view.sfxMuted ? "Audio Off" : "Audio"
-  );
-  muteBtn.type = "button";
-  muteBtn.setAttribute("aria-expanded", view.audioMenuOpen ? "true" : "false");
-  muteBtn.title = "Open Audio Mixer (Master, SFX, Ambience & Mute)";
-  muteBtn.onclick = callbacks.onToggleAudioMenu ?? callbacks.onToggleMute;
-
-  const isReducedEffects = view.effectsQuality === "reduced";
-  const effectsBtn = el(
-    "button",
-    `crpg-btn crpg-btn-sm effects-toggle-btn${isReducedEffects ? " effects-reduced" : ""}`,
-    isReducedEffects ? "Effects: Reduced" : "Effects: High"
-  );
-  effectsBtn.type = "button";
-  effectsBtn.setAttribute("aria-pressed", isReducedEffects ? "true" : "false");
-  effectsBtn.title =
-    "Visual Effects Quality — High enables filters, bloom, and full ambient particles; Reduced disables post-processing filters and trims particles.";
-  effectsBtn.onclick = callbacks.onToggleEffectsQuality;
-
   const modeBtn = el(
     "button",
     `crpg-btn mode-medallion ${session.mode === "combat" ? "mode-combat" : "mode-peace"}`,
@@ -1483,18 +1541,20 @@ export function renderHud(
   endTurnBtn.disabled = !canEndTurn;
   endTurnBtn.onclick = callbacks.onEndTurn;
 
-  const saveBtn = el("button", "crpg-btn crpg-btn-sm", "Save");
-  saveBtn.type = "button";
-  saveBtn.onclick = callbacks.onSave;
-
-  const loadBtn = el("button", "crpg-btn crpg-btn-sm", "Load");
-  loadBtn.type = "button";
-  loadBtn.disabled = !view.hasSave;
-  loadBtn.onclick = callbacks.onLoad;
-
-  const newBtn = el("button", "crpg-btn crpg-btn-sm", "New");
-  newBtn.type = "button";
-  newBtn.onclick = callbacks.onNewGame;
+  const isSystemOpen = Boolean(view.systemMenuOpen || view.audioMenuOpen);
+  const menuBtn = el(
+    "button",
+    `crpg-btn crpg-btn-sm system-menu-btn${isSystemOpen ? " btn-active" : ""}`,
+    "Menu"
+  );
+  menuBtn.type = "button";
+  menuBtn.setAttribute("aria-label", "System Menu");
+  menuBtn.setAttribute("aria-expanded", isSystemOpen ? "true" : "false");
+  menuBtn.title = "System Menu — Save, Load, New Game, Effects & Audio Mixer";
+  menuBtn.onclick =
+    callbacks.onToggleSystemMenu ??
+    callbacks.onToggleAudioMenu ??
+    callbacks.onToggleMute;
 
   hotbar.append(
     shapeBtn,
@@ -1506,11 +1566,7 @@ export function renderHud(
     mapBtn,
     modeBtn,
     endTurnBtn,
-    muteBtn,
-    effectsBtn,
-    saveBtn,
-    loadBtn,
-    newBtn
+    menuBtn
   );
   roots.bottomDock.appendChild(hotbar);
 

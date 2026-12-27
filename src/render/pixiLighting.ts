@@ -32,11 +32,11 @@ export function computeAmbientMultiplyColor(
     0,
     Math.min(0.9, Number.isFinite(darknessOpacity) ? darknessOpacity : 0)
   );
-  let tintNum = 0x1a1f30;
+  let tintNum = 0x121828;
   try {
     tintNum = new Color(ambientTintHex).toNumber();
   } catch {
-    tintNum = 0x1a1f30;
+    tintNum = 0x121828;
   }
   const tr = ((tintNum >> 16) & 0xff) / 255;
   const tg = ((tintNum >> 8) & 0xff) / 255;
@@ -87,6 +87,9 @@ export class DynamicLightingSystem {
   private lastCamX = Number.NaN;
   private lastCamY = Number.NaN;
   private lastCamZoom = Number.NaN;
+  private lastDarknessScale = 1;
+  private lastAllowHalos = true;
+  private lastVignetteAlpha = -1;
   private lastSessionRef: GameSessionState | null = null;
 
   public attach(lightingLayer: Container): void {
@@ -126,13 +129,15 @@ export class DynamicLightingSystem {
       const grad = ctx.createRadialGradient(
         w / 2,
         h / 2,
-        w * 0.16,
+        Math.min(w, h) * 0.28,
         w / 2,
         h / 2,
-        Math.max(w, h) * 0.72
+        Math.max(w, h) * 0.76
       );
-      grad.addColorStop(0, "rgba(5, 6, 8, 0)");
-      grad.addColorStop(1, `rgba(5, 6, 8, ${(0.52 * vignetteAlpha).toFixed(3)})`);
+      grad.addColorStop(0, "rgba(6, 9, 18, 0)");
+      grad.addColorStop(0.58, "rgba(6, 9, 18, 0)");
+      grad.addColorStop(0.84, `rgba(6, 9, 18, ${(0.22 * vignetteAlpha).toFixed(3)})`);
+      grad.addColorStop(1, `rgba(4, 6, 14, ${(0.56 * vignetteAlpha).toFixed(3)})`);
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, w, h);
     }
@@ -157,9 +162,9 @@ export class DynamicLightingSystem {
       const b = hexNum & 0xff;
       const half = size / 2;
       const grad = ctx.createRadialGradient(half, half, 1, half, half, half);
-      grad.addColorStop(0, `rgba(${r}, ${g}, ${b}, 1)`);
-      grad.addColorStop(0.45, `rgba(${r}, ${g}, ${b}, 0.68)`);
-      grad.addColorStop(0.8, `rgba(${r}, ${g}, ${b}, 0.18)`);
+      grad.addColorStop(0, `rgba(${r}, ${g}, ${b}, 0.88)`);
+      grad.addColorStop(0.42, `rgba(${r}, ${g}, ${b}, 0.56)`);
+      grad.addColorStop(0.76, `rgba(${r}, ${g}, ${b}, 0.16)`);
       grad.addColorStop(1, `rgba(${r}, ${g}, ${b}, 0)`);
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, size, size);
@@ -180,13 +185,25 @@ export class DynamicLightingSystem {
     vw: number,
     vh: number,
     softCircleTexture: Texture,
-    vignetteAlpha = 0
+    vignetteAlpha = 0,
+    lightingOptions?: {
+      readonly darknessScale?: number;
+      readonly allowHalos?: boolean;
+    }
   ): void {
     if (!this.lightmapSprite || !this.haloContainer) {
       return;
     }
 
-    const darkness = Math.max(0, Math.min(0.9, preset.darknessOpacity));
+    const darknessScale = Math.max(
+      0,
+      Math.min(1, lightingOptions?.darknessScale ?? 1)
+    );
+    const allowHalos = lightingOptions?.allowHalos ?? true;
+    const darkness = Math.max(
+      0,
+      Math.min(0.9, preset.darknessOpacity * darknessScale)
+    );
     if (darkness <= 0.01) {
       this.lightmapSprite.visible = false;
       this.lightmapActive = false;
@@ -224,10 +241,15 @@ export class DynamicLightingSystem {
       Math.abs(camera.x - this.lastCamX) > 0.25 ||
       Math.abs(camera.y - this.lastCamY) > 0.25 ||
       camera.zoom !== this.lastCamZoom;
+    const settingsChanged =
+      Math.abs(darknessScale - this.lastDarknessScale) > 0.005 ||
+      allowHalos !== this.lastAllowHalos ||
+      Math.abs(vignetteAlpha - this.lastVignetteAlpha) > 0.005;
 
     if (
       !resized &&
       !cameraMoved &&
+      !settingsChanged &&
       this.lastSessionRef === session &&
       this.lastUpdateMs >= 0 &&
       options.nowMs - this.lastUpdateMs < LIGHTMAP_FLICKER_INTERVAL_MS
@@ -239,6 +261,9 @@ export class DynamicLightingSystem {
     this.lastCamX = camera.x;
     this.lastCamY = camera.y;
     this.lastCamZoom = camera.zoom;
+    this.lastDarknessScale = darknessScale;
+    this.lastAllowHalos = allowHalos;
+    this.lastVignetteAlpha = vignetteAlpha;
     this.lastSessionRef = session;
     this.lastUpdateMs = options.nowMs;
 
@@ -293,11 +318,11 @@ export class DynamicLightingSystem {
       const rLm = Math.max(2, radiusScreen * LIGHTMAP_SCALE);
       const cxLm = sx * LIGHTMAP_SCALE;
       const cyLm = sy * LIGHTMAP_SCALE;
-      ctx.globalAlpha = Math.max(0, Math.min(1, light.intensity * flicker));
+      ctx.globalAlpha = Math.max(0, Math.min(0.86, light.intensity * flicker));
       ctx.drawImage(brush, cxLm - rLm, cyLm - rLm, rLm * 2, rLm * 2);
 
-      // Subtle warm/arcane colored atmospheric halo (GPU additive Sprite)
-      if (darkness >= 0.18 && light.kind !== "player_lantern") {
+      // Restrained warm/arcane atmospheric halo so flame bowls glow without bleaching stone textures
+      if (allowHalos && darkness >= 0.2 && light.kind !== "player_lantern") {
         let hs = this.haloSprites[usedHalos];
         if (!hs) {
           hs = new Sprite({ texture: softCircleTexture });
@@ -310,12 +335,12 @@ export class DynamicLightingSystem {
         }
         usedHalos++;
         hs.visible = true;
-        hs.position.set(Math.floor(sx), Math.floor(sy));
-        const haloDiam = Math.max(8, radiusScreen * 0.75);
+        hs.position.set(Math.round(sx), Math.round(sy));
+        const haloDiam = Math.max(8, radiusScreen * 0.52);
         hs.width = haloDiam;
         hs.height = haloDiam;
-        hs.tint = parseHexNumber(light.color, 0xffcb84);
-        hs.alpha = Math.min(0.14, 0.06 + darkness * 0.12) * light.intensity * flicker;
+        hs.tint = parseHexNumber(light.color, 0xffb866);
+        hs.alpha = Math.min(0.055, 0.02 + darkness * 0.045) * light.intensity * flicker;
       }
     }
 
@@ -360,6 +385,9 @@ export class DynamicLightingSystem {
     this.lastCamX = Number.NaN;
     this.lastCamY = Number.NaN;
     this.lastCamZoom = Number.NaN;
+    this.lastDarknessScale = 1;
+    this.lastAllowHalos = true;
+    this.lastVignetteAlpha = -1;
     this.lastSessionRef = null;
   }
 }
