@@ -4,23 +4,34 @@ import { fileURLToPath } from "node:url";
 import { Container, Texture } from "pixi.js";
 import { describe, expect, it, vi } from "vitest";
 import {
+  DEFAULT_ACTOR_MIN_BRIGHTNESS,
   DEFAULT_DAYLIGHT_SUN_VECTOR,
   ISO_LIGHT_SCALE_Y,
+  clampPointToTileBounds,
   collectZoneLightSources,
+  computeActorBrightnessFloor,
+  computeAmbientLuminance,
   computeDaylightSunShadowVector,
   computeDirectionalShadowVector,
   computeDoorStateSignature,
+  computeOvercastShadowVector,
+  computePlayableTileBounds,
   computeVisibilityPolygon,
   createFactionCatalog,
   createGameSession,
   createGridMap,
   createLightingCatalog,
   createZoneCatalog,
+  estimateActorTileIllumination,
   extractOccluderSegments,
   getZoneLightingPreset,
   hasSegmentLineOfSight,
+  isFlameBloomOccludedByForegroundWall,
+  isPlayableAmbientParticleTile,
   isPointInPolygon,
+  isPointWithinTileBounds,
   pxRadiusToTileRadius,
+  wrapPointInTileBounds,
   type DynamicLightSource,
   type GameSessionState,
 } from "../src/core";
@@ -40,6 +51,7 @@ const factionCatalog = createFactionCatalog(readJson("factions.json"));
 const sampleZones = createZoneCatalog([
   readJson("zones/foundry_cellar.json"),
   readJson("zones/foundry_quarters.json"),
+  readJson("zones/foundry_courtyard.json"),
   readJson("zones/smugglers_alcove.json"),
   readJson("zones/ashfall_outpost.json"),
   readJson("zones/ash_gate_camp.json"),
@@ -197,6 +209,12 @@ describe("lightingMode Zod schema, 100% zone coverage & player lantern suppressi
     expect(courtyard.lightingMode).toBe("overcast");
     expect(courtyard.playerLantern).toBe(false);
     expect(courtyard.playerLanternMode).toBe("off");
+    const courtyardAmbient = computeAmbientLuminance(
+      courtyard.ambientTint,
+      courtyard.darknessOpacity
+    );
+    expect(courtyardAmbient).toBeGreaterThanOrEqual(0.8);
+    expect(courtyardAmbient).toBeLessThanOrEqual(0.92);
 
     for (const dungeonZone of [
       "foundry_quarters",
@@ -208,6 +226,12 @@ describe("lightingMode Zod schema, 100% zone coverage & player lantern suppressi
     ]) {
       const preset = getZoneLightingPreset(catalog, dungeonZone);
       expect(preset.lightingMode).toBe("dungeon");
+      const ambientFloor = computeAmbientLuminance(
+        preset.ambientTint,
+        preset.darknessOpacity
+      );
+      expect(ambientFloor).toBeGreaterThanOrEqual(0.35);
+      expect(ambientFloor).toBeLessThanOrEqual(0.5);
     }
   });
 
@@ -659,7 +683,232 @@ describe("PixiJS v8 mask caching, 2:1 isometric projection, daylight bypass & te
     expect(system.getLastActiveLightCount()).toBe(0);
     expect(mockRenderer.render).not.toHaveBeenCalled();
 
+    // Overcast Foundry Courtyard also bypasses the cave multiplicative lightmap
+    const courtyardSession = createGameSession(
+      sampleZones.foundry_courtyard,
+      factionCatalog
+    );
+    const courtyardPreset = getZoneLightingPreset(catalog, "foundry_courtyard");
+    system.update(
+      mockRenderer as unknown as Parameters<DynamicLightingSystem["update"]>[0],
+      courtyardSession,
+      makeRenderOptions(1.5),
+      courtyardPreset,
+      { x: 0, y: 0, zoom: 1 },
+      1280,
+      720,
+      Texture.WHITE
+    );
+    expect(system.isLightmapActive()).toBe(false);
+    expect(system.getLastActiveLightCount()).toBe(0);
+    expect(mockRenderer.render).not.toHaveBeenCalled();
+
+    // Ash-Gate Camp (now full daylight) also bypasses the cave multiplicative lightmap
+    const campSession = createGameSession(
+      sampleZones.ash_gate_camp,
+      factionCatalog
+    );
+    const campPreset = getZoneLightingPreset(catalog, "ash_gate_camp");
+    system.update(
+      mockRenderer as unknown as Parameters<DynamicLightingSystem["update"]>[0],
+      campSession,
+      makeRenderOptions(2.0),
+      campPreset,
+      { x: 0, y: 0, zoom: 1 },
+      1280,
+      720,
+      Texture.WHITE
+    );
+    expect(system.isLightmapActive()).toBe(false);
+    expect(mockRenderer.render).not.toHaveBeenCalled();
+
     system.detachAndDestroy();
     lightingLayer.destroy({ children: true });
+  });
+});
+
+describe("0.33.1 overcast tier, actor readability floor, map-bounds particle clamping & wall-bleed containment", () => {
+  it("resolves overcast effects profile with no grimdark grade or shadow mist while retaining open-air ash", () => {
+    const overcastHigh = resolveEffectsProfile({
+      quality: "high",
+      corruptionTier: "unblemished",
+      ambientStyle: "ash",
+      heatShimmer: false,
+      isWebGL: true,
+      lightingMode: "overcast",
+    });
+    expect(overcastHigh.applyGrimdarkGrade).toBe(false);
+    expect(overcastHigh.useLightHalos).toBe(false);
+    expect(overcastHigh.shadowMistCount).toBe(0);
+    expect(overcastHigh.ambientParticleCount).toBeGreaterThan(20);
+    expect(overcastHigh.useCloudShadows).toBe(false);
+
+    const softShadow = computeOvercastShadowVector({ x: -0.78, y: -0.62 });
+    const sunShadow = computeDaylightSunShadowVector({ x: -0.78, y: -0.62 });
+    expect(softShadow.hasDirectionalLight).toBe(true);
+    expect(softShadow.stretch).toBeLessThan(sunShadow.stretch);
+    expect(softShadow.offsetPx).toBeLessThan(sunShadow.offsetPx);
+    expect(softShadow.alphaScale).toBeLessThan(sunShadow.alphaScale);
+  });
+
+  it("widens dungeon brazier and forge light radii so multi-brazier rooms illuminate naturally", () => {
+    const catalog = createLightingCatalog(rawLighting, zoneIndex.zones);
+    const cellarBase = createGameSession(
+      sampleZones.foundry_cellar,
+      factionCatalog
+    );
+    const cellarLit: GameSessionState = {
+      ...cellarBase,
+      fog: cellarBase.fog.map((row) => row.map(() => 2 as const)),
+    };
+    const lights = collectZoneLightSources(
+      cellarLit,
+      getZoneLightingPreset(catalog, "foundry_cellar")
+    );
+    const braziers = lights.filter((l) => l.kind === "brazier");
+    expect(braziers.length).toBeGreaterThanOrEqual(2);
+    for (const b of braziers) {
+      expect(b.radiusPx).toBeGreaterThanOrEqual(250);
+    }
+  });
+
+  it("clamps actor readability brightness >= 0.65 while preserving warm light boost up to 1.0 and wall occlusion", () => {
+    expect(DEFAULT_ACTOR_MIN_BRIGHTNESS).toBeGreaterThanOrEqual(0.65);
+
+    // Unlit dark spot clamps cleanly up to the readability floor
+    const unlit = computeActorBrightnessFloor(0.38);
+    expect(unlit.effectiveBrightness).toBeGreaterThanOrEqual(0.65);
+    expect(unlit.effectiveBrightness).toBeCloseTo(
+      DEFAULT_ACTOR_MIN_BRIGHTNESS,
+      5
+    );
+    expect(unlit.boostDelta).toBeCloseTo(
+      DEFAULT_ACTOR_MIN_BRIGHTNESS - 0.38,
+      5
+    );
+
+    // Zero / negative / NaN inputs also clamp safely >= 0.65
+    expect(computeActorBrightnessFloor(0).effectiveBrightness).toBeGreaterThanOrEqual(
+      0.65
+    );
+    expect(computeActorBrightnessFloor(-0.5).effectiveBrightness).toBeGreaterThanOrEqual(
+      0.65
+    );
+    expect(
+      computeActorBrightnessFloor(Number.NaN).effectiveBrightness
+    ).toBeGreaterThanOrEqual(0.65);
+
+    // Warm torchlight above the floor is preserved up to 1.0 with zero artificial boost
+    const litWarm = computeActorBrightnessFloor(0.88);
+    expect(litWarm.effectiveBrightness).toBeCloseTo(0.88, 5);
+    expect(litWarm.boostDelta).toBe(0);
+
+    const peakLit = computeActorBrightnessFloor(1.35);
+    expect(peakLit.effectiveBrightness).toBe(1);
+    expect(peakLit.boostDelta).toBe(0);
+
+    // Tile illumination helper honors wall occluders between brazier and actor
+    const wallGrid = createGridMap(9, 9, [
+      { x: 4, y: 2 },
+      { x: 4, y: 3 },
+      { x: 4, y: 4 },
+      { x: 4, y: 5 },
+      { x: 4, y: 6 },
+    ]);
+    const segments = extractOccluderSegments({ grid: wallGrid });
+    const brazier: DynamicLightSource = {
+      id: "b1",
+      kind: "brazier",
+      gx: 2,
+      gy: 4,
+      liftPx: 30,
+      radiusPx: 268,
+      color: "#ff9d47",
+      intensity: 0.96,
+      flickerAmp: 0.1,
+      flickerSpeed: 6,
+      phase: 0,
+    };
+
+    const nearBrazierIllum = estimateActorTileIllumination(
+      { x: 3, y: 4 },
+      0.38,
+      [brazier],
+      segments
+    );
+    const behindWallIllum = estimateActorTileIllumination(
+      { x: 5, y: 4 },
+      0.38,
+      [brazier],
+      segments
+    );
+    expect(nearBrazierIllum).toBeGreaterThan(0.8);
+    expect(behindWallIllum).toBeCloseTo(0.38, 5);
+    expect(computeActorBrightnessFloor(nearBrazierIllum).boostDelta).toBe(0);
+    expect(
+      computeActorBrightnessFloor(behindWallIllum).effectiveBrightness
+    ).toBeGreaterThanOrEqual(0.65);
+  });
+
+  it("keeps ambient particles strictly inside playable map tile bounds and rejects outer void, walls, and unexplored fog", () => {
+    const campSession = createGameSession(
+      sampleZones.ash_gate_camp,
+      factionCatalog
+    );
+    const grid = campSession.combat.grid;
+    const bounds = computePlayableTileBounds(grid, 0.2);
+
+    // Ash-Gate Camp is 14x14 with perimeter timber walls on x=0,13 and y=0,13
+    expect(bounds.minGx).toBeGreaterThanOrEqual(1);
+    expect(bounds.maxGx).toBeLessThanOrEqual(12);
+    expect(bounds.minGy).toBeGreaterThanOrEqual(1);
+    expect(bounds.maxGy).toBeLessThanOrEqual(12);
+
+    // Out-of-map coordinates in the black void are rejected
+    expect(isPointWithinTileBounds({ x: -2, y: 6 }, bounds)).toBe(false);
+    expect(isPointWithinTileBounds({ x: 14.5, y: 6 }, bounds)).toBe(false);
+    expect(isPointWithinTileBounds({ x: 6, y: -1 }, bounds)).toBe(false);
+    expect(isPointWithinTileBounds({ x: 6, y: 13.4 }, bounds)).toBe(false);
+    expect(isPointWithinTileBounds({ x: Number.NaN, y: 6 }, bounds)).toBe(
+      false
+    );
+
+    // Clamping and wrapping pull any out-of-bounds point strictly inside playable bounds
+    const clamped = clampPointToTileBounds({ x: -10, y: 50 }, bounds);
+    expect(isPointWithinTileBounds(clamped, bounds)).toBe(true);
+    const wrapped = wrapPointInTileBounds(
+      { x: bounds.maxGx + 3.2, y: bounds.minGy - 1.5 },
+      bounds
+    );
+    expect(isPointWithinTileBounds(wrapped, bounds)).toBe(true);
+
+    // Playable tile test accepts open explored floor tiles, rejects wall tiles & unexplored fog
+    const exploredFog = grid.tiles.map((row) => row.map(() => 2 as const));
+    expect(
+      isPlayableAmbientParticleTile({ x: 6, y: 6 }, grid, bounds, exploredFog)
+    ).toBe(true);
+    // Shack interior wall at (4, 1) is rejected even though inside bounding box
+    expect(
+      isPlayableAmbientParticleTile({ x: 4, y: 1 }, grid, bounds, exploredFog)
+    ).toBe(false);
+    // Unexplored fog tile is rejected
+    const darkFog = grid.tiles.map((row) => row.map(() => 0 as const));
+    expect(
+      isPlayableAmbientParticleTile({ x: 6, y: 6 }, grid, bounds, darkFog)
+    ).toBe(false);
+  });
+
+  it("identifies fire/brazier tiles directly behind foreground boundary walls to prevent exterior wall-top light bleed", () => {
+    const campSession = createGameSession(
+      sampleZones.ash_gate_camp,
+      factionCatalog
+    );
+    const grid = campSession.combat.grid;
+
+    // Braziers at (5, 12) and (7, 12) sit directly behind the y=13 lower-left timber wall near Foundry Trail
+    expect(isFlameBloomOccludedByForegroundWall(5, 12, grid)).toBe(true);
+    expect(isFlameBloomOccludedByForegroundWall(7, 12, grid)).toBe(true);
+    // Central bonfire at (6, 6) is in the open square with no foreground wall immediately in front
+    expect(isFlameBloomOccludedByForegroundWall(6, 6, grid)).toBe(false);
   });
 });

@@ -18,12 +18,16 @@ import {
 import type { Combatant } from "../core/combat";
 import { isInBounds, manhattanDistance } from "../core/grid";
 import {
+  DEFAULT_ACTOR_MIN_BRIGHTNESS,
   DEFAULT_LIGHTING_PRESET,
+  computeActorBrightnessFloor,
+  computeAmbientLuminance,
   computeDaylightSunShadowVector,
   computeDirectionalShadowVector,
   computeOrganicFlameVariation,
   computeOvercastShadowVector,
   computePlayableTileBounds,
+  estimateActorTileIllumination,
   isFlameBloomOccludedByForegroundWall,
   type DirectionalShadowVector,
   type DynamicLightSource,
@@ -467,6 +471,7 @@ export class PixiIsometricRenderer {
   private entityTelegraphGraphics: Graphics | null = null;
   private entitySpritePool: SpritePool | null = null;
   private entityGraphicsPool: GraphicsPool | null = null;
+  private actorReadabilitySpritePool: SpritePool | null = null;
   private entityHudGraphics: Graphics | null = null;
   private entityHudSpritePool: SpritePool | null = null;
   private entityLabelGroup: Container | null = null;
@@ -713,6 +718,14 @@ export class PixiIsometricRenderer {
     this.cloudShadowSprite.visible = false;
     lightingLayer.addChild(this.glazeGraphics, this.vignetteSprite, this.cloudShadowSprite);
     this.lightingSystem.attach(lightingLayer);
+    // Dedicated batch-friendly actor readability lift container right after the
+    // multiplicative lightmap + flame bloom so dungeon actors stay >= 68% readable
+    // without floor spotlights or per-actor blend switches inside ySortedEntitiesLayer.
+    const actorReadabilityGroup = new Container({
+      label: "actorReadabilityLiftLayer",
+    });
+    lightingLayer.addChildAt(actorReadabilityGroup, 2);
+    this.actorReadabilitySpritePool = new SpritePool(actorReadabilityGroup);
 
     // VFX layer children (luminous spell bursts, slash/spell sweeps, dust puffs, embers & ambient particles)
     this.effectsSystem.attachParticles(vfxLayer, this.atlas.getSoftCircleTexture());
@@ -787,6 +800,8 @@ export class PixiIsometricRenderer {
     this.entitySpritePool = null;
     this.entityGraphicsPool?.clearReferences();
     this.entityGraphicsPool = null;
+    this.actorReadabilitySpritePool?.clearReferences();
+    this.actorReadabilitySpritePool = null;
     this.entityHudGraphics = null;
     this.entityHudSpritePool?.clearReferences();
     this.entityHudSpritePool = null;
@@ -1057,6 +1072,7 @@ export class PixiIsometricRenderer {
       !this.entityTelegraphGraphics ||
       !this.entitySpritePool ||
       !this.entityGraphicsPool ||
+      !this.actorReadabilitySpritePool ||
       !this.entityHudGraphics ||
       !this.entityHudSpritePool ||
       !this.entityLabelGroup ||
@@ -1270,9 +1286,13 @@ export class PixiIsometricRenderer {
     }
     this.entitySpritePool.beginFrame();
     this.entityGraphicsPool.beginFrame();
+    this.actorReadabilitySpritePool.beginFrame();
     this.entityHudSpritePool.beginFrame();
     this.animatedEntities.beginFrame();
     this.activeEntityLabelKeys.clear();
+
+    const effectiveDarkness =
+      activeLightingPreset.darknessOpacity * effectsProfile.ambientDarknessScale;
 
     this.collectAndRenderEntities(
       session,
@@ -1296,18 +1316,18 @@ export class PixiIsometricRenderer {
       cullBottom,
       activeLightingPreset,
       preparedLighting.lights,
-      preparedLighting.occluders
+      preparedLighting.occluders,
+      effectiveDarkness
     );
 
     this.entitySpritePool.endFrame();
     this.entityGraphicsPool.endFrame();
+    this.actorReadabilitySpritePool.endFrame();
     this.entityHudSpritePool.endFrame();
     this.animatedEntities.endFrame();
     this.pruneEntityLabels();
 
     // --- 3. VFX Layer (Additive combat bloom + pooled ambient particles, embers & mist) ---
-    const effectiveDarkness =
-      activeLightingPreset.darknessOpacity * effectsProfile.ambientDarknessScale;
     this.effectsSystem.updateParticles(
       effectsProfile,
       timeSeconds,
@@ -2236,7 +2256,8 @@ export class PixiIsometricRenderer {
     cullBottom: number,
     lightingPreset: ZoneLightingPreset,
     activeLights: readonly DynamicLightSource[],
-    activeOccluders: readonly OccluderSegment[]
+    activeOccluders: readonly OccluderSegment[],
+    effectiveDarkness: number
   ): void {
     const { grid } = session.combat;
     const w = grid.width;
@@ -2801,6 +2822,44 @@ export class PixiIsometricRenderer {
       : isOvercastMode
         ? computeOvercastShadowVector(lightingPreset.sunVector)
         : null;
+    const applyActorReadabilityFloor =
+      !isOutdoorMode && effectiveDarkness > 0.01;
+    const dungeonAmbientLuma = applyActorReadabilityFloor
+      ? computeAmbientLuminance(lightingPreset.ambientTint, effectiveDarkness)
+      : 1;
+
+    const computeActorBoost = (gx: number, gy: number): number => {
+      if (!applyActorReadabilityFloor) return 0;
+      const rawIllum = estimateActorTileIllumination(
+        { x: gx, y: gy },
+        dungeonAmbientLuma,
+        activeLights,
+        activeOccluders
+      );
+      const { boostDelta } = computeActorBrightnessFloor(
+        rawIllum,
+        DEFAULT_ACTOR_MIN_BRIGHTNESS
+      );
+      if (boostDelta <= 0.01) return 0;
+      // Preserve Y-sorted cutaway wall/pillar occlusion attenuation
+      const ax = Math.round(gx);
+      const ay = Math.round(gy);
+      let behindWall = false;
+      for (let dy = 0; dy <= 2 && !behindWall; dy++) {
+        for (let dx = 0; dx <= 2; dx++) {
+          if (dx === 0 && dy === 0) continue;
+          const wx = ax + dx;
+          const wy = ay + dy;
+          if (wx < 0 || wy < 0 || wx >= w || wy >= h) continue;
+          const idx = wy * w + wx;
+          if (cache.wallMask[idx] === 1 || cache.pillarMask[idx] === 1) {
+            behindWall = true;
+            break;
+          }
+        }
+      }
+      return behindWall ? boostDelta * (1 - WALL_OCCLUDED_ALPHA) : boostDelta;
+    };
 
     // Render all Y-sorted entries with strictly increasing zIndex
     let zCursor = 1;
@@ -3157,7 +3216,8 @@ export class PixiIsometricRenderer {
               npcShadowVec,
               npcWalk?.hopOffsetPx ?? 0,
               npcWalk?.leanRad ?? 0,
-              npcWalk?.isMoving ?? false
+              npcWalk?.isMoving ?? false,
+              computeActorBoost(entry.gx, entry.gy)
             );
           }
           break;
@@ -3306,7 +3366,8 @@ export class PixiIsometricRenderer {
             baseZ,
             unit.id,
             isMoving,
-            unitShadowVec
+            unitShadowVec,
+            computeActorBoost(entry.gx, entry.gy)
           );
 
           // HP bar & tactical status badges
@@ -3842,6 +3903,31 @@ export class PixiIsometricRenderer {
       .stroke({ color: 0x1d1a16, width: 1.4 });
   }
 
+  private emitActorReadabilityLift(
+    texture: Texture,
+    anchorX: number,
+    anchorY: number,
+    x: number,
+    y: number,
+    scaleX: number,
+    scaleY: number,
+    rotation: number,
+    alpha: number,
+    readabilityBoost: number
+  ): void {
+    if (readabilityBoost <= 0.01 || alpha <= 0.01 || !this.actorReadabilitySpritePool) {
+      return;
+    }
+    const lift = this.actorReadabilitySpritePool.acquire(texture);
+    lift.anchor.set(anchorX, anchorY);
+    lift.position.set(x, y);
+    lift.scale.set(scaleX, scaleY);
+    lift.rotation = rotation;
+    lift.tint = 0xeef4ff;
+    lift.blendMode = "add";
+    lift.alpha = Math.min(0.65, readabilityBoost * alpha);
+  }
+
   private emitNpc(
     npc: ZoneNpc,
     screenX: number,
@@ -3855,7 +3941,8 @@ export class PixiIsometricRenderer {
     shadowVec?: DirectionalShadowVector | null,
     hopOffsetPx = 0,
     leanRad = 0,
-    isMoving = false
+    isMoving = false,
+    readabilityBoost = 0
   ): void {
     const anchorX = Math.floor(screenX);
     const anchorY = Math.floor(screenY);
@@ -3880,7 +3967,8 @@ export class PixiIsometricRenderer {
         zIndex,
         npcInstanceId,
         isMoving,
-        shadowVec
+        shadowVec,
+        readabilityBoost
       );
       if (questMarker) {
         this.emitNpcQuestMarker(npc.id, anchorX, anchorY - 67 * zoom, questMarker, zoom, time);
@@ -3910,10 +3998,25 @@ export class PixiIsometricRenderer {
       this.emitContactShadow(anchorX, anchorY, 15 * zoom, zoom, 0.46 * alpha, zIndex, 2, shadowVec);
       const targetH = NPC_SPRITE_DRAW_HEIGHT * zoom;
       const scale = targetH / Math.max(1, resolvedNpcAnim.clip.frameHeight);
-      activeNpcAnim.position.set(anchorX, Math.round(anchorY + (2 - hopOffsetPx) * zoom));
-      activeNpcAnim.scale.set(facesLeft ? -scale : scale, scale);
+      const drawY = Math.round(anchorY + (2 - hopOffsetPx) * zoom);
+      const drawScaleX = facesLeft ? -scale : scale;
+      activeNpcAnim.position.set(anchorX, drawY);
+      activeNpcAnim.scale.set(drawScaleX, scale);
       activeNpcAnim.rotation = leanRad;
       activeNpcAnim.alpha = alpha;
+
+      this.emitActorReadabilityLift(
+        activeNpcAnim.texture,
+        resolvedNpcAnim.entry.anchorX,
+        resolvedNpcAnim.entry.anchorY,
+        anchorX,
+        drawY,
+        drawScaleX,
+        scale,
+        leanRad,
+        alpha,
+        readabilityBoost
+      );
 
       if (questMarker) {
         this.emitNpcQuestMarker(npc.id, anchorX, anchorY - 64 * zoom, questMarker, zoom, time);
@@ -3936,12 +4039,27 @@ export class PixiIsometricRenderer {
 
       const targetH = NPC_SPRITE_DRAW_HEIGHT * zoom;
       const scale = targetH / Math.max(1, tex.height);
+      const drawY = Math.round(anchorY + 2 * zoom + bobPx);
+      const drawScaleX = facesLeft ? -scale : scale;
       const sp = this.entitySpritePool!.acquire(tex, zIndex + 1);
       sp.anchor.set(0.5, 1);
-      sp.position.set(anchorX, Math.round(anchorY + 2 * zoom + bobPx));
-      sp.scale.set(facesLeft ? -scale : scale, scale);
+      sp.position.set(anchorX, drawY);
+      sp.scale.set(drawScaleX, scale);
       sp.rotation = leanRad;
       sp.alpha = alpha;
+
+      this.emitActorReadabilityLift(
+        tex,
+        0.5,
+        1,
+        anchorX,
+        drawY,
+        drawScaleX,
+        scale,
+        leanRad,
+        alpha,
+        readabilityBoost
+      );
 
       if (questMarker) {
         this.emitNpcQuestMarker(npc.id, anchorX, anchorY - 64 * zoom, questMarker, zoom, time);
@@ -3962,7 +4080,8 @@ export class PixiIsometricRenderer {
       zIndex,
       npcInstanceId,
       isMoving,
-      shadowVec
+      shadowVec,
+      readabilityBoost
     );
     if (questMarker) {
       this.emitNpcQuestMarker(npc.id, anchorX, anchorY - 67 * zoom, questMarker, zoom, time);
@@ -4085,7 +4204,8 @@ export class PixiIsometricRenderer {
     zIndex = 1,
     entityInstanceId?: string,
     isMoving = false,
-    shadowVec?: DirectionalShadowVector | null
+    shadowVec?: DirectionalShadowVector | null,
+    readabilityBoost = 0
   ): void {
     const effectiveAction: boolean | EntitySpritePose =
       anim?.pose && anim.pose !== "idle" ? anim.pose : isActing;
@@ -4247,18 +4367,34 @@ export class PixiIsometricRenderer {
         this.entityGroundDirty = true;
       }
 
-      activeAnimSprite.position.set(anchorX, Math.round(anchorY + footLift + effectiveBobPx));
-      activeAnimSprite.scale.set((flipX ? -scaleX : scaleX) * scale, scaleY * scale);
+      const drawY = Math.round(anchorY + footLift + effectiveBobPx);
+      const drawScaleX = (flipX ? -scaleX : scaleX) * scale;
+      const drawScaleY = scaleY * scale;
+      activeAnimSprite.position.set(anchorX, drawY);
+      activeAnimSprite.scale.set(drawScaleX, drawScaleY);
       activeAnimSprite.rotation = animRotation;
       activeAnimSprite.tint = bodyTint;
       activeAnimSprite.alpha = clampedAlpha;
+
+      this.emitActorReadabilityLift(
+        activeAnimSprite.texture,
+        resolvedAnim.entry.anchorX,
+        resolvedAnim.entry.anchorY,
+        anchorX,
+        drawY,
+        drawScaleX,
+        drawScaleY,
+        animRotation,
+        clampedAlpha * (1 - dissolveProgress),
+        readabilityBoost
+      );
 
       if (hitFlashAlpha > 0.02) {
         const flashTint = parseColorHex(hitFlashColor, 0xffffff);
         const flashSp = this.entitySpritePool!.acquire(activeAnimSprite.texture, zIndex + 3);
         flashSp.anchor.set(resolvedAnim.entry.anchorX, resolvedAnim.entry.anchorY);
-        flashSp.position.set(anchorX, Math.round(anchorY + footLift + effectiveBobPx));
-        flashSp.scale.set((flipX ? -scaleX : scaleX) * scale, scaleY * scale);
+        flashSp.position.set(anchorX, drawY);
+        flashSp.scale.set(drawScaleX, drawScaleY);
         flashSp.rotation = animRotation;
         flashSp.tint = flashTint;
         flashSp.blendMode = this.currentUseAdditiveVfx ? "add" : "screen";
@@ -4304,21 +4440,37 @@ export class PixiIsometricRenderer {
         this.entityGroundDirty = true;
       }
 
+      const drawY = Math.round(anchorY + footLift + bobPx);
+      const drawScaleX = (spec.flipX ? -scaleX : scaleX) * scale;
+      const drawScaleY = scaleY * scale;
       const sp = this.entitySpritePool!.acquire(tex, zIndex + 2);
       sp.anchor.set(0.5, 1);
-      sp.position.set(anchorX, Math.round(anchorY + footLift + bobPx));
-      sp.scale.set((spec.flipX ? -scaleX : scaleX) * scale, scaleY * scale);
+      sp.position.set(anchorX, drawY);
+      sp.scale.set(drawScaleX, drawScaleY);
       sp.rotation = animRotation;
       sp.tint = bodyTint;
       sp.alpha = clampedAlpha;
+
+      this.emitActorReadabilityLift(
+        tex,
+        0.5,
+        1,
+        anchorX,
+        drawY,
+        drawScaleX,
+        drawScaleY,
+        animRotation,
+        clampedAlpha * (1 - dissolveProgress),
+        readabilityBoost
+      );
 
       // Hit-flash additive GPU overlay
       if (hitFlashAlpha > 0.02) {
         const flashTint = parseColorHex(hitFlashColor, 0xffffff);
         const flashSp = this.entitySpritePool!.acquire(tex, zIndex + 3);
         flashSp.anchor.set(0.5, 1);
-        flashSp.position.set(anchorX, Math.round(anchorY + footLift + bobPx));
-        flashSp.scale.set((spec.flipX ? -scaleX : scaleX) * scale, scaleY * scale);
+        flashSp.position.set(anchorX, drawY);
+        flashSp.scale.set(drawScaleX, drawScaleY);
         flashSp.rotation = animRotation;
         flashSp.tint = flashTint;
         flashSp.blendMode = this.currentUseAdditiveVfx ? "add" : "screen";
@@ -4337,15 +4489,29 @@ export class PixiIsometricRenderer {
         shadowVec
       );
 
+      const drawY = Math.round(anchorY + bobPx);
       const fbTex = this.atlas.getFallbackSilhouetteTexture(kind);
       const sp = this.entitySpritePool!.acquire(fbTex, zIndex + 2);
       sp.anchor.set(0.5, 74 / 84);
-      sp.position.set(anchorX, Math.round(anchorY + bobPx));
+      sp.position.set(anchorX, drawY);
       sp.scale.set(scaleX * zoom, scaleY * zoom);
       sp.alpha = clampedAlpha;
       if (hitFlashAlpha > 0.02) {
         sp.tint = parseColorHex(hitFlashColor, 0xff665c);
       }
+
+      this.emitActorReadabilityLift(
+        fbTex,
+        0.5,
+        74 / 84,
+        anchorX,
+        drawY,
+        scaleX * zoom,
+        scaleY * zoom,
+        0,
+        clampedAlpha * (1 - dissolveProgress),
+        readabilityBoost
+      );
     }
 
     if (summonProgress !== null) {

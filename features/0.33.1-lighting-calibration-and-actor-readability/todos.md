@@ -9,7 +9,7 @@
 - [x] Pass `npm run check:hygiene`, `npx tsc --noEmit`, `npm test`, and commit Phase 1.
 
 ## Phase 2: Actor Readability Floor, Tests, Docs & PR (Commit 2)
-- [ ] Implement a pure brightness-floor helper in `src/core/lighting.ts` and apply a >= 65–70% actor readability floor in `src/render/` for dungeon zones so heroes, constructs, NPCs, and enemies never crush into dark silhouettes between torches, while avoiding any colored floor spotlight circle beneath the player and preserving Y-sorted wall/pillar shadow occlusion and PixiJS v8 sprite batching.
-- [ ] Expand `tests/lightingOcclusion.test.ts` to assert: `ash_gate_camp` is `"daylight"`, `foundry_courtyard` is `"overcast"`, indoor zones are `"dungeon"` with ambient floor >= 0.35, actor readability brightness clamps >= 0.65, and ambient particle bounds helper rejects out-of-map coordinates.
-- [ ] Bump `package.json` to `0.33.1`, run `npm run docs:sync`, update `CHANGELOG.md`, `README.md`, and `docs/GDD.md`.
-- [ ] Verify `npm run check:hygiene`, `npx tsc --noEmit`, `npm test`, `npm run test:e2e`, and `npm run build` all pass cleanly, check off `todos.md`, commit Phase 2, push, and open PR.
+- [x] Implement a pure brightness-floor helper in `src/core/lighting.ts` and apply a >= 65–70% actor readability floor in `src/render/` for dungeon zones so heroes, constructs, NPCs, and enemies never crush into dark silhouettes between torches, while avoiding any colored floor spotlight circle beneath the player and preserving Y-sorted wall/pillar shadow occlusion and PixiJS v8 sprite batching.
+- [x] Expand `tests/lightingOcclusion.test.ts` to assert: `ash_gate_camp` is `"daylight"`, `foundry_courtyard` is `"overcast"`, indoor zones are `"dungeon"` with ambient floor >= 0.35, actor readability brightness clamps >= 0.65, and ambient particle bounds helper rejects out-of-map coordinates.
+- [x] Bump `package.json` to `0.33.1`, run `npm run docs:sync`, update `CHANGELOG.md`, `README.md`, and `docs/GDD.md`.
+- [x] Verify `npm run check:hygiene`, `npx tsc --noEmit`, `npm test`, `npm run test:e2e`, and `npm run build` all pass cleanly, check off `todos.md`, commit Phase 2, push, and open PR.
