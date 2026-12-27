@@ -4829,8 +4829,9 @@ export class PixiIsometricRenderer {
   ): void {
     const from = gridToScreen(proj.fromGx, proj.fromGy, camera, vw, vh);
     const to = gridToScreen(proj.toGx, proj.toGy, camera, vw, vh);
-    const fx0 = from.sx;
-    const fy0 = from.sy - 34 * zoom;
+    const muzzleOff = (proj.muzzleOffsetPx ?? 0) * zoom;
+    const fx0 = from.sx + Math.cos(proj.angleRad) * muzzleOff;
+    const fy0 = from.sy - 34 * zoom + Math.sin(proj.angleRad) * muzzleOff * 0.6;
     const fx1 = to.sx;
     const fy1 = to.sy - 30 * zoom;
     const t = proj.progress;
@@ -4838,16 +4839,23 @@ export class PixiIsometricRenderer {
     const px = fx0 + (fx1 - fx0) * t;
     const py = fy0 + (fy1 - fy0) * t - arcLift;
 
-    const tailT = Math.max(0, t - (proj.style === "crossbow_bolt" ? 0.24 : 0.34));
+    const tailT = Math.max(0, t - (proj.style === "crossbow_bolt" ? 0.28 : 0.34));
     const tailLift = Math.sin(tailT * Math.PI) * proj.arcHeightPx * zoom;
     const tx = fx0 + (fx1 - fx0) * tailT;
     const ty = fy0 + (fy1 - fy0) * tailT - tailLift;
     const angle = Math.atan2(py - ty || fy1 - fy0, px - tx || fx1 - fx0);
 
     if (proj.style === "crossbow_bolt") {
+      // Faint tapered slipstream trail behind high-speed bolt
       g.moveTo(tx, ty)
         .lineTo(px, py)
-        .stroke({ color: 0xfff0c4, alpha: 0.55, width: Math.max(1.4, 2.2 * zoom), cap: "round" });
+        .stroke({ color: 0xeaf2fc, alpha: 0.36, width: Math.max(1.2, 2.0 * zoom), cap: "round" });
+      const midT = Math.max(0, t - 0.12);
+      const mx = fx0 + (fx1 - fx0) * midT;
+      const my = fy0 + (fy1 - fy0) * midT - Math.sin(midT * Math.PI) * proj.arcHeightPx * zoom;
+      g.moveTo(mx, my)
+        .lineTo(px, py)
+        .stroke({ color: 0xfff5d6, alpha: 0.58, width: Math.max(1.0, 1.4 * zoom), cap: "round" });
 
       const cos = Math.cos(angle);
       const sin = Math.sin(angle);
@@ -5055,6 +5063,37 @@ export class PixiIsometricRenderer {
           cap: "round",
         });
       }
+    } else if (burst.style === "thrust_pierce") {
+      // Narrow linear metallic thrust flash strictly along impactAngle (never a curved slash)
+      const ux = Math.cos(impactAngle);
+      const uy = Math.sin(impactAngle);
+      const px = -uy;
+      const py = ux;
+      const halfLen = (12 + t * 18) * zoom;
+      const halfW = Math.max(1.4, (3.8 * (1 - t * 0.55)) * zoom);
+      g.poly([
+        cx + ux * halfLen,
+        cy + uy * halfLen,
+        cx + px * halfW,
+        cy + py * halfW,
+        cx - ux * (halfLen * 0.65),
+        cy - uy * (halfLen * 0.65),
+        cx - px * halfW,
+        cy - py * halfW,
+      ]).fill({ color: 0xffffff, alpha: alpha * 0.9 });
+      g.moveTo(cx - ux * halfLen * 0.7, cy - uy * halfLen * 0.7)
+        .lineTo(cx + ux * (halfLen * 1.15), cy + uy * (halfLen * 1.15))
+        .stroke({
+          color: col1,
+          alpha,
+          width: Math.max(1.8, 3.0 * zoom * (1 - t * 0.45)),
+          cap: "round",
+        });
+      // Crisp metallic contact cross-spark
+      const sparkR = (5 + t * 10) * zoom;
+      g.moveTo(cx + px * sparkR, cy + py * sparkR)
+        .lineTo(cx - px * sparkR, cy - py * sparkR)
+        .stroke({ color: col2, alpha: alpha * 0.85, width: Math.max(1.2, 1.8 * zoom) });
     } else if (burst.style === "claw_slash") {
       for (let s = -1; s <= 1; s++) {
         const off = s * 6 * zoom;
@@ -5077,19 +5116,30 @@ export class PixiIsometricRenderer {
         .moveTo(cx, cy - r * 0.75)
         .lineTo(cx, cy + r * 0.75)
         .stroke({ color: col1, alpha, width: Math.max(1.5, 2.4 * zoom) });
-    } else if (burst.style === "ash_shockwave" || burst.style === "dust_impact") {
-      const expand = 0.45 + t * (burst.style === "ash_shockwave" ? 1.35 : 0.95);
+    } else if (
+      burst.style === "hammer_slam" ||
+      burst.style === "ash_shockwave" ||
+      burst.style === "dust_impact"
+    ) {
+      const isShock =
+        burst.style === "ash_shockwave" || burst.style === "hammer_slam";
+      const expand = 0.42 + t * (isShock ? 1.45 : 0.95);
       const hh = (HALF_TILE_H / HALF_TILE_W) * hw;
       g.ellipse(to.sx, to.sy, hw * expand, hh * expand).stroke({
         color: col1,
         alpha,
-        width: Math.max(1.8, 3.4 * zoom * (1 - t * 0.4)),
+        width: Math.max(2, (isShock ? 3.8 : 3.0) * zoom * (1 - t * 0.4)),
       });
-      if (burst.style === "ash_shockwave") {
-        g.ellipse(to.sx, to.sy, hw * expand * 0.65, hh * expand * 0.65).stroke({
+      if (isShock) {
+        g.ellipse(to.sx, to.sy, hw * expand * 0.62, hh * expand * 0.62).stroke({
           color: col2,
-          alpha,
-          width: Math.max(1.2, 2 * zoom),
+          alpha: alpha * 0.9,
+          width: Math.max(1.4, 2.4 * zoom),
+        });
+        // Ground impact dust ring fill pulsing outward on slam
+        g.ellipse(to.sx, to.sy, hw * expand * 0.82, hh * expand * 0.82).fill({
+          color: col2,
+          alpha: alpha * 0.16,
         });
       }
     } else if (!primaryTex) {
@@ -5123,7 +5173,104 @@ export class PixiIsometricRenderer {
     const colSecondary = parseColorHex(sweep.secondaryColor, 0xffa644);
     const radius = sweep.radiusPx * zoom * (0.85 + t * 0.25);
 
-    if (sweep.style === "slash_arc") {
+    if (sweep.style === "thrust_streak") {
+      // Narrow tapered linear metallic halberd/spear thrust streak along exact vector (NEVER a wide curved arc)
+      const ux = Math.cos(sweep.angleRad);
+      const uy = Math.sin(sweep.angleRad);
+      const px = -uy;
+      const py = ux;
+      const originX = from.sx + (to.sx - from.sx) * (0.2 + t * 0.38);
+      const originY = from.sy - 31 * zoom + (to.sy - from.sy) * (0.2 + t * 0.38);
+      const forwardLen = (18 + t * 24) * zoom;
+      const backLen = (16 - t * 6) * zoom;
+      const halfW = Math.max(1.5, (4.0 * (1 - t * 0.55)) * zoom);
+
+      g.poly([
+        originX + ux * forwardLen,
+        originY + uy * forwardLen,
+        originX + px * halfW,
+        originY + py * halfW,
+        originX - ux * backLen,
+        originY - uy * backLen,
+        originX - px * halfW,
+        originY - py * halfW,
+      ]).fill({ color: colSecondary, alpha: alpha * 0.72 });
+
+      const coreW = Math.max(1, halfW * 0.48);
+      g.poly([
+        originX + ux * (forwardLen * 1.06),
+        originY + uy * (forwardLen * 1.06),
+        originX + px * coreW,
+        originY + py * coreW,
+        originX - ux * (backLen * 0.72),
+        originY - uy * (backLen * 0.72),
+        originX - px * coreW,
+        originY - py * coreW,
+      ]).fill({ color: 0xffffff, alpha: alpha * 0.94 });
+    } else if (sweep.style === "bowstring_puff") {
+      // Subtle crisp crossbow muzzle/string puff at release point
+      const ux = Math.cos(sweep.angleRad);
+      const uy = Math.sin(sweep.angleRad);
+      const px = -uy;
+      const py = ux;
+      const mx = from.sx + ux * 18 * zoom;
+      const my = from.sy - 34 * zoom + uy * 11 * zoom;
+      const puffR = (4 + t * 10) * zoom;
+      g.ellipse(mx, my, puffR, puffR * 0.65).stroke({
+        color: colPrimary,
+        alpha: alpha * 0.62,
+        width: Math.max(1.2, 2.0 * zoom * (1 - t * 0.5)),
+      });
+      const wing = (5 + t * 7) * zoom;
+      g.moveTo(mx + px * wing, my + py * wing)
+        .lineTo(mx - px * wing, my - py * wing)
+        .stroke({ color: colSecondary, alpha: alpha * 0.7, width: Math.max(1, 1.5 * zoom) });
+    } else if (sweep.style === "slam_arc") {
+      // Heavy overhead downward warhammer / golem slam trail into ground tile
+      const impactX = to.sx;
+      const impactY = to.sy - 8 * zoom;
+      const startY = impactY - (42 - t * 30) * zoom;
+      const startX = from.sx + (to.sx - from.sx) * 0.62;
+      const strokeW = Math.max(3.2, 7.2 * zoom * (1 - t * 0.4));
+      g.moveTo(startX, startY)
+        .quadraticCurveTo(
+          (startX + impactX) * 0.5 + (impactX - from.sx) * 0.14,
+          startY - 12 * zoom,
+          impactX,
+          impactY
+        )
+        .stroke({ color: colSecondary, alpha: alpha * 0.78, width: strokeW * 1.35, cap: "round" });
+      g.moveTo(startX, startY + 2 * zoom)
+        .quadraticCurveTo(
+          (startX + impactX) * 0.5 + (impactX - from.sx) * 0.1,
+          startY - 8 * zoom,
+          impactX,
+          impactY
+        )
+        .stroke({ color: colPrimary, alpha: alpha * 0.94, width: strokeW * 0.72, cap: "round" });
+    } else if (sweep.style === "bite_lunge") {
+      // Fast forward twin/triple beast claw or tusk lunge streaks
+      const ux = Math.cos(sweep.angleRad);
+      const uy = Math.sin(sweep.angleRad);
+      const px = -uy;
+      const py = ux;
+      const midX = from.sx + (to.sx - from.sx) * (0.45 + t * 0.35);
+      const midY = from.sy - 26 * zoom + (to.sy - from.sy) * (0.45 + t * 0.35);
+      const len = (14 + t * 14) * zoom;
+      const spacing = (sweep.isHeavy ? 6.5 : 5.0) * zoom;
+      for (let s = -1; s <= 1; s++) {
+        const ox = px * s * spacing;
+        const oy = py * s * spacing;
+        g.moveTo(midX - ux * len * 0.65 + ox, midY - uy * len * 0.65 + oy)
+          .lineTo(midX + ux * len * 0.75 + ox, midY + uy * len * 0.75 + oy);
+      }
+      g.stroke({
+        color: colPrimary,
+        alpha: alpha * 0.92,
+        width: Math.max(1.8, (sweep.isHeavy ? 3.4 : 2.6) * zoom * (1 - t * 0.4)),
+        cap: "round",
+      });
+    } else if (sweep.style === "slash_arc") {
       // Snappy directional crescent blade smear with bright white leading core
       const sweepSpan = sweep.isHeavy ? Math.PI * 0.96 : Math.PI * 0.78;
       const startAngle = sweep.angleRad - sweepSpan * 0.65 + t * 0.55;

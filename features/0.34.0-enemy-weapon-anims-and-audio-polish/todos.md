@@ -7,11 +7,11 @@
 - [x] Pass `npm run check:hygiene`, `npx tsc --noEmit`, `npm test`, and commit Phase 1.
 
 ## Phase 2: Weapon-Accurate Combat Choreography (Commit 2)
-- [ ] Define explicit weapon choreography profiles (`thrust`, `crossbow`, `cleave`, `hammer`, `bite`, `spell`) in `src/render/combatAnimations.ts` mapped cleanly by actor/weapon/skill type.
-- [ ] Implement `thrust` (halberd/spear): quick rear brace -> fast linear forward jab + `_attack` pose + tapered directional metallic thrust streak along the exact vector to target (no curved sword crescent).
-- [ ] Implement `crossbow` (Vigil Arbalest, Outlands Raider): ~110ms aim-lock telegraph -> `_attack` pose -> crisp backward shoulder recoil + tiny bowstring puff -> oriented bolt projectile spawning from muzzle offset with faint slipstream trail -> target hit-flash, recoil, and hit-stop strictly on bolt arrival.
-- [ ] Implement `cleave` (sword/greatsword with flame tint for Malakor), `hammer` (raised heavy slam + ground shockwave ring + stronger micro-shake for Varek/golems), `bite` (pounce/gore charge for beasts), and `spell` (cast flare + oriented elemental/acid projectile arriving before impact VFX).
-- [ ] Pass `npm run check:hygiene`, `npx tsc --noEmit`, `npm test`, and commit Phase 2.
+- [x] Define explicit weapon choreography profiles (`thrust`, `crossbow`, `cleave`, `hammer`, `bite`, `spell`) in `src/render/combatAnimations.ts` mapped cleanly by actor/weapon/skill type.
+- [x] Implement `thrust` (halberd/spear): quick rear brace -> fast linear forward jab + `_attack` pose + tapered directional metallic thrust streak along the exact vector to target (no curved sword crescent).
+- [x] Implement `crossbow` (Vigil Arbalest, Outlands Raider): ~110ms aim-lock telegraph -> `_attack` pose -> crisp backward shoulder recoil + tiny bowstring puff -> oriented bolt projectile spawning from muzzle offset with faint slipstream trail -> target hit-flash, recoil, and hit-stop strictly on bolt arrival.
+- [x] Implement `cleave` (sword/greatsword with flame tint for Malakor), `hammer` (raised heavy slam + ground shockwave ring + stronger micro-shake for Varek/golems), `bite` (pounce/gore charge for beasts), and `spell` (cast flare + oriented elemental/acid projectile arriving before impact VFX).
+- [x] Pass `npm run check:hygiene`, `npx tsc --noEmit`, `npm test`, and commit Phase 2.
 
 ## Phase 3: Realistic Crossbow Audio, Visual Readability Fixes, Tests, Docs & PR (Commit 3)
 - [ ] Audit `data/audio.json` and `raw_assets/audio/` to separate crossbow/ranged audio into crisp dry mechanical release (`crossbow_fire`) and realistic dry piercing impact (`crossbow_hit`) / tight armored deflect (`crossbow_armor_hit`)—transcoding any newly selected CC0 clips to mono `.ogg`, updating `CREDITS.md`/`LICENSES.txt` if needed, applying gentle Web Audio BiquadFilter shaping if helpful, and ensuring every ranged/spell impact sound fires strictly on projectile arrival.

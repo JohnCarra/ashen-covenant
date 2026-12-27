@@ -348,6 +348,7 @@ let lastQuestMarkerSession: GameSessionState | null = null;
 const actionAnimByUnitId = new Map<string, ActionAnimState>();
 const combatAnim = createCombatAnimationTimeline();
 setCombatEffectsReduced(combatAnim, effectsQuality === "reduced");
+let animClockMs = 0;
 let toastTimer: number | null = null;
 
 // Cached viewport size & per-state overlay/minimap caches to eliminate rAF allocations
@@ -510,10 +511,9 @@ function emitSkillEffectFeedback(
   prevSession?: GameSessionState,
   combatEvent?: CombatVisualEvent
 ): void {
-  const nowMs = performance.now();
   if (combatEvent) {
     enqueueCombatEvent(combatAnim, combatEvent, {
-      nowMs,
+      nowMs: animClockMs,
       playerClassId: session.playerClassId,
       facingByUnitId: session.facingByUnitId,
       lockInput: true,
@@ -625,7 +625,6 @@ function emitProgressFeedback(
     }
   }
   if (leveledConstructs.length > 0) {
-    const nowMs = performance.now();
     soundEngine.play("construct_level_up");
     for (const entry of leveledConstructs) {
       enqueueConstructBurst(combatAnim, {
@@ -633,7 +632,7 @@ function emitProgressFeedback(
         gx: entry.position.x,
         gy: entry.position.y,
         label: `LEVEL UP! Lv ${entry.level}`,
-        nowMs,
+        nowMs: animClockMs,
       });
     }
     if (next.level <= prev.level) {
@@ -813,7 +812,7 @@ function handleToggleMode(): void {
   pendingInteraction = null;
   if (session.mode === "exploration") {
     cameraFocusUnitId = null;
-    flushCombatAnimations(combatAnim, performance.now());
+    flushCombatAnimations(combatAnim, animClockMs);
   }
   syncHud();
 }
@@ -856,7 +855,7 @@ function handleEndTurn(): void {
   pendingSummonTemplateId = null;
   if (res.events.length > 0) {
     enqueueCombatEvents(combatAnim, res.events, {
-      nowMs: performance.now(),
+      nowMs: animClockMs,
       playerClassId: session.playerClassId,
       facingByUnitId: session.facingByUnitId,
       lockInput: true,
@@ -1810,7 +1809,7 @@ function syncHud(): void {
               res.refunded > 0
                 ? `+${res.refunded} BREATH`
                 : "RE-ABSORBED",
-            nowMs: performance.now(),
+            nowMs: animClockMs,
           });
         }
         showToast(
@@ -2316,7 +2315,7 @@ function handleMoveTrapFeedback(feedback: {
     walkPath = [];
     pendingInteraction = null;
     enqueueCombatEvent(combatAnim, feedback.trapEvent, {
-      nowMs: performance.now(),
+      nowMs: animClockMs,
       playerClassId: session.playerClassId,
       facingByUnitId: session.facingByUnitId,
       lockInput: false,
@@ -2523,7 +2522,7 @@ function tryOpenPendingInteraction(): boolean {
           soundEngine.play("trap_trigger");
           if (res.combatEvent) {
             enqueueCombatEvent(combatAnim, res.combatEvent, {
-              nowMs: performance.now(),
+              nowMs: animClockMs,
               playerClassId: session.playerClassId,
               facingByUnitId: session.facingByUnitId,
               lockInput: false,
@@ -2946,7 +2945,7 @@ canvas.addEventListener("click", (event) => {
     if (shaped) {
       unitRenderPos.set(shaped.id, { ...shaped.position });
       enqueueCombatEvent(combatAnim, res.combatEvent, {
-        nowMs: performance.now(),
+        nowMs: animClockMs,
         playerClassId: session.playerClassId,
         facingByUnitId: session.facingByUnitId,
         lockInput: false,
@@ -2986,7 +2985,7 @@ canvas.addEventListener("click", (event) => {
     walkPath = [];
     pendingInteraction = null;
     enqueueCombatEvent(combatAnim, res.combatEvent, {
-      nowMs: performance.now(),
+      nowMs: animClockMs,
       playerClassId: session.playerClassId,
       facingByUnitId: session.facingByUnitId,
       lockInput: true,
@@ -3576,6 +3575,7 @@ function frame(nowMs: number): void {
   const rawDeltaMs = Math.max(0, nowMs - lastFrameMs);
   const dtSec = clampDeltaSeconds(rawDeltaMs);
   lastFrameMs = nowMs;
+  animClockMs += dtSec * 1000;
 
   const isModalActive = modalIsOpen();
   const activeEl = document.activeElement as HTMLElement | null;
@@ -3792,7 +3792,8 @@ function frame(nowMs: number): void {
   }
 
   // Advance combat animation timeline, triggers, particles, popups & micro-shake
-  const audioCues = advanceCombatAnimations(combatAnim, nowMs, dtSec * 1000);
+  // strictly via clamped deltaMS / 1000 so tab-switch spikes never skip choreography
+  const audioCues = advanceCombatAnimations(combatAnim, animClockMs, dtSec * 1000);
   if (audioCues.length > 0) {
     playCombatAudioCues(audioCues);
   }
