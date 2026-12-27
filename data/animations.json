@@ -6,10 +6,62 @@
       "anchorY": 1,
       "states": {
         "idle": {
-          "sheet": "assets/sprites/artificer_front_left.png",
+          "sheet": "assets/sprites/anim/artificer_front_left_idle.png",
+          "frameWidth": 128,
+          "frameHeight": 104,
+          "frameCount": 4,
+          "row": 0,
+          "startCol": 0,
+          "fps": 6,
+          "loop": true
+        },
+        "cast": {
+          "sheet": "assets/sprites/artificer_cast.png",
           "frameWidth": 128,
           "frameHeight": 104,
           "frameCount": 1,
+          "row": 0,
+          "startCol": 0,
+          "fps": 10,
+          "loop": false
+        }
+      }
+    },
+    "artificer_front_right": {
+      "anchorX": 0.5,
+      "anchorY": 1,
+      "states": {
+        "idle": {
+          "sheet": "assets/sprites/anim/artificer_front_right_idle.png",
+          "frameWidth": 128,
+          "frameHeight": 104,
+          "frameCount": 4,
+          "row": 0,
+          "startCol": 0,
+          "fps": 6,
+          "loop": true
+        },
+        "cast": {
+          "sheet": "assets/sprites/artificer_cast.png",
+          "frameWidth": 128,
+          "frameHeight": 104,
+          "frameCount": 1,
+          "row": 0,
+          "startCol": 0,
+          "fps": 10,
+          "loop": false
+        }
+      }
+    },
+    "artificer_back_left": {
+      "anchorX": 0.5,
+      "anchorY": 1,
+      "states": {
+        "idle": {
+          "sheet": "assets/sprites/anim/artificer_back_left_idle.png",
+          "frameWidth": 128,
+          "frameHeight": 104,
+          "frameCount": 4,
           "row": 0,
           "startCol": 0,
           "fps": 6,
@@ -32,10 +84,62 @@
       "anchorY": 1,
       "states": {
         "idle": {
-          "sheet": "assets/sprites/iron_warden_front_left.png",
+          "sheet": "assets/sprites/anim/iron_warden_front_left_idle.png",
+          "frameWidth": 128,
+          "frameHeight": 104,
+          "frameCount": 4,
+          "row": 0,
+          "startCol": 0,
+          "fps": 6,
+          "loop": true
+        },
+        "attack": {
+          "sheet": "assets/sprites/iron_warden_attack.png",
           "frameWidth": 128,
           "frameHeight": 104,
           "frameCount": 1,
+          "row": 0,
+          "startCol": 0,
+          "fps": 12,
+          "loop": false
+        }
+      }
+    },
+    "player_iron_warden_front_right": {
+      "anchorX": 0.5,
+      "anchorY": 1,
+      "states": {
+        "idle": {
+          "sheet": "assets/sprites/anim/iron_warden_front_right_idle.png",
+          "frameWidth": 128,
+          "frameHeight": 104,
+          "frameCount": 4,
+          "row": 0,
+          "startCol": 0,
+          "fps": 6,
+          "loop": true
+        },
+        "attack": {
+          "sheet": "assets/sprites/iron_warden_attack.png",
+          "frameWidth": 128,
+          "frameHeight": 104,
+          "frameCount": 1,
+          "row": 0,
+          "startCol": 0,
+          "fps": 12,
+          "loop": false
+        }
+      }
+    },
+    "player_iron_warden_back_left": {
+      "anchorX": 0.5,
+      "anchorY": 1,
+      "states": {
+        "idle": {
+          "sheet": "assets/sprites/anim/iron_warden_back_left_idle.png",
+          "frameWidth": 128,
+          "frameHeight": 104,
+          "frameCount": 4,
           "row": 0,
           "startCol": 0,
           "fps": 6,
@@ -58,10 +162,10 @@
       "anchorY": 1,
       "states": {
         "idle": {
-          "sheet": "assets/sprites/ash_hexer_front_left.png",
+          "sheet": "assets/sprites/anim/ash_hexer_front_left_idle.png",
           "frameWidth": 128,
           "frameHeight": 104,
-          "frameCount": 1,
+          "frameCount": 4,
           "row": 0,
           "startCol": 0,
           "fps": 6,
@@ -76,6 +180,442 @@
           "startCol": 0,
           "fps": 12,
           "loop": false
+        }
+      }
+    },
+    "ash_hexer_front_right": {
+      "anchorX": 0.5,
+      "anchorY": 1,
+      "states": {
+        "idle": {
+          "sheet": "assets/sprites/anim/ash_hexer_front_right_idle.png",
+          "frameWidth": 128,
+          "frameHeight": 104,
+          "frameCount": 4,
+          "row": 0,
+          "startCol": 0,
+          "fps": 6,
+          "loop": true
+        },
+        "attack": {
+          "sheet": "assets/sprites/ash_hexer_attack.png",
+          "frameWidth": 128,
+          "frameHeight": 104,
+          "frameCount": 1,
+          "row": 0,
+          "startCol": 0,
+          "fps": 12,
+          "loop": false
+        }
+      }
+    },
+    "ash_hexer_back_left": {
+      "anchorX": 0.5,
+      "anchorY": 1,
+      "states": {
+        "idle": {
+          "sheet": "assets/sprites/anim/ash_hexer_back_left_idle.png",
+          "frameWidth": 128,
+          "frameHeight": 104,
+          "frameCount": 4,
+          "row": 0,
+          "startCol": 0,
+          "fps": 6,
+          "loop": true
+        },
+        "attack": {
+          "sheet": "assets/sprites/ash_hexer_attack.png",
+          "frameWidth": 128,
+          "frameHeight": 104,
+          "frameCount": 1,
+          "row": 0,
+          "startCol": 0,
+          "fps": 12,
+          "loop": false
+        }
+      }
+    },
+    "arch_warden_malakor": {
+      "anchorX": 0.5,
+      "anchorY": 1,
+      "states": {
+        "idle": {
+          "sheet": "assets/sprites/anim/arch_warden_malakor_idle.png",
+          "frameWidth": 128,
+          "frameHeight": 120,
+          "frameCount": 4,
+          "row": 0,
+          "startCol": 0,
+          "fps": 5,
+          "loop": true
+        }
+      }
+    },
+    "ash_golem": {
+      "anchorX": 0.5,
+      "anchorY": 1,
+      "states": {
+        "idle": {
+          "sheet": "assets/sprites/anim/ash_golem_idle.png",
+          "frameWidth": 128,
+          "frameHeight": 120,
+          "frameCount": 4,
+          "row": 0,
+          "startCol": 0,
+          "fps": 4.5,
+          "loop": true
+        }
+      }
+    },
+    "clay_hound": {
+      "anchorX": 0.5,
+      "anchorY": 1,
+      "states": {
+        "idle": {
+          "sheet": "assets/sprites/anim/clay_hound_idle.png",
+          "frameWidth": 104,
+          "frameHeight": 80,
+          "frameCount": 4,
+          "row": 0,
+          "startCol": 0,
+          "fps": 6,
+          "loop": true
+        }
+      }
+    },
+    "gate_captain_varek": {
+      "anchorX": 0.5,
+      "anchorY": 1,
+      "states": {
+        "idle": {
+          "sheet": "assets/sprites/anim/gate_captain_varek_idle.png",
+          "frameWidth": 128,
+          "frameHeight": 120,
+          "frameCount": 4,
+          "row": 0,
+          "startCol": 0,
+          "fps": 5,
+          "loop": true
+        }
+      }
+    },
+    "iron_warden": {
+      "anchorX": 0.5,
+      "anchorY": 1,
+      "states": {
+        "idle": {
+          "sheet": "assets/sprites/anim/guard_iron_warden_idle.png",
+          "frameWidth": 128,
+          "frameHeight": 104,
+          "frameCount": 4,
+          "row": 0,
+          "startCol": 0,
+          "fps": 5.5,
+          "loop": true
+        }
+      }
+    },
+    "vigil_arbalest": {
+      "anchorX": 0.5,
+      "anchorY": 1,
+      "states": {
+        "idle": {
+          "sheet": "assets/sprites/anim/guard_vigil_arbalest_idle.png",
+          "frameWidth": 128,
+          "frameHeight": 104,
+          "frameCount": 4,
+          "row": 0,
+          "startCol": 0,
+          "fps": 5.5,
+          "loop": true
+        }
+      }
+    },
+    "ironback_boar": {
+      "anchorX": 0.5,
+      "anchorY": 1,
+      "states": {
+        "idle": {
+          "sheet": "assets/sprites/anim/ironback_boar_idle.png",
+          "frameWidth": 104,
+          "frameHeight": 80,
+          "frameCount": 4,
+          "row": 0,
+          "startCol": 0,
+          "fps": 5,
+          "loop": true
+        }
+      }
+    },
+    "lantern_wisp": {
+      "anchorX": 0.5,
+      "anchorY": 1,
+      "states": {
+        "idle": {
+          "sheet": "assets/sprites/anim/lantern_wisp_idle.png",
+          "frameWidth": 128,
+          "frameHeight": 104,
+          "frameCount": 4,
+          "row": 0,
+          "startCol": 0,
+          "fps": 6,
+          "loop": true
+        }
+      }
+    },
+    "veylan": {
+      "anchorX": 0.5,
+      "anchorY": 1,
+      "states": {
+        "idle": {
+          "sheet": "assets/sprites/anim/magister_veylan_idle.png",
+          "frameWidth": 128,
+          "frameHeight": 104,
+          "frameCount": 4,
+          "row": 0,
+          "startCol": 0,
+          "fps": 5,
+          "loop": true
+        }
+      }
+    },
+    "ash_stalker": {
+      "anchorX": 0.5,
+      "anchorY": 1,
+      "states": {
+        "idle": {
+          "sheet": "assets/sprites/anim/ash_stalker_idle.png",
+          "frameWidth": 96,
+          "frameHeight": 96,
+          "frameCount": 4,
+          "row": 0,
+          "startCol": 0,
+          "fps": 6,
+          "loop": true
+        }
+      }
+    },
+    "bile_crawler": {
+      "anchorX": 0.5,
+      "anchorY": 1,
+      "states": {
+        "idle": {
+          "sheet": "assets/sprites/anim/bile_crawler_idle.png",
+          "frameWidth": 96,
+          "frameHeight": 96,
+          "frameCount": 4,
+          "row": 0,
+          "startCol": 0,
+          "fps": 6,
+          "loop": true
+        }
+      }
+    },
+    "cinder_weaver": {
+      "anchorX": 0.5,
+      "anchorY": 1,
+      "states": {
+        "idle": {
+          "sheet": "assets/sprites/anim/cinder_weaver_idle.png",
+          "frameWidth": 96,
+          "frameHeight": 96,
+          "frameCount": 4,
+          "row": 0,
+          "startCol": 0,
+          "fps": 6,
+          "loop": true
+        }
+      }
+    },
+    "obsidian_sentinel": {
+      "anchorX": 0.5,
+      "anchorY": 1,
+      "states": {
+        "idle": {
+          "sheet": "assets/sprites/anim/obsidian_sentinel_idle.png",
+          "frameWidth": 96,
+          "frameHeight": 96,
+          "frameCount": 4,
+          "row": 0,
+          "startCol": 0,
+          "fps": 4.5,
+          "loop": true
+        }
+      }
+    },
+    "outlands_raider": {
+      "anchorX": 0.5,
+      "anchorY": 1,
+      "states": {
+        "idle": {
+          "sheet": "assets/sprites/anim/outlands_raider_idle.png",
+          "frameWidth": 96,
+          "frameHeight": 96,
+          "frameCount": 4,
+          "row": 0,
+          "startCol": 0,
+          "fps": 5.5,
+          "loop": true
+        }
+      }
+    },
+    "npc_alchemist": {
+      "anchorX": 0.5,
+      "anchorY": 1,
+      "states": {
+        "idle": {
+          "sheet": "assets/sprites/anim/npc_alchemist_idle.png",
+          "frameWidth": 64,
+          "frameHeight": 96,
+          "frameCount": 4,
+          "row": 0,
+          "startCol": 0,
+          "fps": 5,
+          "loop": true
+        }
+      }
+    },
+    "npc_artisan": {
+      "anchorX": 0.5,
+      "anchorY": 1,
+      "states": {
+        "idle": {
+          "sheet": "assets/sprites/anim/npc_artisan_idle.png",
+          "frameWidth": 64,
+          "frameHeight": 96,
+          "frameCount": 4,
+          "row": 0,
+          "startCol": 0,
+          "fps": 5,
+          "loop": true
+        }
+      }
+    },
+    "npc_blacksmith": {
+      "anchorX": 0.5,
+      "anchorY": 1,
+      "states": {
+        "idle": {
+          "sheet": "assets/sprites/anim/npc_blacksmith_idle.png",
+          "frameWidth": 64,
+          "frameHeight": 96,
+          "frameCount": 4,
+          "row": 0,
+          "startCol": 0,
+          "fps": 5,
+          "loop": true
+        }
+      }
+    },
+    "npc_envoy": {
+      "anchorX": 0.5,
+      "anchorY": 1,
+      "states": {
+        "idle": {
+          "sheet": "assets/sprites/anim/npc_envoy_idle.png",
+          "frameWidth": 64,
+          "frameHeight": 96,
+          "frameCount": 4,
+          "row": 0,
+          "startCol": 0,
+          "fps": 5,
+          "loop": true
+        }
+      }
+    },
+    "npc_guard": {
+      "anchorX": 0.5,
+      "anchorY": 1,
+      "states": {
+        "idle": {
+          "sheet": "assets/sprites/anim/npc_guard_idle.png",
+          "frameWidth": 64,
+          "frameHeight": 96,
+          "frameCount": 4,
+          "row": 0,
+          "startCol": 0,
+          "fps": 5,
+          "loop": true
+        }
+      }
+    },
+    "npc_guard_captain": {
+      "anchorX": 0.5,
+      "anchorY": 1,
+      "states": {
+        "idle": {
+          "sheet": "assets/sprites/anim/npc_guard_captain_idle.png",
+          "frameWidth": 64,
+          "frameHeight": 96,
+          "frameCount": 4,
+          "row": 0,
+          "startCol": 0,
+          "fps": 5,
+          "loop": true
+        }
+      }
+    },
+    "npc_merchant": {
+      "anchorX": 0.5,
+      "anchorY": 1,
+      "states": {
+        "idle": {
+          "sheet": "assets/sprites/anim/npc_merchant_idle.png",
+          "frameWidth": 64,
+          "frameHeight": 96,
+          "frameCount": 4,
+          "row": 0,
+          "startCol": 0,
+          "fps": 5,
+          "loop": true
+        }
+      }
+    },
+    "npc_townsfolk": {
+      "anchorX": 0.5,
+      "anchorY": 1,
+      "states": {
+        "idle": {
+          "sheet": "assets/sprites/anim/npc_townsfolk_idle.png",
+          "frameWidth": 64,
+          "frameHeight": 96,
+          "frameCount": 4,
+          "row": 0,
+          "startCol": 0,
+          "fps": 5,
+          "loop": true
+        }
+      }
+    },
+    "npc_townsfolk_2": {
+      "anchorX": 0.5,
+      "anchorY": 1,
+      "states": {
+        "idle": {
+          "sheet": "assets/sprites/anim/npc_townsfolk_2_idle.png",
+          "frameWidth": 64,
+          "frameHeight": 96,
+          "frameCount": 4,
+          "row": 0,
+          "startCol": 0,
+          "fps": 5,
+          "loop": true
+        }
+      }
+    },
+    "npc_trainer": {
+      "anchorX": 0.5,
+      "anchorY": 1,
+      "states": {
+        "idle": {
+          "sheet": "assets/sprites/anim/npc_trainer_idle.png",
+          "frameWidth": 64,
+          "frameHeight": 96,
+          "frameCount": 4,
+          "row": 0,
+          "startCol": 0,
+          "fps": 5,
+          "loop": true
         }
       }
     }
