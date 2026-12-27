@@ -88,31 +88,40 @@ describe("Friendly Outdoor Town Auto-Reveal & Closed Interior Secrecy", () => {
     const start = createGameSession(zoneCatalog.ashfall_outpost, factionCatalog);
     expect(isFriendlyOutdoorTown(start)).toBe(true);
 
-    // Far-north outdoor road (10, 2) is far beyond VISION_RADIUS=7 from playerStart (10, 17),
+    const northSpawn = zoneCatalog.ashfall_outpost.spawns!.from_causeway;
+    const smith = start.npcs.find((n) => n.id === "outpost_smith_brann")!;
+    const backroomCoffer = start.props.find((p) => p.id === "ashfall_backroom_coffer")!;
+    const elara = start.npcs.find((n) => n.id === "outpost_quartermaster_elara")!;
+    const kaelen = start.npcs.find((n) => n.id === "outpost_envoy_kaelen")!;
+    const smithyDoor = start.doors.find((d) => d.id === "ashfall_smithy_door")!;
+    const tradingDoor = start.doors.find((d) => d.id === "ashfall_trading_post_door")!;
+    const gatehouseDoor = start.doors.find((d) => d.id === "ashfall_gatehouse_door")!;
+
+    // Far-north outdoor road is far beyond VISION_RADIUS=7 from playerStart,
     // yet auto-revealed immediately in a friendly daylight town.
-    expect(start.fog[2][10]).toBe(2);
-    expect(start.fog[10][10]).toBe(2);
+    expect(start.fog[northSpawn.y][northSpawn.x]).toBe(2);
+    expect(start.fog[20][20]).toBe(2);
 
     // Closed building interiors remain completely hidden (fog === 0) until doors are opened:
-    // Smithy workshop (6, 3), Smithy backroom (2, 1), Trading Post (15, 4), Envoy Hall (15, 15), Gatehouse (4, 15)
-    expect(start.fog[3][6]).toBe(0);
-    expect(start.fog[1][2]).toBe(0);
-    expect(start.fog[4][15]).toBe(0);
-    expect(start.fog[15][15]).toBe(0);
-    expect(start.fog[15][4]).toBe(0);
+    // Smithy workshop, Smithy backroom, Trading Post, Envoy Hall, Gatehouse interior
+    expect(start.fog[smith.position.y][smith.position.x]).toBe(0);
+    expect(start.fog[backroomCoffer.position.y][backroomCoffer.position.x]).toBe(0);
+    expect(start.fog[elara.position.y][elara.position.x]).toBe(0);
+    expect(start.fog[kaelen.position.y][kaelen.position.x]).toBe(0);
+    expect(start.fog[gatehouseDoor.y][gatehouseDoor.x - 2]).toBe(0);
 
     // Closed exterior door tiles themselves are visible on building facades
-    expect(start.fog[7][5]).toBe(2); // Smithy Door
-    expect(start.fog[5][13]).toBe(2); // Trading Post Door
+    expect(start.fog[smithyDoor.y][smithyDoor.x]).toBe(2);
+    expect(start.fog[tradingDoor.y][tradingDoor.x]).toBe(2);
 
-    // Stepping up to the Smithy Door (5, 7) and opening it reveals the Smithy interior,
-    // while the inner Smithy Storeroom behind its own closed door (4, 4) stays hidden!
-    const atSmithyDoor = movePlayerTo(start, 5, 8);
+    // Stepping up to the Smithy Door and opening it reveals the Smithy interior,
+    // while the inner Smithy Storeroom behind its own closed door stays hidden!
+    const atSmithyDoor = movePlayerTo(start, smithyDoor.x, smithyDoor.y + 1);
     const opened = interactWithDoor(atSmithyDoor, "ashfall_smithy_door", itemCatalog);
     expect(opened.ok).toBe(true);
     if (!opened.ok) return;
-    expect(opened.session.fog[3][6]).toBe(2); // Smithy workshop now revealed
-    expect(opened.session.fog[1][2]).toBe(0); // Backroom behind closed storeroom door still hidden
+    expect(opened.session.fog[smith.position.y][smith.position.x]).toBe(2);
+    expect(opened.session.fog[backroomCoffer.position.y][backroomCoffer.position.x]).toBe(0);
 
     // Turning the town hostile disables outdoor auto-reveal (distant outdoor tiles dim from 2 -> 1)
     const hostile = triggerTownHostility(start, {
@@ -120,7 +129,7 @@ describe("Friendly Outdoor Town Auto-Reveal & Closed Interior Secrecy", () => {
       factionCatalog,
     });
     expect(isFriendlyOutdoorTown(hostile)).toBe(false);
-    expect(hostile.fog[2][10]).toBe(1);
+    expect(hostile.fog[northSpawn.y][northSpawn.x]).toBe(1);
   });
 
   it("auto-reveals outdoor twilight Ash-Gate Camp while keeping its closed Supply Shack hidden", () => {
@@ -129,13 +138,18 @@ describe("Friendly Outdoor Town Auto-Reveal & Closed Interior Secrecy", () => {
     expect(camp.zoneLighting).toBe("twilight");
     expect(isFriendlyOutdoorTown(camp)).toBe(true);
 
-    // Central bonfire clearing & north clearing auto-revealed
-    expect(camp.fog[5][8]).toBe(2);
-    expect(camp.fog[8][10]).toBe(2);
+    const cora = camp.npcs.find((n) => n.id === "camp_merchant_cora")!;
+    const hal = camp.npcs.find((n) => n.id === "camp_smith_hal")!;
+    const shackChest = camp.props.find((p) => p.id === "camp_refugee_cache")!;
+    const shackDoor = camp.doors.find((d) => d.id === "camp_shack_door")!;
 
-    // Interior of NW Supply Shack behind closed door (4, 3) remains unexplored
-    expect(camp.fog[2][2]).toBe(0);
-    expect(camp.fog[3][4]).toBe(2); // Closed door visible on exterior facade
+    // Central bonfire clearing & camp yard auto-revealed
+    expect(camp.fog[cora.position.y][cora.position.x]).toBe(2);
+    expect(camp.fog[hal.position.y][hal.position.x]).toBe(2);
+
+    // Interior of NW Supply Shack behind closed door remains unexplored
+    expect(camp.fog[shackChest.position.y][shackChest.position.x]).toBe(0);
+    expect(camp.fog[shackDoor.y][shackDoor.x]).toBe(2); // Closed door visible on exterior facade
 
     // Dungeons do NOT auto-reveal
     const cellar = createGameSession(zoneCatalog.foundry_cellar, factionCatalog);
@@ -345,7 +359,11 @@ describe("Pure Core Town AI (src/core/townAI.ts)", () => {
 
   it("advances town NPCs cleanly during player exploration stepping", () => {
     const start = createGameSession(zoneCatalog.ashfall_outpost, factionCatalog);
-    const step = stepUnitInExploration(start, "player", { x: 10, y: 16 });
+    const playerStart = zoneCatalog.ashfall_outpost.playerStart;
+    const step = stepUnitInExploration(start, "player", {
+      x: playerStart.x,
+      y: playerStart.y - 1,
+    });
     expect(step.ok).toBe(true);
     if (!step.ok) return;
     expect(step.session.townTick).toBe(1);

@@ -24,6 +24,7 @@ import {
   createZoneCatalog,
   estimateActorTileIllumination,
   extractOccluderSegments,
+  filterOccluderSegmentsInRadius,
   getZoneLightingPreset,
   hasSegmentLineOfSight,
   isFlameBloomOccludedByForegroundWall,
@@ -862,17 +863,17 @@ describe("0.33.1 overcast tier, actor readability floor, map-bounds particle cla
     const grid = campSession.combat.grid;
     const bounds = computePlayableTileBounds(grid, 0.2);
 
-    // Ash-Gate Camp is 14x14 with perimeter timber walls on x=0,13 and y=0,13
+    // Ash-Gate Camp has perimeter timber walls on x=0,width-1 and y=0,height-1
     expect(bounds.minGx).toBeGreaterThanOrEqual(1);
-    expect(bounds.maxGx).toBeLessThanOrEqual(12);
+    expect(bounds.maxGx).toBeLessThanOrEqual(grid.width - 2);
     expect(bounds.minGy).toBeGreaterThanOrEqual(1);
-    expect(bounds.maxGy).toBeLessThanOrEqual(12);
+    expect(bounds.maxGy).toBeLessThanOrEqual(grid.height - 2);
 
     // Out-of-map coordinates in the black void are rejected
     expect(isPointWithinTileBounds({ x: -2, y: 6 }, bounds)).toBe(false);
-    expect(isPointWithinTileBounds({ x: 14.5, y: 6 }, bounds)).toBe(false);
+    expect(isPointWithinTileBounds({ x: grid.width + 0.5, y: 6 }, bounds)).toBe(false);
     expect(isPointWithinTileBounds({ x: 6, y: -1 }, bounds)).toBe(false);
-    expect(isPointWithinTileBounds({ x: 6, y: 13.4 }, bounds)).toBe(false);
+    expect(isPointWithinTileBounds({ x: 6, y: grid.height - 0.6 }, bounds)).toBe(false);
     expect(isPointWithinTileBounds({ x: Number.NaN, y: 6 }, bounds)).toBe(
       false
     );
@@ -888,17 +889,21 @@ describe("0.33.1 overcast tier, actor readability floor, map-bounds particle cla
 
     // Playable tile test accepts open explored floor tiles, rejects wall tiles & unexplored fog
     const exploredFog = grid.tiles.map((row) => row.map(() => 2 as const));
+    const openCenter = campSession.props.find((p) => p.type === "bonfire")!.position;
     expect(
-      isPlayableAmbientParticleTile({ x: 6, y: 6 }, grid, bounds, exploredFog)
+      isPlayableAmbientParticleTile(openCenter, grid, bounds, exploredFog)
     ).toBe(true);
-    // Shack interior wall at (4, 1) is rejected even though inside bounding box
+    // Interior wall tile inside bounding box is rejected
+    const interiorWall = sampleZones.ash_gate_camp.walls.find(
+      (w) => w.x > 0 && w.x < grid.width - 1 && w.y > 0 && w.y < grid.height - 1
+    )!;
     expect(
-      isPlayableAmbientParticleTile({ x: 4, y: 1 }, grid, bounds, exploredFog)
+      isPlayableAmbientParticleTile(interiorWall, grid, bounds, exploredFog)
     ).toBe(false);
     // Unexplored fog tile is rejected
     const darkFog = grid.tiles.map((row) => row.map(() => 0 as const));
     expect(
-      isPlayableAmbientParticleTile({ x: 6, y: 6 }, grid, bounds, darkFog)
+      isPlayableAmbientParticleTile(openCenter, grid, bounds, darkFog)
     ).toBe(false);
   });
 
@@ -909,11 +914,21 @@ describe("0.33.1 overcast tier, actor readability floor, map-bounds particle cla
     );
     const grid = campSession.combat.grid;
 
-    // Braziers at (5, 12) and (7, 12) sit directly behind the y=13 lower-left timber wall near Foundry Trail
-    expect(isFlameBloomOccludedByForegroundWall(5, 12, grid)).toBe(true);
-    expect(isFlameBloomOccludedByForegroundWall(7, 12, grid)).toBe(true);
-    // Central bonfire at (6, 6) is in the open square with no foreground wall immediately in front
-    expect(isFlameBloomOccludedByForegroundWall(6, 6, grid)).toBe(false);
+    // Southern exit braziers sit directly behind the y=height-1 lower-left timber wall near Foundry Trail
+    const southBoundaryBraziers = campSession.props.filter(
+      (p) => p.type === "brazier" && p.position.y === grid.height - 2
+    );
+    expect(southBoundaryBraziers.length).toBeGreaterThanOrEqual(2);
+    for (const b of southBoundaryBraziers) {
+      expect(
+        isFlameBloomOccludedByForegroundWall(b.position.x, b.position.y, grid)
+      ).toBe(true);
+    }
+    // Central bonfire is in the open square with no foreground wall immediately in front
+    const bonfire = campSession.props.find((p) => p.type === "bonfire")!.position;
+    expect(
+      isFlameBloomOccludedByForegroundWall(bonfire.x, bonfire.y, grid)
+    ).toBe(false);
   });
 
   it("maintains >= 70% actor readability in unlit dungeon corners via normal-blend lift and upper-torso wall-shadow sampling", () => {
@@ -1026,5 +1041,84 @@ describe("0.33.1 overcast tier, actor readability floor, map-bounds particle cla
         vp
       )
     ).toBe(0);
+  });
+});
+
+describe("0.36.0 large-map light-radius occluder culling", () => {
+  it("skips out-of-range wall/door segments on a 40x40 map while keeping in-range and circle-crossing segments", () => {
+    const walls: Array<{ x: number; y: number }> = [];
+    // Perimeter walls on a 40x40 grid plus scattered interior wall blocks
+    for (let i = 0; i < 40; i++) {
+      walls.push({ x: i, y: 0 }, { x: i, y: 39 }, { x: 0, y: i }, { x: 39, y: i });
+    }
+    // Near wall right beside light origin (20, 20)
+    for (let y = 18; y <= 22; y++) {
+      walls.push({ x: 23, y });
+    }
+    // Distant interior room walls far outside radius 5 around (20, 20)
+    for (let x = 4; x <= 10; x++) {
+      walls.push({ x, y: 6 }, { x, y: 12 });
+    }
+    for (let x = 30; x <= 36; x++) {
+      walls.push({ x, y: 30 }, { x, y: 35 });
+    }
+
+    const grid = createGridMap(40, 40, walls);
+    const allSegments = extractOccluderSegments({
+      grid,
+      doors: [
+        { x: 22, y: 20, isOpen: false },
+        { x: 6, y: 9, isOpen: false },
+      ],
+    });
+    expect(allSegments.length).toBeGreaterThan(20);
+
+    const origin = { x: 20, y: 20 };
+    const radiusTiles = 5;
+    const culled = filterOccluderSegmentsInRadius(origin, radiusTiles, allSegments);
+
+    // Must discard the vast majority of distant walls on a 40x40 map
+    expect(culled.length).toBeGreaterThan(0);
+    expect(culled.length).toBeLessThan(allSegments.length / 2);
+
+    // Every kept segment must lie within radiusTiles of origin
+    for (const seg of culled) {
+      expect(Math.max(seg.ax, seg.bx)).toBeGreaterThanOrEqual(origin.x - radiusTiles);
+      expect(Math.min(seg.ax, seg.bx)).toBeLessThanOrEqual(origin.x + radiusTiles);
+      expect(Math.max(seg.ay, seg.by)).toBeGreaterThanOrEqual(origin.y - radiusTiles);
+      expect(Math.min(seg.ay, seg.by)).toBeLessThanOrEqual(origin.y + radiusTiles);
+    }
+
+    // Visibility polygon from all segments must match visibility polygon from pre-culled segments identically
+    const polyAll = computeVisibilityPolygon(origin, radiusTiles, allSegments);
+    const polyCulled = computeVisibilityPolygon(origin, radiusTiles, culled);
+    expect(polyAll).toEqual(polyCulled);
+    expect(isPointInPolygon({ x: 21, y: 20 }, polyAll)).toBe(true);
+    expect(isPointInPolygon({ x: 24.5, y: 20 }, polyAll)).toBe(false);
+  });
+
+  it("culls diagonal corner segments outside the light circle, preserves long crossing walls, and handles edge cases", () => {
+    const origin = { x: 10, y: 10 };
+    const radius = 4;
+
+    const segments = [
+      // Inside AABB [6..14] x [6..14], but at diagonal corner (~5.09 tiles away > 4) -> culled
+      { ax: 13.6, ay: 13.6, bx: 13.9, by: 13.9 },
+      // Far outside AABB -> culled
+      { ax: 30, ay: 30, bx: 35, by: 30 },
+      // Zero-length degenerate segment at origin -> culled
+      { ax: 10, ay: 10, bx: 10, by: 10 },
+      // Long wall whose endpoints are both outside radius (x=2..18) but passes through y=12 (distance 2 <= 4) -> kept
+      { ax: 2, ay: 12, bx: 18, by: 12 },
+    ];
+
+    const culled = filterOccluderSegmentsInRadius(origin, radius, segments);
+    expect(culled).toEqual([{ ax: 2, ay: 12, bx: 18, by: 12 }]);
+
+    // Edge cases: zero/negative/NaN radius or empty segment list
+    expect(filterOccluderSegmentsInRadius(origin, 0, segments)).toEqual([]);
+    expect(filterOccluderSegmentsInRadius(origin, -3, segments)).toEqual([]);
+    expect(filterOccluderSegmentsInRadius(origin, Number.NaN, segments)).toEqual([]);
+    expect(filterOccluderSegmentsInRadius(origin, radius, [])).toEqual([]);
   });
 });

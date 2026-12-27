@@ -362,7 +362,11 @@ test.describe("Ashen Covenant — Browser E2E Smoke Suite", () => {
     const initialDomCount = await page.evaluate(() => document.querySelectorAll("*").length);
 
     // Click a nearby walkable tile in camp to drive exploration movement and town NPC ticks
-    const stepPoint = tileToViewportPoint({ x: 6, y: 11 }, { x: 6, y: 9 });
+    const campStart = smokeZoneCatalog.ash_gate_camp.playerStart;
+    const stepPoint = tileToViewportPoint(campStart, {
+      x: campStart.x,
+      y: campStart.y - 2,
+    });
     await page.mouse.click(stepPoint.x, stepPoint.y);
 
     // Verify requestAnimationFrame loop remains responsive over ~1.2s without runaway DOM growth
@@ -431,7 +435,11 @@ test.describe("Ashen Covenant — Browser E2E Smoke Suite", () => {
     await sysDialog.getByRole("button", { name: "Close System Menu" }).click();
 
     // Walk in town and verify smooth frame loop
-    const walkTarget = tileToViewportPoint({ x: 10, y: 17 }, { x: 10, y: 15 });
+    const outpostStart = smokeZoneCatalog.ashfall_outpost.playerStart;
+    const walkTarget = tileToViewportPoint(outpostStart, {
+      x: outpostStart.x,
+      y: outpostStart.y - 2,
+    });
     await page.mouse.click(walkTarget.x, walkTarget.y);
     const frames = await page.evaluate(
       () =>

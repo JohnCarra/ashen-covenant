@@ -692,6 +692,7 @@ export {
   pxRadiusToTileRadius,
   computeDoorStateSignature,
   extractOccluderSegments,
+  filterOccluderSegmentsInRadius,
   hasSegmentLineOfSight,
   isPointInPolygon,
   computeVisibilityPolygon,

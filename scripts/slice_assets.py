@@ -1,3 +1,4 @@
+import argparse
 from collections import deque
 import json
 from pathlib import Path
@@ -33,6 +34,138 @@ def find_optional_input_file(stem: str) -> Path | None:
         if p.exists():
             return p
     return None
+
+
+def remove_trapped_interior_white(
+    img: Image.Image,
+    white_thresh: int = 244,
+    chroma_tol: int = 10,
+    alpha_thresh: int = 200,
+    min_area: int = 3,
+    fringe_thresh: int = 210,
+    fringe_chroma_tol: int = 18,
+) -> tuple[Image.Image, int]:
+    """Strip trapped flat pure/near-pure white background pockets inside closed loops.
+
+    Finds 4-connected opaque neutral pure-white components (size >= min_area) and clears
+    them to transparent, followed by a 1px anti-halo defringe on bright neutral pixels
+    directly bordering a newly cleared hole. Preserves small 1-2px eye/metal specular
+    highlights, shaded off-white pixel art (skulls, beards, awning stripes), and white-hot
+    emissive flame/arcane cores bordered by bright saturated glow.
+    """
+    rgba = img.convert("RGBA")
+    w, h = rgba.size
+    px = rgba.load()
+
+    def is_pure_white(r: int, g: int, b: int, a: int) -> bool:
+        return (
+            a >= alpha_thresh
+            and min(r, g, b) >= white_thresh
+            and (max(r, g, b) - min(r, g, b)) <= chroma_tol
+        )
+
+    def is_emissive_border(r: int, g: int, b: int, a: int) -> bool:
+        return a >= 120 and max(r, g, b) >= 180 and (max(r, g, b) - min(r, g, b)) >= 24
+
+    seen = bytearray(w * h)
+    cleared_pixels: set[tuple[int, int]] = set()
+
+    for y in range(h):
+        for x in range(w):
+            idx = y * w + x
+            if seen[idx]:
+                continue
+            if not is_pure_white(*px[x, y]):
+                continue
+            comp: list[tuple[int, int]] = []
+            q: deque[tuple[int, int]] = deque([(x, y)])
+            seen[idx] = 1
+            while q:
+                cx, cy = q.popleft()
+                comp.append((cx, cy))
+                for nx, ny in ((cx + 1, cy), (cx - 1, cy), (cx, cy + 1), (cx, cy - 1)):
+                    if 0 <= nx < w and 0 <= ny < h:
+                        nidx = ny * w + nx
+                        if not seen[nidx] and is_pure_white(*px[nx, ny]):
+                            seen[nidx] = 1
+                            q.append((nx, ny))
+
+            if len(comp) < min_area:
+                continue
+
+            comp_set = set(comp)
+            border_total = 0
+            border_emissive = 0
+            for cx, cy in comp:
+                for nx, ny in ((cx + 1, cy), (cx - 1, cy), (cx, cy + 1), (cx, cy - 1)):
+                    if 0 <= nx < w and 0 <= ny < h and (nx, ny) not in comp_set:
+                        border_total += 1
+                        if is_emissive_border(*px[nx, ny]):
+                            border_emissive += 1
+
+            # Keep intentional white-hot flame / arcane cores surrounded by saturated glow
+            if border_total > 0 and (border_emissive / border_total) >= 0.4:
+                continue
+
+            for cx, cy in comp:
+                px[cx, cy] = (0, 0, 0, 0)
+                cleared_pixels.add((cx, cy))
+
+    fringe_cleared = 0
+    if cleared_pixels:
+        to_defringe: list[tuple[int, int]] = []
+        checked_fringe: set[tuple[int, int]] = set()
+        for cx, cy in cleared_pixels:
+            for nx, ny in ((cx + 1, cy), (cx - 1, cy), (cx, cy + 1), (cx, cy - 1)):
+                if (
+                    0 <= nx < w
+                    and 0 <= ny < h
+                    and (nx, ny) not in cleared_pixels
+                    and (nx, ny) not in checked_fringe
+                ):
+                    checked_fringe.add((nx, ny))
+                    r, g, b, a = px[nx, ny]
+                    if (
+                        a > 0
+                        and min(r, g, b) >= fringe_thresh
+                        and (max(r, g, b) - min(r, g, b)) <= fringe_chroma_tol
+                    ):
+                        to_defringe.append((nx, ny))
+        for fx, fy in to_defringe:
+            px[fx, fy] = (0, 0, 0, 0)
+            fringe_cleared += 1
+
+    return rgba, len(cleared_pixels) + fringe_cleared
+
+
+def clean_existing_sliced_assets(out_dir: Path = OUT_DIR) -> tuple[int, int]:
+    """Run trapped interior-white cleanup across props/, sprites/, creatures/, and npcs/.
+
+    Excludes tiles/, icons/, vfx/, and sprites/anim/ (which is regenerated via bake:anims).
+    Returns (files_modified, total_pixels_cleared).
+    """
+    target_dirs = ("props", "sprites", "creatures", "npcs")
+    files_modified = 0
+    total_cleared = 0
+
+    for folder in target_dirs:
+        sub = out_dir / folder
+        if not sub.exists():
+            continue
+        for png in sorted(sub.glob("*.png")):
+            with Image.open(png) as raw:
+                cleaned, cleared = remove_trapped_interior_white(raw)
+            if cleared > 0:
+                cleaned.save(png, "PNG")
+                files_modified += 1
+                total_cleared += cleared
+                print(f"  cleaned {folder}/{png.name}: cleared {cleared} trapped white/fringe px")
+
+    print(
+        f"Interior-white cleanup complete: updated {files_modified} PNG(s), "
+        f"cleared {total_cleared} px total."
+    )
+    return files_modified, total_cleared
 
 
 def remove_white_bg_clean(
@@ -146,6 +279,9 @@ def remove_white_bg_clean(
                         to_clear.append((x, y))
         for x, y in to_clear:
             px[x, y] = (0, 0, 0, 0)
+
+    if clear_interior_pockets:
+        rgba, _ = remove_trapped_interior_white(rgba)
 
     return rgba
 
@@ -582,6 +718,7 @@ def ensure_transparent_bg(img: Image.Image, white_thresh: int = 240) -> Image.Im
                     visited[ny][nx] = True
                     q.append((nx, ny))
 
+    rgba, _ = remove_trapped_interior_white(rgba)
     return rgba
 
 
@@ -825,5 +962,21 @@ def main() -> None:
     print(f"\nDone! Extracted {len(manifest)} normalized PNGs + {manifest_path}")
 
 
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        description="Slice raw_assets into normalized public/assets PNGs or clean existing sliced sprites."
+    )
+    parser.add_argument(
+        "--clean-existing",
+        action="store_true",
+        help="Clean trapped interior pure-white background pockets across existing public/assets/{props,sprites,creatures,npcs}/ PNGs without touching tiles/ or icons/.",
+    )
+    return parser.parse_args()
+
+
 if __name__ == "__main__":
-    main()
+    args = parse_args()
+    if args.clean_existing:
+        clean_existing_sliced_assets()
+    else:
+        main()

@@ -656,9 +656,11 @@ describe("Leadership Skill: Calculation, Training, Dialogue Gating & Peaceful Re
       )
     ).toBe(true);
 
+    const baseOutpost = createGameSession(zoneCatalog.ashfall_outpost, factionCatalog);
+    const torinPos = baseOutpost.npcs.find((n) => n.id === "outpost_trainer_torin")!.position;
     const start = withPlayerStats(
-      createGameSession(zoneCatalog.ashfall_outpost, factionCatalog),
-      { gold: 250, position: { x: 8, y: 13 } } // adjacent to Torin at (8, 12)
+      baseOutpost,
+      { gold: 250, position: { x: torinPos.x, y: torinPos.y + 1 } }
     );
     const beforeLead = getPlayerLeadership(start);
 
@@ -831,9 +833,11 @@ describe("Persistence & Legacy Pre-0.24.0 Save Migration", () => {
   });
 
   it("round-trips leveled constructs and trained Leadership ranks identically", () => {
+    const baseTown = createGameSession(zoneCatalog.ashfall_outpost, factionCatalog);
+    const torinPos = baseTown.npcs.find((n) => n.id === "outpost_trainer_torin")!.position;
     const town = withPlayerStats(
-      createGameSession(zoneCatalog.ashfall_outpost, factionCatalog),
-      { maxSoulBreath: 160, gold: 200, position: { x: 8, y: 13 } }
+      baseTown,
+      { maxSoulBreath: 160, gold: 200, position: { x: torinPos.x, y: torinPos.y + 1 } }
     );
     const shaped = shapeConstructInSession(town, constructCatalog, "ironback_boar");
     expect(shaped.ok).toBe(true);

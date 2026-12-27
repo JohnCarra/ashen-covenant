@@ -1,6 +1,6 @@
 # Ashen Covenant — Game Design Document
 
-*Synced with release `0.35.0`.*
+*Synced with release `0.36.0`.*
 
 ---
 
@@ -24,14 +24,14 @@ A 3-Act, 11-zone campaign across **The Ashen Marches** and the **Daylight Outlan
 | --- | --- | --- | --- |
 | 0 | **Apprentice Quarters** (`12×12`) | Act I · Intro | Non-combat starting dormitory (`isTown: true`, `lighting: "dungeon"`), **Taskmaster Brann** (class-reactive intro + first 3-way faction/order choice), inspectable Apprentice Footlocker with supplies & ledger note, eastern descent into the Cellar |
 | 1 | **The Ash-Foundry Cellar** (`30×30`) | Act I · Ch. 1 | Starting dungeon, tutorial quests (*Awaken the Clay* onward), Magister Veylan dialogue, Forbidden Vial pedestal |
-| 2 | **Foundry Courtyard** (`20×20`) | Chapter 1 | Open-air overcast ash-yard (`lightingMode: "overcast"`) with Iron Wardens, Vigil Arbalest, **Warden-Envoy Brenna** (Crown's Vigil), and a second Forbidden Vial pedestal |
-| 3 | **Ash-Gate Camp** (`14×14`) | Early Hub | Daylight starter refuge (`isTown: true`, `lightingMode: "daylight"`) right off Foundry Courtyard: bonfire auto-rest, Quartermaster Cora, Field Smith Hal + salvaged Forge, patrolling Sentry Dorn, wandering survivors with ambient barks, and a closed Supply Shack |
+| 2 | **Foundry Courtyard** (`36×36`) | Chapter 1 | Sprawling open-air overcast ash-yard (`lightingMode: "overcast"`) with a safe southern scouting courtyard (**Warden-Envoy Brenna**, Shaping Forge, supply crate), cover pillars, western shrine and eastern supply-yard flanking alleys, traps, and spaced Iron Warden / Vigil Arbalest pockets guarding the second Forbidden Vial pedestal |
+| 3 | **Ash-Gate Camp** (`30×30`) | Early Hub | Daylight starter refuge (`isTown: true`, `lightingMode: "daylight"`) right off Foundry Courtyard: timber-palisaded camp core (bonfire auto-rest, Quartermaster Cora, Field Smith Hal + salvaged Forge, patrolling Sentry Dorn, wandering survivors with ambient barks, closed Supply Shack) surrounded by an explorable wooded perimeter, eastern clearing, and northern weathered ruin stash |
 | 4 | **The Smuggler's Alcove** (`14×14`) | Side Vault | Optional Tiled contraband vault with lever portcullis, locked door, traps, field anvil, and patrolling smugglers |
 | 5 | **Warden's Gate** (`20×20`) | Chapter 1 | Fortified gatehouse finale guarded by boss **Gate-Captain Varek**, plus **Hearth-Keeper Maren** (Free-Hearth) |
 | 6 | **The Sunken Cistern** (`22×22`) | Chapter 2 | Flooded stone aqueduct, veteran guards, drowned loot vaults, **Factor Cassian** (Silver Ledger), and vial pedestal |
 | 7 | **The Crucible Sanctum** (`22×22`) | Chapter 2 | Inner ritual chamber culminating in boss **Arch-Warden Malakor** (dedicated boss sprite), unlocking Chapter 3 (*Ashfall Outpost* & the Daylight Outlands) without cutting the campaign short |
-| 8 | **Ashfall Outpost** (`20×20`) | Chapter 3 Hub Town | Sunlit 4-building daylight settlement (`isTown: true`, `lighting: "daylight"`) with outdoor auto-reveal, **The Smithy** (Smith Brann + Forge + backroom coffer), **Trading Post** (Quartermaster Elara + strongbox), **Envoy Hall** (Envoy Kaelen + explicit Final Decree climax + sealed records chest), **Gatehouse / Training Yard** (Master Torin, patrolling Town Guards, strolling Townsfolk), and 3 named border exits |
-| 9 | **The Ashen Causeway** (`20×20`) | Chapter 3 Outlands | Daylight border highway with patrolling sentries, lever-latched checkpoint gate, and road traps |
+| 8 | **Ashfall Outpost** (`40×40`) | Chapter 3 Hub Town | Spacious sunlit frontier settlement (`isTown: true`, `lighting: "daylight"`) with a central cobblestone town square, 4 standalone separated buildings with walkable alleys (**The Smithy** with Smith Brann + Forge + backroom coffer, **Trading Post** with Quartermaster Elara + strongbox, **Envoy Hall** with Envoy Kaelen + explicit Final Decree climax + sealed records chest, and **Gatehouse / Training Yard** with Master Torin), closed-interior Fog-of-War secrecy, outer palisades, and explorable sunlit countryside approaches to 3 named border exits |
+| 9 | **The Ashen Causeway** (`40×40`) | Chapter 3 Outlands | Sprawling daylight border highway with aggro-free arrival stretches, fortified lever-latched checkpoint gate, wooded western flanking bypass trail with hazards and stashes, and spaced patrol pockets |
 | 10 | **Cinderwood Ruins** (`20×20`) | Chapter 3 Outlands | Sun-bleached ruined outpost with Acid/Snare hazards, field Forge, contraband Sunstone Slag / Marrow Crystal stashes, and elite outdoor raiders |
 
 ---
@@ -86,6 +86,6 @@ Character creation lets players choose a name, pick one of three archetypes, all
 
 ---
 
-## 7. Future Direction (`0.35.0`+)
+## 7. Future Direction (`0.36.0`+)
 
 - **Tooling & Regression Coverage:** ESLint/Prettier CI formatting gates plus expanded end-to-end save-migration fixtures.

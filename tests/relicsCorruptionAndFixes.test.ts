@@ -313,10 +313,11 @@ describe("Phase 1: Camp/Town NPC Bark Throttling, Proximity Gate & Perf", () => 
 
     // Passing advanceTown: false during continuous walking skips unnecessary NPC pathfinding ticks
     const outpost = createGameSession(zoneCatalog.ashfall_outpost, factionCatalog);
+    const outpostStart = zoneCatalog.ashfall_outpost.playerStart;
     const stepNoTown = stepUnitInExploration(
       outpost,
       "player",
-      { x: 10, y: 16 },
+      { x: outpostStart.x, y: outpostStart.y - 1 },
       { advanceTown: false }
     );
     expect(stepNoTown.ok).toBe(true);
