@@ -148,9 +148,11 @@ export interface FigureDrawAnimOptions {
   readonly pose?: EntitySpritePose;
   readonly offsetX?: number;
   readonly offsetY?: number;
+  readonly rotation?: number;
   readonly scaleX?: number;
   readonly scaleY?: number;
   readonly alpha?: number;
+  readonly dissolveProgress?: number;
   readonly hitFlashAlpha?: number;
   readonly hitFlashColor?: string;
   readonly telegraphAlpha?: number;

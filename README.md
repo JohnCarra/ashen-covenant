@@ -18,12 +18,12 @@ A medieval fantasy turn-based isometric CRPG featuring construct binding, five-w
 | Core Simulation | Pure TypeScript (`^7.1.2`, strict mode), Mulberry32 deterministic PRNG, Zod (`^4.6.7`) |
 | Client & Build | PixiJS v8 (`8.24.0`, WebGL2 + nearest-neighbor pixel locking & Canvas fallback), Vite (`^8.4.5`), Web Audio API |
 | Testing | Vitest (`^5.1.2`) + V8 coverage (`src/core/`), Playwright (`^1.66.1`, Chromium) browser E2E smoke tests |
-| Art Pipeline | Python 3 + Pillow (`scripts/slice_assets.py`) → 69 PNGs + `public/assets/manifest.json` |
+| Art Pipeline | Python 3 + Pillow (`scripts/slice_assets.py`, `scripts/bake_2d_anims.py`) → 69 PNGs + 33 baked 4-frame idle strips (`public/assets/sprites/anim/`) + `public/assets/manifest.json` |
 | CI/CD & Security | GitHub Actions (Node.js 24, SHA-pinned, parallel quality/E2E/build jobs), CodeQL (`security-extended`), Dependabot, `npm audit`, `npm run check:hygiene` |
 
 ---
 
-## Current State (`0.32.0`)
+## Current State (`0.33.0`)
 
 `main` ships a playable **3-Act / Chapters 1–3** branching campaign across **The Ashen Marches** and the **Daylight Outlands**, opening with a 3-slide Indentured Apprentice prologue, playable *Apprentice Quarters* intro room, lore-backed Zone/Act transitions, and the main quest spine **"The Indenture & The Fractured Seal"**:
 
@@ -31,13 +31,13 @@ A medieval fantasy turn-based isometric CRPG featuring construct binding, five-w
 <!-- AUTO-STATS:START -->
 | Metric | Count |
 | --- | --- |
-| Release Version | `0.32.0` |
+| Release Version | `0.33.0` |
 | Playable Zones | 11 (18 NPCs) |
 | Factions / Dialogues | 8 factions · 18 dialogue trees |
 | Quests & Items | 18 quests · 32 items |
 | Pure Core Modules | 32 modules (`src/core/`) · 28 Zod JSON files |
 | Bundled Art Assets | 69 PNGs (36 sprites) |
-| Automated Test Suites | 40 Vitest suites (`tests/`) |
+| Automated Test Suites | 41 Vitest suites (`tests/`) |
 <!-- AUTO-STATS:END -->
 
 - **11 Playable Zones (Intro Quarters + Chapters 1–2 Under-Foundry + Early Starter Camp + Optional Side Vault + Chapter 3 Daylight Outlands):**
@@ -71,7 +71,7 @@ A medieval fantasy turn-based isometric CRPG featuring construct binding, five-w
 - **Prologue, Zone/Act Transitions & 3-Act Main Quest Spine (`0.28.0`, `src/core/story.ts`, `data/story.json`, `data/transitions.json`):** Post-character-creation 3-slide dark-ember **Prologue** with class-flavored narration, progress dots, and keyboard navigation (`Enter`/`Space`/`Escape`), lore-backed **Zone & Act Transition** overlays (first-visit readable with **Continue**, repeat-visit fast 650ms auto-fade with click-to-skip), and the 3-Act main storyline **"The Indenture & The Fractured Seal"** (*Act I: The Broken Kilns*, *Act II: The Price of Freedom*, *Act III: The Outlands Threshold*) tracked stage-by-stage in the Journal and tied directly into faction envoys and formal allegiance.
 - **Factions, Reputation & Allegiance Engine (`0.27.0`, `src/core/factions.ts`, `data/factions.json`):** Three rival political powers (**The Iron Covenant** — Order/Loyalist, **The Ashbound** — Rebel/Outlands, **The Free Artificers** — Pragmatist/Guild) alongside five regional civil-war houses, with `-100..+100` standing, five reputation tiers (*Hostile*, *Suspicious*, *Neutral*, *Trusted*, *Allied*), cross-faction rival ripples, a global **Order vs. Rebel** axis (`-100..+100`), irreversible formal allegiance locking before Envoy Kaelen in *Ashfall Outpost*, tier-based vendor/trainer price modifiers (`-15%` Allied to `+20%` Suspicious) with Hostile refusal and faction-gated stock/training, three mutually exclusive allegiance quests, subtle faction tags on gated dialogue choices, a DOM-only **Factions & Allegiance** Journal tab, and **5 corruption-aware campaign endings** (`src/core/endings.ts`) rendered as multi-slide Victory Epilogues.
 - **Unstable Ash Relics, 4-Tier Corruption Reactivity & Modular Epilogue Slide Deck (`0.29.0`, `src/core/relics.ts`, `src/core/epilogue.ts`, `data/relics.json`, `data/epilogue.json`):** Six hidden **Unstable Ash Relics** across exploration/combat zones offer a permanent **Absorb** (Soul-Breath, Power, skills, or damage at `+15`–`+25` Corruption) vs. **Seal** (`+5` Order, XP, and faction respect at `0` Corruption) choice in a DOM-only inspection modal. Four Corruption tiers (**Unblemished** `0–14`, **Ashen** `15–39`, **Frayed** `40–69`, **Consumed** `70–100`) unlock NPC reactivity (`minCorruption`/`maxCorruption`) and warp select calm dialogue choices into `[Ash-Warped]` outbursts (`corruptionHijack`). Completing the Final Decree launches a data-driven 4–5 slide **Modular Epilogue Slide Deck** assembled from sworn allegiance, Indenture Seal fate, Corruption tier, Marches outcomes, and relic legacy.
-- **Custom Art, Data-Driven Animations & File-Backed CC0 Audio (`0.31.0`):** 69 manifest-driven PNGs with a Zod-validated PixiJS v8 frame-animation registry (`data/animations.json`, `src/render/animationPipeline.ts`, `animationSpeed = fps / 60`, seamless static-sprite fallback & zone VRAM teardown), paired with a file-backed CC0 Web Audio engine (`data/audio.json`, 49 curated `.ogg` SFX & per-zone looping ambience beds with variant selection, ±5% pitch/gain jitter, smooth zone crossfading, procedural synth fallback, and a DOM-only persisted **Audio Mixer** for Master/SFX/Ambience/Mute; see [CREDITS.md](CREDITS.md)).
+- **Custom Art, Baked 2D Idle Strips, 4-Way Facing, Smooth Walk & Tactile Combat Feel (`0.31.0`, `0.33.0`):** 69 manifest-driven PNGs plus 33 deterministically baked, foot-anchored 4-frame idle PNG strips (`scripts/bake_2d_anims.py`, `npm run bake:anims`, `public/assets/sprites/anim/`) driving a full-cast Zod-validated PixiJS v8 frame-animation registry (`data/animations.json`, `src/render/animationPipeline.ts`, `animationSpeed = fps / 60`, deterministic per-entity start-frame staggering, nearest-neighbor pixel locking & zone VRAM teardown), 4-way isometric facing (`front_left`, `front_right`, `back_left`, mirrored `back_right` for playable classes; clean horizontal facing flips for enemies, constructs, and strolling town NPCs), clamped `deltaMS / 1000` tile-to-tile walk interpolation with rhythmic step-hop, forward lean, pooled footstep dust puffs, and step-synced `.ogg` footsteps (`src/render/walkMotion.ts`), 4-phase combat choreography (`src/render/combatAnimations.ts` with GPU additive directional slash-arc/spell-smear sweeps, 45–60ms melee/crit hit-stop freeze frames, crisp white silhouette hit-flashes, knockback recoil, and rising ash/ember death dissolve effects respecting `Effects: Reduced`), and a file-backed CC0 Web Audio engine (`data/audio.json`, 49 curated `.ogg` SFX & per-zone looping ambience beds with variant selection, ±5% pitch/gain jitter, smooth zone crossfading, procedural synth fallback, and a DOM-only persisted **Audio Mixer**; see [CREDITS.md](CREDITS.md)).
 - **Hardened Local Saves:** Backward-compatible `localStorage` Save / Load / New Game protected by strict **Zod `safeParse`** schema validation (`src/core/persistence.ts`).
 
 ### Feature Milestones
@@ -118,6 +118,7 @@ See [CHANGELOG.md](CHANGELOG.md) for detailed release notes across every version
 | `0.31.1` | Visual Crispness, Lighting Depth & HUD Viewport Polish: locked PixiJS v8 HiDPI crispness (`resolution <= 2`, `autoDensity`, `antialias: false`, `roundPixels: true`, `Filter.defaultOptions.resolution = "inherit"`, pre-load nearest scaling, CSS `image-rendering: pixelated`), integer-rounded camera coordinates & crisp zoom presets (`100%`, `150%`, `200%`), tuned cool-slate shadow tints and non-bleaching warm amber lights (`data/lighting.json`, `src/render/pixiLighting.ts`), enforced `worldOverlayLayer` above `lightingLayer`, added zero-asset 2.5D depth (feathered contact shadows, `scaleY = 0.5` isometric selection rings, recessed water lips + animated shimmer, deterministic per-tile tint jitter + wall/pillar base AO, radial vignette, `Effects: Reduced` ambient darkness scaling), and tightened the HUD with a collapsible idle Combat Log, dark scrollbars, fixed `PARTY` header layout, and consolidated DOM-only **System Menu** drawer |
 | `0.31.2` | True Multiplicative Dark-Fantasy Lighting, Grimdark Shader & Z-Order Fixes: split `tacticalFloorLayer` above `groundLayer` and strictly below `ySortedEntitiesLayer` (fixing see-through character Z-order) while keeping HP bars, dark-pill world labels, and popups in `worldOverlayLayer` above `lightingLayer`; upgraded `DynamicLightingSystem` to an offscreen half-res linear `RenderTexture` multiplicative lightmap (`renderer.render({ container, target, clear: true, clearColor })`) with restrained flame-core bloom and explicit resize/teardown VRAM cleanup; retuned `data/lighting.json` toward deeper midnight-slate/smoky-ash shadows; darkened murky slate-teal water + recessed lips + firelight water glints, darkened wall cutaway tops, and deepened wall/pillar base AO; added a single-pass GLSL ES 3.0 dark-fantasy color-grading filter unified with Corruption-tier grading (bypassed cleanly on `Effects: Reduced` or Canvas fallback), multi-frequency organic flame flicker, pooled rising brazier embers and drifting shadow mist, and fixed the `PARTY` panel left-edge portrait card clipping artifact |
 | `0.32.0` | 2D Wall-Occluded Shadow Casting, Isometric Light Projection & True Daylight Mode: added pure headless 2D occluder-segment extraction (`extractOccluderSegments` covering walls, pillars, and closed doors), deterministic raycast visibility-polygon solver (`computeVisibilityPolygon`), and directional shadow vector math (`computeDirectionalShadowVector`, `computeDaylightSunShadowVector`) in `src/core/lighting.ts`; applied cached world-space PixiJS v8 visibility-polygon `Graphics` masks inside `DynamicLightingSystem` (rebuilding static masks only on zone load or door state change, dynamic masks only on tile movement, and detaching `container.mask = null` before disposal); flattened floor light gradients to 2:1 isometric ellipses (`scaleY = 0.5`), suppressed the player halo in lit/twilight/daylight areas while reserving a subtle warm torch for dark corridors, and upgraded character/construct/NPC shadows to skew away from active light sources; extended `data/lighting.json` with explicit `lightingMode` (`"dungeon"` / `"twilight"` / `"daylight"`) across all 11 zones, bypassed the cave lightmap and grimdark shader completely in sunlit `"daylight"` zones (*Ashfall Outpost*, *The Ashen Causeway*, *Cinderwood Ruins*), and added unified northwest angled sun shadows plus subtle 5–8% drifting procedural cloud shadows (bypassed on `Effects: Reduced` or Canvas fallback) |
+| `0.33.0` | Automated 2D Idle Strip Baker, 4-Way Facing & Tactile Combat Feel: added idempotent Python 3 + Pillow strip baker (`scripts/bake_2d_anims.py`, `npm run bake:anims`) generating 33 crisp foot-anchored 4-frame idle PNG strips under `public/assets/sprites/anim/` (1px upper-torso exhale breathing with pinned feet, 1–2px float cycles for hovering `lantern_wisp`/`cinder_weaver`, and auto-detected ±12% emissive shimmer) and populated `data/animations.json` across the full 33-entity cast with deterministic start-frame staggering (`src/render/animationPipeline.ts`); wired 4-way isometric facing (`front_left`, `front_right`, `back_left`, mirrored `back_right`) for playable classes plus clean horizontal facing flips for enemies, constructs, and strolling town NPCs; added clamped `deltaMS / 1000` tile-to-tile walk interpolation (`src/render/walkMotion.ts`) with rhythmic step-hop, forward lean, pooled footstep dust puffs, and step-synced `.ogg` footsteps; upgraded `src/render/combatAnimations.ts` & `src/render/pixiRenderer.ts` to 4-phase combat choreography (windup pullback, `_attack`/`_cast` swap + GPU additive directional slash-arc/spell-smear sweeps, clamped 45–60ms melee/crit hit-stop freeze frames, crisp white silhouette hit-flashes, knockback recoil, and staggered rising ash/ember dissolve deaths respecting `Effects: Reduced` and Canvas fallback) |
 
 ---
 
@@ -191,7 +192,7 @@ ashen-covenant/
 │   ├── render/             # PixiJS v8 WebGL isometric renderer, frame animations, dynamic lighting, GPU VFX, camera & asset loader
 │   │   ├── animationPipeline.ts, assetLoader.ts, camera.ts, canvasRenderer.ts, combatAnimations.ts,
 │   │   ├── isoProjection.ts, minimapRenderer.ts, pixiEffects.ts, pixiLighting.ts,
-│   │   ├── pixiRenderer.ts, pixiTextures.ts, sprites.ts
+│   │   ├── pixiRenderer.ts, pixiTextures.ts, sprites.ts, walkMotion.ts
 │   ├── ui/                 # Safe zero-innerHTML HUD, audio mixer, paper-doll inventory, shop, title, transitions & world map
 │   │   ├── hud.ts, inventoryModal.ts, shopModal.ts, titleFlow.ts, transitionOverlay.ts, worldMap.ts
 │   ├── audio/              # File-backed CC0 Web Audio engine + procedural fallback (audioManifest.ts, soundEngine.ts)
@@ -204,6 +205,7 @@ ashen-covenant/
 ├── maps/                   # Tiled isometric JSON source maps (*.tmj) & tileset mapping guide (README.md)
 ├── public/assets/          # 69 bundled PNGs + manifest.json (creatures, icons, npcs, props, sprites, tiles, vfx)
 ├── scripts/
+│   ├── bake_2d_anims.py    # Idempotent Pillow 4-frame idle strip baker & animations.json populator (npm run bake:anims)
 │   ├── check-hygiene.mjs   # Automated CI/local check for src/core purity, UI safety, JSON/zone BOMs & changelog sync
 │   ├── import-tiled.mjs    # Validated Tiled (.tmj/.json) isometric map importer (npm run import:tiled)
 │   ├── sync-docs.mjs       # Auto-updates README.md AUTO-STATS snapshot from live repo data
@@ -233,6 +235,7 @@ npm ci                 # Clean install from package-lock.json
 npm run dev            # Start local Vite dev server
 npm run check:hygiene  # Run src/core purity, src/ui DOM/dice, JSON BOM & changelog sync checks
 npm run docs:sync      # Refresh dynamic AUTO-STATS snapshot in README.md
+npm run bake:anims     # Bake 4-frame pixel-crisp idle strips into public/assets/sprites/anim/ & update data/animations.json
 npm run import:tiled -- <input.tmj> <zoneId> [--dry-run]  # Convert a Tiled isometric map into data/zones/<zoneId>.json
 npm run typecheck      # Run strict TypeScript check (tsc --noEmit)
 npm test               # Run Vitest unit & integration test suites

@@ -179,8 +179,11 @@ import {
   enqueueConstructBurst,
   enqueueFloatingPopup,
   flushCombatAnimations,
+  isHitStopActive,
+  setCombatEffectsReduced,
   type CombatAudioCue,
 } from "./render/combatAnimations";
+import { WalkMotionSystem, clampDeltaSeconds } from "./render/walkMotion";
 import { gridToWorld, screenToTile } from "./render/isoProjection";
 import {
   minimapPointerToGrid,
@@ -324,6 +327,12 @@ const npcRenderPos = new Map<string, { x: number; y: number }>();
 for (const npc of session.npcs) {
   npcRenderPos.set(npc.id, { x: npc.position.x, y: npc.position.y });
 }
+const walkMotion = new WalkMotionSystem();
+walkMotion.syncPositionsImmediate(
+  session.combat.units,
+  session.npcs,
+  session.facingByUnitId
+);
 
 let floatingTexts: FloatingText[] = [];
 let npcBarks: FloatingNpcBark[] = [];
@@ -338,6 +347,7 @@ const cachedNpcQuestMarkers = new Map<string, NpcQuestMarker>();
 let lastQuestMarkerSession: GameSessionState | null = null;
 const actionAnimByUnitId = new Map<string, ActionAnimState>();
 const combatAnim = createCombatAnimationTimeline();
+setCombatEffectsReduced(combatAnim, effectsQuality === "reduced");
 let toastTimer: number | null = null;
 
 // Cached viewport size & per-state overlay/minimap caches to eliminate rAF allocations
@@ -732,6 +742,11 @@ function syncNpcRenderPositionsImmediate(): void {
   for (const npc of session.npcs) {
     npcRenderPos.set(npc.id, { x: npc.position.x, y: npc.position.y });
   }
+  walkMotion.syncPositionsImmediate(
+    session.combat.units,
+    session.npcs,
+    session.facingByUnitId
+  );
   npcBarks = [];
   npcBarkThrottle = createEmptyBarkThrottleState();
   townIdleAccumMs = 0;
@@ -1932,6 +1947,7 @@ function syncHud(): void {
       onToggleEffectsQuality() {
         effectsQuality = toggleEffectsQuality(effectsQuality);
         saveEffectsQuality(effectsQuality);
+        setCombatEffectsReduced(combatAnim, effectsQuality === "reduced");
         soundEngine.play("ui_click");
         showToast(
           effectsQuality === "reduced"
@@ -3279,7 +3295,6 @@ canvas.addEventListener("click", (event) => {
   }
   clearEndTurnConfirm(false);
   session = res.session;
-  soundEngine.play("footstep");
   handleMoveTrapFeedback(res);
   syncHud();
 });
@@ -3558,7 +3573,8 @@ window.addEventListener("keyup", (event) => {
 let lastFrameMs = performance.now();
 
 function frame(nowMs: number): void {
-  const dtSec = Math.min(0.05, Math.max(0, (nowMs - lastFrameMs) / 1000));
+  const rawDeltaMs = Math.max(0, nowMs - lastFrameMs);
+  const dtSec = clampDeltaSeconds(rawDeltaMs);
   lastFrameMs = nowMs;
 
   const isModalActive = modalIsOpen();
@@ -3618,7 +3634,6 @@ function frame(nowMs: number): void {
         pendingInteraction = null;
       } else {
         session = res.session;
-        soundEngine.play("footstep");
         handleMoveTrapFeedback(res);
         pushNpcBarks(res.npcBarks);
         townIdleAccumMs = 0;
@@ -3721,42 +3736,19 @@ function frame(nowMs: number): void {
     townIdleAccumMs = 0;
   }
 
-  // Smooth interpolation of unit and NPC visual positions (in-place mutation, zero allocations)
-  const lerpAlpha = 1 - Math.exp(-14 * dtSec);
-  for (let i = 0; i < session.combat.units.length; i++) {
-    const unit = session.combat.units[i];
-    const cur = unitRenderPos.get(unit.id);
-    if (!cur) {
-      unitRenderPos.set(unit.id, { x: unit.position.x, y: unit.position.y });
-    } else {
-      const dx = unit.position.x - cur.x;
-      const dy = unit.position.y - cur.y;
-      if (Math.abs(dx) < 0.002 && Math.abs(dy) < 0.002) {
-        cur.x = unit.position.x;
-        cur.y = unit.position.y;
-      } else {
-        cur.x += dx * lerpAlpha;
-        cur.y += dy * lerpAlpha;
-      }
-    }
-  }
-  const npcLerpAlpha = 1 - Math.exp(-9 * dtSec);
-  for (let i = 0; i < session.npcs.length; i++) {
-    const npc = session.npcs[i];
-    const cur = npcRenderPos.get(npc.id);
-    if (!cur) {
-      npcRenderPos.set(npc.id, { x: npc.position.x, y: npc.position.y });
-    } else {
-      const dx = npc.position.x - cur.x;
-      const dy = npc.position.y - cur.y;
-      if (Math.abs(dx) < 0.002 && Math.abs(dy) < 0.002) {
-        cur.x = npc.position.x;
-        cur.y = npc.position.y;
-      } else {
-        cur.x += dx * npcLerpAlpha;
-        cur.y += dy * npcLerpAlpha;
-      }
-    }
+  // Smooth tile-to-tile path-walk interpolation driven strictly by clamped deltaMS / 1000
+  const walkUpdate = walkMotion.update({
+    deltaMS: rawDeltaMs,
+    units: session.combat.units,
+    npcs: session.npcs,
+    facingByUnitId: session.facingByUnitId,
+    unitRenderPos,
+    npcRenderPos,
+    effectsReduced: effectsQuality === "reduced",
+    frozen: isHitStopActive(combatAnim),
+  });
+  if (walkUpdate.footstepTriggered) {
+    soundEngine.play("footstep");
   }
 
   // Smooth camera follow on active party focus unit (defaults to player)
@@ -4160,6 +4152,7 @@ function frame(nowMs: number): void {
     walkPath,
     unitRenderPos,
     npcRenderPos,
+    walkMotion,
     npcQuestMarkers: refreshNpcQuestMarkers(),
     npcBarks,
     relics: getRelicsInZone(relicCatalog, session.zoneId),

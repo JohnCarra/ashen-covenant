@@ -101,6 +101,27 @@ export function getAllAnimationSheetPaths(
 }
 
 /**
+ * Deterministically maps an entity instance ID to an initial animation frame
+ * index in `[0, frameCount - 1]` using FNV-1a hashing so townsfolk and enemy
+ * groups never breathe in lockstep while remaining reproducible across runs.
+ */
+export function computeDeterministicStartFrame(
+  instanceId: string,
+  frameCount: number
+): number {
+  if (!Number.isFinite(frameCount) || frameCount <= 1) {
+    return 0;
+  }
+  const safeCount = Math.floor(frameCount);
+  let hash = 2166136261;
+  for (let i = 0; i < instanceId.length; i++) {
+    hash ^= instanceId.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return (hash >>> 0) % safeCount;
+}
+
+/**
  * PixiJS v8 `AnimatedSprite.animationSpeed` advances frames relative to a 60 FPS
  * ticker delta, so `fps / 60` maps target frames-per-second directly to playback speed.
  */
@@ -283,8 +304,12 @@ export class PixiAnimatedEntityManager {
       sprite.animationSpeed = speed;
       sprite.loop = resolved.clip.loop;
       sprite.zIndex = zIndex;
+      const startFrame =
+        resolved.clip.loop && resolved.resolvedState === "idle" && frames.length > 1
+          ? computeDeterministicStartFrame(instanceId, frames.length)
+          : 0;
       if (frames.length > 1) {
-        sprite.gotoAndPlay(0);
+        sprite.gotoAndPlay(startFrame);
       } else {
         sprite.gotoAndStop(0);
       }
@@ -308,8 +333,12 @@ export class PixiAnimatedEntityManager {
         active.entityKey = resolved.entityKey;
         active.clipKey = resolved.clipKey;
         active.state = resolved.resolvedState;
+        const startFrame =
+          resolved.clip.loop && resolved.resolvedState === "idle" && frames.length > 1
+            ? computeDeterministicStartFrame(instanceId, frames.length)
+            : 0;
         if (frames.length > 1) {
-          active.sprite.gotoAndPlay(0);
+          active.sprite.gotoAndPlay(startFrame);
         } else {
           active.sprite.gotoAndStop(0);
         }

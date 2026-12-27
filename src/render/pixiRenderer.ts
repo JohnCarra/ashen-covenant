@@ -73,12 +73,20 @@ import {
   type SpellVfxEvent,
 } from "./canvasRenderer";
 import type {
+  ActiveAshParticle,
+  ActiveCombatSweep,
   ActiveParticle,
   ActiveProjectile,
   ActiveVfxBurst,
   DeathFadeEffect,
   FloatingCombatPopup,
 } from "./combatAnimations";
+import {
+  resolveDirectionalAnimationEntityKey,
+  resolveNpcAnimationEntityKey,
+  type FootstepDustPuff,
+  type WalkMotionSystem,
+} from "./walkMotion";
 import {
   HALF_TILE_H,
   HALF_TILE_W,
@@ -458,6 +466,7 @@ export class PixiIsometricRenderer {
   private vfxSpritePool: SpritePool | null = null;
   private vfxGraphics: Graphics | null = null;
   private vfxAdditiveGraphics: Graphics | null = null;
+  private footstepDustGraphics: Graphics | null = null;
 
   private glazeGraphics: Graphics | null = null;
   private vignetteSprite: Sprite | null = null;
@@ -480,6 +489,7 @@ export class PixiIsometricRenderer {
   private entityHudDirty = false;
   private vfxGraphicsDirty = false;
   private vfxAdditiveGraphicsDirty = false;
+  private footstepDustDirty = false;
   private currentUseAdditiveVfx = true;
 
   // Cached Text/Bark displays (destroyed promptly on expiry or zone transition)
@@ -666,8 +676,10 @@ export class PixiIsometricRenderer {
     // movement diamonds, tile highlights, telegraphs & selection ellipses never draw over actors)
     this.floorOverlayGraphics = new Graphics({ roundPixels: true });
     this.entityGroundGraphics = new Graphics({ roundPixels: true });
+    this.entityGroundGraphics.eventMode = "none";
     this.entityTelegraphGraphics = new Graphics({ roundPixels: true });
     this.entityTelegraphGraphics.blendMode = "add";
+    this.entityTelegraphGraphics.eventMode = "none";
     tacticalFloorLayer.addChild(
       this.floorOverlayGraphics,
       this.entityGroundGraphics,
@@ -692,13 +704,21 @@ export class PixiIsometricRenderer {
     lightingLayer.addChild(this.glazeGraphics, this.vignetteSprite, this.cloudShadowSprite);
     this.lightingSystem.attach(lightingLayer);
 
-    // VFX layer children (luminous spell bursts, embers & ambient particles above lighting)
+    // VFX layer children (luminous spell bursts, slash/spell sweeps, dust puffs, embers & ambient particles)
     this.effectsSystem.attachParticles(vfxLayer, this.atlas.getSoftCircleTexture());
+    this.footstepDustGraphics = new Graphics({ roundPixels: true });
+    this.footstepDustGraphics.eventMode = "none";
     this.vfxSpritePool = new SpritePool(vfxLayer);
     this.vfxGraphics = new Graphics({ roundPixels: true });
+    this.vfxGraphics.eventMode = "none";
     this.vfxAdditiveGraphics = new Graphics({ roundPixels: true });
     this.vfxAdditiveGraphics.blendMode = "add";
-    vfxLayer.addChild(this.vfxGraphics, this.vfxAdditiveGraphics);
+    this.vfxAdditiveGraphics.eventMode = "none";
+    vfxLayer.addChild(
+      this.footstepDustGraphics,
+      this.vfxGraphics,
+      this.vfxAdditiveGraphics
+    );
 
     // World overlay layer children (strictly ABOVE lightingLayer so HP bars,
     // status badges, quest markers, world labels & floating popups stay crisp)
@@ -765,6 +785,7 @@ export class PixiIsometricRenderer {
     this.vfxSpritePool = null;
     this.vfxGraphics = null;
     this.vfxAdditiveGraphics = null;
+    this.footstepDustGraphics = null;
     this.glazeGraphics = null;
     this.vignetteSprite = null;
     this.cloudShadowSprite = null;
@@ -785,6 +806,7 @@ export class PixiIsometricRenderer {
     this.entityHudDirty = false;
     this.vfxGraphicsDirty = false;
     this.vfxAdditiveGraphicsDirty = false;
+    this.footstepDustDirty = false;
 
     this.entityLabelTexts.clear();
     this.activeEntityLabelKeys.clear();
@@ -1029,6 +1051,7 @@ export class PixiIsometricRenderer {
       !this.vfxSpritePool ||
       !this.vfxGraphics ||
       !this.vfxAdditiveGraphics ||
+      !this.footstepDustGraphics ||
       !this.glazeGraphics ||
       !this.vignetteSprite ||
       !this.cloudShadowSprite
@@ -1289,6 +1312,10 @@ export class PixiIsometricRenderer {
     if (this.vfxAdditiveGraphicsDirty) {
       this.vfxAdditiveGraphics.clear();
       this.vfxAdditiveGraphicsDirty = false;
+    }
+    if (this.footstepDustDirty) {
+      this.footstepDustGraphics.clear();
+      this.footstepDustDirty = false;
     }
     this.renderVfxLayer(options, camera, vw, vh, hw, hh, zoom, effectsProfile);
     this.vfxSpritePool.endFrame();
@@ -3020,7 +3047,9 @@ export class PixiIsometricRenderer {
         case DrawableKind.Npc:
           if (entry.npc) {
             const renderNpc = resolveCanvasNpcForRender(entry.npc);
-            const npcFacing = session.facingByUnitId[renderNpc.id] ?? "se";
+            const npcWalk = options.walkMotion?.getNpcMotion(renderNpc.id);
+            const npcFacing =
+              npcWalk?.facing ?? session.facingByUnitId[renderNpc.id] ?? "se";
             const questMarker = options.npcQuestMarkers?.get(renderNpc.id) ?? null;
             const npcShadowVec = isDaylightMode
               ? daylightShadowVec
@@ -3039,7 +3068,10 @@ export class PixiIsometricRenderer {
               entry.vis === 1 ? 0.55 : 1,
               questMarker,
               baseZ,
-              npcShadowVec
+              npcShadowVec,
+              npcWalk?.hopOffsetPx ?? 0,
+              npcWalk?.leanRad ?? 0,
+              npcWalk?.isMoving ?? false
             );
           }
           break;
@@ -3063,12 +3095,15 @@ export class PixiIsometricRenderer {
               false,
               {
                 pose: "dead",
+                offsetX: df.offsetX,
                 offsetY: df.offsetY,
                 scaleX: df.scaleX,
                 scaleY: df.scaleY,
                 alpha: df.alpha,
-                hitFlashAlpha: df.progress < 0.25 ? (1 - df.progress / 0.25) * 0.6 : 0,
-                hitFlashColor: "#ffb8a8",
+                dissolveProgress: df.dissolveProgress,
+                hitFlashAlpha:
+                  df.progress < 0.22 ? (1 - df.progress / 0.22) * 0.78 : 0,
+                hitFlashColor: df.progress < 0.12 ? "#ffffff" : "#ffb8a8",
               },
               baseZ
             );
@@ -3137,17 +3172,33 @@ export class PixiIsometricRenderer {
             this.entityGroundDirty = true;
           }
 
-          const facing = session.facingByUnitId[unit.id] ?? "se";
+          const unitWalk = options.walkMotion?.getUnitMotion(unit.id);
+          const facing =
+            unitWalk?.isMoving
+              ? unitWalk.facing
+              : session.facingByUnitId[unit.id] ?? unitWalk?.facing ?? "se";
           const kind = inferFigureKind(unit.name, {
             isPlayer: unit.isPlayer,
             playerClassId: session.playerClassId,
           });
           const renderPos = options.unitRenderPos?.get(unit.id);
           const isMoving = Boolean(
-            renderPos &&
-              (Math.abs(renderPos.x - unit.position.x) > 0.02 ||
-                Math.abs(renderPos.y - unit.position.y) > 0.02)
+            unitWalk?.isMoving ||
+              (renderPos &&
+                (Math.abs(renderPos.x - unit.position.x) > 0.02 ||
+                  Math.abs(renderPos.y - unit.position.y) > 0.02))
           );
+
+          const walkHopY = unitWalk ? -unitWalk.hopOffsetPx : 0;
+          const walkLeanRad = unitWalk ? unitWalk.leanRad : 0;
+          const effectiveAnim: FigureDrawAnimOptions | undefined =
+            override || walkHopY !== 0 || walkLeanRad !== 0
+              ? {
+                  ...override,
+                  offsetY: (override?.offsetY ?? 0) + walkHopY,
+                  rotation: isActing ? 0 : walkLeanRad,
+                }
+              : undefined;
 
           const unitShadowVec = isDaylightMode
             ? daylightShadowVec
@@ -3165,7 +3216,7 @@ export class PixiIsometricRenderer {
             facing,
             timeSeconds,
             isActing,
-            override,
+            effectiveAnim,
             baseZ,
             unit.id,
             isMoving,
@@ -3706,15 +3757,16 @@ export class PixiIsometricRenderer {
     alpha: number,
     questMarker: NpcQuestMarker,
     zIndex: number,
-    shadowVec?: DirectionalShadowVector | null
+    shadowVec?: DirectionalShadowVector | null,
+    hopOffsetPx = 0,
+    leanRad = 0,
+    isMoving = false
   ): void {
     const anchorX = Math.floor(screenX);
     const anchorY = Math.floor(screenY);
     const facesLeft = facing === "nw" || facing === "sw";
-    const bobPx = Math.floor(
-      Math.sin(time * 2.9 + (hashNpcVariant(npc.id) % 7)) * 0.8 * zoom
-    );
     const resolvedKey = resolveNpcSpriteKey(npc);
+    const npcInstanceId = `npc:${npc.id}`;
 
     if (resolvedKey === ELDER_NPC_SPRITE_KEY) {
       this.emitIsometricFigure(
@@ -3725,10 +3777,14 @@ export class PixiIsometricRenderer {
         facing,
         time,
         false,
-        { alpha },
+        {
+          alpha,
+          offsetY: -hopOffsetPx,
+          rotation: leanRad,
+        },
         zIndex,
-        undefined,
-        false,
+        npcInstanceId,
+        isMoving,
         shadowVec
       );
       if (questMarker) {
@@ -3737,7 +3793,43 @@ export class PixiIsometricRenderer {
       return;
     }
 
+    // Attempt baked 4-frame staggered idle animation strip for town NPCs
+    const npcEntityKey = resolveNpcAnimationEntityKey(resolvedKey);
+    const resolvedNpcAnim = this.animatedEntities.resolveClip(npcEntityKey, "idle");
+    const npcAnimBaseTex =
+      resolvedNpcAnim && this.layers
+        ? this.atlas.getAssetTexture(resolvedNpcAnim.assetKey)
+        : null;
+    const activeNpcAnim =
+      resolvedNpcAnim && npcAnimBaseTex && this.layers
+        ? this.animatedEntities.acquireOrUpdate(
+            npcInstanceId,
+            resolvedNpcAnim,
+            npcAnimBaseTex,
+            this.layers.ySortedEntitiesLayer,
+            zIndex + 1
+          )
+        : null;
+
+    if (activeNpcAnim && resolvedNpcAnim) {
+      this.emitContactShadow(anchorX, anchorY, 15 * zoom, zoom, 0.46 * alpha, zIndex, 2, shadowVec);
+      const targetH = NPC_SPRITE_DRAW_HEIGHT * zoom;
+      const scale = targetH / Math.max(1, resolvedNpcAnim.clip.frameHeight);
+      activeNpcAnim.position.set(anchorX, Math.round(anchorY + (2 - hopOffsetPx) * zoom));
+      activeNpcAnim.scale.set(facesLeft ? -scale : scale, scale);
+      activeNpcAnim.rotation = leanRad;
+      activeNpcAnim.alpha = alpha;
+
+      if (questMarker) {
+        this.emitNpcQuestMarker(npc.id, anchorX, anchorY - 64 * zoom, questMarker, zoom, time);
+      }
+      return;
+    }
+
     // Ensure lazy drop-in override loads if needed
+    const bobPx = isMoving
+      ? -Math.round(hopOffsetPx * zoom)
+      : Math.floor(Math.sin(time * 2.9 + (hashNpcVariant(npc.id) % 7)) * 0.8 * zoom);
     let tex = this.atlas.getAssetTexture(resolvedKey);
     if (!tex) {
       requestNpcSpriteOverride(npc.spriteId ?? resolvedKey.replace(/^npcs\//, ""));
@@ -3753,6 +3845,7 @@ export class PixiIsometricRenderer {
       sp.anchor.set(0.5, 1);
       sp.position.set(anchorX, Math.round(anchorY + 2 * zoom + bobPx));
       sp.scale.set(facesLeft ? -scale : scale, scale);
+      sp.rotation = leanRad;
       sp.alpha = alpha;
 
       if (questMarker) {
@@ -3770,10 +3863,10 @@ export class PixiIsometricRenderer {
       facing,
       time,
       false,
-      { alpha },
+      { alpha, offsetY: -hopOffsetPx, rotation: leanRad },
       zIndex,
-      undefined,
-      false,
+      npcInstanceId,
+      isMoving,
       shadowVec
     );
     if (questMarker) {
@@ -3912,17 +4005,11 @@ export class PixiIsometricRenderer {
       isActing,
       isMoving,
     });
-    const isBackFacing = facing === "nw" || facing === "ne";
+    const animEntityKey = resolveDirectionalAnimationEntityKey(kind, facing);
     const resolvedAnim = entityInstanceId
-      ? this.animatedEntities.resolveClip(kind, animState)
+      ? this.animatedEntities.resolveClip(animEntityKey, animState)
       : null;
-    const useAnimatedClip = Boolean(
-      resolvedAnim &&
-        this.layers &&
-        (!isBackFacing ||
-          resolvedAnim.clip.frameCount > 1 ||
-          resolvedAnim.resolvedState !== "idle")
-    );
+    const useAnimatedClip = Boolean(resolvedAnim && this.layers);
     const animBaseTex =
       useAnimatedClip && resolvedAnim
         ? this.atlas.getAssetTexture(resolvedAnim.assetKey)
@@ -3930,9 +4017,11 @@ export class PixiIsometricRenderer {
 
     const animOffsetX = (anim?.offsetX ?? 0) * zoom;
     const animOffsetY = (anim?.offsetY ?? 0) * zoom;
+    const animRotation = anim?.rotation ?? 0;
     const scaleX = anim?.scaleX ?? 1;
     const scaleY = anim?.scaleY ?? 1;
     const spriteAlpha = anim?.alpha ?? 1;
+    const dissolveProgress = anim?.dissolveProgress ?? 0;
     const hitFlashAlpha = anim?.hitFlashAlpha ?? 0;
     const hitFlashColor = anim?.hitFlashColor ?? "#ff665c";
     const telegraphAlpha = anim?.telegraphAlpha ?? 0;
@@ -3951,7 +4040,7 @@ export class PixiIsometricRenderer {
       bobPx = Math.floor((Math.sin(time * 4.0) * 3 - 4) * zoom);
       shadowAlpha = 0.28;
       shadowRx = 12 * zoom;
-    } else if (actingActive || anim?.pose === "dead" || anim?.pose === "hit") {
+    } else if (actingActive || anim?.pose === "dead" || anim?.pose === "hit" || isMoving) {
       bobPx = 0;
     } else if (kind === "ironback_boar") {
       bobPx = Math.floor(Math.sin(time * 2.6) * 0.7 * zoom);
@@ -4002,6 +4091,22 @@ export class PixiIsometricRenderer {
     const effectiveShadowAlpha =
       (spec.hasBakedShadow ? shadowAlpha * 0.58 : shadowAlpha) * clampedAlpha;
 
+    // Preserve foot-locked crispness: baked 4-frame idle strips already carry torso breathing / hover motion.
+    const effectiveBobPx =
+      activeAnimSprite && resolvedAnim && resolvedAnim.clip.frameCount > 1
+        ? 0
+        : bobPx;
+
+    // Charcoal ash desaturation tint during death dissolve
+    let bodyTint = 0xffffff;
+    if (dissolveProgress > 0.01) {
+      const c = Math.max(0.38, 1 - dissolveProgress * 0.62);
+      const r = Math.round(255 * c);
+      const gCol = Math.round(255 * c * 0.94);
+      const b = Math.round(255 * c * 0.9);
+      bodyTint = (r << 16) | (gCol << 8) | b;
+    }
+
     if (activeAnimSprite && resolvedAnim) {
       const targetHeight = resolvedAnim.entry.drawHeight ?? spec.drawHeight;
       const scale =
@@ -4009,7 +4114,7 @@ export class PixiIsometricRenderer {
       const footLift = Math.round(
         (resolvedAnim.entry.feetOffsetY ?? spec.feetOffsetY) * zoom
       );
-      const flipX = facing === "sw" || facing === "nw";
+      const flipX = spec.flipX;
 
       this.emitContactShadow(
         anchorX,
@@ -4022,16 +4127,44 @@ export class PixiIsometricRenderer {
         shadowVec
       );
 
-      activeAnimSprite.position.set(anchorX, Math.round(anchorY + footLift + bobPx));
+      if (kind === "lantern_wisp" || kind === "cinder_weaver") {
+        const haloSize = Math.round(56 * zoom);
+        const haloY = Math.round(anchorY - drawH * 0.36 + effectiveBobPx);
+        const haloTex =
+          kind === "cinder_weaver"
+            ? this.atlas.getCinderWeaverGlowTexture()
+            : this.atlas.getWispGlowTexture();
+        const halo = this.entitySpritePool!.acquire(haloTex, zIndex + 1);
+        halo.anchor.set(0.5, 0.5);
+        halo.position.set(anchorX, haloY);
+        halo.width = haloSize;
+        halo.height = haloSize;
+        halo.alpha = clampedAlpha * 0.78;
+      } else if (kind === "obsidian_sentinel") {
+        const auraRing = computeSelectionRingRadii(22, zoom);
+        gGround
+          .ellipse(anchorX, baseAnchorY, auraRing.rx, auraRing.ry)
+          .stroke({
+            color: 0x6bf4ff,
+            alpha: 0.48 * clampedAlpha,
+            width: Math.max(1.2, 2 * zoom),
+          });
+        this.entityGroundDirty = true;
+      }
+
+      activeAnimSprite.position.set(anchorX, Math.round(anchorY + footLift + effectiveBobPx));
       activeAnimSprite.scale.set((flipX ? -scaleX : scaleX) * scale, scaleY * scale);
+      activeAnimSprite.rotation = animRotation;
+      activeAnimSprite.tint = bodyTint;
       activeAnimSprite.alpha = clampedAlpha;
 
       if (hitFlashAlpha > 0.02) {
-        const flashTint = parseColorHex(hitFlashColor, 0xff665c);
+        const flashTint = parseColorHex(hitFlashColor, 0xffffff);
         const flashSp = this.entitySpritePool!.acquire(activeAnimSprite.texture, zIndex + 3);
         flashSp.anchor.set(resolvedAnim.entry.anchorX, resolvedAnim.entry.anchorY);
-        flashSp.position.set(anchorX, Math.round(anchorY + footLift + bobPx));
+        flashSp.position.set(anchorX, Math.round(anchorY + footLift + effectiveBobPx));
         flashSp.scale.set((flipX ? -scaleX : scaleX) * scale, scaleY * scale);
+        flashSp.rotation = animRotation;
         flashSp.tint = flashTint;
         flashSp.blendMode = this.currentUseAdditiveVfx ? "add" : "screen";
         flashSp.alpha = Math.max(0, Math.min(1, hitFlashAlpha * clampedAlpha));
@@ -4080,15 +4213,18 @@ export class PixiIsometricRenderer {
       sp.anchor.set(0.5, 1);
       sp.position.set(anchorX, Math.round(anchorY + footLift + bobPx));
       sp.scale.set((spec.flipX ? -scaleX : scaleX) * scale, scaleY * scale);
+      sp.rotation = animRotation;
+      sp.tint = bodyTint;
       sp.alpha = clampedAlpha;
 
       // Hit-flash additive GPU overlay
       if (hitFlashAlpha > 0.02) {
-        const flashTint = parseColorHex(hitFlashColor, 0xff665c);
+        const flashTint = parseColorHex(hitFlashColor, 0xffffff);
         const flashSp = this.entitySpritePool!.acquire(tex, zIndex + 3);
         flashSp.anchor.set(0.5, 1);
         flashSp.position.set(anchorX, Math.round(anchorY + footLift + bobPx));
         flashSp.scale.set((spec.flipX ? -scaleX : scaleX) * scale, scaleY * scale);
+        flashSp.rotation = animRotation;
         flashSp.tint = flashTint;
         flashSp.blendMode = this.currentUseAdditiveVfx ? "add" : "screen";
         flashSp.alpha = Math.max(0, Math.min(1, hitFlashAlpha * clampedAlpha));
@@ -4149,9 +4285,27 @@ export class PixiIsometricRenderer {
   ): void {
     const g = this.vfxGraphics!;
     const gAdd = this.vfxAdditiveGraphics!;
+    const gDust = this.footstepDustGraphics!;
     const pool = this.vfxSpritePool!;
     const additiveMode: BLEND_MODES = profile.useAdditiveVfx ? "add" : "screen";
     const screenMode: BLEND_MODES = "screen";
+
+    // Pooled low-opacity footstep dust puffs (eventMode = "none", skipped under Effects: Reduced)
+    if (options.walkMotion && profile.quality === "high") {
+      const dustPool: readonly FootstepDustPuff[] = options.walkMotion.getDustPool();
+      for (let i = 0; i < dustPool.length; i++) {
+        const puff = dustPool[i];
+        if (!puff.active || puff.alpha <= 0.01) continue;
+        const base = gridToScreen(puff.gx, puff.gy, camera, vw, vh);
+        const px = base.sx + puff.ox * zoom;
+        const py = base.sy + puff.oy * zoom;
+        const rx = Math.max(1.5, puff.radius * zoom);
+        gDust
+          .ellipse(px, py, rx, rx * 0.56)
+          .fill({ color: 0xcbc2b4, alpha: puff.alpha });
+        this.footstepDustDirty = true;
+      }
+    }
 
     // Legacy spellVfx
     for (let i = 0; i < options.spellVfx.length; i++) {
@@ -4164,9 +4318,15 @@ export class PixiIsometricRenderer {
       this.renderLegacySpellVfx(gAdd, pool, fx, options.nowMs, camera, vw, vh, hw, hh, zoom, fxBlend);
     }
 
-    // Combat animation timeline projectiles, bursts & particles
+    // Combat animation timeline sweeps, projectiles, bursts, particles & ash-dissolve embers
     const combatAnim = options.combatAnim;
     if (combatAnim) {
+      if (combatAnim.sweeps.length > 0) {
+        this.vfxAdditiveGraphicsDirty = true;
+        for (let i = 0; i < combatAnim.sweeps.length; i++) {
+          this.renderCombatSweep(gAdd, combatAnim.sweeps[i], camera, vw, vh, zoom);
+        }
+      }
       for (let i = 0; i < combatAnim.projectiles.length; i++) {
         const proj = combatAnim.projectiles[i];
         const isPhysical = proj.style === "crossbow_bolt";
@@ -4209,6 +4369,17 @@ export class PixiIsometricRenderer {
         this.vfxAdditiveGraphicsDirty = true;
         for (let i = 0; i < combatAnim.particles.length; i++) {
           this.renderCombatParticle(gAdd, combatAnim.particles[i], camera, vw, vh, zoom);
+        }
+      }
+      for (let i = 0; i < combatAnim.ashParticles.length; i++) {
+        const ap = combatAnim.ashParticles[i];
+        if (!ap.active || ap.alpha <= 0.01) continue;
+        if (ap.isEmber) {
+          this.vfxAdditiveGraphicsDirty = true;
+          this.renderAshDissolveParticle(gAdd, ap, camera, vw, vh, zoom);
+        } else {
+          this.vfxGraphicsDirty = true;
+          this.renderAshDissolveParticle(g, ap, camera, vw, vh, zoom);
         }
       }
     }
@@ -4663,6 +4834,90 @@ export class PixiIsometricRenderer {
         width: Math.max(1.6, 2.8 * zoom),
       });
     }
+  }
+
+  private renderCombatSweep(
+    g: Graphics,
+    sweep: ActiveCombatSweep,
+    camera: CameraState,
+    vw: number,
+    vh: number,
+    zoom: number
+  ): void {
+    const t = sweep.progress;
+    const alpha = Math.max(0, Math.sin(t * Math.PI) * (1 - t * 0.35));
+    if (alpha <= 0.02) return;
+
+    const from = gridToScreen(sweep.fromGx, sweep.fromGy, camera, vw, vh);
+    const to = gridToScreen(sweep.toGx, sweep.toGy, camera, vw, vh);
+    const blendFactor = sweep.style === "slash_arc" ? 0.52 : 0.24;
+    const cx = from.sx + (to.sx - from.sx) * blendFactor;
+    const cy = from.sy + (to.sy - from.sy) * blendFactor - 30 * zoom;
+    const colPrimary = parseColorHex(sweep.color, 0xffe2a8);
+    const colSecondary = parseColorHex(sweep.secondaryColor, 0xffa644);
+    const radius = sweep.radiusPx * zoom * (0.85 + t * 0.25);
+
+    if (sweep.style === "slash_arc") {
+      // Snappy directional crescent blade smear with bright white leading core
+      const sweepSpan = sweep.isHeavy ? Math.PI * 0.96 : Math.PI * 0.78;
+      const startAngle = sweep.angleRad - sweepSpan * 0.65 + t * 0.55;
+      const endAngle = startAngle + sweepSpan * (0.45 + Math.sin(t * Math.PI) * 0.55);
+      const outerWidth = Math.max(2.4, (sweep.isHeavy ? 6.4 : 4.2) * zoom * (1 - t * 0.45));
+      g.arc(cx, cy, radius, startAngle, endAngle).stroke({
+        color: colSecondary,
+        alpha: alpha * 0.72,
+        width: outerWidth * 1.45,
+        cap: "round",
+      });
+      g.arc(cx, cy, radius * 0.94, startAngle + 0.06, endAngle).stroke({
+        color: colPrimary,
+        alpha: alpha * 0.95,
+        width: outerWidth,
+        cap: "round",
+      });
+      g.arc(cx, cy, radius * 0.88, startAngle + 0.14, endAngle - 0.04).stroke({
+        color: 0xffffff,
+        alpha: alpha * 0.88,
+        width: Math.max(1.2, outerWidth * 0.42),
+        cap: "round",
+      });
+    } else {
+      // Luminous spell-cast ribbon smear arcing forward from caster's hands
+      const span = Math.PI * 0.85;
+      const startAngle = sweep.angleRad - span * 0.5 - t * 0.3;
+      const endAngle = sweep.angleRad + span * 0.5 + t * 0.3;
+      const strokeW = Math.max(2, (sweep.isHeavy ? 4.8 : 3.4) * zoom * (1 - t * 0.4));
+      g.arc(cx, cy, radius, startAngle, endAngle).stroke({
+        color: colPrimary,
+        alpha: alpha * 0.85,
+        width: strokeW,
+        cap: "round",
+      });
+      g.arc(cx, cy, radius * 0.72, startAngle + 0.2, endAngle - 0.2).stroke({
+        color: colSecondary,
+        alpha: alpha * 0.7,
+        width: Math.max(1.4, strokeW * 0.65),
+        cap: "round",
+      });
+    }
+  }
+
+  private renderAshDissolveParticle(
+    g: Graphics,
+    particle: ActiveAshParticle,
+    camera: CameraState,
+    vw: number,
+    vh: number,
+    zoom: number
+  ): void {
+    const base = gridToScreen(particle.gx, particle.gy, camera, vw, vh);
+    const px = base.sx + particle.ox * zoom;
+    const py = base.sy + particle.oy * zoom;
+    const size = Math.max(1.5, Math.round(particle.size * zoom));
+    g.rect(Math.floor(px - size / 2), Math.floor(py - size / 2), size, size).fill({
+      color: parseColorHex(particle.color, 0xc7bfb6),
+      alpha: particle.alpha,
+    });
   }
 
   private renderCombatParticle(

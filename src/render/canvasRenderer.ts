@@ -7,6 +7,7 @@ import type { CameraState } from "./camera";
 import type { CombatAnimationTimeline } from "./combatAnimations";
 import type { EffectsQuality } from "./pixiEffects";
 import type { FigureKind } from "./sprites";
+import type { WalkMotionSystem } from "./walkMotion";
 
 export interface ActionAnimState {
   readonly startedAt: number;
@@ -63,6 +64,7 @@ export interface IsoRenderOptions {
   readonly walkPath: readonly Position[];
   readonly unitRenderPos: ReadonlyMap<string, Position>;
   readonly npcRenderPos?: ReadonlyMap<string, Position>;
+  readonly walkMotion?: WalkMotionSystem;
   readonly npcQuestMarkers?: ReadonlyMap<string, NpcQuestMarker>;
   readonly npcBarks?: readonly FloatingNpcBark[];
   readonly relics?: readonly AshRelicDefinition[];

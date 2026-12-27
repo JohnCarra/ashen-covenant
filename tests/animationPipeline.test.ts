@@ -7,6 +7,7 @@ import rawAnimations from "../data/animations.json";
 import {
   ANIMATION_STATES,
   PixiAnimatedEntityManager,
+  computeDeterministicStartFrame,
   computeStripFrameRects,
   createAnimationRegistry,
   fpsToAnimationSpeed,
@@ -28,23 +29,69 @@ function makeSyntheticSheetTexture(width: number, height: number): Texture {
 }
 
 describe("data/animations.json registry & schema validation", () => {
-  it("validates starter entries and confirms every referenced spritesheet exists under public/", () => {
+  it("validates baked cast entries and confirms every referenced spritesheet exists under public/", () => {
     const registry = createAnimationRegistry(rawAnimations);
     expect(registry.version).toBe(1);
-    expect(Object.keys(registry.entities)).toEqual([
+    const entityKeys = Object.keys(registry.entities);
+    expect(entityKeys.length).toBeGreaterThanOrEqual(30);
+    for (const requiredKey of [
       "artificer",
+      "artificer_front_right",
+      "artificer_back_left",
       "player_iron_warden",
+      "player_iron_warden_front_right",
+      "player_iron_warden_back_left",
       "ash_hexer",
-    ]);
+      "ash_hexer_front_right",
+      "ash_hexer_back_left",
+      "clay_hound",
+      "lantern_wisp",
+      "ironback_boar",
+      "ash_golem",
+      "obsidian_sentinel",
+      "cinder_weaver",
+      "ash_stalker",
+      "outlands_raider",
+      "bile_crawler",
+      "gate_captain_varek",
+      "arch_warden_malakor",
+      "iron_warden",
+      "vigil_arbalest",
+      "veylan",
+      "npc_blacksmith",
+      "npc_merchant",
+      "npc_townsfolk",
+    ]) {
+      expect(registry.entities[requiredKey], `Missing entity ${requiredKey}`).toBeDefined();
+      expect(registry.entities[requiredKey].states.idle?.frameCount).toBe(4);
+    }
 
     const sheets = getAllAnimationSheetPaths(registry);
-    expect(sheets.length).toBeGreaterThanOrEqual(3);
+    expect(sheets.length).toBeGreaterThanOrEqual(33);
     for (const relPath of sheets) {
       const fullPath = path.join(PUBLIC_DIR, relPath);
       expect(fs.existsSync(fullPath), `Missing animation sheet: ${relPath}`).toBe(
         true
       );
-      expect(fs.readFileSync(fullPath).length).toBeGreaterThan(0);
+      const buf = fs.readFileSync(fullPath);
+      expect(buf.length).toBeGreaterThan(24);
+      // Verify valid PNG signature and matching strip dimensions in IHDR
+      expect(Array.from(buf.subarray(0, 8))).toEqual([
+        0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
+      ]);
+    }
+    for (const [entityKey, entry] of Object.entries(registry.entities)) {
+      const idle = entry.states.idle;
+      if (!idle) continue;
+      const buf = fs.readFileSync(path.join(PUBLIC_DIR, idle.sheet));
+      const pngWidth =
+        ((buf[16] << 24) | (buf[17] << 16) | (buf[18] << 8) | buf[19]) >>> 0;
+      const pngHeight =
+        ((buf[20] << 24) | (buf[21] << 16) | (buf[22] << 8) | buf[23]) >>> 0;
+      expect(pngWidth, `${entityKey} strip width`).toBe(
+        idle.frameWidth * idle.frameCount
+      );
+      expect(pngHeight, `${entityKey} strip height`).toBe(idle.frameHeight);
     }
   });
 
@@ -199,8 +246,22 @@ describe("FPS-to-animationSpeed math, strip slicing & state resolution", () => {
     // Unconfigured hit/death states and unconfigured entities return null (static-sprite fallback)
     expect(resolveClipWithFallback(registry, "artificer", "hit")).toBeNull();
     expect(resolveClipWithFallback(registry, "artificer", "death")).toBeNull();
-    expect(resolveClipWithFallback(registry, "clay_hound", "idle")).toBeNull();
+    expect(resolveClipWithFallback(registry, "unknown_actor", "idle")).toBeNull();
     expect(resolveClipWithFallback(registry, "ironback_boar", "attack")).toBeNull();
+  });
+
+  it("staggers looping idle start frames deterministically per entity instance ID", () => {
+    expect(computeDeterministicStartFrame("unit_a", 1)).toBe(0);
+    expect(computeDeterministicStartFrame("unit_a", 0)).toBe(0);
+    const seen = new Set<number>();
+    for (let i = 0; i < 24; i++) {
+      const f = computeDeterministicStartFrame(`town_npc_${i}`, 4);
+      expect(f).toBeGreaterThanOrEqual(0);
+      expect(f).toBeLessThan(4);
+      expect(f).toBe(computeDeterministicStartFrame(`town_npc_${i}`, 4));
+      seen.add(f);
+    }
+    expect(seen.size).toBe(4);
   });
 });
 

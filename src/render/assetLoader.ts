@@ -1,3 +1,4 @@
+import rawAnimationRegistry from "../../data/animations.json";
 import type { SurfaceType } from "../core/session";
 import type { SkillVfx } from "../core/skills";
 
@@ -414,6 +415,25 @@ export function startAssetPreload(onUpdate?: () => void): Promise<void> {
       // Guarantee all 22 overhaul NPC, prop, and creature PNGs are always preloaded.
       for (const key of ART_OVERHAUL_ASSET_KEYS) {
         keySet.add(key);
+      }
+      // Guarantee all baked 2D animation strips referenced in data/animations.json are preloaded.
+      const animEntities = (
+        rawAnimationRegistry as {
+          readonly entities?: Record<
+            string,
+            { readonly states?: Record<string, { readonly sheet?: string }> }
+          >;
+        }
+      )?.entities;
+      if (animEntities) {
+        for (const entry of Object.values(animEntities)) {
+          if (!entry?.states) continue;
+          for (const clip of Object.values(entry.states)) {
+            if (typeof clip?.sheet === "string" && clip.sheet.startsWith("assets/")) {
+              keySet.add(clip.sheet.slice("assets/".length));
+            }
+          }
+        }
       }
       const keys = [...keySet];
 
