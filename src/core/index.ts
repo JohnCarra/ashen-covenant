@@ -683,6 +683,7 @@ export {
   createLightingCatalog,
   getZoneLightingPreset,
   computeFlickerMultiplier,
+  computeOrganicFlameVariation,
   collectZoneLightSources,
   type AmbientParticleStyle,
   type ZoneLightingPreset,

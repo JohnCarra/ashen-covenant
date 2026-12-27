@@ -36,11 +36,11 @@ export interface LightingCatalog {
 
 export const DEFAULT_LIGHTING_PRESET: ZoneLightingPreset = Object.freeze({
   zoneId: "_default",
-  ambientTint: "#121828",
-  darknessOpacity: 0.44,
+  ambientTint: "#0c1222",
+  darknessOpacity: 0.62,
   playerLantern: true,
-  playerLanternRadius: 170,
-  playerLanternColor: "#ffc074",
+  playerLanternRadius: 185,
+  playerLanternColor: "#ffb866",
   ambientParticles: "ash",
   heatShimmer: false,
 });
@@ -118,8 +118,9 @@ export interface DynamicLightSource {
 }
 
 /**
- * Deterministic sinusoidal flicker factor centered at 1.0, combining a primary
- * flame wave with a subtle secondary harmonic so torches feel alive without jitter.
+ * Deterministic multi-frequency flicker factor centered at 1.0, combining a slow
+ * thermal breath, a primary flame wave, and a crisp high-frequency flutter so
+ * braziers and torches feel organic without mechanical repetition.
  */
 export function computeFlickerMultiplier(
   timeSeconds: number,
@@ -130,10 +131,36 @@ export function computeFlickerMultiplier(
   if (!Number.isFinite(amplitude) || amplitude <= 0) {
     return 1;
   }
-  const primary = Math.sin(timeSeconds * speed + phase);
-  const harmonic = Math.sin(timeSeconds * speed * 1.73 + phase * 1.37) * 0.35;
-  const normalized = (primary + harmonic) / 1.35;
+  const slowBreath = Math.sin(timeSeconds * speed * 0.53 + phase * 0.71) * 0.45;
+  const primary = Math.sin(timeSeconds * speed + phase) * 0.38;
+  const flutter = Math.sin(timeSeconds * speed * 2.37 + phase * 1.93) * 0.17;
+  const normalized = slowBreath + primary + flutter;
   return Math.max(0.4, 1 + normalized * amplitude);
+}
+
+/**
+ * Computes independent organic radius and intensity flicker multipliers for
+ * firelight sources so flame pools breathe and shimmer naturally.
+ */
+export function computeOrganicFlameVariation(
+  timeSeconds: number,
+  phase: number,
+  amplitude: number,
+  speed: number
+): { readonly radiusScale: number; readonly intensityScale: number } {
+  const radiusScale = computeFlickerMultiplier(
+    timeSeconds,
+    phase,
+    amplitude,
+    speed * 0.92
+  );
+  const intensityScale = computeFlickerMultiplier(
+    timeSeconds,
+    phase + 1.47,
+    amplitude * 1.15,
+    speed * 1.18
+  );
+  return { radiusScale, intensityScale };
 }
 
 function classifyConstructLight(unitName: string): {
@@ -188,10 +215,10 @@ export function collectZoneLightSources(
         gx: prop.position.x,
         gy: prop.position.y,
         liftPx: 30,
-        radiusPx: 158,
-        color: "#ff9d42",
-        intensity: 0.9 * visScale,
-        flickerAmp: 0.11,
+        radiusPx: 178,
+        color: "#ff983c",
+        intensity: 0.96 * visScale,
+        flickerAmp: 0.12,
         flickerSpeed: 6.4,
         phase,
       });
@@ -202,10 +229,10 @@ export function collectZoneLightSources(
         gx: prop.position.x,
         gy: prop.position.y,
         liftPx: 24,
-        radiusPx: 225,
-        color: "#ff8c36",
+        radiusPx: 245,
+        color: "#ff8a30",
         intensity: 1.0 * visScale,
-        flickerAmp: 0.13,
+        flickerAmp: 0.14,
         flickerSpeed: 7.2,
         phase,
       });
@@ -256,9 +283,9 @@ export function collectZoneLightSources(
       gx: forge.x,
       gy: forge.y,
       liftPx: 28,
-      radiusPx: 180,
-      color: "#ff7a2b",
-      intensity: 0.94 * visScale,
+      radiusPx: 196,
+      color: "#ff7828",
+      intensity: 0.98 * visScale,
       flickerAmp: 0.12,
       flickerSpeed: 6.1,
       phase: forge.x * 1.4 + forge.y * 0.9,
@@ -279,9 +306,9 @@ export function collectZoneLightSources(
       gx: ex.x,
       gy: ex.y,
       liftPx: 28,
-      radiusPx: 138,
+      radiusPx: 152,
       color: "#7ee8a4",
-      intensity: 0.78 * visScale,
+      intensity: 0.84 * visScale,
       flickerAmp: 0.06,
       flickerSpeed: 3.1,
       phase: ex.x + ex.y,
@@ -300,9 +327,9 @@ export function collectZoneLightSources(
         gx: session.exitTile.x,
         gy: session.exitTile.y,
         liftPx: 28,
-        radiusPx: 138,
+        radiusPx: 152,
         color: "#7ee8a4",
-        intensity: 0.78 * (vis === 2 ? 1 : 0.45),
+        intensity: 0.84 * (vis === 2 ? 1 : 0.45),
         flickerAmp: 0.06,
         flickerSpeed: 3.1,
         phase: session.exitTile.x + session.exitTile.y,
@@ -352,7 +379,7 @@ export function collectZoneLightSources(
           liftPx: 30,
           radiusPx: preset.playerLanternRadius,
           color: preset.playerLanternColor,
-          intensity: 0.92,
+          intensity: 0.94,
           flickerAmp: 0.05,
           flickerSpeed: 4.4,
           phase: 0.4,
