@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { inflateSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import rawDialogue from "../data/dialogue.json";
 import rawSkills from "../data/skills.json";
@@ -14,12 +15,17 @@ import { ZoneDefinitionSchema } from "../src/core";
 import {
   ACTOR_ATTACK_SPRITE_KEYS,
   ART_OVERHAUL_ASSET_KEYS,
+  BIOME_TREE_POOLS,
   BOSS_SPRITE_KEYS,
   CREATURE_SPRITE_KEYS,
   ELDER_NPC_SPRITE_KEY,
   FIRE_BURST_VFX_KEY,
   FLOOR_TILE_KEYS,
   NPC_SPRITE_KEYS,
+  OPTIONAL_FLOOR_TILE_KEYS,
+  OPTIONAL_PROP_TILE_KEYS,
+  OUTDOOR_TERRAIN_TILE_KEYS,
+  OUTDOOR_TREE_PROP_KEYS,
   PROP_TILE_KEYS,
   TOWN_PROP_KEYS,
   WALL_TILE_KEYS,
@@ -27,12 +33,16 @@ import {
   getCreatureSpriteKey,
   getFloorTileKey,
   getNpcSpriteOverrideKey,
+  getOutdoorTreeAssetKey,
   getPropAssetKey,
   getSkillIconKey,
   getTownPropAssetKey,
   getVfxAssetKey,
+  isFloorTileAssetKey,
+  resolveOutdoorTreeVariant,
   selectWallDrawSpecs,
   shouldFlipExitArchway,
+  shouldFlipOutdoorTree,
 } from "../src/render/assetLoader";
 import { resolveCanvasNpcForRender } from "../src/render/canvasRenderer";
 import {
@@ -57,6 +67,101 @@ const PUBLIC_ASSETS_DIR = path.resolve(TEST_DIR, "../public/assets");
 const manifest = rawManifest as Readonly<
   Record<string, { readonly width: number; readonly height: number }>
 >;
+
+interface DecodedPngRgba {
+  readonly width: number;
+  readonly height: number;
+  readonly data: Uint8Array;
+}
+
+function paethPredictor(a: number, b: number, c: number): number {
+  const p = a + b - c;
+  const pa = Math.abs(p - a);
+  const pb = Math.abs(p - b);
+  const pc = Math.abs(p - c);
+  if (pa <= pb && pa <= pc) return a;
+  if (pb <= pc) return b;
+  return c;
+}
+
+/**
+ * Minimal pure-Node PNG decoder for 8-bit RGBA PNGs so Vitest can audit pixel
+ * transparency directly on disk without native image dependencies.
+ */
+function decodePngRgba(filePath: string): DecodedPngRgba {
+  const raw = fs.readFileSync(filePath);
+  const view = new DataView(raw.buffer, raw.byteOffset, raw.byteLength);
+  const sig = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+  for (let i = 0; i < 8; i++) {
+    if (raw[i] !== sig[i]) {
+      throw new Error(`Invalid PNG signature in ${filePath}`);
+    }
+  }
+  let width = 0;
+  let height = 0;
+  let bitDepth = 0;
+  let colorType = 0;
+  const idatChunks: Uint8Array[] = [];
+  let totalIdatLen = 0;
+  let offset = 8;
+  while (offset + 8 <= raw.byteLength) {
+    const length = view.getUint32(offset, false);
+    const type = String.fromCharCode(
+      raw[offset + 4],
+      raw[offset + 5],
+      raw[offset + 6],
+      raw[offset + 7]
+    );
+    const dataStart = offset + 8;
+    const dataEnd = dataStart + length;
+    if (type === "IHDR") {
+      width = view.getUint32(dataStart, false);
+      height = view.getUint32(dataStart + 4, false);
+      bitDepth = raw[dataStart + 8];
+      colorType = raw[dataStart + 9];
+    } else if (type === "IDAT") {
+      const chunk = raw.subarray(dataStart, dataEnd);
+      idatChunks.push(chunk);
+      totalIdatLen += chunk.byteLength;
+    } else if (type === "IEND") {
+      break;
+    }
+    offset = dataEnd + 4;
+  }
+  if (bitDepth !== 8 || colorType !== 6) {
+    throw new Error(
+      `Expected 8-bit RGBA PNG in ${filePath}, got bitDepth=${bitDepth} colorType=${colorType}`
+    );
+  }
+  const combinedIdat = new Uint8Array(totalIdatLen);
+  let pos = 0;
+  for (const chunk of idatChunks) {
+    combinedIdat.set(chunk, pos);
+    pos += chunk.byteLength;
+  }
+  const inflated = inflateSync(combinedIdat);
+  const bpp = 4;
+  const stride = width * bpp;
+  const out = new Uint8Array(width * height * bpp);
+  for (let y = 0; y < height; y++) {
+    const filter = inflated[y * (stride + 1)];
+    const srcRow = y * (stride + 1) + 1;
+    const dstRow = y * stride;
+    for (let i = 0; i < stride; i++) {
+      const byte = inflated[srcRow + i];
+      const left = i >= bpp ? out[dstRow + i - bpp] : 0;
+      const up = y > 0 ? out[dstRow - stride + i] : 0;
+      const upLeft = y > 0 && i >= bpp ? out[dstRow - stride + i - bpp] : 0;
+      let val = byte;
+      if (filter === 1) val = (byte + left) & 0xff;
+      else if (filter === 2) val = (byte + up) & 0xff;
+      else if (filter === 3) val = (byte + ((left + up) >> 1)) & 0xff;
+      else if (filter === 4) val = (byte + paethPredictor(left, up, upLeft)) & 0xff;
+      out[dstRow + i] = val;
+    }
+  }
+  return { width, height, data: out };
+}
 
 describe("custom assets manifest & render mapping", () => {
   it("normalizes asset keys to relative ./assets/ paths for GitHub Pages", () => {
@@ -517,5 +622,139 @@ describe("custom assets manifest & render mapping", () => {
         speakerName: "Unknown Speaker",
       })
     ).toBe(ELDER_NPC_SPRITE_KEY);
+  });
+
+  it("verifies all 4 outdoor terrain tiles and 4 transparency-fixed tree PNGs exist on disk, match manifest, and contain zero opaque white interior holes", () => {
+    expect(getFloorTileKey("grass", false)).toBe(OUTDOOR_TERRAIN_TILE_KEYS.grass);
+    expect(getFloorTileKey("dirt_road", false)).toBe(OUTDOOR_TERRAIN_TILE_KEYS.dirt_road);
+    expect(OPTIONAL_FLOOR_TILE_KEYS.grass).toBe("tiles/grass.png");
+    expect(OPTIONAL_FLOOR_TILE_KEYS.dirt_road).toBe("tiles/dirt_road.png");
+    expect(OPTIONAL_PROP_TILE_KEYS.timber_wall).toBe("tiles/timber_wall.png");
+    expect(OPTIONAL_PROP_TILE_KEYS.ruined_wall).toBe("tiles/ruined_wall.png");
+    expect(WALL_TILE_KEYS.timberWall).toBe("tiles/timber_wall.png");
+    expect(WALL_TILE_KEYS.ruinedWall).toBe("tiles/ruined_wall.png");
+    expect(isFloorTileAssetKey("tiles/grass.png")).toBe(true);
+    expect(isFloorTileAssetKey("tiles/dirt_road.png")).toBe(true);
+    expect(isFloorTileAssetKey("tiles/timber_wall.png")).toBe(false);
+
+    // Outdoor floor tiles match existing 64x37 cobblestone/flagstone diamond footprint
+    for (const floorKey of [OUTDOOR_TERRAIN_TILE_KEYS.grass, OUTDOOR_TERRAIN_TILE_KEYS.dirt_road]) {
+      const entry = manifest[floorKey];
+      expect(entry, `missing manifest entry for ${floorKey}`).toEqual({
+        width: 64,
+        height: 37,
+      });
+      const decoded = decodePngRgba(path.join(PUBLIC_ASSETS_DIR, floorKey));
+      expect({ width: decoded.width, height: decoded.height }).toEqual(entry);
+      // Center of the 64x32 diamond must be fully opaque (no transparent padding holes)
+      const centerIdx = (16 * decoded.width + 32) * 4;
+      expect(decoded.data[centerIdx + 3]).toBe(255);
+    }
+
+    // Outdoor wall blocks exist on disk with valid isometric dimensions in manifest
+    for (const wallKey of [OUTDOOR_TERRAIN_TILE_KEYS.timber_wall, OUTDOOR_TERRAIN_TILE_KEYS.ruined_wall]) {
+      const entry = manifest[wallKey];
+      expect(entry, `missing manifest entry for ${wallKey}`).toBeDefined();
+      expect(entry.width).toBeGreaterThanOrEqual(64);
+      expect(entry.height).toBeGreaterThanOrEqual(64);
+      const decoded = decodePngRgba(path.join(PUBLIC_ASSETS_DIR, wallKey));
+      expect({ width: decoded.width, height: decoded.height }).toEqual(entry);
+    }
+
+    // All 4 tree props exist at 96x96 with clean alpha and ZERO opaque near-white pockets
+    expect(Object.keys(OUTDOOR_TREE_PROP_KEYS)).toHaveLength(4);
+    for (const [variant, key] of Object.entries(OUTDOOR_TREE_PROP_KEYS)) {
+      expect(manifest[key], `missing manifest entry for ${key}`).toEqual({
+        width: 96,
+        height: 96,
+      });
+      const decoded = decodePngRgba(path.join(PUBLIC_ASSETS_DIR, key));
+      expect(decoded.width).toBe(96);
+      expect(decoded.height).toBe(96);
+
+      // Corners must be transparent
+      expect(decoded.data[3], `${variant} top-left corner should be transparent`).toBe(0);
+      expect(
+        decoded.data[(decoded.width - 1) * 4 + 3],
+        `${variant} top-right corner should be transparent`
+      ).toBe(0);
+
+      let opaquePixels = 0;
+      let opaqueWhite245 = 0;
+      let opaqueNearWhitePocket = 0;
+      for (let i = 0; i < decoded.data.length; i += 4) {
+        const r = decoded.data[i];
+        const g = decoded.data[i + 1];
+        const b = decoded.data[i + 2];
+        const a = decoded.data[i + 3];
+        if (a > 20) {
+          opaquePixels++;
+          if (r >= 245 && g >= 245 && b >= 245) {
+            opaqueWhite245++;
+          }
+          const minC = Math.min(r, g, b);
+          const maxC = Math.max(r, g, b);
+          if (minC >= 225 && maxC - minC <= 22) {
+            opaqueNearWhitePocket++;
+          }
+        }
+      }
+      expect(opaquePixels, `${variant} should contain visible foliage/trunk pixels`).toBeGreaterThan(500);
+      expect(
+        opaqueWhite245,
+        `${variant} must contain ZERO opaque near-white (>= 245) interior pixels`
+      ).toBe(0);
+      expect(
+        opaqueNearWhitePocket,
+        `${variant} must contain ZERO trapped near-white background pockets`
+      ).toBe(0);
+    }
+  });
+
+  it("resolves outdoor tree variants deterministically by biome and coordinate with visual variety across all 4 outdoor zones", () => {
+    const outdoorZones = [
+      { id: "ashfall_outpost", data: rawAshfallOutpost },
+      { id: "ashen_causeway", data: rawAshenCauseway },
+      { id: "ash_gate_camp", data: rawAshGateCamp },
+      { id: "cinderwood_ruins", data: rawCinderwoodRuins },
+    ] as const;
+
+    for (const { id, data } of outdoorZones) {
+      const allowedPool = new Set(BIOME_TREE_POOLS[id]);
+      expect(allowedPool.size).toBeGreaterThanOrEqual(2);
+
+      const trees = data.props.filter((p) => p.type === "ash_tree");
+      expect(trees.length).toBeGreaterThanOrEqual(4);
+
+      const resolvedInZone = new Set<string>();
+      for (const tree of trees) {
+        const v1 = resolveOutdoorTreeVariant(id, tree.position.x, tree.position.y);
+        const v2 = resolveOutdoorTreeVariant(id, tree.position.x, tree.position.y);
+        expect(v1).toBe(v2);
+        expect(allowedPool.has(v1)).toBe(true);
+        expect(getOutdoorTreeAssetKey(id, tree.position.x, tree.position.y)).toBe(
+          OUTDOOR_TREE_PROP_KEYS[v1]
+        );
+        expect(manifest[getOutdoorTreeAssetKey(id, tree.position.x, tree.position.y)]).toEqual({
+          width: 96,
+          height: 96,
+        });
+        expect(shouldFlipOutdoorTree(id, tree.position.x, tree.position.y)).toBe(
+          shouldFlipOutdoorTree(id, tree.position.x, tree.position.y)
+        );
+        resolvedInZone.add(v1);
+      }
+
+      // Every outdoor zone must render at least 2 distinct tree silhouettes automatically
+      expect(
+        resolvedInZone.size,
+        `${id} should display multiple tree variants across its ${trees.length} trees (got: ${[...resolvedInZone].join(", ")})`
+      ).toBeGreaterThanOrEqual(2);
+    }
+
+    // Fallback for unlisted/future zone IDs stays deterministic and valid
+    const fallbackVariant = resolveOutdoorTreeVariant("unknown_wilderness", 7, 11);
+    expect(Object.hasOwn(OUTDOOR_TREE_PROP_KEYS, fallbackVariant)).toBe(true);
+    expect(resolveOutdoorTreeVariant("unknown_wilderness", 7, 11)).toBe(fallbackVariant);
   });
 });
