@@ -60,6 +60,7 @@ import {
   isWalkable,
   manhattanDistance,
   positionsEqual,
+  type GridMap,
   type Position,
 } from "./grid";
 import {
@@ -943,6 +944,9 @@ export function createGameSession(
   let playerBonusDamage = 0;
   let playerBonusSpellDamage = 0;
   let playerMeleeDamage = "1d8+3";
+  let playerMeleeApCost = 4;
+  let playerMeleeArmorPenetration = 0;
+  let playerCombatStride = 0;
   let combatBreathRegen = COMBAT_BREATH_REGEN;
   let attributes: AttributeAllocation = { ...EMPTY_ATTRIBUTE_ALLOCATION };
   let equippedSkillIds: readonly string[] = [...DEFAULT_EQUIPPED_SKILL_IDS];
@@ -997,6 +1001,9 @@ export function createGameSession(
     playerBonusDamage = stats.bonusMeleeDamage;
     playerBonusSpellDamage = classDef.bonusSpellDamage;
     playerMeleeDamage = classDef.meleeDamage;
+    playerMeleeApCost = stats.meleeApCost;
+    playerMeleeArmorPenetration = stats.meleeArmorPenetration;
+    playerCombatStride = stats.combatStride;
     combatBreathRegen = stats.combatBreathRegen;
     equippedSkillIds = [...requestedSkills];
     dialogueSkills = {
@@ -1021,6 +1028,9 @@ export function createGameSession(
     maxHp: playerMaxHp,
     currentAp: playerMaxAp,
     maxAp: playerMaxAp,
+    ...(playerCombatStride > 0
+      ? { combatStride: playerCombatStride, strideRemaining: playerCombatStride }
+      : {}),
     initiative: playerMaxAp,
     armor: playerArmor,
     bonusArmor: 0,
@@ -1034,7 +1044,10 @@ export function createGameSession(
       type: "melee",
       damage: playerMeleeDamage,
       range: 1,
-      apCost: 4,
+      apCost: playerMeleeApCost,
+      ...(playerMeleeArmorPenetration > 0
+        ? { armorPenetration: playerMeleeArmorPenetration }
+        : {}),
     },
   };
 
@@ -1657,7 +1670,9 @@ export function getReachableTiles(
   if (!unit || unit.hp <= 0 || unit.faction !== session.combat.activeSide) {
     return [];
   }
-  if (unit.currentAp <= 0 || unit.isSnared) {
+  const strideAvailable = Math.max(0, unit.strideRemaining ?? 0);
+  const maxSteps = unit.currentAp + strideAvailable;
+  if (maxSteps <= 0 || unit.isSnared) {
     return [];
   }
 
@@ -1666,8 +1681,8 @@ export function getReachableTiles(
   );
   const visited = new Set<string>([`${unit.position.x},${unit.position.y}`]);
   const reachable: ReachableTile[] = [];
-  const queue: ReachableTile[] = [
-    { x: unit.position.x, y: unit.position.y, apCost: 0 },
+  const queue: { readonly x: number; readonly y: number; readonly steps: number }[] = [
+    { x: unit.position.x, y: unit.position.y, steps: 0 },
   ];
   const dirs: readonly Position[] = [
     { x: 0, y: -1 },
@@ -1678,7 +1693,7 @@ export function getReachableTiles(
 
   for (let head = 0; head < queue.length; head++) {
     const current = queue[head];
-    if (current.apCost >= unit.currentAp) {
+    if (current.steps >= maxSteps) {
       continue;
     }
 
@@ -1694,9 +1709,10 @@ export function getReachableTiles(
         continue;
       }
       visited.add(key);
-      const step = { x: nx, y: ny, apCost: current.apCost + 1 };
-      reachable.push(step);
-      queue.push(step);
+      const nextSteps = current.steps + 1;
+      const apCost = Math.max(0, nextSteps - strideAvailable);
+      reachable.push({ x: nx, y: ny, apCost });
+      queue.push({ x: nx, y: ny, steps: nextSteps });
     }
   }
 
@@ -1754,7 +1770,13 @@ export function getUnitSkills(
         : DEFAULT_EQUIPPED_SKILL_IDS;
     return getSortedPlayerSkills(skillCatalog, equipped).map((skill) =>
       skill.id === "melee_strike"
-        ? { ...skill, damage: unit.attack.damage }
+        ? {
+            ...skill,
+            damage: unit.attack.damage,
+            apCost: unit.attack.apCost ?? skill.apCost,
+            armorPenetration:
+              unit.attack.armorPenetration ?? skill.armorPenetration,
+          }
         : skill
     );
   }
@@ -1871,6 +1893,43 @@ export function canUseSkill(
   };
 }
 
+function findLungeLandingTile(
+  session: GameSessionState,
+  caster: Combatant,
+  targetPos: Position,
+  effectiveGrid: GridMap
+): Position | null {
+  if (manhattanDistance(caster.position, targetPos) <= 1) {
+    return { x: caster.position.x, y: caster.position.y };
+  }
+  const blocked = new Set(
+    getBlockedPositions(session, caster.id).map((pos) => `${pos.x},${pos.y}`)
+  );
+  const dirs: readonly Position[] = [
+    { x: 0, y: -1 },
+    { x: 1, y: 0 },
+    { x: 0, y: 1 },
+    { x: -1, y: 0 },
+  ];
+  let best: Position | null = null;
+  let bestDist = Number.POSITIVE_INFINITY;
+  for (const dir of dirs) {
+    const candidate = { x: targetPos.x + dir.x, y: targetPos.y + dir.y };
+    if (!isInBounds(effectiveGrid, candidate) || !isWalkable(effectiveGrid, candidate)) {
+      continue;
+    }
+    if (blocked.has(`${candidate.x},${candidate.y}`)) {
+      continue;
+    }
+    const dist = manhattanDistance(caster.position, candidate);
+    if (dist < bestDist) {
+      bestDist = dist;
+      best = candidate;
+    }
+  }
+  return best;
+}
+
 export function getValidSkillTargets(
   session: GameSessionState,
   unitId: string,
@@ -1894,10 +1953,19 @@ export function getValidSkillTargets(
       if (manhattanDistance(unit.position, target.position) > skill.range) {
         return false;
       }
-      return (
-        !skill.requiresLoS ||
-        hasLineOfSight(grid, unit.position, target.position)
-      );
+      if (
+        skill.requiresLoS &&
+        !hasLineOfSight(grid, unit.position, target.position)
+      ) {
+        return false;
+      }
+      if (skill.dashToTarget) {
+        if (unit.isSnared && manhattanDistance(unit.position, target.position) > 1) {
+          return false;
+        }
+        return findLungeLandingTile(session, unit, target.position, grid) !== null;
+      }
+      return true;
     });
     return {
       unitIds: targets.map((t) => t.id),
@@ -2234,15 +2302,72 @@ export function useSkill(
       return fail("UNIT_NOT_FOUND", "Target enemy not found");
     }
 
+    let combatForAttack: CombatState = {
+      ...workingSession.combat,
+      grid: effectiveGrid,
+    };
+    let attackRange = skill.range;
+    let dashedTo: Position | null = null;
+
+    if (skill.dashToTarget) {
+      const dist = manhattanDistance(caster.position, targetUnit.position);
+      if (dist > skill.range) {
+        return fail(
+          "OUT_OF_RANGE",
+          `Target "${targetUnit.id}" is at distance ${dist}, max range is ${skill.range}`
+        );
+      }
+      if (
+        skill.requiresLoS &&
+        !hasLineOfSight(effectiveGrid, caster.position, targetUnit.position)
+      ) {
+        return fail(
+          "NO_LINE_OF_SIGHT",
+          `Line of sight from "${casterId}" to "${targetUnit.id}" is blocked by a wall`
+        );
+      }
+      if (dist > 1) {
+        if (caster.isSnared) {
+          return fail(
+            "UNIT_SNARED",
+            `${caster.name} is Snared and cannot lunge`
+          );
+        }
+        const landing = findLungeLandingTile(
+          workingSession,
+          caster,
+          targetUnit.position,
+          effectiveGrid
+        );
+        if (!landing) {
+          return fail(
+            "PATH_BLOCKED",
+            `No open space adjacent to ${targetUnit.name} to land ${skill.name}`
+          );
+        }
+        dashedTo = landing;
+        combatForAttack = {
+          ...combatForAttack,
+          units: combatForAttack.units.map((u) =>
+            u.id === casterId
+              ? { ...u, position: { x: landing.x, y: landing.y } }
+              : u
+          ),
+        };
+      }
+      attackRange = 1;
+    }
+
     const res = attackUnit(
-      { ...workingSession.combat, grid: effectiveGrid },
+      combatForAttack,
       casterId,
       targetUnit.id,
       {
         type: skill.damageType ?? "physical",
         damage: skill.damage!,
-        range: skill.range,
+        range: attackRange,
         apCost: skill.apCost,
+        armorPenetration: skill.armorPenetration,
         ignoresWalls: !skill.requiresLoS,
       }
     );
@@ -2301,9 +2426,13 @@ export function useSkill(
     if (!res.result.hit) {
       entries.push(`${caster.name}'s ${skill.name} missed ${targetUnit.name}.`);
     } else {
-      const critTag = res.result.critical ? " (CRIT!)" : "";
+      const hitTag = res.result.critical
+        ? " (CRIT!)"
+        : res.result.glancing
+          ? " (Glancing)"
+          : "";
       entries.push(
-        `${caster.name}'s ${skill.name} hit ${targetUnit.name} for ${res.result.finalDamage} dmg${critTag}.`
+        `${caster.name}'s ${skill.name} hit ${targetUnit.name} for ${res.result.finalDamage} dmg${hitTag}.`
       );
       if (debuffAppliedToIds.length > 0 && skill.debuff) {
         entries.push(`${targetUnit.name} is ${skill.debuff.name}!`);
@@ -2328,10 +2457,11 @@ export function useSkill(
       );
     }
 
-    const nextFacing = !positionsEqual(caster.position, targetUnit.position)
+    const strikeOrigin = dashedTo ?? caster.position;
+    const nextFacing = !positionsEqual(strikeOrigin, targetUnit.position)
       ? {
           ...workingSession.facingByUnitId,
-          [caster.id]: computeFacing(caster.position, targetUnit.position),
+          [caster.id]: computeFacing(strikeOrigin, targetUnit.position),
         }
       : workingSession.facingByUnitId;
 
@@ -2389,12 +2519,24 @@ export function useSkill(
       ],
     };
 
+    const finalSession = dashedTo
+      ? recomputeFogOfWar({
+          ...rewarded.session,
+          log: appendLog(workingSession.log, ...entries, ...rewarded.logEntries),
+        })
+      : {
+          ...rewarded.session,
+          log: appendLog(workingSession.log, ...entries, ...rewarded.logEntries),
+        };
+
     return {
       ok: true,
       skill,
       effect: {
         vfx: skill.vfx,
-        casterPosition: { x: caster.position.x, y: caster.position.y },
+        casterPosition: dashedTo
+          ? { x: dashedTo.x, y: dashedTo.y }
+          : { x: caster.position.x, y: caster.position.y },
         targetPosition: { x: targetUnit.position.x, y: targetUnit.position.y },
         hits: [res.result],
         heal: null,
@@ -2404,10 +2546,7 @@ export function useSkill(
       },
       combatEvent: enemyCombatEvent,
       constructLevelUps: rewarded.constructLevelUps,
-      session: {
-        ...rewarded.session,
-        log: appendLog(workingSession.log, ...entries, ...rewarded.logEntries),
-      },
+      session: finalSession,
     };
   }
 
@@ -2681,8 +2820,12 @@ export function moveUnitInSession(
   let effectiveApSpent = moveResult.apSpent;
   if (trapStepIndex !== -1 && trapStepIndex < moveResult.path.length - 1) {
     effectiveDestination = moveResult.path[trapStepIndex];
-    const unspentSteps = moveResult.path.length - (trapStepIndex + 1);
-    effectiveApSpent = trapStepIndex + 1;
+    const actualSteps = trapStepIndex + 1;
+    const prevStride = Math.max(0, prevUnit?.strideRemaining ?? 0);
+    const prevAp = prevUnit?.currentAp ?? 0;
+    const freeStepsTaken = Math.min(actualSteps, prevStride);
+    effectiveApSpent = actualSteps - freeStepsTaken;
+    const restoredStride = Math.max(0, prevStride - freeStepsTaken);
     effectiveState = {
       ...moveResult.state,
       units: moveResult.state.units.map((u) =>
@@ -2693,7 +2836,10 @@ export function moveUnitInSession(
                 x: effectiveDestination.x,
                 y: effectiveDestination.y,
               },
-              currentAp: Math.min(u.maxAp, u.currentAp + unspentSteps),
+              currentAp: Math.max(0, Math.min(u.maxAp, prevAp - effectiveApSpent)),
+              ...(u.combatStride !== undefined || u.strideRemaining !== undefined
+                ? { strideRemaining: restoredStride }
+                : {}),
             }
           : u
       ),

@@ -16,3 +16,5 @@ raw_assets/
 scrape_repo.py
 
 repo_context.txt
+
+assets_raw/

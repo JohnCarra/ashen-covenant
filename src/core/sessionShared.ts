@@ -522,7 +522,13 @@ export function refreshPlayerSideAp(combat: CombatState): CombatState {
     activeSide: "player",
     units: combat.units.map((unit) =>
       unit.faction === "player" && unit.hp > 0
-        ? { ...unit, currentAp: unit.maxAp }
+        ? {
+            ...unit,
+            currentAp: unit.maxAp,
+            ...(unit.combatStride !== undefined
+              ? { strideRemaining: unit.combatStride }
+              : {}),
+          }
         : unit
     ),
   };

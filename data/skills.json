@@ -99,7 +99,7 @@
     "range": 5,
     "apCost": 3,
     "sbCost": 6,
-    "cooldown": 0,
+    "cooldown": 1,
     "damage": "1d8+4",
     "aoeRadius": 0,
     "requiresLoS": true,
@@ -113,6 +113,24 @@
       "armorReduction": 2
     },
     "vfx": "blight_dart",
-    "description": "Launch a caustic dart at one hostile unit in line of sight, inflicting Acid (4 damage per turn and -2 Armor for 2 turns)."
+    "description": "Launch a caustic dart at one hostile unit in line of sight (once per turn), inflicting Acid (4 damage per turn and -2 Armor for 2 turns)."
+  },
+  {
+    "id": "vanguard_lunge",
+    "name": "Vanguard Lunge",
+    "slot": 7,
+    "targetType": "enemy",
+    "damageType": "physical",
+    "range": 3,
+    "apCost": 3,
+    "sbCost": 5,
+    "cooldown": 1,
+    "damage": "1d10+4",
+    "armorPenetration": 2,
+    "dashToTarget": true,
+    "aoeRadius": 0,
+    "requiresLoS": true,
+    "vfx": "melee",
+    "description": "Surge up to 3 tiles to an open space beside a foe and deliver an armor-piercing melee strike."
   }
 ]
