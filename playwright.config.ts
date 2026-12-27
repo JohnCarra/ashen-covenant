@@ -16,7 +16,7 @@ export default defineConfig({
   },
   reporter: isCI
     ? [["github"], ["html", { open: "never" }]]
-    : [["list"], ["html", { open: "never" }]],
+    : [["list"]],
   use: {
     baseURL: PREVIEW_URL,
     viewport: { width: 1280, height: 720 },
@@ -34,5 +34,6 @@ export default defineConfig({
     url: PREVIEW_URL,
     reuseExistingServer: !isCI,
     timeout: 60_000,
+    gracefulShutdown: { signal: "SIGTERM", timeout: 2000 },
   },
 });

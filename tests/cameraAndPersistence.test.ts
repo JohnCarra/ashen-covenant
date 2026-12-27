@@ -38,6 +38,7 @@ import {
   EMPTY_ATTRIBUTE_ALLOCATION,
 } from "../src/core";
 import {
+  CRISP_ZOOM_PRESETS,
   DEFAULT_ZOOM,
   DOM_DELTA_LINE,
   DOM_DELTA_PAGE,
@@ -56,7 +57,10 @@ import {
   normalizeWheelDelta,
   panCamera,
   panCameraByDirection,
+  roundCameraScreenOrigin,
+  snapZoomToPreset,
   stepCameraZoom,
+  stepCameraZoomPreset,
   updatePointerDrag,
   zoomCameraAtScreenPoint,
 } from "../src/render/camera";
@@ -325,6 +329,44 @@ describe("Pure camera controller (src/render/camera.ts)", () => {
     const midMove = updatePointerDrag(midStart, 3, 51, 50);
     expect(midMove.shouldPan).toBe(true);
     expect(midMove.dx).toBe(1);
+  });
+
+  it("snaps zoom cleanly across pixel-friendly presets (100%, 150%, 200%) and integer-rounds camera screen origin", () => {
+    expect(CRISP_ZOOM_PRESETS).toEqual([1.0, 1.5, 2.0]);
+    expect(snapZoomToPreset(1.12)).toBe(1.0);
+    expect(snapZoomToPreset(1.38)).toBe(1.5);
+    expect(snapZoomToPreset(1.88)).toBe(2.0);
+    expect(snapZoomToPreset(Number.NaN)).toBe(1.0);
+
+    const bounds = getZoneWorldBounds(30, 30);
+    const vw = 1280;
+    const vh = 720;
+    let cam = { x: 42.37, y: 318.64, zoom: 1.0 };
+
+    cam = stepCameraZoomPreset(cam, 1, vw, vh, bounds, 700, 320);
+    expect(cam.zoom).toBe(1.5);
+    cam = stepCameraZoomPreset(cam, 1, vw, vh, bounds, 700, 320);
+    expect(cam.zoom).toBe(2.0);
+    // Clamped at max preset (200%)
+    cam = stepCameraZoomPreset(cam, 1, vw, vh, bounds, 700, 320);
+    expect(cam.zoom).toBe(2.0);
+
+    cam = stepCameraZoomPreset(cam, -1, vw, vh, bounds, 700, 320);
+    expect(cam.zoom).toBe(1.5);
+    cam = stepCameraZoomPreset(cam, -1, vw, vh, bounds, 700, 320);
+    expect(cam.zoom).toBe(1.0);
+    // Clamped at min preset (100%)
+    cam = stepCameraZoomPreset(cam, -1, vw, vh, bounds, 700, 320);
+    expect(cam.zoom).toBe(1.0);
+
+    const rounded = roundCameraScreenOrigin({ x: 42.37, y: 318.64, zoom: 1.5 }, vw, vh);
+    expect(Number.isInteger(rounded.ox)).toBe(true);
+    expect(Number.isInteger(rounded.oy)).toBe(true);
+    expect(rounded.ox).toBe(Math.round(-42.37 * 1.5 + vw / 2));
+    expect(rounded.oy).toBe(Math.round(-318.64 * 1.5 + vh / 2));
+    const projected = worldToScreen(0, 0, rounded.snappedCamera, vw, vh);
+    expect(projected.sx).toBeCloseTo(rounded.ox, 6);
+    expect(projected.sy).toBeCloseTo(rounded.oy, 6);
   });
 });
 

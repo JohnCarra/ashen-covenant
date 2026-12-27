@@ -264,7 +264,8 @@ let armedBombId: string | null = null;
 let hoveredSkillId: string | null = null;
 let pendingSummonTemplateId: string | null = null;
 let shapeMenuOpen = false;
-let audioMenuOpen = false;
+let systemMenuOpen = false;
+let chronicleExpanded = false;
 let journalOpen = false;
 let journalTab: JournalTab = "factions";
 let inventoryOpen = false;
@@ -1219,6 +1220,7 @@ function openShop(tab: ShopTab = "buy", explicitFactionId?: string): void {
   }
   worldMapOpen = false;
   shapeMenuOpen = false;
+  systemMenuOpen = false;
   journalOpen = false;
   inventoryOpen = false;
   activeForge = null;
@@ -1248,6 +1250,7 @@ function openWorldMap(): void {
   }
   clearEndTurnConfirm(false);
   shapeMenuOpen = false;
+  systemMenuOpen = false;
   journalOpen = false;
   inventoryOpen = false;
   shopOpen = false;
@@ -1318,7 +1321,7 @@ function applyZoneArrival(
   soundEngine.setZoneAmbience(session.zoneId);
   invalidateFrameCaches();
   shapeMenuOpen = false;
-  audioMenuOpen = false;
+  systemMenuOpen = false;
   journalOpen = false;
   inventoryOpen = false;
   shopOpen = false;
@@ -1436,7 +1439,7 @@ function loadSavedRun(): boolean {
     actionAnimByUnitId.clear();
     clearCombatAnimations(combatAnim);
     shapeMenuOpen = false;
-    audioMenuOpen = false;
+    systemMenuOpen = false;
     journalOpen = false;
     inventoryOpen = false;
     shopOpen = false;
@@ -1476,7 +1479,7 @@ function returnToTitle(): void {
   pendingInteraction = null;
   clearCombatAnimations(combatAnim);
   shapeMenuOpen = false;
-  audioMenuOpen = false;
+  systemMenuOpen = false;
   journalOpen = false;
   inventoryOpen = false;
   shopOpen = false;
@@ -1691,7 +1694,8 @@ function syncHud(): void {
       activeTrainer,
       campaignVictoryOpen,
       sfxMuted: soundEngine.isMuted(),
-      audioMenuOpen,
+      systemMenuOpen,
+      chronicleExpanded,
       audioVolumes: soundEngine.getVolumes(),
       effectsQuality,
       zoom: camera.zoom,
@@ -1803,6 +1807,7 @@ function syncHud(): void {
         shapeMenuOpen = !shapeMenuOpen;
         if (shapeMenuOpen) {
           pendingSummonTemplateId = null;
+          systemMenuOpen = false;
           journalOpen = false;
           inventoryOpen = false;
           shopOpen = false;
@@ -1821,6 +1826,7 @@ function syncHud(): void {
         if (journalOpen) {
           pendingSummonTemplateId = null;
           shapeMenuOpen = false;
+          systemMenuOpen = false;
           inventoryOpen = false;
           shopOpen = false;
         }
@@ -1837,6 +1843,7 @@ function syncHud(): void {
         if (inventoryOpen) {
           pendingSummonTemplateId = null;
           shapeMenuOpen = false;
+          systemMenuOpen = false;
           journalOpen = false;
           shopOpen = false;
         }
@@ -1895,17 +1902,22 @@ function syncHud(): void {
         showToast(muted ? "Audio muted." : "Audio enabled.");
         syncHud();
       },
-      onToggleAudioMenu() {
-        audioMenuOpen = !audioMenuOpen;
-        if (audioMenuOpen) {
+      onToggleSystemMenu() {
+        systemMenuOpen = !systemMenuOpen;
+        if (systemMenuOpen) {
           shapeMenuOpen = false;
         }
         soundEngine.play("ui_click");
         syncHud();
       },
-      onCloseAudioMenu() {
-        if (!audioMenuOpen) return;
-        audioMenuOpen = false;
+      onCloseSystemMenu() {
+        if (!systemMenuOpen) return;
+        systemMenuOpen = false;
+        syncHud();
+      },
+      onToggleChronicle() {
+        chronicleExpanded = !chronicleExpanded;
+        soundEngine.play("ui_click");
         syncHud();
       },
       onSetMasterVolume(value) {
@@ -2607,7 +2619,7 @@ document.addEventListener(
   "pointerdown",
   (event) => {
     soundEngine.unlock();
-    if (appScreen !== "playing" || (!shapeMenuOpen && !audioMenuOpen)) return;
+    if (appScreen !== "playing" || (!shapeMenuOpen && !systemMenuOpen)) return;
     const target = event.target as HTMLElement | null;
     if (!target) return;
     let changed = false;
@@ -2620,11 +2632,11 @@ document.addEventListener(
       changed = true;
     }
     if (
-      audioMenuOpen &&
-      !target.closest(".audio-popover") &&
-      !target.closest(".sfx-toggle-btn")
+      systemMenuOpen &&
+      !target.closest(".system-popover") &&
+      !target.closest(".system-menu-btn")
     ) {
-      audioMenuOpen = false;
+      systemMenuOpen = false;
       changed = true;
     }
     if (changed) {
@@ -3390,11 +3402,13 @@ window.addEventListener("keydown", (event) => {
       armedSkillId !== null ||
       armedBombId !== null ||
       shapeMenuOpen ||
+      systemMenuOpen ||
       pendingSummonTemplateId !== null
     ) {
       armedSkillId = null;
       armedBombId = null;
       shapeMenuOpen = false;
+      systemMenuOpen = false;
       pendingSummonTemplateId = null;
     }
     syncHud();

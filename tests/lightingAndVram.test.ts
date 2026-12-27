@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { Container, Graphics, Rectangle, Sprite, Texture } from "pixi.js";
+import { Container, Filter, Graphics, Rectangle, Sprite, Texture, TextureStyle } from "pixi.js";
 import { describe, expect, it, vi } from "vitest";
 import {
   DEFAULT_LIGHTING_PRESET,
@@ -29,9 +29,16 @@ import {
   computeAmbientMultiplyColor,
 } from "../src/render/pixiLighting";
 import {
+  ISO_SELECTION_RING_SCALE_Y,
   PixiIsometricRenderer,
+  computeSelectionRingRadii,
   isSoftwareWebGLRendererString,
 } from "../src/render/pixiRenderer";
+import {
+  computeTileTintJitter,
+  configurePixelArtDefaults,
+  isPixelArtConfigured,
+} from "../src/render/pixiTextures";
 
 const TEST_DIR = path.dirname(fileURLToPath(import.meta.url));
 const DATA_DIR = path.resolve(TEST_DIR, "../data");
@@ -299,6 +306,10 @@ describe("zone transition VRAM teardown", () => {
     expect(rebuilt).not.toBeNull();
     expect(rebuilt!.groundLayer).not.toBe(groundLayer);
     expect(rebuilt!.lightingLayer).not.toBe(lightingLayer);
+    // Enforce worldOverlayLayer strictly above lightingLayer in scene graph order
+    expect(worldRoot.getChildIndex(rebuilt!.worldOverlayLayer)).toBeGreaterThan(
+      worldRoot.getChildIndex(rebuilt!.lightingLayer)
+    );
 
     // Triggering a second zone transition increments teardown cleanly
     renderer.onZoneTransition("wardens_gate");
@@ -365,7 +376,8 @@ describe("Phase 3 atmospheric effects, Corruption grading & Effects quality pers
       highFrayed.corruptionGradeAlpha
     );
 
-    // Reduced disables post-processing filters, bloom halos, and trims particle counts
+    // Reduced disables post-processing filters, bloom halos, light halos, water shimmer,
+    // dials back ambient darkness & vignette, and trims particle counts
     const reduced = resolveEffectsProfile({
       quality: "reduced",
       corruptionTier: "consumed",
@@ -377,10 +389,21 @@ describe("Phase 3 atmospheric effects, Corruption grading & Effects quality pers
     expect(reduced.applyHeatShimmer).toBe(false);
     expect(reduced.useAdditiveVfx).toBe(false);
     expect(reduced.useVfxBloomHalos).toBe(false);
+    expect(reduced.useLightHalos).toBe(false);
+    expect(reduced.useWaterShimmer).toBe(false);
+    expect(reduced.ambientDarknessScale).toBeLessThan(1);
+    expect(reduced.ambientDarknessScale).toBeGreaterThan(0.4);
+    expect(reduced.vignetteStrength).toBeLessThan(1);
     expect(reduced.ambientParticleCount).toBeLessThan(
       highConsumedCrucible.ambientParticleCount
     );
     expect(reduced.ambientParticleCount).toBeGreaterThan(0);
+
+    // High profile preserves full ambient darkness, halos, shimmer, and vignette
+    expect(highUnblemished.ambientDarknessScale).toBe(1);
+    expect(highUnblemished.useLightHalos).toBe(true);
+    expect(highUnblemished.useWaterShimmer).toBe(true);
+    expect(highUnblemished.vignetteStrength).toBe(1);
 
     // Canvas fallback automatically skips WebGL-only filters
     const canvasFallback = resolveEffectsProfile({
@@ -480,5 +503,32 @@ describe("Phase 3 atmospheric effects, Corruption grading & Effects quality pers
     ).toBe(false);
     expect(isSoftwareWebGLRendererString("Apple M3 Pro")).toBe(false);
     expect(isSoftwareWebGLRendererString("Mesa Intel(R) Iris(R) Xe Graphics")).toBe(false);
+  });
+
+  it("configures nearest-neighbor texture scaling, filter resolution inheritance, isometric ring ratios, and bounded tile tint jitter", () => {
+    configurePixelArtDefaults();
+    expect(TextureStyle.defaultOptions.scaleMode).toBe("nearest");
+    expect(Filter.defaultOptions.resolution).toBe("inherit");
+    expect(isPixelArtConfigured()).toBe(true);
+
+    expect(ISO_SELECTION_RING_SCALE_Y).toBe(0.5);
+    const ring = computeSelectionRingRadii(20, 1.5);
+    expect(ring.rx).toBeCloseTo(30, 6);
+    expect(ring.ry).toBeCloseTo(15, 6);
+    expect(ring.ry / ring.rx).toBeCloseTo(0.5, 6);
+
+    // Tile tint jitter is deterministic and strictly bounded within ±5%
+    const samples: number[] = [];
+    for (let y = 0; y < 8; y++) {
+      for (let x = 0; x < 8; x++) {
+        const j1 = computeTileTintJitter(x, y);
+        const j2 = computeTileTintJitter(x, y);
+        expect(j1).toBe(j2);
+        expect(Math.abs(j1)).toBeLessThanOrEqual(0.05);
+        samples.push(j1);
+      }
+    }
+    expect(Math.max(...samples)).toBeGreaterThan(0.02);
+    expect(Math.min(...samples)).toBeLessThan(-0.02);
   });
 });

@@ -9,8 +9,8 @@
 - [x] Pass `npm run check:hygiene`, `npx tsc --noEmit`, `npm test`, and commit Phase 1.
 
 ## Phase 2: HUD Viewport Polish, Tests, Docs & PR (Commit 2)
-- [ ] Make the Combat Log compact/collapsible when idle and consolidate secondary utility buttons (`Save`, `Load`, `New`, `SFX`, `Effects`) into a clean compact menu/drawer so ~15–20% more vertical dungeon area is visible while preserving hotkeys.
-- [ ] Style the Combat Log scrollbar with dark-theme CSS (`scrollbar-color` and `::-webkit-scrollbar`) and fix the `PARTY` panel header clipping near `[Q/E]`.
-- [ ] Add/update unit and Playwright E2E tests covering crisp zoom presets, lighting/effects reduced mode, and updated HUD controls with zero console errors.
-- [ ] Bump `package.json` to `0.31.1`, run `npm run docs:sync`, update `CHANGELOG.md`, `README.md`, and `docs/GDD.md`.
-- [ ] Verify `npm run check:hygiene`, `npx tsc --noEmit`, `npm test`, `npm run test:e2e`, and `npm run build` all pass, check off `todos.md`, commit Phase 2, push, and open PR.
+- [x] Make the Combat Log compact/collapsible when idle and consolidate secondary utility buttons (`Save`, `Load`, `New`, `SFX`, `Effects`) into a clean compact menu/drawer so ~15–20% more vertical dungeon area is visible while preserving hotkeys.
+- [x] Style the Combat Log scrollbar with dark-theme CSS (`scrollbar-color` and `::-webkit-scrollbar`) and fix the `PARTY` panel header clipping near `[Q/E]`.
+- [x] Add/update unit and Playwright E2E tests covering crisp zoom presets, lighting/effects reduced mode, and updated HUD controls with zero console errors.
+- [x] Bump `package.json` to `0.31.1`, run `npm run docs:sync`, update `CHANGELOG.md`, `README.md`, and `docs/GDD.md`.
+- [x] Verify `npm run check:hygiene`, `npx tsc --noEmit`, `npm test`, `npm run test:e2e`, and `npm run build` all pass, check off `todos.md`, commit Phase 2, push, and open PR.
