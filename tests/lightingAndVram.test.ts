@@ -28,7 +28,10 @@ import {
   DynamicLightingSystem,
   computeAmbientMultiplyColor,
 } from "../src/render/pixiLighting";
-import { PixiIsometricRenderer } from "../src/render/pixiRenderer";
+import {
+  PixiIsometricRenderer,
+  isSoftwareWebGLRendererString,
+} from "../src/render/pixiRenderer";
 
 const TEST_DIR = path.dirname(fileURLToPath(import.meta.url));
 const DATA_DIR = path.resolve(TEST_DIR, "../data");
@@ -461,5 +464,21 @@ describe("Phase 3 atmospheric effects, Corruption grading & Effects quality pers
     effects.disposeAll(worldRoot);
     expect(effects.getActivePoolCount()).toBe(0);
     worldRoot.destroy({ children: true });
+  });
+
+  it("identifies software-emulated WebGL renderers while preserving hardware GPUs", () => {
+    expect(
+      isSoftwareWebGLRendererString(
+        "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)))"
+      )
+    ).toBe(true);
+    expect(isSoftwareWebGLRendererString("llvmpipe (LLVM 15.0.7, 256 bits)")).toBe(true);
+    expect(
+      isSoftwareWebGLRendererString(
+        "ANGLE (NVIDIA, NVIDIA GeForce RTX 4070 Direct3D11 vs_5_0 ps_5_0)"
+      )
+    ).toBe(false);
+    expect(isSoftwareWebGLRendererString("Apple M3 Pro")).toBe(false);
+    expect(isSoftwareWebGLRendererString("Mesa Intel(R) Iris(R) Xe Graphics")).toBe(false);
   });
 });

@@ -338,6 +338,44 @@ function drawDashedEllipse(
   }
 }
 
+const SOFTWARE_WEBGL_PATTERN = /swiftshader|llvmpipe|softpipe|software rasterizer|mesa offscreen/i;
+
+export function isSoftwareWebGLRendererString(rendererStr: string): boolean {
+  return SOFTWARE_WEBGL_PATTERN.test(rendererStr);
+}
+
+/**
+ * Probes whether WebGL is backed by a slow CPU software emulator (e.g. SwiftShader
+ * or llvmpipe on headless Linux CI runners) so PixiJS v8 can cleanly use its
+ * built-in CanvasRenderer fallback instead of stalling on software rasterization.
+ */
+function isSoftwareWebGL(): boolean {
+  if (typeof document === "undefined") return false;
+  try {
+    const probe = document.createElement("canvas");
+    probe.width = 1;
+    probe.height = 1;
+    const gl = (probe.getContext("webgl2", { failIfMajorPerformanceCaveat: true }) ??
+      probe.getContext("webgl", { failIfMajorPerformanceCaveat: true })) as
+      | WebGLRenderingContext
+      | WebGL2RenderingContext
+      | null;
+    if (!gl) return true;
+    let rendererStr = String(gl.getParameter(gl.RENDERER) ?? "");
+    const debugInfo = gl.getExtension("WEBGL_debug_renderer_info");
+    if (debugInfo) {
+      const unmasked = gl.getParameter(debugInfo.UNMASKED_RENDERER_WEBGL);
+      if (typeof unmasked === "string" && unmasked.length > 0) {
+        rendererStr = `${rendererStr} ${unmasked}`;
+      }
+    }
+    gl.getExtension("WEBGL_lose_context")?.loseContext();
+    return isSoftwareWebGLRendererString(rendererStr);
+  } catch {
+    return false;
+  }
+}
+
 /**
  * PixiJS v8 isometric renderer maintaining 1:1 visual and behavioral parity
  * with the game's headless `src/core/` snapshot contract and structured 5-layer scene graph.
@@ -460,10 +498,12 @@ export class PixiIsometricRenderer {
       failIfMajorPerformanceCaveat: true,
     };
 
+    const preferredBackend = isSoftwareWebGL() ? "canvas" : "webgl";
+
     try {
       await this.app.init({
         ...baseInitOptions,
-        preference: "webgl",
+        preference: preferredBackend,
       });
     } catch {
       // Headless CI / software-only fallback if WebGL context creation throws
