@@ -7,6 +7,7 @@ import {
   DEFAULT_LIGHTING_PRESET,
   collectZoneLightSources,
   computeFlickerMultiplier,
+  computeOrganicFlameVariation,
   createFactionCatalog,
   createGameSession,
   createLightingCatalog,
@@ -18,7 +19,9 @@ import {
 import {
   AtmosphericEffectsSystem,
   EFFECTS_QUALITY_STORAGE_KEY,
+  GRIMDARK_GRADE_FRAG,
   loadEffectsQuality,
+  resolveCorruptionGradeParams,
   resolveEffectsProfile,
   saveEffectsQuality,
   toggleEffectsQuality,
@@ -26,6 +29,7 @@ import {
 } from "../src/render/pixiEffects";
 import {
   DynamicLightingSystem,
+  LIGHTMAP_SCALE,
   computeAmbientMultiplyColor,
 } from "../src/render/pixiLighting";
 import {
@@ -70,12 +74,16 @@ describe("data/lighting.json schema & 100% zone coverage", () => {
     }
   });
 
-  it("assigns dark dungeon lighting to cellar/cistern and bright daylight to ashfall_outpost", () => {
+  it("assigns deep dark-fantasy dungeon lighting to cellar/cistern/alcove and restrained overcast daylight to ashfall_outpost", () => {
     const catalog = createLightingCatalog(rawLighting, zoneIndex.zones);
     const cellar = getZoneLightingPreset(catalog, "foundry_cellar");
+    const alcove = getZoneLightingPreset(catalog, "smugglers_alcove");
+    const cistern = getZoneLightingPreset(catalog, "sunken_cistern");
     const outpost = getZoneLightingPreset(catalog, "ashfall_outpost");
-    expect(cellar.darknessOpacity).toBeGreaterThanOrEqual(0.45);
+    expect(cellar.darknessOpacity).toBeGreaterThanOrEqual(0.7);
     expect(cellar.playerLantern).toBe(true);
+    expect(alcove.darknessOpacity).toBeGreaterThanOrEqual(0.7);
+    expect(cistern.darknessOpacity).toBeGreaterThanOrEqual(0.7);
     expect(outpost.darknessOpacity).toBeLessThanOrEqual(0.1);
     expect(outpost.playerLantern).toBe(false);
   });
@@ -127,7 +135,7 @@ describe("data/lighting.json schema & 100% zone coverage", () => {
 });
 
 describe("dynamic lighting math & auto-binding", () => {
-  it("computes deterministic bounded sinusoidal flicker", () => {
+  it("computes deterministic bounded multi-frequency organic flame flicker (radius + intensity)", () => {
     expect(computeFlickerMultiplier(1.5, 0.5, 0, 6)).toBe(1);
     const samples = [0, 0.2, 0.4, 0.6, 0.8, 1.0, 1.2].map((t) =>
       computeFlickerMultiplier(t, 1.2, 0.12, 6.4)
@@ -139,6 +147,15 @@ describe("dynamic lighting math & auto-binding", () => {
     const min = Math.min(...samples);
     const max = Math.max(...samples);
     expect(max - min).toBeGreaterThan(0.05);
+
+    const flameA = computeOrganicFlameVariation(0.75, 1.4, 0.12, 6.4);
+    const flameB = computeOrganicFlameVariation(0.75, 1.4, 0.12, 6.4);
+    expect(flameA).toEqual(flameB);
+    expect(flameA.radiusScale).toBeGreaterThanOrEqual(0.84);
+    expect(flameA.radiusScale).toBeLessThanOrEqual(1.16);
+    expect(flameA.intensityScale).toBeGreaterThanOrEqual(0.8);
+    expect(flameA.intensityScale).toBeLessThanOrEqual(1.2);
+    expect(flameA.radiusScale).not.toBe(flameA.intensityScale);
   });
 
   it("interpolates multiplicative ambient color cleanly between white and ambientTint", () => {
@@ -331,14 +348,98 @@ describe("zone transition VRAM teardown", () => {
     expect(renderer.getStats().activeZoneId).toBe("wardens_gate");
   });
 
-  it("detaches and destroys DynamicLightingSystem offscreen stage cleanly", () => {
+  it("creates, resizes, renders via PixiJS v8 options syntax, and destroys the half-res linear RenderTexture cleanly", () => {
     const lightingLayer = new Container();
     const system = new DynamicLightingSystem();
     system.attach(lightingLayer);
     expect(lightingLayer.children.length).toBe(2);
 
+    const lightmapSprite = lightingLayer.getChildAt(0) as Sprite;
+    expect(lightmapSprite.blendMode).toBe("multiply");
+
+    // 1. Resize creates a half-resolution linear-filtered RenderTexture
+    system.resize(1280, 720);
+    const rt1 = system.getLightmapTexture();
+    expect(rt1).not.toBeNull();
+    expect(system.getLightmapDimensions()).toEqual({
+      width: Math.ceil(1280 * LIGHTMAP_SCALE),
+      height: Math.ceil(720 * LIGHTMAP_SCALE),
+    });
+    expect(rt1!.source.scaleMode).toBe("linear");
+    expect(system.getRenderTargetAllocationCount()).toBe(1);
+
+    // Calling resize with identical dimensions reuses the existing RenderTexture
+    system.resize(1280, 720);
+    expect(system.getLightmapTexture()).toBe(rt1);
+    expect(system.getRenderTargetAllocationCount()).toBe(1);
+
+    // 2. Resizing to a new viewport explicitly destroys the previous RenderTexture
+    const destroySpy1 = vi.spyOn(rt1!, "destroy");
+    system.resize(1920, 1080);
+    expect(destroySpy1).toHaveBeenCalledWith(true);
+    const rt2 = system.getLightmapTexture();
+    expect(rt2).not.toBeNull();
+    expect(rt2).not.toBe(rt1);
+    expect(system.getLightmapDimensions()).toEqual({
+      width: Math.ceil(1920 * LIGHTMAP_SCALE),
+      height: Math.ceil(1080 * LIGHTMAP_SCALE),
+    });
+    expect(system.getRenderTargetAllocationCount()).toBe(2);
+
+    // 3. update() invokes PixiJS v8 renderer.render({ container, target, clear: true, clearColor })
+    const cellarSession = createGameSession(
+      cellarAndCampZones.foundry_cellar,
+      factionCatalog
+    );
+    const renderCalls: Array<Record<string, unknown>> = [];
+    const mockRenderer = {
+      render: vi.fn((opts: Record<string, unknown>) => {
+        renderCalls.push(opts);
+      }),
+    };
+    const catalog = createLightingCatalog(rawLighting);
+    const cellarPreset = getZoneLightingPreset(catalog, "foundry_cellar");
+
+    system.update(
+      mockRenderer as unknown as Parameters<DynamicLightingSystem["update"]>[0],
+      cellarSession,
+      {
+        hoveredTile: null,
+        reachableTiles: [],
+        attackableIds: [],
+        walkPath: [],
+        floatingTexts: [],
+        spellVfx: [],
+        unitRenderPos: new Map(),
+        camera: { x: 0, y: 0, zoom: 1 },
+        armedSkill: null,
+        skillTargetUnitIds: new Set(),
+        skillTargetTileKeys: new Set(),
+        timeSeconds: 1.25,
+        nowMs: 1250,
+      },
+      cellarPreset,
+      { x: 0, y: 0, zoom: 1 },
+      1920,
+      1080,
+      Texture.WHITE
+    );
+
+    expect(mockRenderer.render).toHaveBeenCalledTimes(1);
+    expect(renderCalls[0].target).toBe(rt2);
+    expect(renderCalls[0].clear).toBe(true);
+    expect(typeof renderCalls[0].clearColor).toBe("string");
+    expect(renderCalls[0].container).toBeInstanceOf(Container);
+    expect(system.isLightmapActive()).toBe(true);
+    expect(system.getLastActiveLightCount()).toBeGreaterThan(0);
+
+    // 4. detachAndDestroy() explicitly destroys the live RenderTexture
+    const destroySpy2 = vi.spyOn(rt2!, "destroy");
     system.detachAndDestroy();
+    expect(destroySpy2).toHaveBeenCalledWith(true);
+    expect(system.getLightmapTexture()).toBeNull();
     expect(system.getLastActiveLightCount()).toBe(0);
+    expect(system.isLightmapActive()).toBe(false);
     lightingLayer.destroy({ children: true });
   });
 });
@@ -354,9 +455,12 @@ describe("Phase 3 atmospheric effects, Corruption grading & Effects quality pers
     });
     expect(highUnblemished.useAdditiveVfx).toBe(true);
     expect(highUnblemished.useVfxBloomHalos).toBe(true);
+    expect(highUnblemished.applyGrimdarkGrade).toBe(true);
     expect(highUnblemished.applyCorruptionFilter).toBe(false);
     expect(highUnblemished.applyHeatShimmer).toBe(false);
     expect(highUnblemished.ambientParticleCount).toBeGreaterThan(25);
+    expect(highUnblemished.brazierEmbersPerSource).toBeGreaterThanOrEqual(4);
+    expect(highUnblemished.shadowMistCount).toBeGreaterThanOrEqual(10);
 
     const highConsumedCrucible = resolveEffectsProfile({
       quality: "high",
@@ -399,6 +503,7 @@ describe("Phase 3 atmospheric effects, Corruption grading & Effects quality pers
       heatShimmer: true,
       isWebGL: true,
     });
+    expect(reduced.applyGrimdarkGrade).toBe(false);
     expect(reduced.applyCorruptionFilter).toBe(false);
     expect(reduced.applyHeatShimmer).toBe(false);
     expect(reduced.useAdditiveVfx).toBe(false);
@@ -406,12 +511,18 @@ describe("Phase 3 atmospheric effects, Corruption grading & Effects quality pers
     expect(reduced.useLightHalos).toBe(false);
     expect(reduced.useWaterShimmer).toBe(false);
     expect(reduced.ambientDarknessScale).toBeLessThan(1);
-    expect(reduced.ambientDarknessScale).toBeGreaterThan(0.4);
+    expect(reduced.ambientDarknessScale).toBeGreaterThan(0.6);
     expect(reduced.vignetteStrength).toBeLessThan(1);
     expect(reduced.ambientParticleCount).toBeLessThan(
       highConsumedCrucible.ambientParticleCount
     );
     expect(reduced.ambientParticleCount).toBeGreaterThan(0);
+    expect(reduced.brazierEmbersPerSource).toBeLessThan(
+      highConsumedCrucible.brazierEmbersPerSource
+    );
+    expect(reduced.shadowMistCount).toBeLessThan(
+      highConsumedCrucible.shadowMistCount
+    );
 
     // High profile preserves full ambient darkness, halos, shimmer, and vignette
     expect(highUnblemished.ambientDarknessScale).toBe(1);
@@ -419,7 +530,7 @@ describe("Phase 3 atmospheric effects, Corruption grading & Effects quality pers
     expect(highUnblemished.useWaterShimmer).toBe(true);
     expect(highUnblemished.vignetteStrength).toBe(1);
 
-    // Canvas fallback automatically skips WebGL-only filters
+    // Canvas fallback automatically skips WebGL-only filters (including grimdark grading)
     const canvasFallback = resolveEffectsProfile({
       quality: "high",
       corruptionTier: "consumed",
@@ -427,6 +538,7 @@ describe("Phase 3 atmospheric effects, Corruption grading & Effects quality pers
       heatShimmer: true,
       isWebGL: false,
     });
+    expect(canvasFallback.applyGrimdarkGrade).toBe(false);
     expect(canvasFallback.applyCorruptionFilter).toBe(false);
     expect(canvasFallback.applyHeatShimmer).toBe(false);
   });
@@ -453,7 +565,26 @@ describe("Phase 3 atmospheric effects, Corruption grading & Effects quality pers
     expect(loadEffectsQuality(null)).toBe("high");
   });
 
-  it("attaches pooled ambient particles, syncs Corruption filters, and disposes cleanly", () => {
+  it("attaches pooled ambient particles, brazier embers, and shadow mist, verifies GLSL ES 3.0 shader invariants, and disposes cleanly", () => {
+    // Verify single-pass dark-fantasy shader uses valid GLSL ES 3.0 & premultiplied-alpha safety
+    expect(GRIMDARK_GRADE_FRAG).toContain("in vec2 vTextureCoord;");
+    expect(GRIMDARK_GRADE_FRAG).toContain("out vec4 finalColor;");
+    expect(GRIMDARK_GRADE_FRAG).toContain("texture(uTexture, uv)");
+    expect(GRIMDARK_GRADE_FRAG).toContain("tex.rgb / tex.a");
+    expect(GRIMDARK_GRADE_FRAG).toContain("rgb * tex.a");
+    expect(GRIMDARK_GRADE_FRAG).not.toContain("gl_FragColor");
+    expect(GRIMDARK_GRADE_FRAG).not.toContain("texture2D(");
+
+    // Corruption parameters escalate smoothly from unblemished to consumed
+    const unblemishedParams = resolveCorruptionGradeParams("unblemished");
+    const ashenParams = resolveCorruptionGradeParams("ashen");
+    const frayedParams = resolveCorruptionGradeParams("frayed");
+    const consumedParams = resolveCorruptionGradeParams("consumed");
+    expect(unblemishedParams.desat).toBe(0);
+    expect(ashenParams.desat).toBeGreaterThan(0);
+    expect(frayedParams.desat).toBeGreaterThan(ashenParams.desat);
+    expect(consumedParams.desat).toBeGreaterThan(frayedParams.desat);
+
     const worldRoot = new Container();
     const vfxLayer = new Container();
     worldRoot.addChild(vfxLayer);
@@ -461,7 +592,9 @@ describe("Phase 3 atmospheric effects, Corruption grading & Effects quality pers
     const effects = new AtmosphericEffectsSystem();
     effects.attachParticles(vfxLayer, Texture.WHITE);
     expect(effects.getActivePoolCount()).toBeGreaterThanOrEqual(30);
-    expect(vfxLayer.children.length).toBe(1);
+    expect(effects.getBrazierEmberPoolCount()).toBeGreaterThanOrEqual(32);
+    expect(effects.getShadowMistPoolCount()).toBeGreaterThanOrEqual(12);
+    expect(vfxLayer.children.length).toBe(3);
 
     const highProfile = resolveEffectsProfile({
       quality: "high",
@@ -470,8 +603,15 @@ describe("Phase 3 atmospheric effects, Corruption grading & Effects quality pers
       heatShimmer: true,
       isWebGL: true,
     });
-    effects.updateParticles(highProfile, 1.0, 1280, 720);
-    effects.updateParticles(highProfile, 1.05, 1280, 720);
+    effects.updateParticles(highProfile, 1.0, 1280, 720, 0.72);
+    effects.updateParticles(highProfile, 1.05, 1280, 720, 0.72);
+    effects.updateBrazierEmbers(
+      [{ sx: 320, sy: 240, phase: 1.5, liftPx: 34, spreadPx: 9 }],
+      1,
+      highProfile,
+      1.05,
+      1.0
+    );
     // In headless Node (no DOM/WebGL context), syncPostProcessing degrades safely without throwing
     effects.syncPostProcessing(
       worldRoot,
@@ -488,7 +628,14 @@ describe("Phase 3 atmospheric effects, Corruption grading & Effects quality pers
       heatShimmer: true,
       isWebGL: true,
     });
-    effects.updateParticles(reducedProfile, 1.5, 1280, 720);
+    effects.updateParticles(reducedProfile, 1.5, 1280, 720, 0.5);
+    effects.updateBrazierEmbers(
+      [{ sx: 320, sy: 240, phase: 1.5, liftPx: 34, spreadPx: 9 }],
+      1,
+      reducedProfile,
+      1.5,
+      1.0
+    );
     effects.syncPostProcessing(
       worldRoot,
       new Rectangle(0, 0, 1280, 720),
@@ -497,9 +644,12 @@ describe("Phase 3 atmospheric effects, Corruption grading & Effects quality pers
       1.5
     );
     expect(worldRoot.filters).toBeNull();
+    expect(effects.isGrimdarkFilterApplied()).toBe(false);
 
     effects.disposeAll(worldRoot);
     expect(effects.getActivePoolCount()).toBe(0);
+    expect(effects.getBrazierEmberPoolCount()).toBe(0);
+    expect(effects.getShadowMistPoolCount()).toBe(0);
     worldRoot.destroy({ children: true });
   });
 

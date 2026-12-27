@@ -180,13 +180,21 @@ test.describe("Ashen Covenant — Browser E2E Smoke Suite", () => {
     await expect(page.locator(".roster-title")).toHaveText("Party");
     await expect(page.getByRole("button", { name: "Journal [J]" })).toBeVisible();
 
-    // Verify PARTY header and [Q/E] badge fit cleanly without clipping
+    // Verify PARTY header, [Q/E] badge, and selected portrait card fit cleanly without left-edge clipping
+    const rosterStackBox = await page.locator(".roster-stack").boundingBox();
     const rosterHeaderBox = await page.locator(".roster-header").boundingBox();
     const rosterHintBox = await page.locator(".roster-hint").boundingBox();
+    const selectedPortraitBox = await page.locator(".portrait-card.selected").boundingBox();
+    expect(rosterStackBox).not.toBeNull();
     expect(rosterHeaderBox).not.toBeNull();
     expect(rosterHintBox).not.toBeNull();
+    expect(selectedPortraitBox).not.toBeNull();
     expect(rosterHintBox!.x + rosterHintBox!.width).toBeLessThanOrEqual(
       rosterHeaderBox!.x + rosterHeaderBox!.width + 1
+    );
+    expect(selectedPortraitBox!.x).toBeGreaterThanOrEqual(rosterStackBox!.x + 3);
+    expect(selectedPortraitBox!.x + selectedPortraitBox!.width).toBeLessThanOrEqual(
+      rosterStackBox!.x + rosterStackBox!.width + 1
     );
 
     // Verify compact idle HUD bottom dock height and collapsible Combat Log

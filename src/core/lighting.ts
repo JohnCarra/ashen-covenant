@@ -118,8 +118,9 @@ export interface DynamicLightSource {
 }
 
 /**
- * Deterministic sinusoidal flicker factor centered at 1.0, combining a primary
- * flame wave with a subtle secondary harmonic so torches feel alive without jitter.
+ * Deterministic multi-frequency flicker factor centered at 1.0, combining a slow
+ * thermal breath, a primary flame wave, and a crisp high-frequency flutter so
+ * braziers and torches feel organic without mechanical repetition.
  */
 export function computeFlickerMultiplier(
   timeSeconds: number,
@@ -130,10 +131,36 @@ export function computeFlickerMultiplier(
   if (!Number.isFinite(amplitude) || amplitude <= 0) {
     return 1;
   }
-  const primary = Math.sin(timeSeconds * speed + phase);
-  const harmonic = Math.sin(timeSeconds * speed * 1.73 + phase * 1.37) * 0.35;
-  const normalized = (primary + harmonic) / 1.35;
+  const slowBreath = Math.sin(timeSeconds * speed * 0.53 + phase * 0.71) * 0.45;
+  const primary = Math.sin(timeSeconds * speed + phase) * 0.38;
+  const flutter = Math.sin(timeSeconds * speed * 2.37 + phase * 1.93) * 0.17;
+  const normalized = slowBreath + primary + flutter;
   return Math.max(0.4, 1 + normalized * amplitude);
+}
+
+/**
+ * Computes independent organic radius and intensity flicker multipliers for
+ * firelight sources so flame pools breathe and shimmer naturally.
+ */
+export function computeOrganicFlameVariation(
+  timeSeconds: number,
+  phase: number,
+  amplitude: number,
+  speed: number
+): { readonly radiusScale: number; readonly intensityScale: number } {
+  const radiusScale = computeFlickerMultiplier(
+    timeSeconds,
+    phase,
+    amplitude,
+    speed * 0.92
+  );
+  const intensityScale = computeFlickerMultiplier(
+    timeSeconds,
+    phase + 1.47,
+    amplitude * 1.15,
+    speed * 1.18
+  );
+  return { radiusScale, intensityScale };
 }
 
 function classifyConstructLight(unitName: string): {

@@ -8,7 +8,7 @@ import {
 } from "pixi.js";
 import {
   collectZoneLightSources,
-  computeFlickerMultiplier,
+  computeOrganicFlameVariation,
   type DynamicLightKind,
   type DynamicLightSource,
   type ZoneLightingPreset,
@@ -231,18 +231,13 @@ export class DynamicLightingSystem {
       const sx = screen.sx;
       const sy = screen.sy - light.liftPx * zoom;
 
-      const radiusFlicker = computeFlickerMultiplier(
-        time,
-        light.phase,
-        light.flickerAmp,
-        light.flickerSpeed
-      );
-      const intensityFlicker = computeFlickerMultiplier(
-        time,
-        light.phase + 1.13,
-        light.flickerAmp * 0.85,
-        light.flickerSpeed * 1.21
-      );
+      const { radiusScale: radiusFlicker, intensityScale: intensityFlicker } =
+        computeOrganicFlameVariation(
+          time,
+          light.phase,
+          light.flickerAmp,
+          light.flickerSpeed
+        );
       const radiusScreen = light.radiusPx * zoom * radiusFlicker;
 
       if (

@@ -9,10 +9,10 @@
 - [x] Pass `npm run check:hygiene`, `npx tsc --noEmit`, `npm test`, and commit Phase 1.
 
 ## Phase 2: Single-Pass Grimdark Shader, Living Atmosphere, HUD Fix, Tests, Docs & PR (Commit 2)
-- [ ] Build a single-pass GLSL ES 3.0 dark-fantasy color-grading `Filter` (`Filter.from` / `GlProgram.from`, premultiplied-alpha safe, `filterArea = app.screen`, `resolution: 'inherit'`) applying subtle shadow crush, S-curve contrast, and cold-shadow / warm-highlight split-toning unified with Corruption-tier grading (bypassed cleanly on `Effects: Reduced` or non-WebGL Canvas fallback).
-- [ ] Upgrade brazier/torch lights to organic multi-frequency flicker, add rising ember sparks above active braziers, and add subtle low-opacity drifting mist/ash haze in shadowed zones (respecting `Effects: Reduced` and VRAM pooling).
-- [ ] Add crisp dark translucent pill backgrounds behind floating world labels (e.g., exit signs) so text stays legible against both dark shadows and warm firelight.
-- [ ] Inspect `src/ui/` and fix the left-edge bleed/clipping artifact beside the `PARTY` panel's active character portrait card.
-- [ ] Add/update unit tests covering `tacticalFloorLayer` ordering, lightmap `RenderTexture` resize/disposal cleanup, `data/lighting.json` invariants, and shader/reduced-effects fallback, plus verify Playwright E2E passes with zero console errors.
-- [ ] Bump `package.json` to `0.31.2`, run `npm run docs:sync`, update `CHANGELOG.md`, `README.md`, and `docs/GDD.md`.
-- [ ] Verify `npm run check:hygiene`, `npx tsc --noEmit`, `npm test`, `npm run test:e2e`, and `npm run build` all pass, check off `todos.md`, commit Phase 2, push, and open PR.
+- [x] Build a single-pass GLSL ES 3.0 dark-fantasy color-grading `Filter` (`Filter.from` / `GlProgram.from`, premultiplied-alpha safe, `filterArea = app.screen`, `resolution: 'inherit'`) applying subtle shadow crush, S-curve contrast, and cold-shadow / warm-highlight split-toning unified with Corruption-tier grading (bypassed cleanly on `Effects: Reduced` or non-WebGL Canvas fallback).
+- [x] Upgrade brazier/torch lights to organic multi-frequency flicker, add rising ember sparks above active braziers, and add subtle low-opacity drifting mist/ash haze in shadowed zones (respecting `Effects: Reduced` and VRAM pooling).
+- [x] Add crisp dark translucent pill backgrounds behind floating world labels (e.g., exit signs) so text stays legible against both dark shadows and warm firelight.
+- [x] Inspect `src/ui/` and fix the left-edge bleed/clipping artifact beside the `PARTY` panel's active character portrait card.
+- [x] Add/update unit tests covering `tacticalFloorLayer` ordering, lightmap `RenderTexture` resize/disposal cleanup, `data/lighting.json` invariants, and shader/reduced-effects fallback, plus verify Playwright E2E passes with zero console errors.
+- [x] Bump `package.json` to `0.31.2`, run `npm run docs:sync`, update `CHANGELOG.md`, `README.md`, and `docs/GDD.md`.
+- [x] Verify `npm run check:hygiene`, `npx tsc --noEmit`, `npm test`, `npm run test:e2e`, and `npm run build` all pass, check off `todos.md`, commit Phase 2, push, and open PR.

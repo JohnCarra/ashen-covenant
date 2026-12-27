@@ -3,7 +3,6 @@ import {
   Color,
   Container,
   Graphics,
-  Rectangle,
   Sprite,
   Text,
   Texture,
@@ -17,7 +16,10 @@ import {
 } from "./animationPipeline";
 import type { Combatant } from "../core/combat";
 import { isInBounds, manhattanDistance } from "../core/grid";
-import { DEFAULT_LIGHTING_PRESET } from "../core/lighting";
+import {
+  DEFAULT_LIGHTING_PRESET,
+  computeOrganicFlameVariation,
+} from "../core/lighting";
 import {
   getChestFlagId,
   type FacingDirection,
@@ -81,6 +83,7 @@ import {
   AtmosphericEffectsSystem,
   resolveEffectsProfile,
   type ResolvedEffectsProfile,
+  type ScreenFireEmitter,
 } from "./pixiEffects";
 import { DynamicLightingSystem } from "./pixiLighting";
 import {
@@ -177,6 +180,13 @@ interface DrawableEntry {
   lever: ZoneLever | null;
   forge: ZoneForge | null;
   exit: ZoneExit | null;
+}
+
+interface EntityLabelEntry {
+  readonly container: Container;
+  readonly pill: Graphics;
+  readonly text: Text;
+  lastPillSig: string;
 }
 
 interface BarkDisplayEntry {
@@ -462,7 +472,7 @@ export class PixiIsometricRenderer {
   private currentUseAdditiveVfx = true;
 
   // Cached Text/Bark displays (destroyed promptly on expiry or zone transition)
-  private readonly entityLabelTexts = new Map<string, Text>();
+  private readonly entityLabelTexts = new Map<string, EntityLabelEntry>();
   private readonly activeEntityLabelKeys = new Set<string>();
   private readonly popupTexts = new Map<string, Text>();
   private readonly activePopupKeys = new Set<string>();
@@ -486,6 +496,14 @@ export class PixiIsometricRenderer {
   private drawableCount = 0;
   private readonly visibleActorPool: { x: number; y: number }[] = [];
   private visibleActorCount = 0;
+  private readonly fireEmitterPool: {
+    sx: number;
+    sy: number;
+    phase: number;
+    liftPx: number;
+    spreadPx: number;
+  }[] = [];
+  private fireEmitterCount = 0;
   private readonly cachedAttackableSet = new Set<string>();
   private readonly activeDeathFadeIds = new Set<string>();
 
@@ -856,6 +874,27 @@ export class PixiIsometricRenderer {
     this.visibleActorCount++;
   }
 
+  private pushFireEmitter(
+    sx: number,
+    sy: number,
+    phase: number,
+    liftPx: number,
+    spreadPx: number
+  ): void {
+    let entry = this.fireEmitterPool[this.fireEmitterCount];
+    if (!entry) {
+      entry = { sx, sy, phase, liftPx, spreadPx };
+      this.fireEmitterPool.push(entry);
+    } else {
+      entry.sx = sx;
+      entry.sy = sy;
+      entry.phase = phase;
+      entry.liftPx = liftPx;
+      entry.spreadPx = spreadPx;
+    }
+    this.fireEmitterCount++;
+  }
+
   private pushDrawable(
     kind: DrawableKind,
     sortKey: number,
@@ -1177,8 +1216,23 @@ export class PixiIsometricRenderer {
     this.animatedEntities.endFrame();
     this.pruneEntityLabels();
 
-    // --- 3. VFX Layer (Additive combat bloom + pooled ambient particles) ---
-    this.effectsSystem.updateParticles(effectsProfile, timeSeconds, vw, vh);
+    // --- 3. VFX Layer (Additive combat bloom + pooled ambient particles, embers & mist) ---
+    const effectiveDarkness =
+      activeLightingPreset.darknessOpacity * effectsProfile.ambientDarknessScale;
+    this.effectsSystem.updateParticles(
+      effectsProfile,
+      timeSeconds,
+      vw,
+      vh,
+      effectiveDarkness
+    );
+    this.effectsSystem.updateBrazierEmbers(
+      this.fireEmitterPool as readonly ScreenFireEmitter[],
+      this.fireEmitterCount,
+      effectsProfile,
+      timeSeconds,
+      zoom
+    );
     this.vfxSpritePool.beginFrame();
     if (this.vfxGraphicsDirty) {
       this.vfxGraphics.clear();
@@ -1243,11 +1297,11 @@ export class PixiIsometricRenderer {
     // --- 5. World Overlay Layer (Floating Popups & NPC Speech Barks) ---
     this.renderWorldOverlayLayer(session, options, camera, vw, vh, zoom);
 
-    // Corruption-tier ColorMatrixFilter & optional furnace heat shimmer on worldRoot
+    // Single-pass GLSL ES 3.0 dark-fantasy color-grading filter unified with Corruption tier
     if (this.worldRoot) {
       this.effectsSystem.syncPostProcessing(
         this.worldRoot,
-        new Rectangle(0, 0, vw, vh),
+        this.app.screen,
         effectsProfile,
         corruptionTier,
         timeSeconds
@@ -1875,6 +1929,7 @@ export class PixiIsometricRenderer {
 
     this.drawableCount = 0;
     this.visibleActorCount = 0;
+    this.fireEmitterCount = 0;
 
     let attackableSet: ReadonlySet<string>;
     if (options.attackableSet) {
@@ -2531,14 +2586,20 @@ export class PixiIsometricRenderer {
           const visible = entry.vis === 2;
           this.emitContactShadow(entry.sx, entry.sy, 22 * zoom, zoom, visible ? 0.36 : 0.2, baseZ, 3);
           if (visible) {
-            const flick = (0.58 + Math.sin(timeSeconds * 7.5 + entry.extra) * 0.16);
+            const { radiusScale, intensityScale } = computeOrganicFlameVariation(
+              timeSeconds,
+              entry.extra,
+              0.15,
+              7.2
+            );
             const glow = this.entitySpritePool!.acquire(this.atlas.getBrazierGlowTexture(), baseZ + 1);
             glow.anchor.set(0.5, 0.5);
             glow.position.set(Math.round(entry.sx), Math.round(entry.sy - 26 * zoom));
-            const glowSize = Math.round(92 * zoom);
+            const glowSize = Math.round(92 * zoom * radiusScale);
             glow.width = glowSize;
             glow.height = glowSize;
-            glow.alpha = flick;
+            glow.alpha = Math.min(0.88, 0.58 * intensityScale);
+            this.pushFireEmitter(entry.sx, entry.sy, entry.extra, 22, 16);
           }
           this.emitTownProp(
             TOWN_PROP_KEYS.bonfire,
@@ -2662,14 +2723,21 @@ export class PixiIsometricRenderer {
           const visible = entry.vis === 2;
           this.emitContactShadow(entry.sx, entry.sy, 24 * zoom, zoom, visible ? 0.44 : 0.22, baseZ, 3);
           if (visible) {
-            const flick = 0.56 + Math.sin(timeSeconds * 6.5) * 0.14;
+            const forgePhase = entry.gx * 1.4 + entry.gy * 0.9;
+            const { radiusScale, intensityScale } = computeOrganicFlameVariation(
+              timeSeconds,
+              forgePhase,
+              0.13,
+              6.1
+            );
             const glow = this.entitySpritePool!.acquire(this.atlas.getBrazierGlowTexture(), baseZ + 1);
             glow.anchor.set(0.5, 0.5);
             glow.position.set(Math.round(entry.sx), Math.round(entry.sy - 32 * zoom));
-            const glowSize = Math.round(84 * zoom);
+            const glowSize = Math.round(84 * zoom * radiusScale);
             glow.width = glowSize;
             glow.height = glowSize;
-            glow.alpha = flick;
+            glow.alpha = Math.min(0.84, 0.56 * intensityScale);
+            this.pushFireEmitter(entry.sx, entry.sy, forgePhase, 30, 12);
           }
           this.emitTownProp(
             TOWN_PROP_KEYS.forge,
@@ -3055,14 +3123,20 @@ export class PixiIsometricRenderer {
   ): void {
     this.emitContactShadow(cx, cy, 17 * zoom, zoom, visible ? 0.42 : 0.22, zIndex, 2);
     if (visible) {
-      const flick = 0.58 + Math.sin(time * 8 + phase) * 0.16;
+      const { radiusScale, intensityScale } = computeOrganicFlameVariation(
+        time,
+        phase,
+        0.14,
+        6.8
+      );
       const glow = this.entitySpritePool!.acquire(this.atlas.getBrazierGlowTexture(), zIndex + 1);
       glow.anchor.set(0.5, 0.5);
       glow.position.set(Math.round(cx), Math.round(cy - 36 * zoom));
-      const glowSize = Math.round(76 * zoom);
+      const glowSize = Math.round(78 * zoom * radiusScale);
       glow.width = glowSize;
       glow.height = glowSize;
-      glow.alpha = flick;
+      glow.alpha = Math.min(0.86, 0.58 * intensityScale);
+      this.pushFireEmitter(cx, cy, phase, 34, 9);
     }
     const tex = this.atlas.getAssetTexture(getPropAssetKey("brazier"));
     if (tex) {
@@ -3080,8 +3154,8 @@ export class PixiIsometricRenderer {
     g.alpha = visible ? 1 : 0.45;
     g.rect(-5, -14, 10, 14).fill(0x2b2f38);
     if (visible) {
-      const flick = Math.sin(time * 8 + phase) * 1.4;
-      g.circle(0, -18 + flick, 5).fill(0xff8c2b);
+      const { radiusScale } = computeOrganicFlameVariation(time, phase, 0.16, 7.2);
+      g.circle(0, -18 + (radiusScale - 1) * 8, 5 * radiusScale).fill(0xff8c2b);
     }
   }
 
@@ -3217,8 +3291,12 @@ export class PixiIsometricRenderer {
       labelY,
       useTownGate ? "#f2ffe8" : "#d9ffe3",
       9,
-      'Georgia, serif',
-      2
+      "Georgia, serif",
+      2,
+      {
+        withPill: true,
+        borderColor: useTownGate ? 0xc2d8a6 : 0x7cd49c,
+      }
     );
   }
 
@@ -3439,12 +3517,21 @@ export class PixiIsometricRenderer {
     fill: string,
     fontSize: number,
     fontFamily: string,
-    strokeWidth: number
+    strokeWidth: number,
+    pillOptions?: {
+      readonly withPill?: boolean;
+      readonly borderColor?: number;
+    }
   ): void {
     this.activeEntityLabelKeys.add(key);
-    let label = this.entityLabelTexts.get(key);
-    if (!label) {
-      label = new Text({
+    const withPill = pillOptions?.withPill ?? false;
+    const borderColor = pillOptions?.borderColor ?? 0xcfb682;
+
+    let entry = this.entityLabelTexts.get(key);
+    if (!entry) {
+      const container = new Container();
+      const pill = new Graphics({ roundPixels: true });
+      const text = new Text({
         text: content,
         style: {
           fontFamily,
@@ -3457,21 +3544,46 @@ export class PixiIsometricRenderer {
         anchor: 0.5,
         roundPixels: true,
       });
-      this.entityLabelGroup!.addChild(label);
-      this.entityLabelTexts.set(key, label);
+      container.addChild(pill, text);
+      this.entityLabelGroup!.addChild(container);
+      entry = { container, pill, text, lastPillSig: "" };
+      this.entityLabelTexts.set(key, entry);
     } else {
-      if (label.text !== content) label.text = content;
-      if (label.style.fontSize !== fontSize) label.style.fontSize = fontSize;
-      if (label.style.fill !== fill) label.style.fill = fill;
+      if (entry.text.text !== content) entry.text.text = content;
+      if (entry.text.style.fontSize !== fontSize) entry.text.style.fontSize = fontSize;
+      if (entry.text.style.fill !== fill) entry.text.style.fill = fill;
     }
-    label.visible = true;
-    label.position.set(x, y);
+
+    const pillSig = withPill ? `${content}:${fontSize}:${borderColor}` : "none";
+    if (entry.lastPillSig !== pillSig) {
+      entry.lastPillSig = pillSig;
+      entry.pill.clear();
+      if (withPill) {
+        const padX = 7;
+        const padY = 3;
+        const textW = Math.max(24, Math.ceil(entry.text.width));
+        const textH = Math.max(fontSize + 2, Math.ceil(entry.text.height));
+        const boxW = textW + padX * 2;
+        const boxH = textH + padY * 2;
+        const radius = Math.min(6, Math.floor(boxH / 2));
+        entry.pill
+          .roundRect(Math.round(-boxW / 2), Math.round(-boxH / 2), boxW, boxH, radius)
+          .fill({ color: 0x0b0d14, alpha: 0.78 })
+          .stroke({ color: borderColor, alpha: 0.62, width: 1 });
+        entry.pill.visible = true;
+      } else {
+        entry.pill.visible = false;
+      }
+    }
+
+    entry.container.visible = true;
+    entry.container.position.set(x, y);
   }
 
   private pruneEntityLabels(): void {
-    for (const [key, label] of this.entityLabelTexts) {
+    for (const [key, entry] of this.entityLabelTexts) {
       if (!this.activeEntityLabelKeys.has(key)) {
-        label.destroy();
+        entry.container.destroy({ children: true });
         this.entityLabelTexts.delete(key);
       }
     }
