@@ -9,7 +9,12 @@ const HEX_COLOR_PATTERN = /^#[0-9a-fA-F]{6}$/;
 export const AmbientParticleStyleSchema = z.enum(["none", "ash", "embers", "dust"]);
 export type AmbientParticleStyle = z.infer<typeof AmbientParticleStyleSchema>;
 
-export const LightingModeSchema = z.enum(["dungeon", "twilight", "daylight"]);
+export const LightingModeSchema = z.enum([
+  "dungeon",
+  "twilight",
+  "overcast",
+  "daylight",
+]);
 export type LightingMode = z.infer<typeof LightingModeSchema>;
 
 export const PlayerLanternModeSchema = z.enum(["auto", "always", "off"]);
@@ -37,6 +42,22 @@ export const DEFAULT_DAYLIGHT_SUN_VECTOR: Readonly<SunVector> = Object.freeze({
   x: -0.82,
   y: -0.57,
 });
+
+/** Minimum readable brightness floor for actors in darkened dungeon rooms. */
+export const DEFAULT_ACTOR_MIN_BRIGHTNESS = 0.68;
+
+export interface PlayableTileBounds {
+  readonly minGx: number;
+  readonly maxGx: number;
+  readonly minGy: number;
+  readonly maxGy: number;
+}
+
+export interface ActorBrightnessResult {
+  readonly rawBrightness: number;
+  readonly effectiveBrightness: number;
+  readonly boostDelta: number;
+}
 
 export interface Point2D {
   readonly x: number;
@@ -99,8 +120,8 @@ export interface LightingCatalog {
 export const DEFAULT_LIGHTING_PRESET: ZoneLightingPreset = Object.freeze({
   zoneId: "_default",
   lightingMode: "dungeon",
-  ambientTint: "#0c1222",
-  darknessOpacity: 0.62,
+  ambientTint: "#1a2538",
+  darknessOpacity: 0.68,
   playerLantern: true,
   playerLanternMode: "auto",
   playerLanternRadius: 142,
@@ -719,6 +740,303 @@ export function computeDaylightSunShadowVector(
 }
 
 /**
+ * Computes the effective perceptual luminance (0..1) of a zone's multiplicative
+ * ambient shadow floor from its `#RRGGBB` ambient tint and `darknessOpacity`.
+ */
+export function computeAmbientLuminance(
+  ambientTintHex: string,
+  darknessOpacity: number
+): number {
+  const clamped = Math.max(
+    0,
+    Math.min(0.9, Number.isFinite(darknessOpacity) ? darknessOpacity : 0)
+  );
+  let tr = 0.08;
+  let tg = 0.11;
+  let tb = 0.17;
+  if (HEX_COLOR_PATTERN.test(ambientTintHex)) {
+    const num = Number.parseInt(ambientTintHex.slice(1), 16);
+    tr = ((num >> 16) & 0xff) / 255;
+    tg = ((num >> 8) & 0xff) / 255;
+    tb = (num & 0xff) / 255;
+  }
+  const r = 1 - clamped * (1 - tr);
+  const g = 1 - clamped * (1 - tg);
+  const b = 1 - clamped * (1 - tb);
+  return 0.299 * r + 0.587 * g + 0.114 * b;
+}
+
+/**
+ * Computes the interior playable tile bounding box of a zone grid so drifting
+ * ambient particles (ash, embers, dust, mist) stay strictly inside playable
+ * walls and never spawn or drift in outer black viewport margins.
+ */
+export function computePlayableTileBounds(
+  grid: Pick<GridMap, "width" | "height" | "tiles">,
+  inset = 0.2
+): PlayableTileBounds {
+  const w = Math.max(1, grid.width);
+  const h = Math.max(1, grid.height);
+  const safeInset = Number.isFinite(inset) ? Math.max(0, inset) : 0.2;
+
+  let minX = w;
+  let maxX = -1;
+  let minY = h;
+  let maxY = -1;
+
+  // Prefer interior non-wall floor tiles (excluding perimeter exit cutouts)
+  const startX = w > 2 ? 1 : 0;
+  const endX = w > 2 ? w - 2 : w - 1;
+  const startY = h > 2 ? 1 : 0;
+  const endY = h > 2 ? h - 2 : h - 1;
+
+  for (let y = startY; y <= endY; y++) {
+    const row = grid.tiles[y];
+    if (!row) continue;
+    for (let x = startX; x <= endX; x++) {
+      if (row[x] !== "wall") {
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+      }
+    }
+  }
+
+  // Fallback to all non-wall tiles if interior scan was empty
+  if (maxX < minX || maxY < minY) {
+    for (let y = 0; y < h; y++) {
+      const row = grid.tiles[y];
+      if (!row) continue;
+      for (let x = 0; x < w; x++) {
+        if (row[x] !== "wall") {
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+        }
+      }
+    }
+  }
+
+  // Fallback to full grid bounds if map has no open tiles
+  if (maxX < minX || maxY < minY) {
+    minX = 0;
+    maxX = w - 1;
+    minY = 0;
+    maxY = h - 1;
+  }
+
+  const insetX = Math.min(safeInset, Math.max(0, (maxX - minX) * 0.25));
+  const insetY = Math.min(safeInset, Math.max(0, (maxY - minY) * 0.25));
+
+  return {
+    minGx: minX + insetX,
+    maxGx: maxX - insetX,
+    minGy: minY + insetY,
+    maxGy: maxY - insetY,
+  };
+}
+
+/**
+ * Tests whether a 2D tile coordinate falls strictly inside playable map bounds.
+ */
+export function isPointWithinTileBounds(
+  point: Point2D,
+  bounds: PlayableTileBounds
+): boolean {
+  if (!Number.isFinite(point.x) || !Number.isFinite(point.y)) {
+    return false;
+  }
+  return (
+    point.x >= bounds.minGx &&
+    point.x <= bounds.maxGx &&
+    point.y >= bounds.minGy &&
+    point.y <= bounds.maxGy
+  );
+}
+
+/**
+ * Clamps a 2D tile coordinate strictly within playable map bounds.
+ */
+export function clampPointToTileBounds(
+  point: Point2D,
+  bounds: PlayableTileBounds
+): Point2D {
+  const cx = (bounds.minGx + bounds.maxGx) * 0.5;
+  const cy = (bounds.minGy + bounds.maxGy) * 0.5;
+  const rawX = Number.isFinite(point.x) ? point.x : cx;
+  const rawY = Number.isFinite(point.y) ? point.y : cy;
+  return {
+    x: Math.max(bounds.minGx, Math.min(bounds.maxGx, rawX)),
+    y: Math.max(bounds.minGy, Math.min(bounds.maxGy, rawY)),
+  };
+}
+
+/**
+ * Wraps a drifting 2D tile coordinate continuously within playable map bounds
+ * so ambient particles circulate evenly without escaping into the screen margin.
+ */
+export function wrapPointInTileBounds(
+  point: Point2D,
+  bounds: PlayableTileBounds
+): Point2D {
+  const spanX = bounds.maxGx - bounds.minGx;
+  const spanY = bounds.maxGy - bounds.minGy;
+  const cx = (bounds.minGx + bounds.maxGx) * 0.5;
+  const cy = (bounds.minGy + bounds.maxGy) * 0.5;
+
+  const rawX = Number.isFinite(point.x) ? point.x : cx;
+  const rawY = Number.isFinite(point.y) ? point.y : cy;
+
+  const wrappedX =
+    spanX <= 1e-4
+      ? bounds.minGx
+      : bounds.minGx + ((((rawX - bounds.minGx) % spanX) + spanX) % spanX);
+  const wrappedY =
+    spanY <= 1e-4
+      ? bounds.minGy
+      : bounds.minGy + ((((rawY - bounds.minGy) % spanY) + spanY) % spanY);
+
+  return { x: wrappedX, y: wrappedY };
+}
+
+/**
+ * Checks whether an ambient particle at tile coordinate `point` sits over a
+ * playable, non-wall, explored tile (rejecting outer black margins, solid walls,
+ * and unexplored Fog-of-War tiles).
+ */
+export function isPlayableAmbientParticleTile(
+  point: Point2D,
+  grid: Pick<GridMap, "width" | "height" | "tiles">,
+  bounds: PlayableTileBounds,
+  fog?: readonly (readonly number[])[]
+): boolean {
+  if (!isPointWithinTileBounds(point, bounds)) {
+    return false;
+  }
+  const tx = Math.round(point.x);
+  const ty = Math.round(point.y);
+  if (tx < 0 || ty < 0 || tx >= grid.width || ty >= grid.height) {
+    return false;
+  }
+  if (grid.tiles[ty]?.[tx] === "wall") {
+    return false;
+  }
+  if (fog && (fog[ty]?.[tx] ?? 0) === 0) {
+    return false;
+  }
+  return true;
+}
+
+/**
+ * Checks whether a fire/brazier/bonfire tile is immediately behind a foreground
+ * south-west `(x, y + 1)` or south-east `(x + 1, y)` wall tile in isometric
+ * projection so additive flame bloom never bleeds over exterior wall faces.
+ */
+export function isFlameBloomOccludedByForegroundWall(
+  gx: number,
+  gy: number,
+  grid: Pick<GridMap, "width" | "height" | "tiles">
+): boolean {
+  const tx = Math.round(gx);
+  const ty = Math.round(gy);
+  const wallSW =
+    ty + 1 < grid.height &&
+    tx >= 0 &&
+    tx < grid.width &&
+    grid.tiles[ty + 1]?.[tx] === "wall";
+  const wallSE =
+    tx + 1 < grid.width &&
+    ty >= 0 &&
+    ty < grid.height &&
+    grid.tiles[ty]?.[tx + 1] === "wall";
+  return wallSW || wallSE;
+}
+
+/**
+ * Computes a softer angled directional shadow vector for open-air overcast zones
+ * with reduced stretch, offset, and shadow opacity compared to direct sunlight.
+ */
+export function computeOvercastShadowVector(
+  sunVector?: SunVector
+): DirectionalShadowVector {
+  const base = computeDaylightSunShadowVector(sunVector);
+  return {
+    tileDx: base.tileDx,
+    tileDy: base.tileDy,
+    screenDx: base.screenDx,
+    screenDy: base.screenDy,
+    stretch: 1.24,
+    offsetPx: 4.5,
+    alphaScale: 0.62,
+    hasDirectionalLight: true,
+  };
+}
+
+/**
+ * Pure actor minimum-brightness floor helper: clamps an actor's effective
+ * brightness to at least `minFloor` (default 0.68) while preserving full warm
+ * light illumination up to 1.0, returning the additive `boostDelta` required.
+ */
+export function computeActorBrightnessFloor(
+  rawBrightness: number,
+  minFloor = DEFAULT_ACTOR_MIN_BRIGHTNESS
+): ActorBrightnessResult {
+  const safeMin = Number.isFinite(minFloor)
+    ? Math.max(0, Math.min(1, minFloor))
+    : DEFAULT_ACTOR_MIN_BRIGHTNESS;
+  const raw = Number.isFinite(rawBrightness)
+    ? Math.max(0, Math.min(1, rawBrightness))
+    : 0;
+  const effectiveBrightness = Math.max(safeMin, raw);
+  const boostDelta = Math.max(0, effectiveBrightness - raw);
+  return {
+    rawBrightness: raw,
+    effectiveBrightness,
+    boostDelta,
+  };
+}
+
+/**
+ * Estimates the unoccluded tile-space illumination reaching an actor at `actorPos`
+ * from the zone's multiplicative ambient floor plus all active unoccluded point lights.
+ */
+export function estimateActorTileIllumination(
+  actorPos: Point2D,
+  ambientLuminance: number,
+  lights: readonly DynamicLightSource[],
+  occluders?: readonly OccluderSegment[]
+): number {
+  let illum = Number.isFinite(ambientLuminance)
+    ? Math.max(0, Math.min(1, ambientLuminance))
+    : 0;
+
+  for (let i = 0; i < lights.length; i++) {
+    const light = lights[i];
+    if (light.intensity <= 0.01) continue;
+    const radiusTiles = pxRadiusToTileRadius(light.radiusPx);
+    if (radiusTiles <= 0) continue;
+    const dist = Math.hypot(actorPos.x - light.gx, actorPos.y - light.gy);
+    if (dist >= radiusTiles) continue;
+    if (
+      occluders &&
+      occluders.length > 0 &&
+      !hasSegmentLineOfSight({ x: light.gx, y: light.gy }, actorPos, occluders)
+    ) {
+      continue;
+    }
+    const falloff = Math.pow(Math.max(0, 1 - dist / radiusTiles), 1.35);
+    illum += light.intensity * falloff;
+    if (illum >= 1) {
+      return 1;
+    }
+  }
+
+  return Math.max(0, Math.min(1, illum));
+}
+
+/**
  * Deterministic multi-frequency flicker factor centered at 1.0, combining a slow
  * thermal breath, a primary flame wave, and a crisp high-frequency flutter so
  * braziers and torches feel organic without mechanical repetition.
@@ -817,10 +1135,10 @@ export function collectZoneLightSources(
         gx: prop.position.x,
         gy: prop.position.y,
         liftPx: 30,
-        radiusPx: 184,
-        color: "#ff9b42",
+        radiusPx: 268,
+        color: "#ff9d47",
         intensity: 0.96 * visScale,
-        flickerAmp: 0.12,
+        flickerAmp: 0.11,
         flickerSpeed: 6.4,
         phase,
         isDynamic: false,
@@ -832,10 +1150,10 @@ export function collectZoneLightSources(
         gx: prop.position.x,
         gy: prop.position.y,
         liftPx: 24,
-        radiusPx: 248,
-        color: "#ff8c34",
+        radiusPx: 348,
+        color: "#ff903a",
         intensity: 1.0 * visScale,
-        flickerAmp: 0.14,
+        flickerAmp: 0.13,
         flickerSpeed: 7.2,
         phase,
         isDynamic: false,
@@ -850,7 +1168,7 @@ export function collectZoneLightSources(
           gx: prop.position.x,
           gy: prop.position.y,
           liftPx: 30,
-          radiusPx: 132,
+          radiusPx: 168,
           color: "#6cf2e8",
           intensity: 0.85 * visScale,
           flickerAmp: 0.08,
@@ -866,9 +1184,9 @@ export function collectZoneLightSources(
         gx: prop.position.x,
         gy: prop.position.y,
         liftPx: 28,
-        radiusPx: 148,
-        color: "#ffb660",
-        intensity: 0.88 * visScale,
+        radiusPx: 216,
+        color: "#ffb866",
+        intensity: 0.9 * visScale,
         flickerAmp: 0.1,
         flickerSpeed: 5.8,
         phase,
@@ -889,10 +1207,10 @@ export function collectZoneLightSources(
       gx: forge.x,
       gy: forge.y,
       liftPx: 28,
-      radiusPx: 196,
-      color: "#ff7828",
+      radiusPx: 284,
+      color: "#ff7e2e",
       intensity: 0.98 * visScale,
-      flickerAmp: 0.12,
+      flickerAmp: 0.11,
       flickerSpeed: 6.1,
       phase: forge.x * 1.4 + forge.y * 0.9,
       isDynamic: false,
@@ -913,7 +1231,7 @@ export function collectZoneLightSources(
       gx: ex.x,
       gy: ex.y,
       liftPx: 28,
-      radiusPx: 152,
+      radiusPx: 188,
       color: "#7ee8a4",
       intensity: 0.84 * visScale,
       flickerAmp: 0.06,
@@ -935,7 +1253,7 @@ export function collectZoneLightSources(
         gx: session.exitTile.x,
         gy: session.exitTile.y,
         liftPx: 28,
-        radiusPx: 152,
+        radiusPx: 188,
         color: "#7ee8a4",
         intensity: 0.84 * (vis === 2 ? 1 : 0.45),
         flickerAmp: 0.06,
@@ -986,6 +1304,7 @@ export function collectZoneLightSources(
       const lanternMode = preset.playerLanternMode ?? "auto";
       const lanternAllowed =
         preset.lightingMode !== "daylight" &&
+        preset.lightingMode !== "overcast" &&
         preset.playerLantern &&
         lanternMode !== "off";
 

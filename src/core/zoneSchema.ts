@@ -20,7 +20,12 @@ export const PositionSchema = z.object({
 
 export const ZoneThemeSchema = z.enum(["foundry_interior", "historic_daylight"]);
 
-export const ZoneLightingSchema = z.enum(["dungeon", "daylight", "twilight"]);
+export const ZoneLightingSchema = z.enum([
+  "dungeon",
+  "daylight",
+  "twilight",
+  "overcast",
+]);
 
 export const SurfaceTypeSchema = z.enum([
   "cobblestone",

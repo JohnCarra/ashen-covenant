@@ -1,0 +1,18 @@
+﻿# Feature 0.33.1: 3-Tier Common-Sense Lighting Calibration, Actor Readability Floor & Map-Bounds Particle Cleanup
+
+## Goal
+Align zone lighting with player common sense: make open-air camps (`ash_gate_camp`) full daylight, move `foundry_courtyard` to an open-air overcast ash-sky tier with no pitch-black cave shadows, calibrate indoor dungeons so multi-brazier chambers overlap warmly without losing characters in dark dead zones, clamp ambient particles strictly inside playable map bounds, and eliminate boundary wall-top light bleed.
+
+## Architectural Guardrails (Non-Negotiable)
+- **Headless Core:** `src/core/` must remain 100% decoupled with zero `pixi.js`, Web Audio, DOM, or browser imports. Keep `lightingMode` schema validation, actor minimum-brightness math, and map-bounds particle clamping helpers pure in `src/core/lighting.ts`.
+- **UI Safety:** `src/ui/` must remain free of `innerHTML` and raw dice notation.
+- **Data Discipline:** Do NOT read `data/zones.json` in full. Update existing zone entries inside Zod-validated `data/lighting.json`.
+- **PixiJS v8 Performance & Batch Discipline:**
+  - Keep standard GPU string blend modes (`"multiply"`, `"add"`) and avoid introducing per-actor blend-mode switches or per-actor filters that break sprite render batches.
+  - Preserve `tacticalFloorLayer` strictly below `ySortedEntitiesLayer`, `worldOverlayLayer` strictly above `lightingLayer`, cached visibility-polygon masks (`mask = null` before destroy), and Canvas fallback compatibility for Playwright CI.
+- **Zero New Art Assets:** Achieve all calibration, readability, and bounds fixes strictly through `data/lighting.json`, `src/core/lighting.ts`, and `src/render/`.
+- **Originality:** All code comments, lore, docs, CHANGELOG, README, GDD, and PR text must be 100% original to Ashen Covenant with ZERO mentions of any third-party games, franchises, or studios.
+
+## Phased Delivery Plan
+1. **Phase 1 — 3-Tier Lighting Architecture, Dungeon Calibration & Map-Bounds Fixes (`src/core/lighting.ts`, `data/lighting.json`, `src/render/`):** Support `"daylight"`, `"overcast"`, and `"dungeon"` lighting tiers (keeping `"twilight"` schema-compatible if referenced in legacy tests/data); switch `ash_gate_camp` to `"daylight"` alongside `ashfall_outpost`, `ashen_causeway`, and `cinderwood_ruins` (bypassing the dark cave lightmap, player lantern halo, and indoor grimdark wash while keeping closed building interiors shadowed via Fog of War); move `foundry_courtyard` to `"overcast"` (~85% even open-air ash-sky light with soft directional shadows and warm brazier accents, zero cave blackness); raise `"dungeon"` ambient floors to readable cool-slate (~35–42%) and expand brazier/torch radii by +40–50% with softer falloff so multi-brazier rooms overlap naturally; clamp all ambient embers/ash/dust particles strictly inside playable map bounds (zero dots drifting in the outer black void); and clip additive flame bloom cleanly against boundary walls.
+2. **Phase 2 — Actor Minimum Brightness Floor, Tests, Docs & PR (`src/render/`, `tests/`, docs):** Enforce a >= 65–70% actor readability brightness floor in `"dungeon"` zones so the player, constructs, NPCs, and enemies stay crisp and readable even between braziers without painting a colored floor halo around the player (and without breaking Y-sorted wall/pillar occlusion); expand `tests/lightingOcclusion.test.ts` to lock 3-tier zone assignments, ambient floor bounds, actor brightness clamping, and map-bounds particle clamping; bump `package.json` to `0.33.1`, run `npm run docs:sync`, update `CHANGELOG.md`, `README.md`, and `docs/GDD.md`, verify all gates, and open PR.

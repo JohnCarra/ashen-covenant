@@ -625,7 +625,9 @@ export function isFriendlyOutdoorTownSession(
   return (
     session.isTown &&
     !session.hostileTowns.includes(session.zoneId) &&
-    (session.zoneLighting === "daylight" || session.zoneLighting === "twilight")
+    (session.zoneLighting === "daylight" ||
+      session.zoneLighting === "twilight" ||
+      session.zoneLighting === "overcast")
   );
 }
 

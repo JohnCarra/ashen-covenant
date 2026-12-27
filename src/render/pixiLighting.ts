@@ -12,12 +12,16 @@ import {
   collectZoneLightSources,
   computeDoorStateSignature,
   computeOrganicFlameVariation,
+  computePlayableTileBounds,
   computeVisibilityPolygon,
   extractOccluderSegments,
+  isFlameBloomOccludedByForegroundWall,
+  isPointWithinTileBounds,
   pxRadiusToTileRadius,
   type DynamicLightKind,
   type DynamicLightSource,
   type OccluderSegment,
+  type PlayableTileBounds,
   type Point2D,
   type ZoneLightingPreset,
 } from "../core/lighting";
@@ -124,6 +128,7 @@ export class DynamicLightingSystem {
   private cachedGridRef: GameSessionState["combat"]["grid"] | null = null;
   private cachedPropsRef: GameSessionState["props"] | null = null;
   private activeOccluders: OccluderSegment[] = [];
+  private activePlayableBounds: PlayableTileBounds | null = null;
   private activeLights: DynamicLightSource[] = [];
   private frameCounter = 0;
   private staticMaskRebuildCount = 0;
@@ -249,9 +254,16 @@ export class DynamicLightingSystem {
         doors: session.doors,
         props: session.props,
       });
+      this.activePlayableBounds = computePlayableTileBounds(
+        session.combat.grid,
+        0.15
+      );
     }
 
-    if (preset.lightingMode === "daylight") {
+    if (
+      preset.lightingMode === "daylight" ||
+      preset.lightingMode === "overcast"
+    ) {
       this.activeLights = [];
       return { lights: this.activeLights, occluders: this.activeOccluders };
     }
@@ -386,8 +398,11 @@ export class DynamicLightingSystem {
       return;
     }
 
-    // Complete bypass in dedicated daylight mode (no cave darkness multiply pass)
-    if (preset.lightingMode === "daylight") {
+    // Complete bypass in open-air daylight and overcast modes (no cave darkness multiply pass)
+    if (
+      preset.lightingMode === "daylight" ||
+      preset.lightingMode === "overcast"
+    ) {
       this.lightmapSprite.visible = false;
       this.lightmapActive = false;
       for (const entry of this.cachedLights.values()) {
@@ -564,7 +579,24 @@ export class DynamicLightingSystem {
       );
 
       // 2. Restrained low-alpha "add" core glow strictly for hot flame cores
-      if (allowHalos && darkness >= 0.18 && isHotFlameCoreKind(light.kind)) {
+      //    contained inside interior playable bounds and not occluded by foreground walls
+      const flameContained =
+        (!this.activePlayableBounds ||
+          isPointWithinTileBounds(
+            { x: light.gx, y: light.gy },
+            this.activePlayableBounds
+          )) &&
+        !isFlameBloomOccludedByForegroundWall(
+          light.gx,
+          light.gy,
+          session.combat.grid
+        );
+      if (
+        allowHalos &&
+        darkness >= 0.18 &&
+        isHotFlameCoreKind(light.kind) &&
+        flameContained
+      ) {
         let fg = this.flameGlowSprites[usedFlameGlows];
         if (!fg) {
           fg = new Sprite({ texture: softCircleTexture, roundPixels: false });
@@ -578,12 +610,12 @@ export class DynamicLightingSystem {
         usedFlameGlows++;
         fg.visible = true;
         fg.position.set(Math.round(sx), Math.round(syFlame));
-        const coreDiam = Math.max(10, radiusScreenX * 0.34);
+        const coreDiam = Math.max(10, Math.min(46 * zoom, radiusScreenX * 0.2));
         fg.width = coreDiam;
         fg.height = coreDiam;
         fg.tint = colorNum;
         fg.alpha =
-          Math.min(0.085, 0.03 + darkness * 0.065) *
+          Math.min(0.075, 0.025 + darkness * 0.055) *
           light.intensity *
           intensityFlicker;
       }
@@ -637,6 +669,7 @@ export class DynamicLightingSystem {
     this.lastActiveLightCount = 0;
     this.activeLights = [];
     this.activeOccluders = [];
+    this.activePlayableBounds = null;
     this.cachedZoneId = "";
     this.cachedDoorSig = "";
     this.cachedGridRef = null;
