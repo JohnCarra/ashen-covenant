@@ -21,6 +21,10 @@ export const DEFAULT_MIN_HIT_CHANCE = 5;
 export const DEFAULT_MAX_HIT_CHANCE = 95;
 export const DEFAULT_CRIT_CHANCE = 10;
 export const DEFAULT_CRIT_MULTIPLIER = 1.5;
+export const MELEE_ACCURACY_BONUS = 5;
+export const MELEE_GLANCING_WINDOW = 15;
+export const MELEE_GLANCING_DAMAGE_FACTOR = 0.5;
+export const MELEE_GLANCING_MIN_RAW_HIT_CHANCE = 25;
 
 export type Faction = "player" | "enemy";
 export type CombatOutcome = "ongoing" | "victory" | "defeat";
@@ -30,6 +34,7 @@ export interface AttackProfile {
   readonly damage: string;
   readonly range: number;
   readonly apCost?: number;
+  readonly armorPenetration?: number;
   readonly ignoresWalls?: boolean;
   readonly guaranteedHit?: boolean;
   readonly allowFriendlyFire?: boolean;
@@ -48,6 +53,8 @@ export interface Combatant {
   readonly maxHp: number;
   readonly currentAp: number;
   readonly maxAp: number;
+  readonly combatStride?: number;
+  readonly strideRemaining?: number;
   readonly initiative?: number;
   readonly armor?: number;
   readonly bonusArmor?: number;
@@ -127,6 +134,7 @@ export type CombatResult<T extends object = { readonly state: CombatState }> =
 export interface AttackHitResult {
   readonly targetId: string;
   readonly hit: boolean;
+  readonly glancing?: boolean;
   readonly critical: boolean;
   readonly rawDamage: number;
   readonly finalDamage: number;
@@ -242,11 +250,22 @@ export function createCombatState(
       occupiedLiving.add(key);
     }
 
+    const combatStride =
+      unit.combatStride !== undefined ? Math.max(0, unit.combatStride) : undefined;
+    const strideRemaining =
+      combatStride !== undefined
+        ? Math.max(0, Math.min(unit.strideRemaining ?? combatStride, combatStride))
+        : unit.strideRemaining !== undefined
+          ? Math.max(0, unit.strideRemaining)
+          : undefined;
+
     return {
       ...unit,
       position: { x: unit.position.x, y: unit.position.y },
       hp: Math.max(0, Math.min(unit.hp, unit.maxHp)),
       currentAp: Math.max(0, Math.min(unit.currentAp, unit.maxAp)),
+      ...(combatStride !== undefined ? { combatStride } : {}),
+      ...(strideRemaining !== undefined ? { strideRemaining } : {}),
       attack: { ...unit.attack },
     };
   });
@@ -366,7 +385,9 @@ export function moveUnit(
     );
   }
 
-  const apSpent = path.length * DEFAULT_MOVE_AP_COST;
+  const strideAvailable = Math.max(0, unit.strideRemaining ?? 0);
+  const freeSteps = Math.min(path.length, strideAvailable);
+  const apSpent = (path.length - freeSteps) * DEFAULT_MOVE_AP_COST;
   if (unit.currentAp < apSpent) {
     return fail(
       "INSUFFICIENT_AP",
@@ -380,6 +401,9 @@ export function moveUnit(
           ...current,
           position: { x: destination.x, y: destination.y },
           currentAp: current.currentAp - apSpent,
+          ...(current.combatStride !== undefined || current.strideRemaining !== undefined
+            ? { strideRemaining: Math.max(0, strideAvailable - freeSteps) }
+            : {}),
         }
       : current
   );
@@ -407,7 +431,13 @@ export function endTurn(state: CombatState): CombatResult {
 
   const nextUnits = state.units.map((unit) =>
     unit.faction === nextActiveSide && unit.hp > 0
-      ? { ...unit, currentAp: unit.isStunned ? 0 : unit.maxAp }
+      ? {
+          ...unit,
+          currentAp: unit.isStunned ? 0 : unit.maxAp,
+          ...(unit.combatStride !== undefined
+            ? { strideRemaining: unit.isStunned ? 0 : unit.combatStride }
+            : {}),
+        }
       : unit
   );
 
@@ -435,18 +465,35 @@ function resolveHitOnTarget(
 }> {
   let currentRng = rngState;
   let isHit = true;
+  let isGlancing = false;
+  const isPhysical = attack.type === "physical" || attack.type === "melee";
+  const isMelee = isPhysical && attack.range <= 1;
 
   if (!attack.guaranteedHit) {
-    const hitChance = clamp(
+    const rawHitChance =
       DEFAULT_BASE_HIT_CHANCE +
-        (attacker.accuracy ?? 0) -
-        (target.evasion ?? 0),
+      (attacker.accuracy ?? 0) +
+      (isMelee ? MELEE_ACCURACY_BONUS : 0) -
+      (target.evasion ?? 0);
+    const hitChance = clamp(
+      rawHitChance,
       DEFAULT_MIN_HIT_CHANCE,
       DEFAULT_MAX_HIT_CHANCE
     );
     const hitRoll = nextInt(currentRng, 0, 99);
     currentRng = hitRoll.state;
     isHit = hitRoll.value < hitChance;
+    if (
+      !isHit &&
+      isMelee &&
+      rawHitChance >= MELEE_GLANCING_MIN_RAW_HIT_CHANCE
+    ) {
+      const glancingCeiling = Math.min(100, hitChance + MELEE_GLANCING_WINDOW);
+      if (hitRoll.value < glancingCeiling) {
+        isHit = true;
+        isGlancing = true;
+      }
+    }
   }
 
   if (!isHit) {
@@ -479,13 +526,12 @@ function resolveHitOnTarget(
     100
   );
   let critical = false;
-  if (critChance > 0) {
+  if (!isGlancing && critChance > 0) {
     const critRoll = nextInt(currentRng, 0, 99);
     currentRng = critRoll.state;
     critical = critRoll.value < critChance;
   }
 
-  const isPhysical = attack.type === "physical" || attack.type === "melee";
   const attackBonus =
     Math.max(0, attacker.bonusDamage ?? 0) +
     (isPhysical ? 0 : Math.max(0, attacker.bonusSpellDamage ?? 0));
@@ -496,9 +542,17 @@ function resolveHitOnTarget(
     : rolledTotal;
   const rawArmor =
     Math.max(0, target.armor ?? 0) + Math.max(0, target.bonusArmor ?? 0);
-  const armor = Math.max(0, rawArmor - Math.max(0, target.armorPenalty ?? 0));
+  const armorPen = Math.max(0, attack.armorPenetration ?? 0);
+  const armor = Math.max(
+    0,
+    rawArmor - Math.max(0, target.armorPenalty ?? 0) - armorPen
+  );
   const bonusDamage = Math.max(0, target.bonusDamageTaken ?? 0);
-  const finalDamage = Math.max(1, rawDamage - armor) + bonusDamage;
+  const postArmor = Math.max(1, rawDamage - armor);
+  const mitigatedDamage = isGlancing
+    ? Math.max(1, Math.floor(postArmor * MELEE_GLANCING_DAMAGE_FACTOR))
+    : postArmor;
+  const finalDamage = mitigatedDamage + bonusDamage;
   const targetHpAfter = Math.max(0, target.hp - finalDamage);
   const killed = targetHpAfter === 0;
 
@@ -518,6 +572,7 @@ function resolveHitOnTarget(
     hitResult: {
       targetId: target.id,
       hit: true,
+      ...(isGlancing ? { glancing: true } : {}),
       critical,
       rawDamage,
       finalDamage,

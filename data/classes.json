@@ -37,13 +37,16 @@
     "mechanicsBonus": 0,
     "leadershipBonus": 1,
     "meleeDamage": "1d10+5",
+    "meleeApCost": 3,
+    "meleeArmorPenetration": 2,
+    "combatStride": 1,
     "defaultSkills": [
       "melee_strike",
       "war_ward",
       "cinder_bolt",
       "mend_construct"
     ],
-    "tagline": "Armored front-liner built for heavy melee blows, natural plating, and protective wards."
+    "tagline": "Armored front-liner built for brisk armor-piercing blows, combat stride, and protective wards."
   },
   {
     "id": "ash_hexer",

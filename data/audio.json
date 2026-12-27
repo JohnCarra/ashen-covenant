@@ -1,0 +1,270 @@
+{
+  "version": 1,
+  "defaultCrossfadeMs": 900,
+  "sfx": {
+    "footstep": {
+      "files": [
+        "assets/audio/sfx/footstep_01.ogg",
+        "assets/audio/sfx/footstep_02.ogg",
+        "assets/audio/sfx/footstep_03.ogg"
+      ],
+      "volume": 0.45,
+      "pitchJitter": 0.05,
+      "gainJitter": 0.05
+    },
+    "melee_swing": {
+      "files": [
+        "assets/audio/sfx/melee_swing_01.ogg",
+        "assets/audio/sfx/melee_swing_02.ogg",
+        "assets/audio/sfx/melee_swing_03.ogg"
+      ],
+      "volume": 0.65,
+      "pitchJitter": 0.05,
+      "gainJitter": 0.05
+    },
+    "melee_hit": {
+      "files": [
+        "assets/audio/sfx/melee_hit_01.ogg",
+        "assets/audio/sfx/melee_hit_02.ogg",
+        "assets/audio/sfx/melee_hit_03.ogg"
+      ],
+      "volume": 0.85,
+      "pitchJitter": 0.05,
+      "gainJitter": 0.05
+    },
+    "crit_hit": {
+      "files": [
+        "assets/audio/sfx/crit_hit_01.ogg",
+        "assets/audio/sfx/crit_hit_02.ogg"
+      ],
+      "volume": 0.95,
+      "pitchJitter": 0.05,
+      "gainJitter": 0.05
+    },
+    "ranged_shoot": {
+      "files": [
+        "assets/audio/sfx/ranged_shoot_01.ogg",
+        "assets/audio/sfx/ranged_shoot_02.ogg"
+      ],
+      "volume": 0.75,
+      "pitchJitter": 0.05,
+      "gainJitter": 0.05
+    },
+    "actor_death": {
+      "files": [
+        "assets/audio/sfx/actor_death_01.ogg",
+        "assets/audio/sfx/actor_death_02.ogg"
+      ],
+      "volume": 0.8,
+      "pitchJitter": 0.05,
+      "gainJitter": 0.05
+    },
+    "spell_fire": {
+      "files": [
+        "assets/audio/sfx/spell_fire_01.ogg",
+        "assets/audio/sfx/spell_fire_02.ogg"
+      ],
+      "volume": 0.8,
+      "pitchJitter": 0.05,
+      "gainJitter": 0.05
+    },
+    "spell_arcane": {
+      "files": [
+        "assets/audio/sfx/spell_arcane_01.ogg",
+        "assets/audio/sfx/spell_arcane_02.ogg"
+      ],
+      "volume": 0.72,
+      "pitchJitter": 0.05,
+      "gainJitter": 0.05
+    },
+    "heal": {
+      "files": [
+        "assets/audio/sfx/heal_01.ogg",
+        "assets/audio/sfx/heal_02.ogg"
+      ],
+      "volume": 0.72,
+      "pitchJitter": 0.05,
+      "gainJitter": 0.05
+    },
+    "status_acid": {
+      "files": [
+        "assets/audio/sfx/status_acid_01.ogg"
+      ],
+      "volume": 0.72,
+      "pitchJitter": 0.05,
+      "gainJitter": 0.05
+    },
+    "status_stun": {
+      "files": [
+        "assets/audio/sfx/status_stun_01.ogg"
+      ],
+      "volume": 0.82,
+      "pitchJitter": 0.05,
+      "gainJitter": 0.05
+    },
+    "status_snare": {
+      "files": [
+        "assets/audio/sfx/status_snare_01.ogg"
+      ],
+      "volume": 0.75,
+      "pitchJitter": 0.05,
+      "gainJitter": 0.05
+    },
+    "shape": {
+      "files": [
+        "assets/audio/sfx/construct_shape_01.ogg"
+      ],
+      "volume": 0.8,
+      "pitchJitter": 0.05,
+      "gainJitter": 0.05
+    },
+    "construct_level_up": {
+      "files": [
+        "assets/audio/sfx/construct_level_up_01.ogg"
+      ],
+      "volume": 0.8,
+      "pitchJitter": 0.05,
+      "gainJitter": 0.05
+    },
+    "construct_dismiss": {
+      "files": [
+        "assets/audio/sfx/construct_dismiss_01.ogg"
+      ],
+      "volume": 0.7,
+      "pitchJitter": 0.05,
+      "gainJitter": 0.05
+    },
+    "ui_click": {
+      "files": [
+        "assets/audio/sfx/ui_click_01.ogg",
+        "assets/audio/sfx/ui_click_02.ogg"
+      ],
+      "volume": 0.52,
+      "pitchJitter": 0.05,
+      "gainJitter": 0.05
+    },
+    "turn_end": {
+      "files": [
+        "assets/audio/sfx/turn_end_01.ogg"
+      ],
+      "volume": 0.65,
+      "pitchJitter": 0.04,
+      "gainJitter": 0.05
+    },
+    "travel": {
+      "files": [
+        "assets/audio/sfx/travel_01.ogg"
+      ],
+      "volume": 0.7,
+      "pitchJitter": 0.04,
+      "gainJitter": 0.05
+    },
+    "level_up": {
+      "files": [
+        "assets/audio/sfx/level_up_01.ogg"
+      ],
+      "volume": 0.82,
+      "pitchJitter": 0.03,
+      "gainJitter": 0.04
+    },
+    "door_open": {
+      "files": [
+        "assets/audio/sfx/door_open_01.ogg",
+        "assets/audio/sfx/door_open_02.ogg"
+      ],
+      "volume": 0.78,
+      "pitchJitter": 0.05,
+      "gainJitter": 0.05
+    },
+    "door_locked": {
+      "files": [
+        "assets/audio/sfx/door_locked_01.ogg"
+      ],
+      "volume": 0.75,
+      "pitchJitter": 0.05,
+      "gainJitter": 0.05
+    },
+    "lever_pull": {
+      "files": [
+        "assets/audio/sfx/lever_pull_01.ogg"
+      ],
+      "volume": 0.78,
+      "pitchJitter": 0.05,
+      "gainJitter": 0.05
+    },
+    "loot": {
+      "files": [
+        "assets/audio/sfx/loot_01.ogg",
+        "assets/audio/sfx/loot_02.ogg"
+      ],
+      "volume": 0.75,
+      "pitchJitter": 0.05,
+      "gainJitter": 0.05
+    },
+    "forge_craft": {
+      "files": [
+        "assets/audio/sfx/forge_craft_01.ogg"
+      ],
+      "volume": 0.85,
+      "pitchJitter": 0.05,
+      "gainJitter": 0.05
+    }
+  },
+  "ambience": {
+    "foundry_quarters": {
+      "file": "assets/audio/ambience/torchlit_halls.ogg",
+      "volume": 0.34,
+      "loop": true
+    },
+    "foundry_cellar": {
+      "file": "assets/audio/ambience/deep_cellar.ogg",
+      "volume": 0.36,
+      "loop": true
+    },
+    "foundry_courtyard": {
+      "file": "assets/audio/ambience/gate_of_ash.ogg",
+      "volume": 0.35,
+      "loop": true
+    },
+    "smugglers_alcove": {
+      "file": "assets/audio/ambience/vault_tunnels.ogg",
+      "volume": 0.34,
+      "loop": true
+    },
+    "wardens_gate": {
+      "file": "assets/audio/ambience/gate_of_ash.ogg",
+      "volume": 0.36,
+      "loop": true
+    },
+    "sunken_cistern": {
+      "file": "assets/audio/ambience/sunken_shrine.ogg",
+      "volume": 0.38,
+      "loop": true
+    },
+    "crucible_sanctum": {
+      "file": "assets/audio/ambience/crypt_below.ogg",
+      "volume": 0.4,
+      "loop": true
+    },
+    "ashfall_outpost": {
+      "file": "assets/audio/ambience/homeward_outpost.ogg",
+      "volume": 0.32,
+      "loop": true
+    },
+    "ash_gate_camp": {
+      "file": "assets/audio/ambience/last_campfire.ogg",
+      "volume": 0.34,
+      "loop": true
+    },
+    "ashen_causeway": {
+      "file": "assets/audio/ambience/lantern_steps.ogg",
+      "volume": 0.33,
+      "loop": true
+    },
+    "cinderwood_ruins": {
+      "file": "assets/audio/ambience/moonwell_glade.ogg",
+      "volume": 0.36,
+      "loop": true
+    }
+  }
+}

@@ -2943,6 +2943,44 @@ canvas#minimap-canvas {
   opacity: 0.78;
 }
 
+.audio-popover {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  right: 12px;
+  width: min(300px, calc(100vw - 24px));
+  padding: 11px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  z-index: 42;
+  border-color: var(--iron-hi);
+}
+
+.audio-slider-row {
+  display: grid;
+  grid-template-columns: 68px 1fr 38px;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: #e6d5b2;
+}
+
+.audio-slider-label {
+  font-weight: 600;
+}
+
+.audio-slider {
+  width: 100%;
+  accent-color: #d4a657;
+  cursor: pointer;
+}
+
+.audio-slider-value {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: #cbb894;
+}
+
 .effects-toggle-btn {
   min-width: 96px;
 }

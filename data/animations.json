@@ -1,0 +1,83 @@
+{
+  "version": 1,
+  "entities": {
+    "artificer": {
+      "anchorX": 0.5,
+      "anchorY": 1,
+      "states": {
+        "idle": {
+          "sheet": "assets/sprites/artificer_front_left.png",
+          "frameWidth": 128,
+          "frameHeight": 104,
+          "frameCount": 1,
+          "row": 0,
+          "startCol": 0,
+          "fps": 6,
+          "loop": true
+        },
+        "cast": {
+          "sheet": "assets/sprites/artificer_cast.png",
+          "frameWidth": 128,
+          "frameHeight": 104,
+          "frameCount": 1,
+          "row": 0,
+          "startCol": 0,
+          "fps": 10,
+          "loop": false
+        }
+      }
+    },
+    "player_iron_warden": {
+      "anchorX": 0.5,
+      "anchorY": 1,
+      "states": {
+        "idle": {
+          "sheet": "assets/sprites/iron_warden_front_left.png",
+          "frameWidth": 128,
+          "frameHeight": 104,
+          "frameCount": 1,
+          "row": 0,
+          "startCol": 0,
+          "fps": 6,
+          "loop": true
+        },
+        "attack": {
+          "sheet": "assets/sprites/iron_warden_attack.png",
+          "frameWidth": 128,
+          "frameHeight": 104,
+          "frameCount": 1,
+          "row": 0,
+          "startCol": 0,
+          "fps": 12,
+          "loop": false
+        }
+      }
+    },
+    "ash_hexer": {
+      "anchorX": 0.5,
+      "anchorY": 1,
+      "states": {
+        "idle": {
+          "sheet": "assets/sprites/ash_hexer_front_left.png",
+          "frameWidth": 128,
+          "frameHeight": 104,
+          "frameCount": 1,
+          "row": 0,
+          "startCol": 0,
+          "fps": 6,
+          "loop": true
+        },
+        "attack": {
+          "sheet": "assets/sprites/ash_hexer_attack.png",
+          "frameWidth": 128,
+          "frameHeight": 104,
+          "frameCount": 1,
+          "row": 0,
+          "startCol": 0,
+          "fps": 12,
+          "loop": false
+        }
+      }
+    }
+  }
+}

@@ -110,6 +110,7 @@ const SKILL_ICON_KEYS: Readonly<Record<string, string>> = {
   shatter_hex: "icons/icon_shatter_hex.png",
   war_ward: "icons/icon_war_ward.png",
   blight_dart: "icons/icon_blight_dart.png",
+  vanguard_lunge: "icons/icon_melee_strike.png",
 };
 
 const VFX_ASSET_KEYS: Readonly<Record<SkillVfx, string | null>> = {

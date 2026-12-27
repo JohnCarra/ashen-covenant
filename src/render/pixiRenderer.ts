@@ -9,6 +9,12 @@ import {
   Texture,
   type BLEND_MODES,
 } from "pixi.js";
+import rawAnimationRegistry from "../../data/animations.json";
+import {
+  PixiAnimatedEntityManager,
+  createAnimationRegistry,
+  resolveAnimationState,
+} from "./animationPipeline";
 import type { Combatant } from "../core/combat";
 import { isInBounds, manhattanDistance } from "../core/grid";
 import { DEFAULT_LIGHTING_PRESET } from "../core/lighting";
@@ -445,6 +451,9 @@ export class PixiIsometricRenderer {
   // Zone lifecycle & teardown telemetry
   private activeZoneId: string | null = null;
   private zoneTeardownCount = 0;
+  private readonly animatedEntities = new PixiAnimatedEntityManager(
+    createAnimationRegistry(rawAnimationRegistry)
+  );
 
   // Cached viewport dimensions & DPR
   private lastVw = 0;
@@ -631,6 +640,7 @@ export class PixiIsometricRenderer {
   public teardownZoneResources(): void {
     this.lightingSystem.detachAndDestroy();
     this.effectsSystem.detachParticles();
+    this.animatedEntities.teardownForZoneTransition();
     this.atlas.releaseZoneStatic();
 
     if (this.layers) {
@@ -1050,6 +1060,7 @@ export class PixiIsometricRenderer {
     this.entitySpritePool.beginFrame();
     this.entityGraphicsPool.beginFrame();
     this.entityHudSpritePool.beginFrame();
+    this.animatedEntities.beginFrame();
     this.activeEntityLabelKeys.clear();
 
     this.collectAndRenderEntities(
@@ -1075,6 +1086,7 @@ export class PixiIsometricRenderer {
     this.entitySpritePool.endFrame();
     this.entityGraphicsPool.endFrame();
     this.entityHudSpritePool.endFrame();
+    this.animatedEntities.endFrame();
     this.pruneEntityLabels();
 
     // --- 3. VFX Layer (Additive combat bloom + pooled ambient particles) ---
@@ -2558,6 +2570,12 @@ export class PixiIsometricRenderer {
             isPlayer: unit.isPlayer,
             playerClassId: session.playerClassId,
           });
+          const renderPos = options.unitRenderPos?.get(unit.id);
+          const isMoving = Boolean(
+            renderPos &&
+              (Math.abs(renderPos.x - unit.position.x) > 0.02 ||
+                Math.abs(renderPos.y - unit.position.y) > 0.02)
+          );
 
           this.emitIsometricFigure(
             kind,
@@ -2568,7 +2586,9 @@ export class PixiIsometricRenderer {
             timeSeconds,
             isActing,
             override,
-            baseZ
+            baseZ,
+            unit.id,
+            isMoving
           );
 
           // HP bar & tactical status badges
@@ -3225,7 +3245,9 @@ export class PixiIsometricRenderer {
     time: number,
     isActing = false,
     anim?: FigureDrawAnimOptions,
-    zIndex = 1
+    zIndex = 1,
+    entityInstanceId?: string,
+    isMoving = false
   ): void {
     const effectiveAction: boolean | EntitySpritePose =
       anim?.pose && anim.pose !== "idle" ? anim.pose : isActing;
@@ -3235,6 +3257,26 @@ export class PixiIsometricRenderer {
       effectiveAction === "cast";
     const spec = resolveEntitySprite(kind, facing, effectiveAction);
     const tex = this.atlas.getAssetTexture(spec.key);
+    const animState = resolveAnimationState({
+      pose: anim?.pose,
+      isActing,
+      isMoving,
+    });
+    const isBackFacing = facing === "nw" || facing === "ne";
+    const resolvedAnim = entityInstanceId
+      ? this.animatedEntities.resolveClip(kind, animState)
+      : null;
+    const useAnimatedClip = Boolean(
+      resolvedAnim &&
+        this.layers &&
+        (!isBackFacing ||
+          resolvedAnim.clip.frameCount > 1 ||
+          resolvedAnim.resolvedState !== "idle")
+    );
+    const animBaseTex =
+      useAnimatedClip && resolvedAnim
+        ? this.atlas.getAssetTexture(resolvedAnim.assetKey)
+        : null;
 
     const animOffsetX = (anim?.offsetX ?? 0) * zoom;
     const animOffsetY = (anim?.offsetY ?? 0) * zoom;
@@ -3295,7 +3337,50 @@ export class PixiIsometricRenderer {
     const clampedAlpha = Math.max(0, Math.min(1, spriteAlpha));
     const drawH = Math.max(1, Math.round(spec.drawHeight * zoom));
 
-    if (tex) {
+    const activeAnimSprite =
+      entityInstanceId && useAnimatedClip && resolvedAnim && animBaseTex && this.layers
+        ? this.animatedEntities.acquireOrUpdate(
+            entityInstanceId,
+            resolvedAnim,
+            animBaseTex,
+            this.layers.ySortedEntitiesLayer,
+            zIndex + 1
+          )
+        : null;
+
+    if (activeAnimSprite && resolvedAnim) {
+      const targetHeight = resolvedAnim.entry.drawHeight ?? spec.drawHeight;
+      const scale =
+        (targetHeight * zoom) / Math.max(1, resolvedAnim.clip.frameHeight);
+      const footLift = Math.round(
+        (resolvedAnim.entry.feetOffsetY ?? spec.feetOffsetY) * zoom
+      );
+      const flipX = facing === "sw" || facing === "nw";
+
+      if (!spec.hasBakedShadow) {
+        const shadow = this.entitySpritePool!.acquire(this.atlas.getDropShadowTexture(), zIndex - 1);
+        shadow.anchor.set(0.5, 0.5);
+        shadow.position.set(anchorX, Math.floor(baseAnchorY + 2));
+        shadow.width = Math.max(4, Math.round(shadowRx * scaleX * 2));
+        shadow.height = Math.max(2, Math.round(shadowRx * 0.84));
+        shadow.alpha = shadowAlpha * clampedAlpha;
+      }
+
+      activeAnimSprite.position.set(anchorX, Math.floor(anchorY + footLift + bobPx));
+      activeAnimSprite.scale.set((flipX ? -scaleX : scaleX) * scale, scaleY * scale);
+      activeAnimSprite.alpha = clampedAlpha;
+
+      if (hitFlashAlpha > 0.02) {
+        const flashTint = parseColorHex(hitFlashColor, 0xff665c);
+        const flashSp = this.entitySpritePool!.acquire(activeAnimSprite.texture, zIndex + 2);
+        flashSp.anchor.set(resolvedAnim.entry.anchorX, resolvedAnim.entry.anchorY);
+        flashSp.position.set(anchorX, Math.floor(anchorY + footLift + bobPx));
+        flashSp.scale.set((flipX ? -scaleX : scaleX) * scale, scaleY * scale);
+        flashSp.tint = flashTint;
+        flashSp.blendMode = this.currentUseAdditiveVfx ? "add" : "screen";
+        flashSp.alpha = Math.max(0, Math.min(1, hitFlashAlpha * clampedAlpha));
+      }
+    } else if (tex) {
       const scale = (spec.drawHeight * zoom) / Math.max(1, tex.height);
       const footLift = Math.round(spec.feetOffsetY * zoom);
 

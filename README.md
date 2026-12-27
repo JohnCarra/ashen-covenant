@@ -4,7 +4,7 @@
 [![CodeQL](https://github.com/JohnCarra/ashen-covenant/actions/workflows/codeql.yml/badge.svg)](https://github.com/JohnCarra/ashen-covenant/actions/workflows/codeql.yml)
 [![Deploy to GitHub Pages](https://github.com/JohnCarra/ashen-covenant/actions/workflows/pages.yml/badge.svg)](https://github.com/JohnCarra/ashen-covenant/actions/workflows/pages.yml)
 
-A medieval fantasy turn-based isometric CRPG featuring construct binding, five-way faction politics, and tactical grid combat, built with a pure headless TypeScript simulation (`src/core/`), Zod-validated JSON content (`data/`) and saves (`src/core/persistence.ts`), custom isometric PNG art, a zero-asset procedural Web Audio synthesizer, Vitest unit tests (`tests/`), and a full-viewport PixiJS v8 WebGL browser client bundled with Vite.
+A medieval fantasy turn-based isometric CRPG featuring construct binding, five-way faction politics, and tactical grid combat, built with a pure headless TypeScript simulation (`src/core/`), Zod-validated JSON content (`data/`) and saves (`src/core/persistence.ts`), custom isometric PNG art, a file-backed CC0 Web Audio engine with procedural fallback (`data/audio.json`), Vitest unit tests (`tests/`), and a full-viewport PixiJS v8 WebGL browser client bundled with Vite.
 
 **Live Play (GitHub Pages):** https://johncarra.github.io/ashen-covenant/  
 *(100% client-side static build — no backend, accounts, or tracking. Deploys automatically when PRs merge into `main`.)*
@@ -23,7 +23,7 @@ A medieval fantasy turn-based isometric CRPG featuring construct binding, five-w
 
 ---
 
-## Current State (`0.30.0`)
+## Current State (`0.31.0`)
 
 `main` ships a playable **3-Act / Chapters 1–3** branching campaign across **The Ashen Marches** and the **Daylight Outlands**, opening with a 3-slide Indentured Apprentice prologue, playable *Apprentice Quarters* intro room, lore-backed Zone/Act transitions, and the main quest spine **"The Indenture & The Fractured Seal"**:
 
@@ -31,13 +31,13 @@ A medieval fantasy turn-based isometric CRPG featuring construct binding, five-w
 <!-- AUTO-STATS:START -->
 | Metric | Count |
 | --- | --- |
-| Release Version | `0.30.0` |
+| Release Version | `0.31.0` |
 | Playable Zones | 11 (18 NPCs) |
 | Factions / Dialogues | 8 factions · 18 dialogue trees |
 | Quests & Items | 18 quests · 32 items |
-| Pure Core Modules | 32 modules (`src/core/`) · 26 Zod JSON files |
+| Pure Core Modules | 32 modules (`src/core/`) · 28 Zod JSON files |
 | Bundled Art Assets | 69 PNGs (36 sprites) |
-| Automated Test Suites | 36 Vitest suites (`tests/`) |
+| Automated Test Suites | 39 Vitest suites (`tests/`) |
 <!-- AUTO-STATS:END -->
 
 - **11 Playable Zones (Intro Quarters + Chapters 1–2 Under-Foundry + Early Starter Camp + Optional Side Vault + Chapter 3 Daylight Outlands):**
@@ -53,17 +53,17 @@ A medieval fantasy turn-based isometric CRPG featuring construct binding, five-w
   7. *The Ashen Causeway* (`20×20`, Chapter 3 Outlands) — Open-air daylight border highway with patrolling sentries, a lever-latched checkpoint gate, and road traps.
   8. *Cinderwood Ruins* (`20×20`, Chapter 3 Outlands) — Sun-bleached ruined outpost with Acid/Snare hazards, a field Forge, contraband reagent stashes, and elite outdoor raiders.
   - Zones are stored as modular per-zone files (`data/zones/<zoneId>.json` + `data/zones/index.json`), connected via both the Overworld Map (`M`, showing **Town** and **Zone Cleared** seals) and direct multi-exit zone portals (`targetSpawnId` placement), with persistent per-zone snapshots, Peace-mode living NPC routines (`src/core/townAI.ts`), post-ending **Continue Exploring** persistence, and hostile-town memory across travel and saves.
-- **3 Playable Classes & Character Creation:** Custom naming, 3 starting Attribute Points (`Vitality`, `Soul-Breath`, `Power`, `Guile`), and 4 starting skills chosen from 6:
+- **3 Playable Classes & Character Creation:** Custom naming, 3 starting Attribute Points (`Vitality`, `Soul-Breath`, `Power`, `Guile`), and 4 starting skills chosen from 7:
 
 | Class | Archetype | Base HP | Max Soul-Breath | AP / Turn | Combat Regen | Specialty |
 | --- | --- | --- | --- | --- | --- | --- |
 | **Artificer** | Binder | 75 | 150 | 7 | +12 | Deepest Soul-Breath reserves for construct armies |
-| **Iron-Warden** | Guardian | 110 | 80 | 7 | +8 | +2 natural armor, heavy melee, protective wards |
+| **Iron-Warden** | Guardian | 110 | 80 | 7 | +8 | +2 natural armor, 3-AP armor-piercing melee, 1-tile Combat Stride, protective wards |
 | **Ash-Hexer** | Agent | 85 | 130 | 6 | +10 | +3 bonus spell damage, +2 Persuasion & Lore |
 
 - **Persistent Leveling Constructs, Soul-Breath Binding & Targeted Summon Placement:** Capacity-locking Soul-Breath economy (`currentSoulBreath` / `reservedSoulBreath` / `maxSoulBreath`), active construct cap (`10`), persistent construct **Level / XP** progression (sharing combat XP with deterministic HP/Attack/Defense growth and full heal on level-up), cross-zone carry-over with closed-door-safe BFS arrival placement, friendly Hub Town construct auto-heal, **Re-absorb** (`dismissConstruct`) Soul-Breath refunds vs. death capacity-only release, interactive tile-targeted construct placement (`getValidSummonTiles`), and **6 constructs**: **Hound of Clay** (25), **Lantern Wisp** (30), **Ironback Boar** (50), Level-2 **Ash Golem** (65), and Level-3 **Obsidian Sentinel** (75, armored stun tank) & **Cinder Weaver** (70, ranged Acid caster).
 - **Leadership Skill & Diplomatic Dialogue Checks (`src/core/skills.ts`, `src/core/dialogue.ts`):** Player **Leadership** rating scales from class bonus, Guile, level, and Master Torin's Skill Trainer ranks (displayed on the Character sheet, Trainer modal, and Journal), unlocking 6 `[Leadership X]` dialogue branches across Chapters 1–3 to pacify guards peacefully, calm rogue constructs, and negotiate extra Gold/XP/faction standing.
-- **6 Skills, Spells & Tactical Statuses:** `Melee Strike`, `Cinder Bolt`, `Mend Construct` (heals & cleanses *Acid*/*Snare*), `Shatter Hex` (5-tile cross AoE + *Shattered* debuff), `War-Ward` (*Warded* mitigation buff), and `Blight Dart` (inflicts *Acid*), alongside deterministic **Acid** (start-of-turn DoT + armor reduction), **Stun** (turn-skip), and **Snare** (root allowing attacks/spells) conditions, plain-English tooltips, hotbar hover range/LoS grids, target damage pills, and spell VFX.
+- **7 Skills, Melee Reliability & Tactical Statuses:** `Melee Strike`, `Cinder Bolt`, `Mend Construct` (heals & cleanses *Acid*/*Snare*), `Shatter Hex` (5-tile cross AoE + *Shattered* debuff), `War-Ward` (*Warded* mitigation buff), `Blight Dart` (once-per-turn caustic shot inflicting *Acid*), and `Vanguard Lunge` (range-3 armor-piercing melee gap-closer), paired with melee `+5` accuracy reliability, near-miss **Glancing Blows**, **Combat Stride**, deterministic **Acid** (start-of-turn DoT + armor reduction), **Stun** (turn-skip), and **Snare** (root allowing attacks/spells) conditions, plain-English tooltips, hotbar hover range/LoS grids, target damage pills, and spell VFX.
 - **Forge / Anvil Crafting & Living Patrols (`src/core/crafting.ts`, `src/core/patrol.ts`):** Interactive **Forges** in *Foundry Courtyard* and *The Smuggler's Alcove* open a plain-English Forge Crafting modal combining 4 reagents (*Cinder Core*, *Tempered Ash-Steel*, *Vial of Corrosive Bile*, *Runed Band*), base gear, and Gold across 5 Zod-validated recipes (`data/recipes.json`) into upgraded equipment and throwable tactical bombs (*Corrosive Acid Flask*, *Kiln Concussion Bomb*, *Cinder-Web Bolas*). Patrolling enemies step along ping-pong waypoints in Peace Mode (respecting closed doors and obstacles) and trigger Combat Mode with alerts when the party enters their `aggroRadius` with clear Line of Sight.
 - **Interactive Dungeon Mechanics & Mechanics Skill (`src/core/interactivity.ts`):** Closed doors block movement, summon placement, Fog of War, and ranged Line of Sight until unlocked via keys, Mechanics checks, or linked levers; moving within 2 tiles passively scans for armed traps in LoS; stepping on armed traps triggers damage and status effects (`burn`, `poison`, `snare`, `blast`), while clicking adjacent detected traps disarms them for bonus XP (with plain-English hover tooltips, procedural SFX, and full save/zone-snapshot persistence).
 - **PixiJS v8 WebGL Isometric Renderer, Dynamic Lighting, Atmospheric VFX & 360° Camera (`0.30.0`):** Full-screen 2:1 PixiJS v8 (`preference: "webgl"`, `roundPixels: true`, `TextureStyle.defaultOptions.scaleMode = "nearest"`) 5-layer scene graph (`groundLayer`, `ySortedEntitiesLayer`, `vfxLayer`, `lightingLayer`, `worldOverlayLayer`) with pre-baked floor caching, frustum culling, explicit zone-transition VRAM teardown, Zod-validated per-zone lighting presets (`data/lighting.json`) with multiplicative darkness and flickering radial point lights auto-bound to props/relics/constructs/player lantern, GPU additive/screen combat bloom, Corruption-tier `ColorMatrixFilter` mood grading, pooled ambient particle emitters (ash motes, forge embers, cellar dust), optional furnace heat shimmer, a persisted **Effects: High / Reduced** HUD toggle, pure 360° pan/zoom camera (`src/render/camera.ts`), 2-tier occlusion-fading walls, sequenced combat animations (`src/render/combatAnimations.ts`), `Q`/`E` party cycling, and a double-tap unused-AP End Turn guard.
@@ -71,7 +71,7 @@ A medieval fantasy turn-based isometric CRPG featuring construct binding, five-w
 - **Prologue, Zone/Act Transitions & 3-Act Main Quest Spine (`0.28.0`, `src/core/story.ts`, `data/story.json`, `data/transitions.json`):** Post-character-creation 3-slide dark-ember **Prologue** with class-flavored narration, progress dots, and keyboard navigation (`Enter`/`Space`/`Escape`), lore-backed **Zone & Act Transition** overlays (first-visit readable with **Continue**, repeat-visit fast 650ms auto-fade with click-to-skip), and the 3-Act main storyline **"The Indenture & The Fractured Seal"** (*Act I: The Broken Kilns*, *Act II: The Price of Freedom*, *Act III: The Outlands Threshold*) tracked stage-by-stage in the Journal and tied directly into faction envoys and formal allegiance.
 - **Factions, Reputation & Allegiance Engine (`0.27.0`, `src/core/factions.ts`, `data/factions.json`):** Three rival political powers (**The Iron Covenant** — Order/Loyalist, **The Ashbound** — Rebel/Outlands, **The Free Artificers** — Pragmatist/Guild) alongside five regional civil-war houses, with `-100..+100` standing, five reputation tiers (*Hostile*, *Suspicious*, *Neutral*, *Trusted*, *Allied*), cross-faction rival ripples, a global **Order vs. Rebel** axis (`-100..+100`), irreversible formal allegiance locking before Envoy Kaelen in *Ashfall Outpost*, tier-based vendor/trainer price modifiers (`-15%` Allied to `+20%` Suspicious) with Hostile refusal and faction-gated stock/training, three mutually exclusive allegiance quests, subtle faction tags on gated dialogue choices, a DOM-only **Factions & Allegiance** Journal tab, and **5 corruption-aware campaign endings** (`src/core/endings.ts`) rendered as multi-slide Victory Epilogues.
 - **Unstable Ash Relics, 4-Tier Corruption Reactivity & Modular Epilogue Slide Deck (`0.29.0`, `src/core/relics.ts`, `src/core/epilogue.ts`, `data/relics.json`, `data/epilogue.json`):** Six hidden **Unstable Ash Relics** across exploration/combat zones offer a permanent **Absorb** (Soul-Breath, Power, skills, or damage at `+15`–`+25` Corruption) vs. **Seal** (`+5` Order, XP, and faction respect at `0` Corruption) choice in a DOM-only inspection modal. Four Corruption tiers (**Unblemished** `0–14`, **Ashen** `15–39`, **Frayed** `40–69`, **Consumed** `70–100`) unlock NPC reactivity (`minCorruption`/`maxCorruption`) and warp select calm dialogue choices into `[Ash-Warped]` outbursts (`corruptionHijack`). Completing the Final Decree launches a data-driven 4–5 slide **Modular Epilogue Slide Deck** assembled from sworn allegiance, Indenture Seal fate, Corruption tier, Marches outcomes, and relic legacy.
-- **Custom Art & Procedural Audio:** 69 manifest-driven PNGs (`21` core character/boss/guard sprites normalized to uniform `128×104` / `84px` standing humanoid height, `10` distinct `64×96` town NPC sprites, `7` `96×96` daylight/town props, `5` `96×96` late-game construct & Outlands creature sprites, `14` dungeon tiles/walls/props, `6` skill icons, `6` VFX sprites) with procedural fallbacks, paired with a zero-asset Web Audio SFX synthesizer and persistent mute toggle (`localStorage`).
+- **Custom Art, Data-Driven Animations & File-Backed CC0 Audio (`0.31.0`):** 69 manifest-driven PNGs with a Zod-validated PixiJS v8 frame-animation registry (`data/animations.json`, `src/render/animationPipeline.ts`, `animationSpeed = fps / 60`, seamless static-sprite fallback & zone VRAM teardown), paired with a file-backed CC0 Web Audio engine (`data/audio.json`, 49 curated `.ogg` SFX & per-zone looping ambience beds with variant selection, ±5% pitch/gain jitter, smooth zone crossfading, procedural synth fallback, and a DOM-only persisted **Audio Mixer** for Master/SFX/Ambience/Mute; see [CREDITS.md](CREDITS.md)).
 - **Hardened Local Saves:** Backward-compatible `localStorage` Save / Load / New Game protected by strict **Zod `safeParse`** schema validation (`src/core/persistence.ts`).
 
 ### Feature Milestones
@@ -114,12 +114,13 @@ See [CHANGELOG.md](CHANGELOG.md) for detailed release notes across every version
 | `0.29.0` | Cellar Exit Gate fix, camp chatter/perf optimization, Unstable Ash Relics & Modular Epilogue (`src/core/relics.ts`, `src/core/epilogue.ts`, `data/relics.json`, `data/epilogue.json`): restored clickable `foundry_cellar` Exit Gate to *Foundry Courtyard*; enforced 18–30s per-NPC bark cooldowns, max 2 active bubbles, proximity gating, and backdrop/text-layout/HUD-sync optimizations in *Ash-Gate Camp* & *Ashfall Outpost*; added 6 Unstable Ash Relics (Absorb vs. Seal), 4 Corruption tiers, `minCorruption`/`maxCorruption`/`corruptionHijack` dialogue warping, and a 4–5 slide Modular Epilogue Slide Deck with backwards-compatible save migration |
 | `0.29.1` | QA, Regression, Playwright E2E & CI/CD Hardening: full-campaign headless integration suite across all 3 faction paths × low/high Corruption (`tests/integration/campaignPaths.test.ts`), frozen legacy-save JSON fixtures (`tests/fixtures/saves/`, `tests/integration/saveMigration.test.ts`), map/transition/art/terminology hygiene guards (`scripts/check-hygiene.mjs`), Vitest V8 coverage thresholds (`npm run test:coverage`), Playwright Chromium E2E smoke suite (`tests/e2e/smoke.spec.ts`, `npm run test:e2e`), and parallel least-privilege GitHub Actions CI (`quality-and-tests`, `playwright-e2e`, `build-check`) |
 | `0.30.0` | PixiJS v8 WebGL Renderer, Dynamic Zone Lighting & Atmospheric VFX Overhaul: migrated `src/render/` onto PixiJS v8 (`pixi.js@8.24.0`) with nearest-neighbor pixel locking, structured 5-layer scene graph, explicit zone-transition VRAM teardown, and `src/core/` `pixi.js` import guard; added Zod-validated `data/lighting.json` (`src/core/lighting.ts`, `src/render/pixiLighting.ts`) with 100% zone coverage, multiplicative ambient darkness, and flickering radial lights auto-bound to braziers, bonfires, forges, Exit Gates, player lantern, Ash Relics, and bound constructs; upgraded combat VFX and telegraphs to GPU additive/screen bloom, added Corruption-tier `ColorMatrixFilter` grading, pooled ambient particle emitters, furnace heat shimmer, and a persisted DOM-only **Effects: High / Reduced** toggle (`src/render/pixiEffects.ts`, `src/ui/hud.ts`) |
+| `0.31.0` | Combat AP Balance, File-Backed CC0 Audio Engine & Data-Driven Animation Pipeline: tuned **Iron-Warden** melee economy (3-AP strikes, +2 armor penetration, 1-tile Combat Stride), added **Vanguard Lunge** gap-closer, melee `+5` accuracy + near-miss **Glancing Blows**, and 1-turn `blight_dart` burst guard locked by 3-turn balance simulation tests (`tests/combatBalance.test.ts`); replaced procedural-only audio with Zod-validated `data/audio.json` & 49 curated CC0 `.ogg` SFX/zone ambience clips (variant selection, ±5% jitter, smooth zone crossfading, procedural fallback, DOM-only Master/SFX/Ambience mixer & `CREDITS.md`); added Zod-validated `data/animations.json` & PixiJS v8 `AnimatedSprite` pipeline (`src/render/animationPipeline.ts`, `animationSpeed = fps / 60`, static-sprite fallback & zone VRAM teardown) with automated disk-existence hygiene guards |
 
 ---
 
 ## Roadmap
 
-### Planned Next (`0.30.0`+)
+### Planned Next (`0.31.0`+)
 - **Custom Outdoor Terrain Tiles:** Drop-in hand-painted outdoor terrain PNG tiles (`grass`, `dirt_road`, `timber_wall`, `ruined_wall`) into `public/assets/tiles/`.
 - **Tooling & Linting:** Introduce ESLint/Prettier formatting gates in CI.
 
@@ -184,17 +185,17 @@ ashen-covenant/
 │   │   ├── zoneSchema.ts       # Dependency-free Zod zone schemas (shared by core & Node tooling)
 │   │   └── index.ts            # Public core barrel export
 │   ├── data/               # Bundler-side data loaders (zoneData.ts via import.meta.glob)
-│   ├── render/             # PixiJS v8 WebGL isometric renderer, dynamic lighting, GPU VFX, camera & asset loader
-│   │   ├── assetLoader.ts, camera.ts, canvasRenderer.ts, combatAnimations.ts,
+│   ├── render/             # PixiJS v8 WebGL isometric renderer, frame animations, dynamic lighting, GPU VFX, camera & asset loader
+│   │   ├── animationPipeline.ts, assetLoader.ts, camera.ts, canvasRenderer.ts, combatAnimations.ts,
 │   │   ├── isoProjection.ts, minimapRenderer.ts, pixiEffects.ts, pixiLighting.ts,
 │   │   ├── pixiRenderer.ts, pixiTextures.ts, sprites.ts
-│   ├── ui/                 # Safe zero-innerHTML HUD, paper-doll inventory, shop, title, transitions & world map
+│   ├── ui/                 # Safe zero-innerHTML HUD, audio mixer, paper-doll inventory, shop, title, transitions & world map
 │   │   ├── hud.ts, inventoryModal.ts, shopModal.ts, titleFlow.ts, transitionOverlay.ts, worldMap.ts
-│   ├── audio/              # Procedural Web Audio SFX synthesizer (soundEngine.ts)
+│   ├── audio/              # File-backed CC0 Web Audio engine + procedural fallback (audioManifest.ts, soundEngine.ts)
 │   ├── main.ts             # Application loop, input wiring, save/load integration
 │   └── styles.css          # Medieval wrought-iron & parchment UI styling
 ├── data/                   # Zod-validated UTF-8 (no BOM) JSON game data
-│   ├── classes.json, constructs.json, dialogue.json, epilogue.json, factions.json,
+│   ├── animations.json, audio.json, classes.json, constructs.json, dialogue.json, epilogue.json, factions.json,
 │   ├── items.json, lighting.json, quests.json, recipes.json, relics.json, skills.json, story.json, transitions.json, worldMap.json
 │   └── zones/              # Modular per-zone JSON files (<zoneId>.json) + ordered index.json manifest
 ├── maps/                   # Tiled isometric JSON source maps (*.tmj) & tileset mapping guide (README.md)

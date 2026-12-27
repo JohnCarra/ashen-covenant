@@ -77,6 +77,10 @@ import {
   renderPortraitCanvas,
 } from "../render/sprites";
 import { renderInventoryModal } from "./inventoryModal";
+import type { AudioVolumeSettings } from "../audio/audioManifest";
+import {
+  DEFAULT_AUDIO_VOLUMES,
+} from "../audio/audioManifest";
 import type { EffectsQuality } from "../render/pixiEffects";
 import { renderShopModal, type ShopTab } from "./shopModal";
 
@@ -100,6 +104,11 @@ export interface HudCallbacks {
   readonly onBuyItem: (itemId: string) => void;
   readonly onSellItem: (itemId: string) => void;
   readonly onToggleMute: () => void;
+  readonly onToggleAudioMenu?: () => void;
+  readonly onCloseAudioMenu?: () => void;
+  readonly onSetMasterVolume?: (value: number) => void;
+  readonly onSetSfxVolume?: (value: number) => void;
+  readonly onSetAmbienceVolume?: (value: number) => void;
   readonly onToggleEffectsQuality: () => void;
   readonly onToggleWorldMap: () => void;
   readonly onToggleMode: () => void;
@@ -162,6 +171,8 @@ export interface HudViewState {
   readonly activeTrainer: ZoneNpc | null;
   readonly campaignVictoryOpen: boolean;
   readonly sfxMuted: boolean;
+  readonly audioMenuOpen?: boolean;
+  readonly audioVolumes?: AudioVolumeSettings;
   readonly effectsQuality: EffectsQuality;
   readonly zoom: number;
 }
@@ -1115,6 +1126,69 @@ export function renderHud(
     roots.bottomDock.appendChild(pop);
   }
 
+  if (view.audioMenuOpen) {
+    const volumes = view.audioVolumes ?? {
+      ...DEFAULT_AUDIO_VOLUMES,
+      muted: view.sfxMuted,
+    };
+    const audioPop = el("div", "audio-popover crpg-frame");
+    audioPop.setAttribute("role", "dialog");
+    audioPop.setAttribute("aria-label", "Audio Mixer");
+
+    const titleRow = el("div", "shape-popover-title");
+    titleRow.appendChild(el("span", "shape-popover-heading", "Audio Mixer"));
+    const rightMeta = el("span", "shape-popover-right");
+    const popMuteBtn = el(
+      "button",
+      `crpg-btn crpg-btn-sm sfx-toggle-btn${volumes.muted ? " sfx-muted" : ""}`,
+      volumes.muted ? "Muted" : "Mute All"
+    );
+    popMuteBtn.type = "button";
+    popMuteBtn.setAttribute("aria-pressed", volumes.muted ? "true" : "false");
+    popMuteBtn.onclick = callbacks.onToggleMute;
+
+    const closeBtn = el("button", "shape-close-btn", "×");
+    closeBtn.type = "button";
+    closeBtn.title = "Close Audio Mixer";
+    closeBtn.setAttribute("aria-label", "Close Audio Mixer");
+    closeBtn.onclick = () => callbacks.onCloseAudioMenu?.();
+    rightMeta.append(popMuteBtn, closeBtn);
+    titleRow.appendChild(rightMeta);
+    audioPop.appendChild(titleRow);
+
+    const buildSliderRow = (
+      labelText: string,
+      value: number,
+      onChange?: (next: number) => void
+    ): HTMLElement => {
+      const row = el("label", "audio-slider-row");
+      const label = el("span", "audio-slider-label", labelText);
+      const slider = el("input", "audio-slider");
+      slider.type = "range";
+      slider.min = "0";
+      slider.max = "100";
+      slider.step = "1";
+      slider.value = String(Math.round(value * 100));
+      slider.setAttribute("aria-label", `${labelText} Volume`);
+      const pct = el("span", "audio-slider-value", `${Math.round(value * 100)}%`);
+      slider.addEventListener("input", () => {
+        const rawPct = Number(slider.value);
+        pct.textContent = `${rawPct}%`;
+        onChange?.(rawPct / 100);
+      });
+      row.append(label, slider, pct);
+      return row;
+    };
+
+    audioPop.append(
+      buildSliderRow("Master", volumes.master, callbacks.onSetMasterVolume),
+      buildSliderRow("SFX", volumes.sfx, callbacks.onSetSfxVolume),
+      buildSliderRow("Ambience", volumes.ambience, callbacks.onSetAmbienceVolume)
+    );
+
+    roots.bottomDock.appendChild(audioPop);
+  }
+
   const chronicle = el("div", "chronicle-box crpg-frame");
   const recent = [...session.log].reverse().slice(0, 12);
   for (const entry of recent) {
@@ -1367,13 +1441,13 @@ export function renderHud(
 
   const muteBtn = el(
     "button",
-    `crpg-btn crpg-btn-sm sfx-toggle-btn${view.sfxMuted ? " sfx-muted" : ""}`,
-    view.sfxMuted ? "SFX Off" : "SFX On"
+    `crpg-btn crpg-btn-sm sfx-toggle-btn${view.sfxMuted ? " sfx-muted" : ""}${view.audioMenuOpen ? " btn-active" : ""}`,
+    view.sfxMuted ? "Audio Off" : "Audio"
   );
   muteBtn.type = "button";
-  muteBtn.setAttribute("aria-pressed", view.sfxMuted ? "true" : "false");
-  muteBtn.title = "Toggle Sound Effects";
-  muteBtn.onclick = callbacks.onToggleMute;
+  muteBtn.setAttribute("aria-expanded", view.audioMenuOpen ? "true" : "false");
+  muteBtn.title = "Open Audio Mixer (Master, SFX, Ambience & Mute)";
+  muteBtn.onclick = callbacks.onToggleAudioMenu ?? callbacks.onToggleMute;
 
   const isReducedEffects = view.effectsQuality === "reduced";
   const effectsBtn = el(

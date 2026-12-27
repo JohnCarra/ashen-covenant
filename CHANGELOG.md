@@ -2,6 +2,23 @@
 
 All notable changes to **Ashen Covenant** are documented in this file.
 
+## [0.31.0] — Combat AP Balance, File-Backed CC0 Audio Engine & Data-Driven Animation Pipeline
+### Phase 1: Combat AP Economy & Melee Balance
+- Rebalanced melee-vs-ranged AP economy in `src/core/` and `data/`: tuned **Iron-Warden** with `meleeApCost: 3`, `meleeArmorPenetration: 2`, and `combatStride: 1` (first combat-movement tile per round costs 0 AP, reflected in `getReachableTiles` and persisted across saves), and added a `cooldown: 1` guard to `blight_dart` to eliminate Turn-1 double-dart runaway burst without weakening single-cast Acid pressure.
+- Added selectable melee gap-closer skill `vanguard_lunge` (**Vanguard Lunge**, range 3, 3 AP, 5 Soul-Breath, 1-turn cooldown, `armorPenetration: 2`, `dashToTarget: true`) to `data/skills.json`, `src/core/skills.ts`, and `src/core/session.ts` with full range, line-of-sight, Snare, and blocked-landing guards.
+- Added `+5` melee accuracy reliability (`MELEE_ACCURACY_BONUS`) and near-miss **Glancing Blows** (`MELEE_GLANCING_WINDOW = 15`, 50% post-armor damage, min 1, non-crit) for melee strikes in `src/core/combat.ts`, plus headless 3-turn multi-seed balance simulations across all three classes (`tests/combatBalance.test.ts`).
+
+### Phase 2: File-Backed CC0 Audio Engine & Mixer UI
+- Curated 49 CC0 `.ogg` assets (39 SFX variants + 10 per-zone looping ambience beds) into `public/assets/audio/` with full CC0 1.0 attributions recorded in `public/assets/audio/LICENSES.txt` and `CREDITS.md` (keeping raw source packs untracked).
+- Created Zod-validated `data/audio.json` and `src/audio/audioManifest.ts` mapping semantic SFX cues (footsteps, melee swings/impacts, critical hits, ranged shots, spells/statuses, construct cues, UI clicks, doors/levers/loot/forge) and all 11 zones to looping ambience beds.
+- Upgraded `src/audio/soundEngine.ts` to file-backed Web Audio decoding with non-repeating multi-variant selection, ±5% pitch/gain jitter, smooth zone-transition ambience crossfading, user-gesture unlock handling, persisted Master/SFX/Ambience gain buses, and graceful fallback to the procedural synthesizer for unmapped or cold-cache cues.
+- Added a DOM-only persisted **Audio Mixer** popover (Master / SFX / Ambience sliders + Mute toggle, zero `innerHTML`) in `src/ui/hud.ts`, `src/styles.css`, and `src/main.ts`, enforced disk/zone coverage in `scripts/check-hygiene.mjs`, and added `tests/audioManifest.test.ts`.
+
+### Phase 3: Data-Driven Animation Pipeline, Tests & Release Sync
+- Created Zod-validated `data/animations.json` and `src/render/animationPipeline.ts` supporting horizontal spritesheet/strip paths, frame geometry, FPS (`fpsToAnimationSpeed = fps / 60`), loop flags, and named states (`idle`, `walk`, `attack`, `cast`, `hit`, `death`) with starter entries referencing existing sprites on disk.
+- Wired PixiJS v8 `AnimatedSprite` playback (`PixiAnimatedEntityManager`) into `src/render/pixiRenderer.ts` preserving global nearest-neighbor pixel scaling and explicit zone-transition VRAM teardown, while falling back seamlessly to static sprites and procedural lunge/bob for any unconfigured entity or state.
+- Added a `scripts/check-hygiene.mjs` spritesheet disk guard and `tests/animationPipeline.test.ts` covering schema validation, `fps / 60` math, strip slicing, state transitions, static-sprite fallback, and zone teardown; bumped `package.json` to `0.31.0` and synced `README.md` (`npm run docs:sync`), `CREDITS.md`, and `docs/GDD.md`.
+
 ## [0.30.0] — PixiJS v8 WebGL Renderer, Dynamic Zone Lighting & Atmospheric VFX Overhaul
 ### Phase 1: 1:1 PixiJS v8 WebGL Renderer Parity Swap
 - Installed `pixi.js@8.24.0` and migrated the full-viewport isometric renderer from HTML5 Canvas 2D to a PixiJS v8 `Application` (`src/render/pixiRenderer.ts`, `src/render/pixiTextures.ts`) configured with `preference: "webgl"`, `roundPixels: true`, global `TextureStyle.defaultOptions.scaleMode = "nearest"`, and seamless Canvas fallback for software-only CI environments while keeping `src/core/` 100% headless.

@@ -78,6 +78,9 @@ export const PlayableClassDefinitionSchema = z
     mechanicsBonus: z.number().int().min(0).default(0),
     leadershipBonus: z.number().int().min(0).default(0),
     meleeDamage: NonBlankStringSchema,
+    meleeApCost: z.number().int().min(1).default(4),
+    meleeArmorPenetration: z.number().int().min(0).default(0),
+    combatStride: z.number().int().min(0).default(0),
     defaultSkills: z.array(NonBlankStringSchema).length(STARTING_SKILL_COUNT),
     tagline: NonBlankStringSchema,
   })
@@ -122,6 +125,9 @@ export interface ComputedCharacterStats {
   readonly maxAp: number;
   readonly combatBreathRegen: number;
   readonly armor: number;
+  readonly meleeApCost: number;
+  readonly meleeArmorPenetration: number;
+  readonly combatStride: number;
   readonly bonusMeleeDamage: number;
   readonly bonusSpellDamage: number;
   readonly persuasion: number;
@@ -196,6 +202,9 @@ export function computeCharacterStats(
     maxAp: classDef.maxAp,
     combatBreathRegen: classDef.combatBreathRegen,
     armor: classDef.armor,
+    meleeApCost: classDef.meleeApCost,
+    meleeArmorPenetration: classDef.meleeArmorPenetration,
+    combatStride: classDef.combatStride,
     bonusMeleeDamage: valid.power * POWER_DAMAGE_PER_POINT,
     bonusSpellDamage:
       classDef.bonusSpellDamage + valid.power * POWER_DAMAGE_PER_POINT,
