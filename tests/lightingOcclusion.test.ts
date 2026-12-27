@@ -167,17 +167,18 @@ describe("2D occluder extraction & raycast visibility-polygon shadow casting", (
 });
 
 describe("lightingMode Zod schema, 100% zone coverage & player lantern suppression", () => {
-  it("explicitly defines lightingMode for 100% of registered zones with expected daylight/twilight/dungeon assignments", () => {
+  it("explicitly defines lightingMode for 100% of registered zones with expected 3-tier daylight/overcast/dungeon assignments", () => {
     const catalog = createLightingCatalog(rawLighting, zoneIndex.zones);
     expect(catalog.list.length).toBe(zoneIndex.zones.length);
 
     for (const rawEntry of rawLighting) {
-      expect(["dungeon", "twilight", "daylight"]).toContain(
+      expect(["dungeon", "twilight", "overcast", "daylight"]).toContain(
         rawEntry.lightingMode
       );
     }
 
     for (const daylightZone of [
+      "ash_gate_camp",
       "ashfall_outpost",
       "ashen_causeway",
       "cinderwood_ruins",
@@ -192,10 +193,10 @@ describe("lightingMode Zod schema, 100% zone coverage & player lantern suppressi
       expect(preset.cloudShadowOpacity).toBeLessThanOrEqual(0.08);
     }
 
-    for (const twilightZone of ["ash_gate_camp", "foundry_courtyard"]) {
-      const preset = getZoneLightingPreset(catalog, twilightZone);
-      expect(preset.lightingMode).toBe("twilight");
-    }
+    const courtyard = getZoneLightingPreset(catalog, "foundry_courtyard");
+    expect(courtyard.lightingMode).toBe("overcast");
+    expect(courtyard.playerLantern).toBe(false);
+    expect(courtyard.playerLanternMode).toBe("off");
 
     for (const dungeonZone of [
       "foundry_quarters",

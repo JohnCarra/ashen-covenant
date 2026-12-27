@@ -36,11 +36,11 @@ export const LIGHTING_PALETTES: Readonly<Record<ZoneLighting, LightingPalette>> 
     horizonTop: null,
     horizonMid: null,
     horizonBottom: null,
-    fogExploredFill: 0x070b15,
-    fogExploredAlpha: 0.68,
+    fogExploredFill: 0x0e1522,
+    fogExploredAlpha: 0.44,
     atmosphereGlazeColor: null,
     atmosphereGlazeAlpha: 0,
-    vignetteAlpha: 0.88,
+    vignetteAlpha: 0.62,
   },
   twilight: {
     voidBg: "#121626",
@@ -49,10 +49,22 @@ export const LIGHTING_PALETTES: Readonly<Record<ZoneLighting, LightingPalette>> 
     horizonMid: "#181d30",
     horizonBottom: "#101422",
     fogExploredFill: 0x0c1120,
-    fogExploredAlpha: 0.56,
+    fogExploredAlpha: 0.5,
     atmosphereGlazeColor: 0x7e72b8,
     atmosphereGlazeAlpha: 0.06,
-    vignetteAlpha: 0.56,
+    vignetteAlpha: 0.46,
+  },
+  overcast: {
+    voidBg: "#1b2028",
+    voidBgHex: 0x1b2028,
+    horizonTop: "#545d6a",
+    horizonMid: "#3c4450",
+    horizonBottom: "#282e38",
+    fogExploredFill: 0x181e28,
+    fogExploredAlpha: 0.44,
+    atmosphereGlazeColor: 0xd8dfe8,
+    atmosphereGlazeAlpha: 1,
+    vignetteAlpha: 0.22,
   },
   daylight: {
     voidBg: "#5d684f",
@@ -410,12 +422,18 @@ function drawStaticFloorTile2D(
       ctx.fillStyle =
         lighting === "daylight"
           ? "rgba(12, 32, 40, 0.44)"
-          : "rgba(6, 18, 26, 0.62)";
+          : lighting === "overcast"
+            ? "rgba(14, 30, 38, 0.5)"
+            : "rgba(6, 18, 26, 0.62)";
       ctx.fillRect(cx - hw - 1, cy - hh - 1, hw * 2 + 2, hh * 2 + 2);
       const depthGrad = ctx.createRadialGradient(cx, cy, 2, cx, cy, hw * 0.9);
       depthGrad.addColorStop(
         0,
-        lighting === "daylight" ? "rgba(8, 22, 30, 0.14)" : "rgba(4, 10, 16, 0.24)"
+        lighting === "daylight"
+          ? "rgba(8, 22, 30, 0.14)"
+          : lighting === "overcast"
+            ? "rgba(8, 20, 28, 0.18)"
+            : "rgba(4, 10, 16, 0.24)"
       );
       depthGrad.addColorStop(1, "rgba(3, 8, 14, 0.04)");
       ctx.fillStyle = depthGrad;
@@ -486,34 +504,51 @@ function drawStaticFloorTile2D(
   }
 
   if (surface === "water") {
-    ctx.fillStyle = lighting === "daylight" ? "#1e424e" : "#10242e";
+    ctx.fillStyle =
+      lighting === "daylight"
+        ? "#1e424e"
+        : lighting === "overcast"
+          ? "#1a3642"
+          : "#10242e";
   } else if (surface === "ash") {
     ctx.fillStyle =
       lighting === "daylight"
         ? (gx + gy) % 2 === 0
           ? "#5a554f"
           : "#504b46"
-        : (gx + gy) % 2 === 0
-          ? "#2c2927"
-          : "#252220";
+        : lighting === "overcast"
+          ? (gx + gy) % 2 === 0
+            ? "#4e5054"
+            : "#45474b"
+          : (gx + gy) % 2 === 0
+            ? "#2c2927"
+            : "#252220";
   } else if (surface === "flagstone") {
     ctx.fillStyle =
       lighting === "daylight"
         ? (gx + gy) % 2 === 0
           ? "#8b8578"
           : "#7f796d"
-        : (gx + gy) % 2 === 0
-          ? "#3c3b3a"
-          : "#363533";
+        : lighting === "overcast"
+          ? (gx + gy) % 2 === 0
+            ? "#74787e"
+            : "#6a6e74"
+          : (gx + gy) % 2 === 0
+            ? "#3c3b3a"
+            : "#363533";
   } else {
     ctx.fillStyle =
       lighting === "daylight"
         ? (gx + gy) % 2 === 0
           ? "#7c7568"
           : "#706a5e"
-        : (gx + gy) % 2 === 0
-          ? "#302e2d"
-          : "#2b2928";
+        : lighting === "overcast"
+          ? (gx + gy) % 2 === 0
+            ? "#656970"
+            : "#5c6067"
+          : (gx + gy) % 2 === 0
+            ? "#302e2d"
+            : "#2b2928";
   }
   traceDiamond2D(ctx, cx, cy, hw, hh);
   ctx.fill();
@@ -611,6 +646,7 @@ export class PixiTextureAtlas {
   private wispGlowTex: Texture | null = null;
   private cinderGlowTex: Texture | null = null;
   private softCircleTex: Texture | null = null;
+  private lightFalloffTex: Texture | null = null;
   private dropShadowTex: Texture | null = null;
   private cloudShadowTex: Texture | null = null;
 
@@ -707,6 +743,24 @@ export class PixiTextureAtlas {
       ]);
     }
     return this.softCircleTex;
+  }
+
+  /**
+   * Smooth, gentle radial falloff texture for dungeon point lights so overlapping
+   * braziers and torches fill chamber centers warmly without harsh ring edges.
+   */
+  public getLightFalloffTexture(): Texture {
+    if (!this.lightFalloffTex) {
+      this.lightFalloffTex = createRadialGlowTexture(192, [
+        [0, "rgba(255, 255, 255, 1)"],
+        [0.24, "rgba(255, 255, 255, 0.92)"],
+        [0.48, "rgba(255, 255, 255, 0.68)"],
+        [0.72, "rgba(255, 255, 255, 0.36)"],
+        [0.88, "rgba(255, 255, 255, 0.13)"],
+        [1, "rgba(255, 255, 255, 0)"],
+      ]);
+    }
+    return this.lightFalloffTex;
   }
 
   public getDropShadowTexture(): Texture {
@@ -841,6 +895,20 @@ export class PixiTextureAtlas {
           bctx.closePath();
           bctx.fill();
         }
+      } else if (lighting === "overcast") {
+        const ashSkyGrad = bctx.createRadialGradient(
+          vw * 0.36,
+          vh * 0.14,
+          12,
+          vw * 0.36,
+          vh * 0.14,
+          Math.max(vw, vh) * 0.72
+        );
+        ashSkyGrad.addColorStop(0, "rgba(182, 192, 206, 0.2)");
+        ashSkyGrad.addColorStop(0.55, "rgba(140, 150, 166, 0.08)");
+        ashSkyGrad.addColorStop(1, "rgba(120, 130, 146, 0)");
+        bctx.fillStyle = ashSkyGrad;
+        bctx.fillRect(0, 0, vw, vh);
       } else if (lighting === "twilight") {
         const duskGrad = bctx.createRadialGradient(
           vw * 0.5,
@@ -1263,7 +1331,10 @@ export class PixiTextureAtlas {
     return tex;
   }
 
-  public getOrBuildZoneStatic(session: GameSessionState): ZoneStaticData {
+  public getOrBuildZoneStatic(
+    session: GameSessionState,
+    effectiveLighting: ZoneLighting = session.zoneLighting
+  ): ZoneStaticData {
     const { grid } = session.combat;
     const w = grid.width;
     const h = grid.height;
@@ -1272,7 +1343,7 @@ export class PixiTextureAtlas {
     if (
       this.zoneStatic &&
       this.zoneStatic.zoneId === session.zoneId &&
-      this.zoneStatic.zoneLighting === session.zoneLighting &&
+      this.zoneStatic.zoneLighting === effectiveLighting &&
       this.zoneStatic.gridWidth === w &&
       this.zoneStatic.gridHeight === h &&
       this.zoneStatic.floorAssetVersion === floorVer &&
@@ -1381,7 +1452,7 @@ export class PixiTextureAtlas {
             y,
             floorSurface,
             doorwayMask[idx] === 1,
-            session.zoneLighting
+            effectiveLighting
           );
 
           // Recessed darkened inner border lip on water tiles bordering stone/walls
@@ -1427,7 +1498,7 @@ export class PixiTextureAtlas {
     const floorTexture = makeCanvasTexture(floorCanvas, "nearest");
     this.zoneStatic = {
       zoneId: session.zoneId,
-      zoneLighting: session.zoneLighting,
+      zoneLighting: effectiveLighting,
       gridWidth: w,
       gridHeight: h,
       floorAssetVersion: floorVer,
@@ -1495,6 +1566,7 @@ export class PixiTextureAtlas {
       this.wispGlowTex,
       this.cinderGlowTex,
       this.softCircleTex,
+      this.lightFalloffTex,
       this.dropShadowTex,
       this.cloudShadowTex,
     ];
@@ -1507,6 +1579,7 @@ export class PixiTextureAtlas {
     this.wispGlowTex = null;
     this.cinderGlowTex = null;
     this.softCircleTex = null;
+    this.lightFalloffTex = null;
     this.dropShadowTex = null;
     this.cloudShadowTex = null;
   }

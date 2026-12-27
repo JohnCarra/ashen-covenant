@@ -8,8 +8,17 @@ import {
   Texture,
   defaultFilterVert,
 } from "pixi.js";
-import type { AmbientParticleStyle, LightingMode } from "../core/lighting";
+import type { GridMap } from "../core/grid";
+import {
+  isPlayableAmbientParticleTile,
+  wrapPointInTileBounds,
+  type AmbientParticleStyle,
+  type LightingMode,
+  type PlayableTileBounds,
+} from "../core/lighting";
 import type { AshCorruptionTier } from "../core/relics";
+import type { CameraState } from "./camera";
+import { gridToScreen } from "./isoProjection";
 
 export type EffectsQuality = "high" | "reduced";
 
@@ -88,19 +97,21 @@ export function resolveEffectsProfile(options: {
   const isHigh = options.quality === "high";
   const canUseFilters = isHigh && options.isWebGL;
   const isDaylight = options.lightingMode === "daylight";
+  const isOvercast = options.lightingMode === "overcast";
+  const isOutdoor = isDaylight || isOvercast;
 
   let corruptionGradeAlpha = 0;
   if (canUseFilters && options.corruptionTier !== "unblemished") {
     switch (options.corruptionTier) {
       case "ashen":
-        // Keep bright sunlit towns/Outlands crisp at low Corruption; apply only at higher tiers
-        corruptionGradeAlpha = isDaylight ? 0 : 0.22;
+        // Keep bright sunlit towns/Outlands crisp at low Corruption; apply subtly in overcast
+        corruptionGradeAlpha = isDaylight ? 0 : isOvercast ? 0.14 : 0.22;
         break;
       case "frayed":
-        corruptionGradeAlpha = isDaylight ? 0.28 : 0.36;
+        corruptionGradeAlpha = isDaylight ? 0.28 : isOvercast ? 0.3 : 0.36;
         break;
       case "consumed":
-        corruptionGradeAlpha = isDaylight ? 0.44 : 0.5;
+        corruptionGradeAlpha = isDaylight ? 0.44 : isOvercast ? 0.46 : 0.5;
         break;
       default:
         corruptionGradeAlpha = 0;
@@ -124,18 +135,26 @@ export function resolveEffectsProfile(options: {
     quality: options.quality,
     useAdditiveVfx: isHigh,
     useVfxBloomHalos: isHigh,
-    useLightHalos: isHigh && !isDaylight,
+    useLightHalos: isHigh && !isOutdoor,
     useWaterShimmer: isHigh,
-    ambientDarknessScale: isDaylight ? 0 : isHigh ? 1.0 : 0.72,
-    vignetteStrength: isDaylight ? 0 : isHigh ? 1.0 : 0.4,
-    applyGrimdarkGrade: canUseFilters && !isDaylight,
+    ambientDarknessScale: isDaylight ? 0 : isOvercast ? 1.0 : isHigh ? 1.0 : 0.72,
+    vignetteStrength: isDaylight
+      ? 0
+      : isOvercast
+        ? isHigh
+          ? 0.85
+          : 0.4
+        : isHigh
+          ? 1.0
+          : 0.4,
+    applyGrimdarkGrade: canUseFilters && !isOutdoor,
     applyCorruptionFilter: corruptionGradeAlpha > 0,
     corruptionGradeAlpha,
     applyHeatShimmer: canUseFilters && options.heatShimmer,
     useCloudShadows: isDaylight && canUseFilters,
     ambientParticleCount,
     brazierEmbersPerSource: isHigh ? 5 : 1,
-    shadowMistCount: isDaylight ? 0 : isHigh ? 14 : 4,
+    shadowMistCount: isOutdoor ? 0 : isHigh ? 14 : 4,
     ambientStyle: options.ambientStyle,
   };
 }
@@ -245,12 +264,24 @@ export interface ScreenFireEmitter {
   readonly spreadPx: number;
 }
 
+export interface AmbientParticleMapContext {
+  readonly grid: Pick<GridMap, "width" | "height" | "tiles">;
+  readonly bounds: PlayableTileBounds;
+  readonly fog: readonly (readonly number[])[];
+  readonly camera: CameraState;
+}
+
 interface AmbientParticleState {
   readonly particle: Particle;
   x: number;
   y: number;
   vx: number;
   vy: number;
+  gx: number;
+  gy: number;
+  vgx: number;
+  vgy: number;
+  liftPx: number;
   phase: number;
   baseAlpha: number;
   swayAmp: number;
@@ -263,6 +294,10 @@ interface ShadowMistState {
   y: number;
   vx: number;
   vy: number;
+  gx: number;
+  gy: number;
+  vgx: number;
+  vgy: number;
   phase: number;
   baseAlpha: number;
 }
@@ -297,6 +332,8 @@ export class AtmosphericEffectsSystem {
   private mistContainer: ParticleContainer<Particle> | null = null;
   private readonly mistPool: ShadowMistState[] = [];
   private mistConfigured = false;
+  private activeBoundsSig = "";
+  private activeMistBoundsSig = "";
 
   private lastTimeSec = -1;
   private lastVw = 0;
@@ -341,6 +378,10 @@ export class AtmosphericEffectsSystem {
         y: deterministicHash(i * 43 + 7),
         vx: 7 + deterministicHash(i * 59 + 3) * 11,
         vy: -2 + deterministicHash(i * 67 + 9) * 4,
+        gx: 0,
+        gy: 0,
+        vgx: 0.14 + deterministicHash(i * 59 + 3) * 0.22,
+        vgy: -0.06 + deterministicHash(i * 67 + 9) * 0.12,
         phase: deterministicHash(i * 37 + 1) * Math.PI * 2,
         baseAlpha: 0.045 + deterministicHash(i * 53 + 13) * 0.045,
       });
@@ -385,6 +426,11 @@ export class AtmosphericEffectsSystem {
         y: deterministicHash(i * 47 + 3),
         vx: 0,
         vy: 0,
+        gx: 0,
+        gy: 0,
+        vgx: 0,
+        vgy: 0,
+        liftPx: 8 + deterministicHash(i * 61 + 19) * 32,
         phase: deterministicHash(i * 19 + 5) * Math.PI * 2,
         baseAlpha: 0.25 + deterministicHash(i * 29 + 11) * 0.35,
         swayAmp: 6 + deterministicHash(i * 41 + 13) * 14,
@@ -452,9 +498,20 @@ export class AtmosphericEffectsSystem {
     return this.filterApplied;
   }
 
-  private configureStyle(style: AmbientParticleStyle, vw: number, vh: number): void {
+  private configureStyle(
+    style: AmbientParticleStyle,
+    vw: number,
+    vh: number,
+    bounds?: PlayableTileBounds
+  ): void {
     this.activeStyle = style;
+    this.activeBoundsSig = bounds
+      ? `${bounds.minGx.toFixed(2)},${bounds.maxGx.toFixed(2)},${bounds.minGy.toFixed(2)},${bounds.maxGy.toFixed(2)}`
+      : "";
     if (!this.particleContainer) return;
+
+    const spanX = bounds ? Math.max(0, bounds.maxGx - bounds.minGx) : 0;
+    const spanY = bounds ? Math.max(0, bounds.maxGy - bounds.minGy) : 0;
 
     this.particleContainer.blendMode = style === "embers" ? "add" : "normal";
     for (let i = 0; i < this.pool.length; i++) {
@@ -464,21 +521,34 @@ export class AtmosphericEffectsSystem {
       const h3 = deterministicHash(i * 37 + 15);
       st.x = h1 * vw;
       st.y = h2 * vh;
+      if (bounds) {
+        st.gx = bounds.minGx + h1 * spanX;
+        st.gy = bounds.minGy + h2 * spanY;
+      }
 
       if (style === "embers") {
         st.vx = -6 + h3 * 18;
         st.vy = -(16 + h1 * 24);
+        st.vgx = -0.18 + h3 * 0.36;
+        st.vgy = -(0.24 + h1 * 0.32);
+        st.liftPx = 6 + h2 * 38;
         st.baseAlpha = 0.42 + h2 * 0.42;
         st.particle.tint = h3 > 0.45 ? 0xff9a3c : 0xffe082;
       } else if (style === "ash") {
         st.vx = 10 + h3 * 16;
         st.vy = 7 + h1 * 12;
+        st.vgx = 0.22 + h3 * 0.28;
+        st.vgy = 0.14 + h1 * 0.2;
+        st.liftPx = 10 + h2 * 36;
         st.baseAlpha = 0.2 + h2 * 0.26;
         st.particle.tint = h3 > 0.5 ? 0xd0c9bf : 0x99938d;
       } else {
         // cellar dust
         st.vx = -4 + h3 * 8;
         st.vy = -3 + h1 * 6;
+        st.vgx = -0.12 + h3 * 0.24;
+        st.vgy = -0.1 + h1 * 0.2;
+        st.liftPx = 8 + h2 * 30;
         st.baseAlpha = 0.16 + h2 * 0.2;
         st.particle.tint = h3 > 0.5 ? 0xb4bfcc : 0xd0c6b2;
       }
@@ -491,7 +561,8 @@ export class AtmosphericEffectsSystem {
     timeSeconds: number,
     vw: number,
     vh: number,
-    darknessOpacity = 0
+    darknessOpacity = 0,
+    mapContext?: AmbientParticleMapContext
   ): void {
     const dt =
       this.lastTimeSec < 0
@@ -509,15 +580,22 @@ export class AtmosphericEffectsSystem {
       this.lastVh = vh;
     }
 
-    // 1. Zone ambient particles
+    const boundsSig = mapContext
+      ? `${mapContext.bounds.minGx.toFixed(2)},${mapContext.bounds.maxGx.toFixed(2)},${mapContext.bounds.minGy.toFixed(2)},${mapContext.bounds.maxGy.toFixed(2)}`
+      : "";
+
+    // 1. Zone ambient particles (strictly contained in playable map tile bounds when mapContext is supplied)
     if (this.particleContainer) {
       const count = Math.min(MAX_AMBIENT_PARTICLES, profile.ambientParticleCount);
       if (count <= 0 || profile.ambientStyle === "none") {
         this.particleContainer.visible = false;
       } else {
         this.particleContainer.visible = true;
-        if (this.activeStyle !== profile.ambientStyle) {
-          this.configureStyle(profile.ambientStyle, vw, vh);
+        if (
+          this.activeStyle !== profile.ambientStyle ||
+          (mapContext && this.activeBoundsSig !== boundsSig)
+        ) {
+          this.configureStyle(profile.ambientStyle, vw, vh, mapContext?.bounds);
         }
         this.particleContainer.blendMode =
           profile.ambientStyle === "embers" && profile.useAdditiveVfx
@@ -530,23 +608,73 @@ export class AtmosphericEffectsSystem {
             st.particle.alpha = 0;
             continue;
           }
-          st.x += (st.vx + Math.sin(timeSeconds * st.swayFreq + st.phase) * st.swayAmp) * dt;
-          st.y += st.vy * dt;
 
-          if (st.x < -16) st.x = vw + 12;
-          if (st.x > vw + 16) st.x = -12;
-          if (st.y < -16) st.y = vh + 12;
-          if (st.y > vh + 16) st.y = -12;
+          if (mapContext) {
+            const swayTile =
+              Math.sin(timeSeconds * st.swayFreq + st.phase) *
+              (st.swayAmp / 72);
+            const wrapped = wrapPointInTileBounds(
+              {
+                x: st.gx + (st.vgx + swayTile) * dt,
+                y: st.gy + st.vgy * dt,
+              },
+              mapContext.bounds
+            );
+            st.gx = wrapped.x;
+            st.gy = wrapped.y;
 
-          st.particle.x = st.x;
-          st.particle.y = st.y;
+            if (
+              !isPlayableAmbientParticleTile(
+                { x: st.gx, y: st.gy },
+                mapContext.grid,
+                mapContext.bounds,
+                mapContext.fog
+              )
+            ) {
+              st.particle.alpha = 0;
+              continue;
+            }
+
+            const screen = gridToScreen(
+              st.gx,
+              st.gy,
+              mapContext.camera,
+              vw,
+              vh
+            );
+            const floatLift =
+              (st.liftPx + Math.sin(timeSeconds * 1.4 + st.phase) * 6) *
+              mapContext.camera.zoom;
+            const px = screen.sx;
+            const py = screen.sy - floatLift;
+            if (px < -16 || px > vw + 16 || py < -16 || py > vh + 16) {
+              st.particle.alpha = 0;
+              continue;
+            }
+            st.particle.x = px;
+            st.particle.y = py;
+          } else {
+            st.x +=
+              (st.vx + Math.sin(timeSeconds * st.swayFreq + st.phase) * st.swayAmp) *
+              dt;
+            st.y += st.vy * dt;
+
+            if (st.x < -16) st.x = vw + 12;
+            if (st.x > vw + 16) st.x = -12;
+            if (st.y < -16) st.y = vh + 12;
+            if (st.y > vh + 16) st.y = -12;
+
+            st.particle.x = st.x;
+            st.particle.y = st.y;
+          }
+
           const pulse = 0.72 + Math.sin(timeSeconds * 2.2 + st.phase) * 0.28;
           st.particle.alpha = st.baseAlpha * pulse;
         }
       }
     }
 
-    // 2. Subtle drifting shadow mist in dark areas
+    // 2. Subtle drifting shadow mist in dark areas (also clamped inside playable map bounds)
     if (this.mistContainer) {
       const mistCount =
         darknessOpacity >= 0.32
@@ -556,13 +684,29 @@ export class AtmosphericEffectsSystem {
         this.mistContainer.visible = false;
       } else {
         this.mistContainer.visible = true;
-        if (!this.mistConfigured) {
+        if (
+          !this.mistConfigured ||
+          (mapContext && this.activeMistBoundsSig !== boundsSig)
+        ) {
+          const spanX = mapContext
+            ? Math.max(0, mapContext.bounds.maxGx - mapContext.bounds.minGx)
+            : 0;
+          const spanY = mapContext
+            ? Math.max(0, mapContext.bounds.maxGy - mapContext.bounds.minGy)
+            : 0;
           for (let i = 0; i < this.mistPool.length; i++) {
             const m = this.mistPool[i];
-            m.x = deterministicHash(i * 29 + 5) * vw;
-            m.y = deterministicHash(i * 43 + 7) * vh;
+            const h1 = deterministicHash(i * 29 + 5);
+            const h2 = deterministicHash(i * 43 + 7);
+            m.x = h1 * vw;
+            m.y = h2 * vh;
+            if (mapContext) {
+              m.gx = mapContext.bounds.minGx + h1 * spanX;
+              m.gy = mapContext.bounds.minGy + h2 * spanY;
+            }
           }
           this.mistConfigured = true;
+          this.activeMistBoundsSig = boundsSig;
         }
         const darknessFactor = Math.min(1, (darknessOpacity - 0.25) / 0.55);
         const qualityAlphaScale = profile.quality === "high" ? 1 : 0.55;
@@ -572,15 +716,60 @@ export class AtmosphericEffectsSystem {
             m.particle.alpha = 0;
             continue;
           }
-          m.x += (m.vx + Math.sin(timeSeconds * 0.35 + m.phase) * 4) * dt;
-          m.y += (m.vy + Math.cos(timeSeconds * 0.28 + m.phase) * 2.5) * dt;
-          if (m.x > vw + 140) m.x = -140;
-          if (m.x < -140) m.x = vw + 140;
-          if (m.y > vh + 100) m.y = -100;
-          if (m.y < -100) m.y = vh + 100;
 
-          m.particle.x = m.x;
-          m.particle.y = m.y;
+          if (mapContext) {
+            const wrapped = wrapPointInTileBounds(
+              {
+                x: m.gx + (m.vgx + Math.sin(timeSeconds * 0.35 + m.phase) * 0.08) * dt,
+                y: m.gy + (m.vgy + Math.cos(timeSeconds * 0.28 + m.phase) * 0.06) * dt,
+              },
+              mapContext.bounds
+            );
+            m.gx = wrapped.x;
+            m.gy = wrapped.y;
+
+            if (
+              !isPlayableAmbientParticleTile(
+                { x: m.gx, y: m.gy },
+                mapContext.grid,
+                mapContext.bounds,
+                mapContext.fog
+              )
+            ) {
+              m.particle.alpha = 0;
+              continue;
+            }
+
+            const screen = gridToScreen(
+              m.gx,
+              m.gy,
+              mapContext.camera,
+              vw,
+              vh
+            );
+            if (
+              screen.sx < -140 ||
+              screen.sx > vw + 140 ||
+              screen.sy < -100 ||
+              screen.sy > vh + 100
+            ) {
+              m.particle.alpha = 0;
+              continue;
+            }
+            m.particle.x = screen.sx;
+            m.particle.y = screen.sy - 8 * mapContext.camera.zoom;
+          } else {
+            m.x += (m.vx + Math.sin(timeSeconds * 0.35 + m.phase) * 4) * dt;
+            m.y += (m.vy + Math.cos(timeSeconds * 0.28 + m.phase) * 2.5) * dt;
+            if (m.x > vw + 140) m.x = -140;
+            if (m.x < -140) m.x = vw + 140;
+            if (m.y > vh + 100) m.y = -100;
+            if (m.y < -100) m.y = vh + 100;
+
+            m.particle.x = m.x;
+            m.particle.y = m.y;
+          }
+
           const wave = 0.72 + 0.28 * Math.sin(timeSeconds * 0.75 + m.phase);
           m.particle.alpha = m.baseAlpha * darknessFactor * qualityAlphaScale * wave;
         }
@@ -709,8 +898,8 @@ export class AtmosphericEffectsSystem {
 
     gradeUniforms.uTime = timeSeconds;
     gradeUniforms.uShimmerStrength = profile.applyHeatShimmer ? 1.4 : 0;
-    gradeUniforms.uShadowCrush = profile.applyGrimdarkGrade ? 0.028 : 0;
-    gradeUniforms.uContrast = profile.applyGrimdarkGrade ? 0.16 : 0;
+    gradeUniforms.uShadowCrush = profile.applyGrimdarkGrade ? 0.012 : 0;
+    gradeUniforms.uContrast = profile.applyGrimdarkGrade ? 0.1 : 0;
     gradeUniforms.uSplitTone = profile.applyGrimdarkGrade ? 1.0 : 0;
     gradeUniforms.uCorruptionIntensity = profile.applyCorruptionFilter
       ? profile.corruptionGradeAlpha
@@ -736,6 +925,8 @@ export class AtmosphericEffectsSystem {
     this.mistContainer = null;
     this.mistPool.length = 0;
     this.mistConfigured = false;
+    this.activeBoundsSig = "";
+    this.activeMistBoundsSig = "";
     this.lastTimeSec = -1;
     this.lastVw = 0;
     this.lastVh = 0;

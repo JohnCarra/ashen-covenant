@@ -22,9 +22,14 @@ import {
   computeDaylightSunShadowVector,
   computeDirectionalShadowVector,
   computeOrganicFlameVariation,
+  computeOvercastShadowVector,
+  computePlayableTileBounds,
+  isFlameBloomOccludedByForegroundWall,
   type DirectionalShadowVector,
   type DynamicLightSource,
+  type LightingMode,
   type OccluderSegment,
+  type PlayableTileBounds,
   type ZoneLightingPreset,
 } from "../core/lighting";
 import {
@@ -100,7 +105,10 @@ import {
   type ResolvedEffectsProfile,
   type ScreenFireEmitter,
 } from "./pixiEffects";
-import { DynamicLightingSystem } from "./pixiLighting";
+import {
+  DynamicLightingSystem,
+  computeAmbientMultiplyColor,
+} from "./pixiLighting";
 import {
   LIGHTING_PALETTES,
   PixiTextureAtlas,
@@ -481,6 +489,8 @@ export class PixiIsometricRenderer {
   private lastSunShadowKey = "";
   private lastExitFloorFogRef: GameSessionState["fog"] | null = null;
   private lastExitFloorZoneId = "";
+  private lastPlayableBoundsGridRef: GameSessionState["combat"]["grid"] | null = null;
+  private cachedPlayableBounds: PlayableTileBounds | null = null;
   private waterShimmerDirty = false;
   private trapOverlayDirty = false;
   private floorOverlayDirty = false;
@@ -798,6 +808,8 @@ export class PixiIsometricRenderer {
     this.lastSunShadowKey = "";
     this.lastExitFloorFogRef = null;
     this.lastExitFloorZoneId = "";
+    this.lastPlayableBoundsGridRef = null;
+    this.cachedPlayableBounds = null;
     this.waterShimmerDirty = false;
     this.trapOverlayDirty = false;
     this.floorOverlayDirty = false;
@@ -1136,7 +1148,7 @@ export class PixiIsometricRenderer {
       }
     }
 
-    const cache = this.atlas.getOrBuildZoneStatic(session);
+    const cache = this.atlas.getOrBuildZoneStatic(session, lighting);
     if (this.floorSprite.texture !== cache.floorTexture) {
       this.floorSprite.texture = cache.floorTexture;
     }
@@ -1146,6 +1158,11 @@ export class PixiIsometricRenderer {
       Math.round(cache.originY * zoom) + camOriginY
     );
     this.floorSprite.scale.set(zoom, zoom);
+
+    if (this.lastPlayableBoundsGridRef !== grid || !this.cachedPlayableBounds) {
+      this.cachedPlayableBounds = computePlayableTileBounds(grid, 0.2);
+      this.lastPlayableBoundsGridRef = grid;
+    }
 
     // Viewport frustum in world coordinates
     const visTL = screenToWorld(0, 0, camera, vw, vh);
@@ -1175,6 +1192,7 @@ export class PixiIsometricRenderer {
       hh,
       zoom,
       timeSeconds,
+      lighting,
       effectsProfile.useWaterShimmer,
       cullLeft,
       cullRight,
@@ -1295,7 +1313,15 @@ export class PixiIsometricRenderer {
       timeSeconds,
       vw,
       vh,
-      effectiveDarkness
+      effectiveDarkness,
+      this.cachedPlayableBounds
+        ? {
+            grid,
+            bounds: this.cachedPlayableBounds,
+            fog: session.fog,
+            camera,
+          }
+        : undefined
     );
     this.effectsSystem.updateBrazierEmbers(
       this.fireEmitterPool as readonly ScreenFireEmitter[],
@@ -1330,7 +1356,7 @@ export class PixiIsometricRenderer {
       camera,
       vw,
       vh,
-      this.atlas.getSoftCircleTexture(),
+      this.atlas.getLightFalloffTexture(),
       {
         darknessScale: effectsProfile.ambientDarknessScale,
         allowHalos: effectsProfile.useLightHalos,
@@ -1342,8 +1368,23 @@ export class PixiIsometricRenderer {
     if (lightmapActive || lighting === "daylight") {
       // Ambient tint is carried by the offscreen multiplicative lightmap (or bypassed in daylight)
       this.glazeGraphics.visible = false;
+    } else if (lighting === "overcast") {
+      // Evenly lit open-air cool ash-sky cast (~85% ambient brightness, zero cave shadows)
+      const overcastColor = computeAmbientMultiplyColor(
+        activeLightingPreset.ambientTint,
+        effectiveDarkness
+      );
+      this.glazeGraphics.visible = true;
+      this.glazeGraphics.blendMode = "multiply";
+      const glazeKey = `overcast:${vw}x${vh}:${overcastColor}`;
+      if (this.lastGlazeKey !== glazeKey) {
+        this.glazeGraphics.clear();
+        this.glazeGraphics.rect(0, 0, vw, vh).fill({ color: overcastColor, alpha: 1 });
+        this.lastGlazeKey = glazeKey;
+      }
     } else {
       this.glazeGraphics.visible = true;
+      this.glazeGraphics.blendMode = "normal";
       const glazeKey = `${vw}x${vh}:${palette.atmosphereGlazeColor ?? "none"}:${palette.atmosphereGlazeAlpha}`;
       if (this.lastGlazeKey !== glazeKey) {
         this.glazeGraphics.clear();
@@ -1431,6 +1472,7 @@ export class PixiIsometricRenderer {
     hh: number,
     zoom: number,
     timeSeconds: number,
+    lighting: LightingMode,
     enabled: boolean,
     cullLeft: number,
     cullRight: number,
@@ -1447,8 +1489,8 @@ export class PixiIsometricRenderer {
 
     g.clear();
     let drewAny = false;
-    const isDaylight = session.zoneLighting === "daylight";
-    const highlightColor = isDaylight ? 0x6ba2b0 : 0x3b6c7a;
+    const isOutdoor = lighting === "daylight" || lighting === "overcast";
+    const highlightColor = isOutdoor ? 0x6ba2b0 : 0x3b6c7a;
     const strokeW = Math.max(1, 1.3 * zoom);
 
     // Collect visible nearby fire sources (braziers, bonfires, forges) for subtle warm water glints
@@ -1543,17 +1585,23 @@ export class PixiIsometricRenderer {
     oy: number,
     zoom: number
   ): void {
-    if (preset.lightingMode !== "daylight") {
+    if (
+      preset.lightingMode !== "daylight" &&
+      preset.lightingMode !== "overcast"
+    ) {
       g.visible = false;
       return;
     }
 
+    const isOvercast = preset.lightingMode === "overcast";
     g.visible = true;
     g.position.set(ox, oy);
     g.scale.set(zoom, zoom);
 
-    const sunVec = computeDaylightSunShadowVector(preset.sunVector);
-    const key = `${session.zoneId}:${sunVec.screenDx.toFixed(3)},${sunVec.screenDy.toFixed(3)}`;
+    const sunVec = isOvercast
+      ? computeOvercastShadowVector(preset.sunVector)
+      : computeDaylightSunShadowVector(preset.sunVector);
+    const key = `${session.zoneId}:${preset.lightingMode}:${sunVec.screenDx.toFixed(3)},${sunVec.screenDy.toFixed(3)}`;
     if (this.lastSunShadowFogRef === session.fog && this.lastSunShadowKey === key) {
       return;
     }
@@ -1568,6 +1616,7 @@ export class PixiIsometricRenderer {
     const hh = HALF_TILE_H;
     const dx = sunVec.screenDx;
     const dy = sunVec.screenDy;
+    const lengthScale = isOvercast ? 0.65 : 1;
     // Perpendicular unit vector for shadow beam thickness
     const px = -dy;
     const py = dx;
@@ -1581,14 +1630,15 @@ export class PixiIsometricRenderer {
       halfSpan: number,
       length: number
     ): void => {
+      const scaledLen = length * lengthScale;
       const bx0 = cx + px * halfSpan;
       const by0 = cy + py * halfSpan * 0.52;
       const bx1 = cx - px * halfSpan;
       const by1 = cy - py * halfSpan * 0.52;
-      const tx1 = bx1 + dx * length;
-      const ty1 = by1 + dy * length;
-      const tx0 = bx0 + dx * length;
-      const ty0 = by0 + dy * length;
+      const tx1 = bx1 + dx * scaledLen;
+      const ty1 = by1 + dy * scaledLen;
+      const tx0 = bx0 + dx * scaledLen;
+      const ty0 = by0 + dy * scaledLen;
       g.poly([bx0, by0, bx1, by1, tx1, ty1, tx0, ty0]);
     };
 
@@ -1636,7 +1686,7 @@ export class PixiIsometricRenderer {
       drewVisible = true;
     }
     if (drewVisible) {
-      g.fill({ color: 0x141c24, alpha: 0.22 });
+      g.fill({ color: 0x141c24, alpha: isOvercast ? 0.12 : 0.22 });
     }
 
     // Pass 2: Dimmed explored-tile sun shadows (keeps explored terrain cohesive)
@@ -1658,7 +1708,7 @@ export class PixiIsometricRenderer {
       }
     }
     if (drewExplored) {
-      g.fill({ color: 0x141c24, alpha: 0.1 });
+      g.fill({ color: 0x141c24, alpha: isOvercast ? 0.06 : 0.1 });
     }
   }
 
@@ -2192,7 +2242,7 @@ export class PixiIsometricRenderer {
     const w = grid.width;
     const h = grid.height;
     const { timeSeconds } = options;
-    const lighting = session.zoneLighting ?? "dungeon";
+    const lighting = lightingPreset.lightingMode ?? session.zoneLighting ?? "dungeon";
     const armedSkill = options.armedSkill;
     const rangeSkill = options.previewSkill ?? armedSkill;
     const combatAnim = options.combatAnim;
@@ -2271,7 +2321,9 @@ export class PixiIsometricRenderer {
           null,
           null,
           null,
-          null
+          null,
+          prop.position.x,
+          prop.position.y
         );
       } else if (prop.type === "vial_pedestal") {
         const drained =
@@ -2358,7 +2410,9 @@ export class PixiIsometricRenderer {
           null,
           null,
           null,
-          null
+          null,
+          prop.position.x,
+          prop.position.y
         );
       } else if (prop.type === "supply_crates") {
         this.pushDrawable(
@@ -2740,9 +2794,13 @@ export class PixiIsometricRenderer {
     this.sortDrawables();
 
     const isDaylightMode = lightingPreset.lightingMode === "daylight";
+    const isOvercastMode = lightingPreset.lightingMode === "overcast";
+    const isOutdoorMode = isDaylightMode || isOvercastMode;
     const daylightShadowVec = isDaylightMode
       ? computeDaylightSunShadowVector(lightingPreset.sunVector)
-      : null;
+      : isOvercastMode
+        ? computeOvercastShadowVector(lightingPreset.sunVector)
+        : null;
 
     // Render all Y-sorted entries with strictly increasing zIndex
     let zCursor = 1;
@@ -2786,7 +2844,9 @@ export class PixiIsometricRenderer {
             timeSeconds,
             entry.vis === 2,
             entry.extra,
-            baseZ
+            baseZ,
+            isOutdoorMode,
+            isFlameBloomOccludedByForegroundWall(entry.gx, entry.gy, grid)
           );
           break;
         case DrawableKind.Vial:
@@ -2871,14 +2931,26 @@ export class PixiIsometricRenderer {
               0.15,
               7.2
             );
+            const frontWallOccluded = isFlameBloomOccludedByForegroundWall(
+              entry.gx,
+              entry.gy,
+              grid
+            );
             const glow = this.entitySpritePool!.acquire(this.atlas.getBrazierGlowTexture(), baseZ + 1);
             glow.anchor.set(0.5, 0.5);
             glow.position.set(Math.round(entry.sx), Math.round(entry.sy - 26 * zoom));
-            const glowSize = Math.round(92 * zoom * radiusScale);
+            const baseGlowPx = isDaylightMode ? 58 : isOvercastMode ? 70 : 92;
+            const glowSize = Math.round(
+              baseGlowPx * zoom * radiusScale * (frontWallOccluded ? 0.62 : 1)
+            );
             glow.width = glowSize;
             glow.height = glowSize;
-            glow.alpha = Math.min(0.88, 0.58 * intensityScale);
-            this.pushFireEmitter(entry.sx, entry.sy, entry.extra, 22, 16);
+            const baseAlpha = isDaylightMode ? 0.42 : isOvercastMode ? 0.5 : 0.58;
+            glow.alpha = Math.min(
+              0.84,
+              baseAlpha * intensityScale * (frontWallOccluded ? 0.65 : 1)
+            );
+            this.pushFireEmitter(entry.sx, entry.sy, entry.extra, 22, 14);
           }
           this.emitTownProp(
             TOWN_PROP_KEYS.bonfire,
@@ -2954,7 +3026,9 @@ export class PixiIsometricRenderer {
               timeSeconds,
               visible && statusCode === 0,
               entry.gx * 1.9 + entry.gy,
-              baseZ + 1
+              baseZ + 1,
+              isOutdoorMode,
+              isFlameBloomOccludedByForegroundWall(entry.gx, entry.gy, grid)
             );
           } else {
             this.emitVialPedestal(
@@ -3009,14 +3083,26 @@ export class PixiIsometricRenderer {
               0.13,
               6.1
             );
+            const frontWallOccluded = isFlameBloomOccludedByForegroundWall(
+              entry.gx,
+              entry.gy,
+              grid
+            );
             const glow = this.entitySpritePool!.acquire(this.atlas.getBrazierGlowTexture(), baseZ + 1);
             glow.anchor.set(0.5, 0.5);
             glow.position.set(Math.round(entry.sx), Math.round(entry.sy - 32 * zoom));
-            const glowSize = Math.round(84 * zoom * radiusScale);
+            const baseGlowPx = isDaylightMode ? 54 : isOvercastMode ? 66 : 84;
+            const glowSize = Math.round(
+              baseGlowPx * zoom * radiusScale * (frontWallOccluded ? 0.62 : 1)
+            );
             glow.width = glowSize;
             glow.height = glowSize;
-            glow.alpha = Math.min(0.84, 0.56 * intensityScale);
-            this.pushFireEmitter(entry.sx, entry.sy, forgePhase, 30, 12);
+            const baseAlpha = isDaylightMode ? 0.42 : isOvercastMode ? 0.48 : 0.56;
+            glow.alpha = Math.min(
+              0.82,
+              baseAlpha * intensityScale * (frontWallOccluded ? 0.65 : 1)
+            );
+            this.pushFireEmitter(entry.sx, entry.sy, forgePhase, 30, 11);
           }
           this.emitTownProp(
             TOWN_PROP_KEYS.forge,
@@ -3051,7 +3137,7 @@ export class PixiIsometricRenderer {
             const npcFacing =
               npcWalk?.facing ?? session.facingByUnitId[renderNpc.id] ?? "se";
             const questMarker = options.npcQuestMarkers?.get(renderNpc.id) ?? null;
-            const npcShadowVec = isDaylightMode
+            const npcShadowVec = isOutdoorMode
               ? daylightShadowVec
               : computeDirectionalShadowVector(
                   { x: entry.gx, y: entry.gy },
@@ -3200,7 +3286,7 @@ export class PixiIsometricRenderer {
                 }
               : undefined;
 
-          const unitShadowVec = isDaylightMode
+          const unitShadowVec = isOutdoorMode
             ? daylightShadowVec
             : computeDirectionalShadowVector(
                 { x: entry.gx, y: entry.gy },
@@ -3439,7 +3525,9 @@ export class PixiIsometricRenderer {
     time: number,
     visible: boolean,
     phase: number,
-    zIndex: number
+    zIndex: number,
+    isOutdoorMode = false,
+    frontWallOccluded = false
   ): void {
     this.emitContactShadow(cx, cy, 17 * zoom, zoom, visible ? 0.42 : 0.22, zIndex, 2);
     if (visible) {
@@ -3452,11 +3540,18 @@ export class PixiIsometricRenderer {
       const glow = this.entitySpritePool!.acquire(this.atlas.getBrazierGlowTexture(), zIndex + 1);
       glow.anchor.set(0.5, 0.5);
       glow.position.set(Math.round(cx), Math.round(cy - 36 * zoom));
-      const glowSize = Math.round(78 * zoom * radiusScale);
+      const baseGlowPx = isOutdoorMode ? 52 : 76;
+      const glowSize = Math.round(
+        baseGlowPx * zoom * radiusScale * (frontWallOccluded ? 0.58 : 1)
+      );
       glow.width = glowSize;
       glow.height = glowSize;
-      glow.alpha = Math.min(0.86, 0.58 * intensityScale);
-      this.pushFireEmitter(cx, cy, phase, 34, 9);
+      const baseAlpha = isOutdoorMode ? 0.44 : 0.58;
+      glow.alpha = Math.min(
+        0.84,
+        baseAlpha * intensityScale * (frontWallOccluded ? 0.55 : 1)
+      );
+      this.pushFireEmitter(cx, cy, phase, 34, 8);
     }
     const tex = this.atlas.getAssetTexture(getPropAssetKey("brazier"));
     if (tex) {
