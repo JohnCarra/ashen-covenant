@@ -12,6 +12,7 @@ import {
   getMerchantStock,
   type GameSessionState,
 } from "../core/session";
+import { getItemIconPath } from "./itemIcons";
 
 export type ShopTab = "buy" | "sell";
 
@@ -38,6 +39,19 @@ const SLOT_LABELS: Readonly<Record<EquipmentSlot, string>> = {
   armor: "Armor",
   relic: "Relic",
 };
+
+function createShopIconBox(item: ItemDefinition): HTMLElement {
+  const box = el("div", `shop-item-icon-box inv-tier-border-${item.tier}`);
+  const img = document.createElement("img");
+  img.className = "shop-item-icon";
+  img.src = getItemIconPath(item);
+  img.alt = "";
+  img.setAttribute("aria-hidden", "true");
+  img.decoding = "async";
+  img.draggable = false;
+  box.appendChild(img);
+  return box;
+}
 
 function appendItemTags(container: HTMLElement, item: ItemDefinition): void {
   if (item.kind === "reagent") {
@@ -188,6 +202,7 @@ export function renderShopModal(
           "div",
           `gear-item-row shop-item-row${lockedReason ? " shop-item-locked" : ""}`
         );
+        const iconBox = createShopIconBox(item);
         const info = el("div", "gear-item-info");
 
         const nameRow = el("div", "gear-item-name-row");
@@ -244,7 +259,7 @@ export function renderShopModal(
         buyBtn.onclick = () => callbacks.onBuy(item.id);
         actionCol.appendChild(buyBtn);
 
-        row.append(info, actionCol);
+        row.append(iconBox, info, actionCol);
         list.appendChild(row);
       }
     }
@@ -265,6 +280,7 @@ export function renderShopModal(
         const item = itemCatalog[entry.itemId];
         const sellValue = getItemSellValue(item);
         const row = el("div", "gear-item-row shop-item-row");
+        const iconBox = createShopIconBox(item);
         const info = el("div", "gear-item-info");
 
         const nameRow = el("div", "gear-item-name-row");
@@ -295,7 +311,7 @@ export function renderShopModal(
         sellBtn.onclick = () => callbacks.onSell(item.id);
         actionCol.appendChild(sellBtn);
 
-        row.append(info, actionCol);
+        row.append(iconBox, info, actionCol);
         list.appendChild(row);
       }
     }

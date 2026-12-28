@@ -17,6 +17,9 @@ FLOOR_DIAMOND_HEIGHT = 32
 FLOOR_LIP_HEIGHT = 5
 PROP_SIZE = (96, 96)
 ICON_SIZE = (48, 48)
+ITEM_ICON_SIZE = (64, 64)
+OVERWORLD_MAP_MAX_WIDTH = 1600
+OVERWORLD_MAP_JPEG_QUALITY = 86
 VFX_SIZE = (64, 64)
 
 
@@ -670,6 +673,77 @@ def slice_outdoor_trees(manifest: dict[str, dict[str, int]]) -> None:
         save_asset(fitted, f"props/{name}.png", manifest)
 
 
+def process_overworld_map(manifest: dict[str, dict[str, int]]) -> None:
+    """Resize raw_assets/overworld_map.* (preserving aspect ratio, <= 1600px wide) to JPEG."""
+    src_path = find_optional_input_file("overworld_map")
+    if src_path is None:
+        print("Skipping overworld_map (not found in raw_assets/)")
+        return
+
+    print(f"Processing {src_path.name} -> maps/ashen_marches.jpg...")
+    with Image.open(src_path) as raw:
+        rgb = raw.convert("RGB")
+        if rgb.width > OVERWORLD_MAP_MAX_WIDTH:
+            scale = OVERWORLD_MAP_MAX_WIDTH / rgb.width
+            new_size = (OVERWORLD_MAP_MAX_WIDTH, max(1, round(rgb.height * scale)))
+            rgb = rgb.resize(new_size, Image.Resampling.LANCZOS)
+
+    rel_path = "maps/ashen_marches.jpg"
+    out_path = OUT_DIR / rel_path
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    rgb.save(
+        out_path,
+        "JPEG",
+        quality=OVERWORLD_MAP_JPEG_QUALITY,
+        optimize=True,
+        progressive=True,
+    )
+    manifest[rel_path] = {"width": rgb.width, "height": rgb.height}
+    print(f"  saved {out_path} ({rgb.width}x{rgb.height})")
+
+
+def slice_item_icons(manifest: dict[str, dict[str, int]]) -> None:
+    """Slice 4x3 raw_assets/item_icons.* into 12 transparent 64x64 PNGs in public/assets/icons/."""
+    sheet_path = find_optional_input_file("item_icons")
+    if sheet_path is None:
+        print("Skipping item_icons (not found in raw_assets/)")
+        return
+
+    print(f"Slicing {sheet_path.name} (12 inventory item icons)...")
+    with Image.open(sheet_path) as raw:
+        # Remove outer white background first, then strip enclosed flat pure-white pockets
+        # (min(r,g,b) >= 244, spread <= 10, area >= 3px + 1px anti-halo defringing)
+        # while keeping bright specular/glass highlights inside potions and blades.
+        rgba = remove_white_bg_clean(
+            raw,
+            white_thresh=236,
+            chroma_tol=20,
+            clear_interior_pockets=False,
+        )
+        rgba, cleared = remove_trapped_interior_white(
+            rgba,
+            white_thresh=244,
+            chroma_tol=10,
+            min_area=3,
+        )
+        print(f"  interior pure-white cleanup cleared {cleared} px on item_icons sheet")
+
+    icon_rows = slice_grid(rgba, [4, 4, 4], alpha_thresh=18)
+    item_icon_names = [
+        ["item_helm", "item_shield", "item_armor", "item_boots"],
+        ["item_sword", "item_runed_blade", "item_halberd", "item_relic"],
+        ["item_potion_hp", "item_potion_breath", "item_reagent_cinder", "item_salvage_pouch"],
+    ]
+    for names, row_imgs in zip(item_icon_names, icon_rows):
+        if len(row_imgs) != len(names):
+            raise RuntimeError(
+                f"{sheet_path.name}: expected {len(names)} icons in row, detected {len(row_imgs)}"
+            )
+        for name, spr in zip(names, row_imgs):
+            fitted = fit_canvas(spr, *ITEM_ICON_SIZE, anchor="center", pad=3)
+            save_asset(fitted, f"icons/{name}.png", manifest)
+
+
 def merge_existing_subfolders(manifest: dict[str, dict[str, int]]) -> None:
     """Keep manifest entries for overhaul subfolders (npcs, props, creatures) in sync."""
     for folder in ("npcs", "props", "creatures"):
@@ -956,10 +1030,14 @@ def main() -> None:
     for name, spr in zip(effect_names, vfx_rows[1]):
         save_asset(fit_canvas(spr, *VFX_SIZE, anchor="center", pad=2), f"vfx/{name}.png", manifest)
 
+    # 5. Illustrated Overworld Map & Inventory Item Icons
+    process_overworld_map(manifest)
+    slice_item_icons(manifest)
+
     merge_existing_subfolders(manifest)
     manifest_path = OUT_DIR / "manifest.json"
     manifest_path.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
-    print(f"\nDone! Extracted {len(manifest)} normalized PNGs + {manifest_path}")
+    print(f"\nDone! Extracted {len(manifest)} normalized assets + {manifest_path}")
 
 
 def parse_args() -> argparse.Namespace:

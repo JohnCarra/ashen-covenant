@@ -275,6 +275,58 @@
     "width": 64,
     "height": 64
   },
+  "maps/ashen_marches.jpg": {
+    "width": 1600,
+    "height": 900
+  },
+  "icons/item_helm.png": {
+    "width": 64,
+    "height": 64
+  },
+  "icons/item_shield.png": {
+    "width": 64,
+    "height": 64
+  },
+  "icons/item_armor.png": {
+    "width": 64,
+    "height": 64
+  },
+  "icons/item_boots.png": {
+    "width": 64,
+    "height": 64
+  },
+  "icons/item_sword.png": {
+    "width": 64,
+    "height": 64
+  },
+  "icons/item_runed_blade.png": {
+    "width": 64,
+    "height": 64
+  },
+  "icons/item_halberd.png": {
+    "width": 64,
+    "height": 64
+  },
+  "icons/item_relic.png": {
+    "width": 64,
+    "height": 64
+  },
+  "icons/item_potion_hp.png": {
+    "width": 64,
+    "height": 64
+  },
+  "icons/item_potion_breath.png": {
+    "width": 64,
+    "height": 64
+  },
+  "icons/item_reagent_cinder.png": {
+    "width": 64,
+    "height": 64
+  },
+  "icons/item_salvage_pouch.png": {
+    "width": 64,
+    "height": 64
+  },
   "npcs/alchemist.png": {
     "width": 64,
     "height": 96

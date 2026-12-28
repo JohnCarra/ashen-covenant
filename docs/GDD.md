@@ -1,6 +1,6 @@
 # Ashen Covenant — Game Design Document
 
-*Synced with release `0.36.0`.*
+*Synced with release `0.37.0`.*
 
 ---
 
@@ -46,7 +46,7 @@ Character creation lets players choose a name, pick one of three archetypes, all
 
 ### Progression, Gear, Gold, Quests & Civil War Endings
 - **Leveling, Mechanics & Leadership Skills:** Defeating hostiles, disarming traps, and completing quests grant XP and levels (+2 Attribute Points per level). The player's **Mechanics** rating scales from class bonus, Guile attributes/relics, trained ranks, and level (+1 every 2 levels) to pick locked doors, passively spot nearby traps within 2 tiles, and disarm hazards for bonus XP (`src/core/interactivity.ts`). The player's **Leadership** rating scales similarly from class bonus (`Iron-Warden` +1, `Ash-Hexer` +1), Guile, level, and Master Torin's Skill Trainer ranks (`src/core/skills.ts`), unlocking 6 `[Leadership X]` diplomatic choices across Chapters 1–3 to pacify patrols peacefully, calm rogue constructs, and negotiate extra Gold/XP/standing.
-- **Gear, Forge Crafting & Paper-Doll Inventory:** 27 handcrafted items (18 equipment items across `weapon`, `armor`, and `relic` slots—including forgeable gear, Chapter 2 rares *Crucible Edge*, *Sanctum Aegis Plate*, *Heart of the Kiln*, and 3 exclusive faction reward items *Justiciar's Oath-Halberd*, *Hearthbound Ward-Mantle*, and *Arbiter's Silver Seal*—5 consumables including **Crimson Draught**, **Aether Vial**, and thrown tactical bombs, plus 4 crafting reagents), equipped via the visual Paper-Doll Character & Gear modal (`I`) or forged at interactive **Anvils/Forges** (`src/core/crafting.ts`, `data/recipes.json`).
+- **Gear, Forge Crafting & Visual Grid Paper-Doll Inventory:** 32 handcrafted items (equipment across `weapon`, `armor`, and `relic` slots—including forgeable gear, Chapter 2/3 rares, and 3 exclusive faction reward items—consumables including **Crimson Draught**, **Aether Vial**, and thrown tactical bombs, plus crafting reagents), managed via the split **Visual Grid Paper-Doll Character & Gear** modal (`I`, `src/ui/inventoryModal.ts`, `src/ui/itemIcons.ts`) with framed icon slots, filterable 5-column backpack grid, and viewport-clamped floating hover tooltips, or forged at interactive **Anvils/Forges** (`src/core/crafting.ts`, `data/recipes.json`).
 - **Gold & Faction-Aware Merchants/Trainers:** Seeded enemy drops, loot chests, Buy/Sell Merchant modals (`src/core/trade.ts`, `src/ui/shopModal.ts`), and Skill Trainers (`src/core/towns.ts`) applying faction reputation tier modifiers (`-15%` Allied, `-10%` Trusted, `0%` Neutral, `+20%` Suspicious, and Hostile service refusal) plus faction-gated specialty stock and training options (preserving regional **Silver Ledger** rates in Chapters 1–2).
 - **Competing Faction Quests, Main Quest Spine & Formal Allegiance Lock:** 18 auto-tracking quests (`src/core/quests.ts`), including the 3-Act main storyline (*The Indenture & The Fractured Seal* — Acts I–III with multi-stage tracking), 4 regional civil-war decrees (*The Iron Decree*, *The Liberation Pact*, *The Silver Charter*, *The Ash Sovereign's Claim*), and 3 mutually exclusive major-faction allegiance oaths (*Oath of the Iron Covenant*, *Pact of the Ashbound*, *Charter of the Free Artificers*) driven by faction envoys and town encounters across *Ashfall Outpost* and *Ash-Gate Camp*. Swearing formal allegiance requires `Trusted` (`15+`) standing, permanently turns rival faction(s) Hostile, and locks out rival allegiance paths.
 - **Branching Campaign Endings, Modular Epilogue Slide Deck & Post-Ending Continuation (`src/core/endings.ts`, `src/core/epilogue.ts`, `data/epilogue.json`):** Defeating Arch-Warden Malakor unlocks Chapter 3 cleanly instead of ending the run prematurely. Once the player explicitly confirms their **Final Decree** with Envoy Kaelen in *Ashfall Outpost*, `resolveCampaignEnding(session)` and `assembleModularEpilogue(session, epilogueCatalog)` deterministically build a 4–5 slide **Modular Epilogue Slide Deck** (Next / Previous / progress dots / Return to Title / **Continue Exploring**) reflecting Sworn Faction Allegiance, the Indenture Seal's fate, Corruption Tier (`unblemished` through `consumed`), Marches outcomes, and Unstable Ash Relic choices.
@@ -86,6 +86,9 @@ Character creation lets players choose a name, pick one of three archetypes, all
 
 ---
 
-## 7. Future Direction (`0.36.0`+)
+## 7. Future Direction (`0.38.0`+)
 
-- **Tooling & Regression Coverage:** ESLint/Prettier CI formatting gates plus expanded end-to-end save-migration fixtures.
+- **Tactical QoL & Multi-Slot Saves:** Multiple named save slots with timestamps/previews and streamlined combat pacing options.
+- **Remaining Zone Scale-Up & Outlands Expansion:** Expand remaining compact zones and deepen Outlands exploration.
+- **Build Depth & Encounter Design:** Additional construct synergies, tactical status combos, and elite encounter variety.
+- **Tooling & Writing Polish:** ESLint/Prettier CI formatting gates, expanded end-to-end save-migration fixtures, and dialogue/lore polish.

@@ -1,10 +1,19 @@
+import type { QuestProgressView } from "../core/quests";
 import type { WorldMapNodeView, WorldMapStateView } from "../core/worldMap";
+import { getAssetPath } from "../render/assetLoader";
 
 export interface WorldMapCallbacks {
   readonly onSelectNode: (zoneId: string) => void;
   readonly onTravel: (zoneId: string) => void;
   readonly onOpenTrade: () => void;
   readonly onClose: () => void;
+}
+
+export interface WorldMapQuestLink {
+  readonly questId: string;
+  readonly title: string;
+  readonly objectiveText: string;
+  readonly isMain: boolean;
 }
 
 export interface ChapterVictoryView {
@@ -22,6 +31,27 @@ export interface ChapterVictoryCallbacks {
   readonly onNewGame: () => void;
 }
 
+export const WORLD_MAP_IMAGE_KEY = "maps/ashen_marches.jpg";
+const MAP_WORLD_W = 1600;
+const MAP_WORLD_H = 900;
+const MAX_MAP_ZOOM = 2.15;
+const ZOOM_STEP = 0.24;
+const DRAG_THRESHOLD_PX = 5;
+
+interface ViewportTransformState {
+  panX: number;
+  panY: number;
+  zoom: number;
+  initialized: boolean;
+}
+
+const persistedViewport: ViewportTransformState = {
+  panX: 0,
+  panY: 0,
+  zoom: 1,
+  initialized: false,
+};
+
 function el<K extends keyof HTMLElementTagNameMap>(
   tag: K,
   className?: string,
@@ -37,8 +67,8 @@ function createLockSvg(): SVGSVGElement {
   const svgNs = "http://www.w3.org/2000/svg";
   const svg = document.createElementNS(svgNs, "svg");
   svg.setAttribute("viewBox", "0 0 24 24");
-  svg.setAttribute("width", "18");
-  svg.setAttribute("height", "18");
+  svg.setAttribute("width", "17");
+  svg.setAttribute("height", "17");
   svg.setAttribute("aria-hidden", "true");
   svg.setAttribute("class", "wm-seal-icon");
 
@@ -61,7 +91,7 @@ function createLockSvg(): SVGSVGElement {
   keyhole.setAttribute("cx", "12");
   keyhole.setAttribute("cy", "15.8");
   keyhole.setAttribute("r", "1.4");
-  keyhole.setAttribute("fill", "#2a2622");
+  keyhole.setAttribute("fill", "#1d1b18");
 
   svg.append(shackle, body, keyhole);
   return svg;
@@ -71,8 +101,8 @@ function createTownEmblemSvg(): SVGSVGElement {
   const svgNs = "http://www.w3.org/2000/svg";
   const svg = document.createElementNS(svgNs, "svg");
   svg.setAttribute("viewBox", "0 0 24 24");
-  svg.setAttribute("width", "19");
-  svg.setAttribute("height", "19");
+  svg.setAttribute("width", "18");
+  svg.setAttribute("height", "18");
   svg.setAttribute("aria-hidden", "true");
   svg.setAttribute("class", "wm-seal-icon");
 
@@ -106,8 +136,8 @@ function createSealEmblemSvg(cleared: boolean): SVGSVGElement {
   const svgNs = "http://www.w3.org/2000/svg";
   const svg = document.createElementNS(svgNs, "svg");
   svg.setAttribute("viewBox", "0 0 24 24");
-  svg.setAttribute("width", "19");
-  svg.setAttribute("height", "19");
+  svg.setAttribute("width", "18");
+  svg.setAttribute("height", "18");
   svg.setAttribute("aria-hidden", "true");
   svg.setAttribute("class", "wm-seal-icon");
 
@@ -137,440 +167,122 @@ function createSealEmblemSvg(cleared: boolean): SVGSVGElement {
   return svg;
 }
 
-/** Deterministic PRNG for stable parchment speckles (no flicker on redraw). */
-function mulberry32(seed: number): () => number {
-  let state = seed >>> 0;
-  return () => {
-    state = (state + 0x6d2b79f5) >>> 0;
-    let t = Math.imul(state ^ (state >>> 15), 1 | state);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
+function textMentionsZone(text: string, node: WorldMapNodeView): boolean {
+  const hay = text.toLowerCase();
+  const nameLower = node.name.toLowerCase();
+  if (hay.includes(nameLower)) return true;
+  if (nameLower.startsWith("the ") && hay.includes(nameLower.slice(4))) {
+    return true;
+  }
+  return false;
 }
 
-function drawMountainRange(
-  ctx: CanvasRenderingContext2D,
-  peaks: readonly { readonly x: number; readonly y: number; readonly w: number; readonly h: number }[],
-  stroke: string,
-  litFill: string,
-  shadeFill: string
-): void {
-  for (const peak of peaks) {
-    const leftX = peak.x - peak.w * 0.5;
-    const rightX = peak.x + peak.w * 0.5;
-    const baseY = peak.y;
-    const apexY = peak.y - peak.h;
-    const ridgeX = peak.x + peak.w * 0.04;
+/**
+ * Pure helper linking active Journal quest objectives to a specific World Map zone.
+ */
+export function resolveZoneQuestLinks(
+  node: WorldMapNodeView,
+  activeQuests: readonly QuestProgressView[]
+): readonly WorldMapQuestLink[] {
+  const results: WorldMapQuestLink[] = [];
+  const seenKeys = new Set<string>();
 
-    // Lit western slope
-    ctx.beginPath();
-    ctx.moveTo(leftX, baseY);
-    ctx.lineTo(peak.x, apexY);
-    ctx.lineTo(ridgeX, baseY);
-    ctx.closePath();
-    ctx.fillStyle = litFill;
-    ctx.fill();
+  const pushLink = (
+    questId: string,
+    title: string,
+    objectiveText: string,
+    isMain: boolean
+  ): void => {
+    const dedup = `${questId}::${objectiveText}`;
+    if (seenKeys.has(dedup)) return;
+    seenKeys.add(dedup);
+    results.push({ questId, title, objectiveText, isMain });
+  };
 
-    // Shaded eastern slope
-    ctx.beginPath();
-    ctx.moveTo(peak.x, apexY);
-    ctx.lineTo(rightX, baseY);
-    ctx.lineTo(ridgeX, baseY);
-    ctx.closePath();
-    ctx.fillStyle = shadeFill;
-    ctx.fill();
+  for (const view of activeQuests) {
+    if (view.status !== "active") continue;
+    const { quest } = view;
+    const isMain = quest.category === "main";
+    const obj = quest.objective;
 
-    // Inked outline
-    ctx.beginPath();
-    ctx.moveTo(leftX, baseY);
-    ctx.lineTo(peak.x, apexY);
-    ctx.lineTo(rightX, baseY);
-    ctx.strokeStyle = stroke;
-    ctx.lineWidth = 1.6;
-    ctx.lineJoin = "round";
-    ctx.stroke();
+    if (
+      obj.type === "clear_zone" ||
+      obj.type === "defeat_enemy" ||
+      obj.type === "visit_zone"
+    ) {
+      if (obj.zoneId === node.id) {
+        pushLink(quest.id, quest.title, quest.description, isMain);
+      }
+      continue;
+    }
 
-    // Subtle ridge line & cross-hatch strokes on shadow face
-    ctx.beginPath();
-    ctx.moveTo(peak.x, apexY);
-    ctx.lineTo(peak.x + peak.w * 0.06, baseY - peak.h * 0.45);
-    ctx.lineTo(ridgeX, baseY - peak.h * 0.05);
-    ctx.strokeStyle = stroke;
-    ctx.lineWidth = 1;
-    ctx.stroke();
+    if (obj.type === "stages") {
+      const stageViews = view.stages ?? [];
+      for (let i = 0; i < obj.stages.length; i++) {
+        const stage = obj.stages[i];
+        const stageStatus = stageViews[i];
+        if (stageStatus?.completed) continue;
+        const cond = stage.condition;
+        const directMatch =
+          (cond.type === "clear_zone" && cond.zoneId === node.id) ||
+          (cond.type === "visit_zone" && cond.zoneId === node.id) ||
+          (cond.type === "any_zone_visited" && cond.zoneIds.includes(node.id));
+        const textMatch =
+          !directMatch &&
+          (cond.type === "flag" ||
+            cond.type === "any_flag" ||
+            cond.type === "any_allegiance") &&
+          textMentionsZone(stage.label, node);
 
-    for (let i = 1; i <= 3; i++) {
-      const t = i * 0.22;
-      const hx = peak.x + peak.w * 0.5 * t;
-      const hy = apexY + peak.h * t;
-      ctx.beginPath();
-      ctx.moveTo(hx - peak.w * 0.06, hy + peak.h * 0.08);
-      ctx.lineTo(hx + peak.w * 0.06, hy + peak.h * 0.02);
-      ctx.strokeStyle = "rgba(62, 43, 25, 0.34)";
-      ctx.lineWidth = 0.9;
-      ctx.stroke();
+        if (directMatch || textMatch) {
+          pushLink(quest.id, quest.title, stage.label, isMain);
+        }
+      }
+      continue;
+    }
+
+    if (textMentionsZone(quest.description, node)) {
+      pushLink(quest.id, quest.title, quest.description, isMain);
     }
   }
+
+  return results;
 }
 
-function drawTreeCluster(
-  ctx: CanvasRenderingContext2D,
-  trees: readonly { readonly x: number; readonly y: number; readonly s: number }[]
-): void {
-  for (const t of trees) {
-    const h = 14 * t.s;
-    const w = 6.5 * t.s;
-    ctx.beginPath();
-    ctx.moveTo(t.x, t.y - h);
-    ctx.lineTo(t.x - w, t.y - h * 0.22);
-    ctx.lineTo(t.x + w, t.y - h * 0.22);
-    ctx.closePath();
-    ctx.fillStyle = "rgba(79, 86, 60, 0.48)";
-    ctx.fill();
-    ctx.strokeStyle = "rgba(58, 48, 30, 0.55)";
-    ctx.lineWidth = 0.9;
-    ctx.stroke();
-
-    ctx.beginPath();
-    ctx.moveTo(t.x, t.y - h * 0.22);
-    ctx.lineTo(t.x, t.y + 1);
-    ctx.strokeStyle = "rgba(66, 48, 29, 0.65)";
-    ctx.lineWidth = 1.2;
-    ctx.stroke();
+function getNodeStatusText(node: WorldMapNodeView): string {
+  if (!node.unlocked) return "Locked";
+  if (node.isTown) {
+    if (node.isHostileTown) {
+      return node.isCurrent ? "Current · Hostile Town" : "Hostile Town";
+    }
+    return node.isCurrent ? "Current · Town" : "Town";
   }
+  if (node.isCurrent) {
+    return node.cleared
+      ? "Current · Cleared"
+      : `Current · ${node.hostileCount} Hostile${node.hostileCount === 1 ? "" : "s"}`;
+  }
+  if (node.cleared) return "Cleared";
+  return `${node.hostileCount} Hostile${node.hostileCount === 1 ? "" : "s"}`;
 }
 
-function drawCompassRose(
-  ctx: CanvasRenderingContext2D,
-  cx: number,
-  cy: number,
-  r: number
-): void {
-  ctx.save();
-  ctx.translate(cx, cy);
-
-  // Subtle rhumb lines extending onto parchment
-  ctx.strokeStyle = "rgba(92, 65, 36, 0.14)";
-  ctx.lineWidth = 1;
-  for (let i = 0; i < 8; i++) {
-    const ang = (i * Math.PI) / 4;
-    ctx.beginPath();
-    ctx.moveTo(Math.cos(ang) * (r * 0.95), Math.sin(ang) * (r * 0.95));
-    ctx.lineTo(Math.cos(ang) * (r * 3.1), Math.sin(ang) * (r * 3.1));
-    ctx.stroke();
-  }
-
-  // Outer brass-ink rings
-  ctx.beginPath();
-  ctx.arc(0, 0, r * 0.88, 0, Math.PI * 2);
-  ctx.strokeStyle = "rgba(72, 48, 24, 0.65)";
-  ctx.lineWidth = 1.5;
-  ctx.stroke();
-
-  ctx.beginPath();
-  ctx.arc(0, 0, r * 0.72, 0, Math.PI * 2);
-  ctx.strokeStyle = "rgba(72, 48, 24, 0.42)";
-  ctx.lineWidth = 1;
-  ctx.stroke();
-
-  // Diagonal minor points
-  for (let i = 0; i < 4; i++) {
-    const ang = Math.PI / 4 + (i * Math.PI) / 2;
-    ctx.save();
-    ctx.rotate(ang);
-    ctx.beginPath();
-    ctx.moveTo(0, -r * 0.58);
-    ctx.lineTo(r * 0.11, 0);
-    ctx.lineTo(0, 0);
-    ctx.closePath();
-    ctx.fillStyle = "rgba(148, 108, 52, 0.72)";
-    ctx.fill();
-
-    ctx.beginPath();
-    ctx.moveTo(0, -r * 0.58);
-    ctx.lineTo(-r * 0.11, 0);
-    ctx.lineTo(0, 0);
-    ctx.closePath();
-    ctx.fillStyle = "rgba(68, 46, 24, 0.72)";
-    ctx.fill();
-    ctx.restore();
-  }
-
-  // Cardinal major points
-  for (let i = 0; i < 4; i++) {
-    const ang = (i * Math.PI) / 2;
-    const isNorth = i === 0;
-    ctx.save();
-    ctx.rotate(ang);
-    ctx.beginPath();
-    ctx.moveTo(0, -r * (isNorth ? 1.05 : 0.84));
-    ctx.lineTo(r * 0.16, 0);
-    ctx.lineTo(0, 0);
-    ctx.closePath();
-    ctx.fillStyle = isNorth ? "#8e2922" : "rgba(74, 49, 25, 0.88)";
-    ctx.fill();
-
-    ctx.beginPath();
-    ctx.moveTo(0, -r * (isNorth ? 1.05 : 0.84));
-    ctx.lineTo(-r * 0.16, 0);
-    ctx.lineTo(0, 0);
-    ctx.closePath();
-    ctx.fillStyle = isNorth ? "#d9b06a" : "rgba(218, 191, 140, 0.9)";
-    ctx.fill();
-
-    ctx.beginPath();
-    ctx.moveTo(0, -r * (isNorth ? 1.05 : 0.84));
-    ctx.lineTo(r * 0.16, 0);
-    ctx.lineTo(0, 0);
-    ctx.lineTo(-r * 0.16, 0);
-    ctx.closePath();
-    ctx.strokeStyle = "rgba(56, 36, 18, 0.8)";
-    ctx.lineWidth = 1;
-    ctx.stroke();
-    ctx.restore();
-  }
-
-  ctx.beginPath();
-  ctx.arc(0, 0, r * 0.13, 0, Math.PI * 2);
-  ctx.fillStyle = "#c9a054";
-  ctx.fill();
-  ctx.strokeStyle = "#412a15";
-  ctx.lineWidth = 1.2;
-  ctx.stroke();
-
-  // Cardinal letters
-  ctx.font = `700 ${Math.max(10, Math.round(r * 0.34))}px Georgia, "Times New Roman", serif`;
-  ctx.fillStyle = "#472e17";
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillText("N", 0, -r * 1.28);
-  ctx.fillText("S", 0, r * 1.12);
-  ctx.fillText("E", r * 1.14, 0);
-  ctx.fillText("W", -r * 1.16, 0);
-
-  ctx.restore();
+function getShortStatusBadge(node: WorldMapNodeView): {
+  readonly text: string;
+  readonly tone: "town" | "cleared" | "hostile" | "locked";
+} {
+  if (!node.unlocked) return { text: "Locked", tone: "locked" };
+  if (node.isTown && !node.isHostileTown) return { text: "Town", tone: "town" };
+  if (node.cleared) return { text: "Cleared", tone: "cleared" };
+  return { text: "Active", tone: "hostile" };
 }
 
-function drawParchmentMapCanvas(
-  canvas: HTMLCanvasElement,
-  state: WorldMapStateView
-): void {
-  const rect = canvas.getBoundingClientRect();
-  const width = Math.max(320, Math.round(rect.width || 960));
-  const height = Math.max(240, Math.round(rect.height || 600));
-  const dpr = Math.min(2, window.devicePixelRatio || 1);
+function createRoutesSvg(state: WorldMapStateView): SVGSVGElement {
+  const svgNs = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(svgNs, "svg");
+  svg.setAttribute("viewBox", `0 0 ${MAP_WORLD_W} ${MAP_WORLD_H}`);
+  svg.setAttribute("class", "wm-routes-svg");
+  svg.setAttribute("aria-hidden", "true");
 
-  if (canvas.width !== Math.round(width * dpr) || canvas.height !== Math.round(height * dpr)) {
-    canvas.width = Math.round(width * dpr);
-    canvas.height = Math.round(height * dpr);
-  }
-
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return;
-
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-
-  // 1. Weathered vellum parchment radial gradient
-  const bg = ctx.createRadialGradient(
-    width * 0.5,
-    height * 0.44,
-    width * 0.08,
-    width * 0.5,
-    height * 0.5,
-    Math.max(width, height) * 0.72
-  );
-  bg.addColorStop(0, "#f2e5c7");
-  bg.addColorStop(0.58, "#e3cca0");
-  bg.addColorStop(0.84, "#c9a874");
-  bg.addColorStop(1, "#9a7445");
-  ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, width, height);
-
-  // 2. Soft stained ash-plains & coastal shade washes
-  const ashWash = ctx.createRadialGradient(
-    width * 0.28,
-    height * 0.56,
-    width * 0.03,
-    width * 0.3,
-    height * 0.56,
-    width * 0.28
-  );
-  ashWash.addColorStop(0, "rgba(128, 114, 96, 0.24)");
-  ashWash.addColorStop(1, "rgba(128, 114, 96, 0)");
-  ctx.fillStyle = ashWash;
-  ctx.fillRect(0, 0, width, height);
-
-  const highlandWash = ctx.createRadialGradient(
-    width * 0.72,
-    height * 0.22,
-    width * 0.02,
-    width * 0.72,
-    height * 0.24,
-    width * 0.26
-  );
-  highlandWash.addColorStop(0, "rgba(112, 87, 56, 0.22)");
-  highlandWash.addColorStop(1, "rgba(112, 87, 56, 0)");
-  ctx.fillStyle = highlandWash;
-  ctx.fillRect(0, 0, width, height);
-
-  // 3. Deterministic parchment grain & aged speckles
-  const rand = mulberry32(90521);
-  for (let i = 0; i < 650; i++) {
-    const px = rand() * width;
-    const py = rand() * height;
-    const sz = 0.7 + rand() * 1.9;
-    const alpha = 0.03 + rand() * 0.075;
-    ctx.fillStyle =
-      rand() > 0.45
-        ? `rgba(104, 72, 38, ${alpha.toFixed(3)})`
-        : `rgba(255, 248, 228, ${(alpha * 0.85).toFixed(3)})`;
-    ctx.fillRect(px, py, sz, sz);
-  }
-
-  // Subtle crease fold lines
-  ctx.strokeStyle = "rgba(92, 62, 30, 0.09)";
-  ctx.lineWidth = 1.2;
-  ctx.beginPath();
-  ctx.moveTo(width * 0.5, 0);
-  ctx.lineTo(width * 0.5, height);
-  ctx.moveTo(0, height * 0.5);
-  ctx.lineTo(width, height * 0.5);
-  ctx.stroke();
-
-  // 4. Subtle inked topographic contour arcs
-  ctx.strokeStyle = "rgba(98, 70, 38, 0.16)";
-  ctx.lineWidth = 1;
-  ctx.setLineDash([4, 6]);
-  ctx.beginPath();
-  ctx.ellipse(width * 0.22, height * 0.65, width * 0.14, height * 0.13, -0.2, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.ellipse(width * 0.52, height * 0.49, width * 0.16, height * 0.14, 0.12, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.setLineDash([]);
-
-  // 5. Winding slate-blue river ("Cinder Run") flowing NW -> SE under the road
-  ctx.save();
-  ctx.lineCap = "round";
-  ctx.lineJoin = "round";
-
-  const drawRiverPath = () => {
-    ctx.beginPath();
-    ctx.moveTo(width * 0.34, height * -0.02);
-    ctx.bezierCurveTo(
-      width * 0.46,
-      height * 0.16,
-      width * 0.54,
-      height * 0.24,
-      width * 0.62,
-      height * 0.37
-    );
-    ctx.bezierCurveTo(
-      width * 0.7,
-      height * 0.5,
-      width * 0.61,
-      height * 0.62,
-      width * 0.72,
-      height * 0.76
-    );
-    ctx.bezierCurveTo(
-      width * 0.79,
-      height * 0.85,
-      width * 0.84,
-      height * 0.94,
-      width * 0.89,
-      height * 1.04
-    );
-  };
-
-  drawRiverPath();
-  ctx.strokeStyle = "rgba(74, 58, 40, 0.35)";
-  ctx.lineWidth = Math.max(14, width * 0.022);
-  ctx.stroke();
-
-  drawRiverPath();
-  ctx.strokeStyle = "#8aa5ad";
-  ctx.lineWidth = Math.max(10, width * 0.016);
-  ctx.stroke();
-
-  drawRiverPath();
-  ctx.strokeStyle = "rgba(218, 236, 240, 0.55)";
-  ctx.lineWidth = Math.max(2.5, width * 0.004);
-  ctx.stroke();
-
-  // River label
-  ctx.save();
-  ctx.translate(width * 0.67, height * 0.56);
-  ctx.rotate(0.95);
-  ctx.font = `italic ${Math.max(10, Math.round(width * 0.012))}px Georgia, "Times New Roman", serif`;
-  ctx.fillStyle = "rgba(44, 68, 76, 0.78)";
-  ctx.textAlign = "center";
-  ctx.fillText("Cinder Run", 0, 0);
-  ctx.restore();
-  ctx.restore();
-
-  // 6. Mountain ridges (northern Ashen Peaks, eastern crags, far-west ridge)
-  const mStroke = "rgba(74, 50, 28, 0.72)";
-  const mLit = "rgba(182, 152, 110, 0.65)";
-  const mShade = "rgba(116, 90, 62, 0.52)";
-
-  drawMountainRange(
-    ctx,
-    [
-      { x: width * 0.14, y: height * 0.34, w: width * 0.08, h: height * 0.1 },
-      { x: width * 0.19, y: height * 0.32, w: width * 0.1, h: height * 0.13 },
-      { x: width * 0.25, y: height * 0.35, w: width * 0.08, h: height * 0.095 },
-      { x: width * 0.3, y: height * 0.33, w: width * 0.075, h: height * 0.085 },
-      { x: width * 0.57, y: height * 0.21, w: width * 0.07, h: height * 0.085 },
-      { x: width * 0.63, y: height * 0.19, w: width * 0.095, h: height * 0.11 },
-      { x: width * 0.69, y: height * 0.21, w: width * 0.075, h: height * 0.09 },
-      { x: width * 0.88, y: height * 0.42, w: width * 0.08, h: height * 0.1 },
-      { x: width * 0.92, y: height * 0.48, w: width * 0.09, h: height * 0.115 },
-      { x: width * 0.86, y: height * 0.54, w: width * 0.07, h: height * 0.085 },
-      { x: width * 0.09, y: height * 0.53, w: width * 0.068, h: height * 0.085 },
-      { x: width * 0.12, y: height * 0.59, w: width * 0.075, h: height * 0.09 },
-    ],
-    mStroke,
-    mLit,
-    mShade
-  );
-
-  // 7. Sparse inked pine woods around hills and riverbanks
-  drawTreeCluster(ctx, [
-    { x: width * 0.34, y: height * 0.58, s: 1.0 },
-    { x: width * 0.36, y: height * 0.61, s: 0.88 },
-    { x: width * 0.39, y: height * 0.59, s: 0.95 },
-    { x: width * 0.42, y: height * 0.36, s: 0.9 },
-    { x: width * 0.45, y: height * 0.34, s: 1.05 },
-    { x: width * 0.48, y: height * 0.37, s: 0.85 },
-    { x: width * 0.64, y: height * 0.42, s: 0.92 },
-    { x: width * 0.67, y: height * 0.45, s: 1.05 },
-    { x: width * 0.7, y: height * 0.43, s: 0.82 },
-    { x: width * 0.76, y: height * 0.64, s: 0.95 },
-    { x: width * 0.79, y: height * 0.66, s: 0.88 },
-    { x: width * 0.25, y: height * 0.48, s: 0.92 },
-    { x: width * 0.28, y: height * 0.46, s: 0.8 },
-  ]);
-
-  // Regional cartographic labels
-  ctx.save();
-  ctx.textAlign = "center";
-  ctx.fillStyle = "rgba(74, 49, 25, 0.58)";
-  ctx.font = `italic 600 ${Math.max(11, Math.round(width * 0.0135))}px Georgia, "Times New Roman", serif`;
-  ctx.fillText("Ashen Peaks", width * 0.22, height * 0.395);
-  ctx.fillText("The Ash-Plains", width * 0.35, height * 0.72);
-  ctx.fillText("Border Crags", width * 0.87, height * 0.61);
-
-  ctx.font = `700 ${Math.max(18, Math.round(width * 0.025))}px Georgia, "Times New Roman", serif`;
-  ctx.fillStyle = "rgba(62, 38, 17, 0.5)";
-  ctx.fillText(state.regionName.toUpperCase(), width * 0.5, height * 0.145);
-
-  ctx.font = `italic ${Math.max(11, Math.round(width * 0.0125))}px Georgia, "Times New Roman", serif`;
-  ctx.fillStyle = "rgba(78, 52, 26, 0.56)";
-  ctx.fillText("Charter of the Old Foundry · Frontier Survey", width * 0.5, height * 0.178);
-  ctx.restore();
-
-  // 8. Dashed travel roads connecting neighbor nodes
   const nodesById = new Map<string, WorldMapNodeView>();
   for (const node of state.nodes) {
     nodesById.set(node.id, node);
@@ -585,10 +297,10 @@ function drawParchmentMapCanvas(
       if (drawnEdges.has(edgeKey)) continue;
       drawnEdges.add(edgeKey);
 
-      const x1 = node.x * width;
-      const y1 = node.y * height;
-      const x2 = other.x * width;
-      const y2 = other.y * height;
+      const x1 = node.x * MAP_WORLD_W;
+      const y1 = node.y * MAP_WORLD_H;
+      const x2 = other.x * MAP_WORLD_W;
+      const y2 = other.y * MAP_WORLD_H;
       const mx = (x1 + x2) * 0.5;
       const my = (y1 + y2) * 0.5;
       const dx = x2 - x1;
@@ -596,94 +308,48 @@ function drawParchmentMapCanvas(
       const dist = Math.hypot(dx, dy) || 1;
       const nx = -dy / dist;
       const ny = dx / dist;
-      const curveOffset = Math.min(34, dist * 0.14);
+      const curveOffset = Math.min(44, dist * 0.14);
       const cx = mx + nx * curveOffset;
       const cy = my + ny * curveOffset;
+      const d = `M ${x1.toFixed(1)} ${y1.toFixed(1)} Q ${cx.toFixed(1)} ${cy.toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}`;
 
       const bothUnlocked = node.unlocked && other.unlocked;
 
-      // Soft road bed shadow under dashed ink path
-      ctx.save();
-      ctx.beginPath();
-      ctx.moveTo(x1, y1);
-      ctx.quadraticCurveTo(cx, cy, x2, y2);
-      ctx.strokeStyle = bothUnlocked
-        ? "rgba(255, 244, 214, 0.65)"
-        : "rgba(180, 158, 126, 0.35)";
-      ctx.lineWidth = 8;
-      ctx.lineCap = "round";
-      ctx.stroke();
+      const shadowPath = document.createElementNS(svgNs, "path");
+      shadowPath.setAttribute("d", d);
+      shadowPath.setAttribute("fill", "none");
+      shadowPath.setAttribute(
+        "class",
+        bothUnlocked ? "wm-route-casing wm-route-unlocked" : "wm-route-casing wm-route-locked"
+      );
 
-      // Main dashed road ink
-      ctx.beginPath();
-      ctx.moveTo(x1, y1);
-      ctx.quadraticCurveTo(cx, cy, x2, y2);
-      ctx.setLineDash(bothUnlocked ? [11, 8] : [5, 10]);
-      ctx.strokeStyle = bothUnlocked
-        ? "#5c331e"
-        : "rgba(92, 68, 44, 0.45)";
-      ctx.lineWidth = bothUnlocked ? 3.2 : 2.2;
-      ctx.lineCap = "round";
-      ctx.stroke();
-      ctx.setLineDash([]);
-      ctx.restore();
+      const linePath = document.createElementNS(svgNs, "path");
+      linePath.setAttribute("d", d);
+      linePath.setAttribute("fill", "none");
+      linePath.setAttribute(
+        "class",
+        bothUnlocked ? "wm-route-line wm-route-unlocked" : "wm-route-line wm-route-locked"
+      );
+
+      svg.append(shadowPath, linePath);
     }
   }
 
-  // 9. Compass rose (bottom-left above border, away from nodes & info card)
-  drawCompassRose(
-    ctx,
-    Math.max(66, width * 0.09),
-    height - Math.max(76, height * 0.13),
-    Math.max(26, Math.min(40, width * 0.04))
-  );
-
-  // 10. Aged inner double border frame + soft edge vignette
-  const vignette = ctx.createRadialGradient(
-    width * 0.5,
-    height * 0.5,
-    Math.min(width, height) * 0.36,
-    width * 0.5,
-    height * 0.5,
-    Math.max(width, height) * 0.68
-  );
-  vignette.addColorStop(0, "rgba(0,0,0,0)");
-  vignette.addColorStop(1, "rgba(56, 32, 12, 0.38)");
-  ctx.fillStyle = vignette;
-  ctx.fillRect(0, 0, width, height);
-
-  ctx.strokeStyle = "rgba(68, 42, 19, 0.72)";
-  ctx.lineWidth = 2.4;
-  ctx.strokeRect(10, 10, width - 20, height - 20);
-
-  ctx.strokeStyle = "rgba(94, 62, 32, 0.46)";
-  ctx.lineWidth = 1;
-  ctx.strokeRect(16, 16, width - 32, height - 32);
-}
-
-function getNodeStatusText(node: WorldMapNodeView): string {
-  if (!node.unlocked) return "Locked";
-  if (node.isTown) {
-    if (node.isHostileTown) {
-      return node.isCurrent ? "Current · Hostile Town" : "Hostile Town";
-    }
-    return node.isCurrent ? "Current · Safe Town" : "Town";
-  }
-  if (node.isCurrent) {
-    return node.cleared
-      ? "Current · Cleared"
-      : `Current · ${node.hostileCount} Hostile${node.hostileCount === 1 ? "" : "s"}`;
-  }
-  if (node.cleared) return "Cleared";
-  return `${node.hostileCount} Hostile${node.hostileCount === 1 ? "" : "s"}`;
+  return svg;
 }
 
 export function renderWorldMapOverlay(
   container: HTMLElement,
   state: WorldMapStateView,
   selectedZoneId: string,
-  callbacks: WorldMapCallbacks
+  callbacks: WorldMapCallbacks,
+  activeQuests: readonly QuestProgressView[] = []
 ): void {
+  const isFreshOpen = container.childElementCount === 0;
+  if (isFreshOpen) {
+    persistedViewport.initialized = false;
+  }
+
   container.replaceChildren();
 
   const backdrop = el("div", "wm-backdrop");
@@ -692,47 +358,248 @@ export function renderWorldMapOverlay(
   backdrop.setAttribute("aria-label", `${state.regionName} Overworld Map`);
 
   const stage = el("div", "wm-stage");
+  const viewport = el("div", "wm-viewport");
+  const mapWorld = el("div", "wm-map-world");
 
-  const canvas = el("canvas", "wm-canvas");
-  stage.appendChild(canvas);
+  const mapImg = document.createElement("img");
+  mapImg.className = "wm-map-image";
+  mapImg.src = getAssetPath(WORLD_MAP_IMAGE_KEY);
+  mapImg.alt = `${state.regionName} illustrated relief map`;
+  mapImg.draggable = false;
+  mapWorld.appendChild(mapImg);
 
-  // Top-left banner: <Current Zone Name> · Day <N>
-  const banner = el("div", "wm-top-banner");
-  banner.appendChild(
-    el("span", "wm-top-banner-text", `${state.currentZoneName} · Day ${state.day}`)
+  mapWorld.appendChild(createRoutesSvg(state));
+
+  // Precompute quest links per node
+  const questLinksByZoneId = new Map<string, readonly WorldMapQuestLink[]>();
+  for (const node of state.nodes) {
+    questLinksByZoneId.set(node.id, resolveZoneQuestLinks(node, activeQuests));
+  }
+
+  // Dark floating hover/focus tooltip card (clamped inside stage)
+  const hoverTooltip = el("div", "wm-node-tooltip wm-tooltip-hidden");
+  hoverTooltip.setAttribute("role", "tooltip");
+
+  const showNodeTooltip = (node: WorldMapNodeView, anchorEl: HTMLElement): void => {
+    hoverTooltip.replaceChildren();
+
+    const header = el("div", "wm-tooltip-header");
+    header.appendChild(el("span", "wm-tooltip-title", node.name));
+
+    const badge = getShortStatusBadge(node);
+    const badgeEl = el("span", `wm-status-badge wm-badge-${badge.tone}`, badge.text);
+    header.appendChild(badgeEl);
+    hoverTooltip.appendChild(header);
+
+    const subRow = el("div", "wm-tooltip-sub");
+    subRow.appendChild(el("span", "wm-tooltip-region", node.regionLabel));
+    if (node.isCurrent) {
+      subRow.appendChild(el("span", "wm-tooltip-current-pill", "Current Location"));
+    } else if (node.unlocked && !node.isTown && !node.cleared) {
+      subRow.appendChild(
+        el(
+          "span",
+          "wm-tooltip-hostiles",
+          `${node.hostileCount} Hostile${node.hostileCount === 1 ? "" : "s"}`
+        )
+      );
+    }
+    hoverTooltip.appendChild(subRow);
+
+    const quests = questLinksByZoneId.get(node.id) ?? [];
+    if (quests.length > 0) {
+      const questSection = el("div", "wm-tooltip-quests");
+      questSection.appendChild(el("div", "wm-tooltip-quests-label", "Active Quests"));
+      for (const q of quests.slice(0, 3)) {
+        const row = el("div", "wm-tooltip-quest-row");
+        row.appendChild(
+          el("span", q.isMain ? "wm-quest-diamond wm-quest-main" : "wm-quest-diamond", "◆")
+        );
+        const copy = el("div", "wm-tooltip-quest-copy");
+        copy.appendChild(el("div", "wm-tooltip-quest-title", q.title));
+        copy.appendChild(el("div", "wm-tooltip-quest-obj", q.objectiveText));
+        row.appendChild(copy);
+        questSection.appendChild(row);
+      }
+      hoverTooltip.appendChild(questSection);
+    } else if (!node.unlocked && node.lockReason) {
+      hoverTooltip.appendChild(el("div", "wm-tooltip-lock", node.lockReason));
+    }
+
+    hoverTooltip.classList.remove("wm-tooltip-hidden");
+
+    const stageRect = stage.getBoundingClientRect();
+    const anchorRect = anchorEl.getBoundingClientRect();
+    const tipRect = hoverTooltip.getBoundingClientRect();
+    const pad = 12;
+
+    let left = anchorRect.left - stageRect.left + anchorRect.width * 0.5 - tipRect.width * 0.5;
+    let top = anchorRect.top - stageRect.top - tipRect.height - 14;
+    if (top < 64) {
+      top = anchorRect.bottom - stageRect.top + 12;
+    }
+    left = Math.max(pad, Math.min(stageRect.width - tipRect.width - pad, left));
+    top = Math.max(pad, Math.min(stageRect.height - tipRect.height - 130, top));
+
+    hoverTooltip.style.left = `${Math.round(left)}px`;
+    hoverTooltip.style.top = `${Math.round(top)}px`;
+  };
+
+  const hideNodeTooltip = (): void => {
+    hoverTooltip.classList.add("wm-tooltip-hidden");
+  };
+
+  // Pan & Zoom state + helpers
+  const zoomReadout = el("span", "wm-zoom-readout", "100%");
+
+  const getMinZoom = (): number => {
+    const rect = viewport.getBoundingClientRect();
+    const vw = rect.width || 960;
+    const vh = rect.height || 600;
+    return Math.max(0.55, Math.min(1.0, Math.max(vw / MAP_WORLD_W, vh / MAP_WORLD_H)));
+  };
+
+  const clampPan = (): void => {
+    const rect = viewport.getBoundingClientRect();
+    const vw = rect.width || 960;
+    const vh = rect.height || 600;
+    const scaledW = MAP_WORLD_W * persistedViewport.zoom;
+    const scaledH = MAP_WORLD_H * persistedViewport.zoom;
+
+    if (scaledW <= vw) {
+      persistedViewport.panX = (vw - scaledW) * 0.5;
+    } else {
+      persistedViewport.panX = Math.max(vw - scaledW, Math.min(0, persistedViewport.panX));
+    }
+    if (scaledH <= vh) {
+      persistedViewport.panY = (vh - scaledH) * 0.5;
+    } else {
+      persistedViewport.panY = Math.max(vh - scaledH, Math.min(0, persistedViewport.panY));
+    }
+  };
+
+  const applyTransform = (): void => {
+    clampPan();
+    mapWorld.style.transform = `translate3d(${persistedViewport.panX.toFixed(1)}px, ${persistedViewport.panY.toFixed(1)}px, 0) scale(${persistedViewport.zoom.toFixed(4)})`;
+    zoomReadout.textContent = `${Math.round(persistedViewport.zoom * 100)}%`;
+  };
+
+  const focusNodeInViewport = (focusNode: WorldMapNodeView | undefined, zoomVal?: number): void => {
+    const rect = viewport.getBoundingClientRect();
+    const vw = rect.width || 960;
+    const vh = rect.height || 600;
+    const minZoom = getMinZoom();
+    persistedViewport.zoom = Math.max(
+      minZoom,
+      Math.min(MAX_MAP_ZOOM, zoomVal ?? Math.max(minZoom, Math.min(1.02, minZoom * 1.12)))
+    );
+
+    const targetX = (focusNode?.x ?? 0.5) * MAP_WORLD_W;
+    const targetY = (focusNode?.y ?? 0.5) * MAP_WORLD_H;
+    persistedViewport.panX = vw * 0.5 - targetX * persistedViewport.zoom;
+    persistedViewport.panY = vh * 0.44 - targetY * persistedViewport.zoom;
+    persistedViewport.initialized = true;
+    applyTransform();
+  };
+
+  const zoomAroundPoint = (newZoom: number, viewX: number, viewY: number): void => {
+    const minZoom = getMinZoom();
+    const clampedZoom = Math.max(minZoom, Math.min(MAX_MAP_ZOOM, newZoom));
+    const oldZoom = persistedViewport.zoom;
+    if (Math.abs(clampedZoom - oldZoom) < 0.0005) return;
+
+    const worldX = (viewX - persistedViewport.panX) / oldZoom;
+    const worldY = (viewY - persistedViewport.panY) / oldZoom;
+    persistedViewport.zoom = clampedZoom;
+    persistedViewport.panX = viewX - worldX * clampedZoom;
+    persistedViewport.panY = viewY - worldY * clampedZoom;
+    hideNodeTooltip();
+    applyTransform();
+  };
+
+  // Drag-to-pan pointer handlers
+  let isDragging = false;
+  let movedPastThreshold = false;
+  let activePointerId: number | null = null;
+  let dragStartX = 0;
+  let dragStartY = 0;
+  let panStartX = 0;
+  let panStartY = 0;
+
+  viewport.addEventListener("pointerdown", (event: PointerEvent) => {
+    if (event.button !== 0) return;
+    isDragging = true;
+    movedPastThreshold = false;
+    activePointerId = event.pointerId;
+    dragStartX = event.clientX;
+    dragStartY = event.clientY;
+    panStartX = persistedViewport.panX;
+    panStartY = persistedViewport.panY;
+  });
+
+  viewport.addEventListener("pointermove", (event: PointerEvent) => {
+    if (!isDragging || event.pointerId !== activePointerId) return;
+    const dx = event.clientX - dragStartX;
+    const dy = event.clientY - dragStartY;
+    if (!movedPastThreshold && Math.hypot(dx, dy) >= DRAG_THRESHOLD_PX) {
+      movedPastThreshold = true;
+      viewport.classList.add("wm-viewport-dragging");
+      hideNodeTooltip();
+      try {
+        viewport.setPointerCapture(event.pointerId);
+      } catch {
+        // Ignore if pointer capture is unsupported in synthetic test events
+      }
+    }
+    if (movedPastThreshold) {
+      persistedViewport.panX = panStartX + dx;
+      persistedViewport.panY = panStartY + dy;
+      applyTransform();
+    }
+  });
+
+  const endDrag = (event: PointerEvent): void => {
+    if (!isDragging || event.pointerId !== activePointerId) return;
+    isDragging = false;
+    activePointerId = null;
+    viewport.classList.remove("wm-viewport-dragging");
+    try {
+      if (viewport.hasPointerCapture(event.pointerId)) {
+        viewport.releasePointerCapture(event.pointerId);
+      }
+    } catch {
+      // Ignore synthetic pointer cleanup
+    }
+  };
+
+  viewport.addEventListener("pointerup", endDrag);
+  viewport.addEventListener("pointercancel", endDrag);
+
+  viewport.addEventListener(
+    "wheel",
+    (event: WheelEvent) => {
+      event.preventDefault();
+      const rect = viewport.getBoundingClientRect();
+      const vx = event.clientX - rect.left;
+      const vy = event.clientY - rect.top;
+      const delta = event.deltaY < 0 ? ZOOM_STEP : -ZOOM_STEP;
+      zoomAroundPoint(persistedViewport.zoom + delta, vx, vy);
+    },
+    { passive: false }
   );
-  stage.appendChild(banner);
 
-  // Top-right legend: Amber Seal = Town · Crimson Seal = Hostile · Emerald Seal = Cleared
-  const legend = el("div", "wm-legend");
-  const townItem = el("span", "wm-legend-item");
-  townItem.appendChild(el("span", "wm-legend-dot wm-dot-town"));
-  townItem.appendChild(el("span", undefined, "Amber = Town"));
-
-  const sep0 = el("span", "wm-legend-sep", "·");
-
-  const hostileItem = el("span", "wm-legend-item");
-  hostileItem.appendChild(el("span", "wm-legend-dot wm-dot-hostile"));
-  hostileItem.appendChild(el("span", undefined, "Crimson = Hostile"));
-
-  const sep = el("span", "wm-legend-sep", "·");
-
-  const clearedItem = el("span", "wm-legend-item");
-  clearedItem.appendChild(el("span", "wm-legend-dot wm-dot-cleared"));
-  clearedItem.appendChild(el("span", undefined, "Emerald = Cleared"));
-
-  legend.append(townItem, sep0, hostileItem, sep, clearedItem);
-  stage.appendChild(legend);
-
-  // Clickable wax-seal nodes positioned directly over canvas road endpoints
+  // Clickable status nodes positioned inside the 1600x900 painted map coordinate space
   const nodesLayer = el("div", "wm-nodes-layer");
   const selectedNode =
     state.nodes.find((node) => node.id === selectedZoneId) ??
     state.nodes.find((node) => node.isCurrent) ??
     state.nodes[0];
+  const currentNode =
+    state.nodes.find((node) => node.isCurrent) ?? selectedNode;
 
   for (const node of state.nodes) {
     const isSelected = selectedNode?.id === node.id;
+    const linkedQuests = questLinksByZoneId.get(node.id) ?? [];
     const classes = [
       "wm-node",
       node.isCurrent ? "wm-node-current" : "",
@@ -744,13 +611,22 @@ export function renderWorldMapOverlay(
 
     const btn = el("button", classes);
     btn.type = "button";
-    btn.style.left = `${(node.x * 100).toFixed(2)}%`;
-    btn.style.top = `${(node.y * 100).toFixed(2)}%`;
-    btn.setAttribute(
-      "aria-label",
-      `${node.name} (${getNodeStatusText(node)})`
-    );
-    btn.onclick = () => callbacks.onSelectNode(node.id);
+    btn.style.left = `${(node.x * MAP_WORLD_W).toFixed(1)}px`;
+    btn.style.top = `${(node.y * MAP_WORLD_H).toFixed(1)}px`;
+    btn.setAttribute("aria-label", `${node.name} (${getNodeStatusText(node)})`);
+    btn.onclick = () => {
+      if (movedPastThreshold) {
+        movedPastThreshold = false;
+        return;
+      }
+      callbacks.onSelectNode(node.id);
+    };
+    btn.addEventListener("mouseenter", () => {
+      if (!isDragging) showNodeTooltip(node, btn);
+    });
+    btn.addEventListener("mouseleave", hideNodeTooltip);
+    btn.addEventListener("focus", () => showNodeTooltip(node, btn));
+    btn.addEventListener("blur", hideNodeTooltip);
 
     const isFriendlyTown = node.isTown && !node.isHostileTown;
     const sealClasses = [
@@ -772,6 +648,12 @@ export function renderWorldMapOverlay(
           : createSealEmblemSvg(node.cleared)
     );
 
+    if (linkedQuests.length > 0 && node.unlocked) {
+      const questPip = el("span", "wm-node-quest-pip", "!");
+      questPip.setAttribute("aria-hidden", "true");
+      seal.appendChild(questPip);
+    }
+
     const plaque = el("span", "wm-node-plaque");
     plaque.appendChild(el("span", "wm-node-name", node.name));
     const metaTone = !node.unlocked
@@ -781,16 +663,78 @@ export function renderWorldMapOverlay(
         : node.cleared
           ? "wm-meta-cleared"
           : "wm-meta-hostile";
-    plaque.appendChild(
-      el("span", `wm-node-meta ${metaTone}`, getNodeStatusText(node))
-    );
+    plaque.appendChild(el("span", `wm-node-meta ${metaTone}`, getNodeStatusText(node)));
 
     btn.append(seal, plaque);
     nodesLayer.appendChild(btn);
   }
-  stage.appendChild(nodesLayer);
 
-  // Bottom info card & Travel / Return controls
+  mapWorld.appendChild(nodesLayer);
+  viewport.appendChild(mapWorld);
+  stage.appendChild(viewport);
+
+  // Top-left banner: Region title + Current Zone · Day N
+  const banner = el("div", "wm-top-banner");
+  banner.appendChild(el("span", "wm-top-banner-region", state.regionName));
+  banner.appendChild(
+    el("span", "wm-top-banner-text", `${state.currentZoneName} · Day ${state.day}`)
+  );
+  stage.appendChild(banner);
+
+  // Top-right HUD cluster: Status legend + Zoom controls
+  const topRight = el("div", "wm-top-right");
+
+  const legend = el("div", "wm-legend");
+  const safeItem = el("span", "wm-legend-item");
+  safeItem.appendChild(el("span", "wm-legend-dot wm-dot-cleared"));
+  safeItem.appendChild(el("span", undefined, "Town / Cleared"));
+
+  const sep0 = el("span", "wm-legend-sep", "·");
+
+  const hostileItem = el("span", "wm-legend-item");
+  hostileItem.appendChild(el("span", "wm-legend-dot wm-dot-hostile"));
+  hostileItem.appendChild(el("span", undefined, "Hostile"));
+
+  const sep1 = el("span", "wm-legend-sep", "·");
+
+  const currentItem = el("span", "wm-legend-item");
+  currentItem.appendChild(el("span", "wm-legend-dot wm-dot-current"));
+  currentItem.appendChild(el("span", undefined, "Current"));
+
+  legend.append(safeItem, sep0, hostileItem, sep1, currentItem);
+
+  const zoomControls = el("div", "wm-zoom-controls");
+  const zoomOutBtn = el("button", "wm-zoom-btn", "−");
+  zoomOutBtn.type = "button";
+  zoomOutBtn.setAttribute("aria-label", "Zoom out map");
+  zoomOutBtn.onclick = () => {
+    const rect = viewport.getBoundingClientRect();
+    zoomAroundPoint(persistedViewport.zoom - ZOOM_STEP, rect.width * 0.5, rect.height * 0.5);
+  };
+
+  const zoomInBtn = el("button", "wm-zoom-btn", "+");
+  zoomInBtn.type = "button";
+  zoomInBtn.setAttribute("aria-label", "Zoom in map");
+  zoomInBtn.onclick = () => {
+    const rect = viewport.getBoundingClientRect();
+    zoomAroundPoint(persistedViewport.zoom + ZOOM_STEP, rect.width * 0.5, rect.height * 0.5);
+  };
+
+  const resetBtn = el("button", "wm-zoom-btn wm-zoom-reset", "Reset");
+  resetBtn.type = "button";
+  resetBtn.setAttribute("aria-label", "Reset map view");
+  resetBtn.onclick = () => {
+    hideNodeTooltip();
+    focusNodeInViewport(currentNode);
+  };
+
+  zoomControls.append(zoomOutBtn, zoomReadout, zoomInBtn, resetBtn);
+  topRight.append(legend, zoomControls);
+  stage.appendChild(topRight);
+
+  stage.appendChild(hoverTooltip);
+
+  // Bottom selected-node card & Travel / Trade / Return controls
   if (selectedNode) {
     const card = el("div", "wm-info-card");
     const infoLeft = el("div", "wm-info-left");
@@ -806,9 +750,8 @@ export function renderWorldMapOverlay(
         : selectedNode.cleared
           ? "wm-status-badge wm-badge-cleared"
           : "wm-status-badge wm-badge-hostile";
-    metaRow.appendChild(
-      el("span", badgeClass, getNodeStatusText(selectedNode))
-    );
+    metaRow.appendChild(el("span", badgeClass, getNodeStatusText(selectedNode)));
+
     if (selectedNode.isTown && selectedNode.unlocked) {
       metaRow.appendChild(
         el(
@@ -818,28 +761,38 @@ export function renderWorldMapOverlay(
         )
       );
     } else if (selectedNode.cleared && selectedNode.unlocked) {
-      metaRow.appendChild(
-        el("span", "wm-status-badge wm-badge-cleared", "Zone Cleared")
-      );
+      metaRow.appendChild(el("span", "wm-status-badge wm-badge-cleared", "Zone Cleared"));
     }
     if (selectedNode.isVictoryZone && selectedNode.unlocked) {
-      metaRow.appendChild(
-        el("span", "wm-status-badge wm-badge-finale", "Chapter Finale")
-      );
+      metaRow.appendChild(el("span", "wm-status-badge wm-badge-finale", "Chapter Finale"));
     }
 
     infoLeft.appendChild(metaRow);
     infoLeft.appendChild(el("h3", "wm-info-title", selectedNode.name));
     infoLeft.appendChild(el("p", "wm-info-desc", selectedNode.description));
 
-    const noteText = !state.canTravel && state.travelBlockedReason
-      ? state.travelBlockedReason
-      : !selectedNode.unlocked
-        ? (selectedNode.lockReason ??
-          "Clear the previous zone to unlock this location.")
-        : selectedNode.isCurrent
-          ? "Your party is currently encamped here."
-          : `Travel takes 1 day (Day ${state.day} → Day ${state.day + 1}) and restores HP & available Soul-Breath.`;
+    const selectedQuests = questLinksByZoneId.get(selectedNode.id) ?? [];
+    if (selectedQuests.length > 0) {
+      const questList = el("div", "wm-info-quests");
+      for (const q of selectedQuests.slice(0, 2)) {
+        const qLine = el("div", "wm-info-quest-item");
+        qLine.appendChild(
+          el("span", q.isMain ? "wm-quest-diamond wm-quest-main" : "wm-quest-diamond", "◆")
+        );
+        qLine.appendChild(el("span", "wm-info-quest-text", `${q.title}: ${q.objectiveText}`));
+        questList.appendChild(qLine);
+      }
+      infoLeft.appendChild(questList);
+    }
+
+    const noteText =
+      !state.canTravel && state.travelBlockedReason
+        ? state.travelBlockedReason
+        : !selectedNode.unlocked
+          ? (selectedNode.lockReason ?? "Clear the previous zone to unlock this location.")
+          : selectedNode.isCurrent
+            ? "Your party is currently encamped here. Drag map to pan or scroll to zoom."
+            : `Travel takes 1 day (Day ${state.day} → Day ${state.day + 1}) and restores HP & available Soul-Breath.`;
     infoLeft.appendChild(el("div", "wm-info-note", noteText));
 
     const actions = el("div", "wm-info-actions");
@@ -867,13 +820,17 @@ export function renderWorldMapOverlay(
   backdrop.appendChild(stage);
   container.appendChild(backdrop);
 
-  // Draw after layout attachment so getBoundingClientRect() returns true pixel size
-  drawParchmentMapCanvas(canvas, state);
-  window.requestAnimationFrame(() => {
-    if (canvas.isConnected) {
-      drawParchmentMapCanvas(canvas, state);
+  const syncInitialTransform = (): void => {
+    if (!viewport.isConnected) return;
+    if (!persistedViewport.initialized) {
+      focusNodeInViewport(currentNode);
+    } else {
+      applyTransform();
     }
-  });
+  };
+
+  syncInitialTransform();
+  window.requestAnimationFrame(syncInitialTransform);
 }
 
 export function renderChapterVictoryModal(

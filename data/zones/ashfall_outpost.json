@@ -12437,22 +12437,6 @@
       }
     },
     {
-      "id": "ashfall_outpost_town_gate_18_35",
-      "type": "town_gate",
-      "position": {
-        "x": 18,
-        "y": 35
-      }
-    },
-    {
-      "id": "ashfall_outpost_town_gate_22_35",
-      "type": "town_gate",
-      "position": {
-        "x": 22,
-        "y": 35
-      }
-    },
-    {
       "id": "ashfall_outpost_ash_tree_28_35",
       "type": "ash_tree",
       "position": {
