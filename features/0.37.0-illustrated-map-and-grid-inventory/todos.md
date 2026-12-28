@@ -1,0 +1,22 @@
+﻿# 0.37.0-illustrated-map-and-grid-inventory — Task Checklist
+
+## Phase 1: Town & Camp Door/Gate Fixes (Commit 1)
+- [x] Audit `maps/ashfall_outpost.tmj` and `maps/ash_gate_camp.tmj` (and any other outdoor zone using `town_gate`): remove freestanding/floating `town_gate` props sitting loose in open roads or multi-tile inner openings (such as the two detached arches inside Ashfall Outpost's South Arch entrance), placing `town_gate` strictly flush inside 1-tile perimeter wall openings flanked by walls on both sides and leaving multi-tile inner road gateways cleanly open with braziers/posts.
+- [x] Recompile updated town/camp `.tmj` maps via `npm run import:tiled` and confirm all portals, NPCs, chests, and doors stay BFS-reachable.
+- [x] Upgrade interactive door rendering in `src/render/` so doors flanked by `timber_wall` tiles render as warm weathered wooden doors flush with timber jambs (clean closed plank door + tidy open-door recess/frame, eliminating skinny grey dungeon slabs in outdoor timber buildings) while keeping iron/stone doors for dungeons.
+- [x] Add a Vitest guard in `tests/zoneIntegrity.test.ts` verifying no `town_gate` prop floats detached in open space (every `town_gate` must be anchored adjacent to solid wall tiles or an exit portal).
+- [x] Pass `npm run check:hygiene`, `npx tsc --noEmit`, `npm test`, and commit Phase 1.
+
+## Phase 2: Slice Item Icons & Upgrade Illustrated Pannable Overworld Map (Commit 2)
+- [ ] Extend `scripts/slice_assets.py` to process `raw_assets/overworld_map.*` into `public/assets/maps/ashen_marches.jpg` (web-sized crisp 16:9 image) and slice `raw_assets/item_icons.*` (4x3 grid) into 12 transparent 64x64 PNGs in `public/assets/icons/` (`item_helm.png`, `item_shield.png`, `item_armor.png`, `item_boots.png`, `item_sword.png`, `item_runed_blade.png`, `item_halberd.png`, `item_relic.png`, `item_potion_hp.png`, `item_potion_breath.png`, `item_reagent_cinder.png`, `item_salvage_pouch.png`) with outer + interior pure-white cleanup and 1px edge defringing, then run `python scripts/slice_assets.py` to refresh `public/assets/manifest.json`.
+- [ ] Update `data/worldMap.json` node coordinates to sit cleanly on matching painted biomes of `ashen_marches.jpg` (Under-Foundry zones on southwest volcanic ridges, Ash-Gate Camp & Smuggler's Alcove in south-center pine timberline, Ashfall Outpost & Ashen Causeway in central sunlit river valley, Cinderwood Ruins on eastern cliffside ruins).
+- [ ] Upgrade `src/ui/worldMap.ts` and `src/styles.css` (zero `innerHTML`) to render the painted terrain backdrop inside a smooth drag-to-pan viewport with zoom controls, crisp SVG/DOM route lines, color-coded status nodes (green Town/Cleared, red Uncleared/Hostile, amber Current), and hovered/selected node tooltips displaying linked active quest objectives.
+- [ ] Pass `npm run check:hygiene`, `npx tsc --noEmit`, `npm test`, and commit Phase 2.
+
+## Phase 3: Visual Grid Paper-Doll Inventory, Hover Tooltips, Tests, Docs & PR (Commit 3)
+- [ ] Create a clean item-to-icon resolver helper (`src/ui/itemIcons.ts`) mapping every item in `data/items.json` across the 12 new `public/assets/icons/item_*.png` assets based on item ID, slot, and category with safe fallback.
+- [ ] Upgrade `src/ui/inventoryModal.ts` and `src/styles.css` (100% zero `innerHTML`, zero raw dice notation) into a classic split panel: left paper-doll column with character sprite flanked by framed visual gear slots (`Weapon`, `Armor`, `Relic`) and readable stats; right column with a compact visual icon-grid pack (icons, stack counts, rarity/equipped framing) and filter tabs (`All`, `Gear`, `Consumables`, `Reagents`).
+- [ ] Add a dark floating hover tooltip card (clamped inside viewport bounds) displaying item icon, name, slot/type, plain-English stat bonuses/effects, and Gold value on hover/focus of equipped slots and backpack cells, plus show item icons alongside rows in `src/ui/shopModal.ts`.
+- [ ] Add/expand Vitest tests confirming all 12 item icons and `ashen_marches.jpg` exist on disk and in `manifest.json`, every item in `data/items.json` resolves to an existing icon asset, and all `data/worldMap.json` node coordinates stay within valid normalized map bounds.
+- [ ] Bump `package.json` to `0.37.0`, run `npm run docs:sync`, update `CHANGELOG.md`, `README.md` (keeping Planned Next aligned for `0.38.0+`), and `docs/GDD.md`.
+- [ ] Verify `npm run check:hygiene`, `npx tsc --noEmit`, `npm test`, `npm run test:e2e`, and `npm run build` all pass cleanly, check off `todos.md`, commit Phase 3, push, and open PR.

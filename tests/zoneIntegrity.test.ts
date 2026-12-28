@@ -376,6 +376,29 @@ describe.each(diskZones.map((zone) => [zone.id, zone] as const))("zone %s", (_id
       }
     }
   });
+
+  it("never places a town_gate prop floating detached in open space", () => {
+    const portalPositions: Pos[] = [
+      zone.exitTile,
+      ...(zone.exits ?? []).map((exit) => ({ x: exit.x, y: exit.y })),
+    ];
+    for (const prop of zone.props) {
+      if (prop.type !== "town_gate") continue;
+      const { x, y } = prop.position;
+      const wallN = walls.has(key({ x, y: y - 1 }));
+      const wallS = walls.has(key({ x, y: y + 1 }));
+      const wallW = walls.has(key({ x: x - 1, y }));
+      const wallE = walls.has(key({ x: x + 1, y }));
+      const flankedByWalls = (wallN && wallS) || (wallW && wallE);
+      const nearPortal = portalPositions.some(
+        (portal) => Math.abs(portal.x - x) + Math.abs(portal.y - y) <= 1
+      );
+      expect(
+        flankedByWalls || nearPortal,
+        `${zone.id}: town_gate prop "${prop.id}" at (${x}, ${y}) floats detached in open space (must sit inside a 1-tile wall opening flanked on opposite axes or adjacent to an exit portal)`
+      ).toBe(true);
+    }
+  });
 });
 
 describe("flood-fill regression detector", () => {

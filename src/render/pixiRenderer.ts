@@ -2544,6 +2544,15 @@ export class PixiIsometricRenderer {
       const wallW = door.x > 0 && cache.wallMask[door.y * w + (door.x - 1)] === 1;
       const wallE = door.x + 1 < w && cache.wallMask[door.y * w + (door.x + 1)] === 1;
       const spanAlongY = (wallN || wallS) && !(wallW || wallE) ? 1 : 0;
+      const timberN = door.y > 0 && cache.wallStyleMask[(door.y - 1) * w + door.x] === 2;
+      const timberS = door.y + 1 < h && cache.wallStyleMask[(door.y + 1) * w + door.x] === 2;
+      const timberW = door.x > 0 && cache.wallStyleMask[door.y * w + (door.x - 1)] === 2;
+      const timberE = door.x + 1 < w && cache.wallStyleMask[door.y * w + (door.x + 1)] === 2;
+      const isTimberDoor =
+        !door.linkedLeverId &&
+        (timberN || timberS || timberW || timberE || Boolean(session.isTown))
+          ? 1
+          : 0;
       this.pushDrawable(
         DrawableKind.Door,
         door.x + door.y + (door.isOpen ? 0.08 : 0.26),
@@ -2551,7 +2560,7 @@ export class PixiIsometricRenderer {
         sy,
         vis,
         spanAlongY,
-        0,
+        isTimberDoor,
         null,
         null,
         null,
@@ -3154,6 +3163,7 @@ export class PixiIsometricRenderer {
               entry.door,
               entry.vis === 2,
               entry.flag === 1,
+              entry.extra === 1,
               baseZ
             );
           }
@@ -3826,8 +3836,14 @@ export class PixiIsometricRenderer {
     door: ZoneDoor,
     visible: boolean,
     spanAlongY: boolean,
+    isTimberDoor: boolean,
     zIndex: number
   ): void {
+    if (isTimberDoor) {
+      this.emitTimberDoor(cx, cy, hw, hh, zoom, time, door, visible, spanAlongY, zIndex);
+      return;
+    }
+
     const g = this.entityGraphicsPool!.acquire(zIndex);
     g.alpha = visible ? 1 : 0.5;
 
@@ -3903,6 +3919,192 @@ export class PixiIsometricRenderer {
     g.rect(bx - postW / 2, by - postH, postW, postH)
       .fill(0x5c6170)
       .stroke({ color: 0x1c1f26, width: Math.max(1, 1.2 * zoom) });
+  }
+
+  private emitTimberDoor(
+    cx: number,
+    cy: number,
+    hw: number,
+    hh: number,
+    zoom: number,
+    time: number,
+    door: ZoneDoor,
+    visible: boolean,
+    spanAlongY: boolean,
+    zIndex: number
+  ): void {
+    const g = this.entityGraphicsPool!.acquire(zIndex);
+    g.alpha = visible ? 1 : 0.5;
+    const strokeW = Math.max(1, 1.2 * zoom);
+    const isoPoint = (gx: number, gy: number, elevPx = 0): [number, number] => [
+      cx + (gx - gy) * hw,
+      cy + (gx + gy) * hh - elevPx,
+    ];
+
+    const drawIsoBox = (
+      ox: number,
+      oy: number,
+      rx: number,
+      ry: number,
+      baseElev: number,
+      boxH: number,
+      leftColor: number,
+      rightColor: number,
+      topColor: number,
+      outlineColor = 0x26160b
+    ): void => {
+      const [tx, ty] = isoPoint(ox - rx, oy - ry, baseElev);
+      const [rxp, ryp] = isoPoint(ox + rx, oy - ry, baseElev);
+      const [bxp, byp] = isoPoint(ox + rx, oy + ry, baseElev);
+      const [lxp, lyp] = isoPoint(ox - rx, oy + ry, baseElev);
+
+      // SW-facing (front-left) vertical face
+      g.poly([lxp, lyp, bxp, byp, bxp, byp - boxH, lxp, lyp - boxH])
+        .fill(leftColor)
+        .stroke({ color: outlineColor, width: strokeW });
+      // SE-facing (front-right) vertical face
+      g.poly([bxp, byp, rxp, ryp, rxp, ryp - boxH, bxp, byp - boxH])
+        .fill(rightColor)
+        .stroke({ color: outlineColor, width: strokeW });
+      // Top cap
+      g.poly([tx, ty - boxH, rxp, ryp - boxH, bxp, byp - boxH, lxp, lyp - boxH])
+        .fill(topColor)
+        .stroke({ color: outlineColor, width: strokeW });
+    };
+
+    const drawOrientedBox = (
+      alongPos: number,
+      acrossPos: number,
+      alongHalf: number,
+      acrossHalf: number,
+      baseElev: number,
+      boxH: number,
+      leftColor: number,
+      rightColor: number,
+      topColor: number
+    ): void => {
+      if (spanAlongY) {
+        drawIsoBox(
+          acrossPos,
+          alongPos,
+          acrossHalf,
+          alongHalf,
+          baseElev,
+          boxH,
+          leftColor,
+          rightColor,
+          topColor
+        );
+      } else {
+        drawIsoBox(
+          alongPos,
+          acrossPos,
+          alongHalf,
+          acrossHalf,
+          baseElev,
+          boxH,
+          leftColor,
+          rightColor,
+          topColor
+        );
+      }
+    };
+
+    // Ground contact shadow beneath doorway sill
+    const [shA, shB, shC, shD] = spanAlongY
+      ? [
+          isoPoint(-0.28, -0.52, -1.5 * zoom),
+          isoPoint(0.28, -0.52, -1.5 * zoom),
+          isoPoint(0.28, 0.52, -1.5 * zoom),
+          isoPoint(-0.28, 0.52, -1.5 * zoom),
+        ]
+      : [
+          isoPoint(-0.52, -0.28, -1.5 * zoom),
+          isoPoint(0.52, -0.28, -1.5 * zoom),
+          isoPoint(0.52, 0.28, -1.5 * zoom),
+          isoPoint(-0.52, 0.28, -1.5 * zoom),
+        ];
+    g.poly([shA[0], shA[1], shB[0], shB[1], shC[0], shC[1], shD[0], shD[1]]).fill({
+      color: 0x120b06,
+      alpha: 0.42,
+    });
+
+    // Warm weathered wooden threshold sill
+    drawOrientedBox(0, 0, 0.52, 0.24, 0, 2.6 * zoom, 0x765031, 0x563820, 0x8d6541);
+
+    const jambH = (door.isOpen ? 24 : 38) * zoom;
+
+    // Back timber doorjamb (flush with NW or NE flanking timber_wall)
+    drawOrientedBox(-0.44, 0, 0.11, 0.25, 0, jambH, 0x7c5534, 0x563820, 0x9b7048);
+
+    if (!door.isOpen) {
+      // Closed weathered dark-brown wooden plank door leaf recessed cleanly inside the jambs
+      const doorH = 34 * zoom;
+      const leafLeft = door.locked ? 0x59381f : 0x6d4729;
+      const leafRight = door.locked ? 0x452a16 : 0x54351d;
+      const leafTop = door.locked ? 0x6b4528 : 0x825937;
+      drawOrientedBox(0, 0, 0.35, 0.11, 2.2 * zoom, doorH, leafLeft, leafRight, leafTop);
+
+      // Vertical wooden plank seams + horizontal timber cross-braces on the viewer-facing side
+      const faceAcross = 0.11;
+      for (const frac of [-0.21, -0.07, 0.07, 0.21]) {
+        const [pBotX, pBotY] = spanAlongY
+          ? isoPoint(faceAcross, frac, 2.5 * zoom)
+          : isoPoint(frac, faceAcross, 2.5 * zoom);
+        const [pTopX, pTopY] = spanAlongY
+          ? isoPoint(faceAcross, frac, 2.5 * zoom + doorH - 1 * zoom)
+          : isoPoint(frac, faceAcross, 2.5 * zoom + doorH - 1 * zoom);
+        g.moveTo(pBotX, pBotY)
+          .lineTo(pTopX, pTopY)
+          .stroke({ color: 0x2b190d, alpha: 0.72, width: Math.max(1, 1.1 * zoom) });
+      }
+
+      for (const braceFrac of [0.24, 0.72]) {
+        const elev = 2.5 * zoom + doorH * braceFrac;
+        const [bAx, bAy] = spanAlongY
+          ? isoPoint(faceAcross + 0.01, -0.34, elev)
+          : isoPoint(-0.34, faceAcross + 0.01, elev);
+        const [bBx, bBy] = spanAlongY
+          ? isoPoint(faceAcross + 0.01, 0.34, elev)
+          : isoPoint(0.34, faceAcross + 0.01, elev);
+        g.moveTo(bAx, bAy)
+          .lineTo(bBx, bBy)
+          .stroke({ color: 0x422a17, width: Math.max(2, 3.2 * zoom) });
+        // Wrought-iron strap hinge near the back jamb
+        const [hEndX, hEndY] = spanAlongY
+          ? isoPoint(faceAcross + 0.01, -0.1, elev)
+          : isoPoint(-0.1, faceAcross + 0.01, elev);
+        g.moveTo(bAx, bAy)
+          .lineTo(hEndX, hEndY)
+          .stroke({ color: 0x3b3633, width: Math.max(1.5, 2.2 * zoom) });
+      }
+
+      // Antique brass handle or lock seal
+      const [latchX, latchY] = spanAlongY
+        ? isoPoint(faceAcross + 0.02, 0.16, 2.5 * zoom + doorH * 0.46)
+        : isoPoint(0.16, faceAcross + 0.02, 2.5 * zoom + doorH * 0.46);
+      if (door.locked) {
+        const pulse = 0.74 + Math.sin(time * 4.5) * 0.24;
+        g.circle(latchX, latchY, 4.4 * zoom)
+          .fill({ color: 0xf5c85c, alpha: pulse })
+          .stroke({ color: 0x1d120a, width: Math.max(1, 1.3 * zoom) });
+      } else {
+        g.circle(latchX, latchY, 2.6 * zoom)
+          .fill(0xc8a060)
+          .stroke({ color: 0x2a1a0e, width: Math.max(1, 1.0 * zoom) });
+      }
+    } else {
+      // Swung-open wooden door leaf tucked neatly behind the back jamb into the building
+      drawOrientedBox(-0.34, -0.28, 0.08, 0.25, 1.8 * zoom, 22 * zoom, 0x694427, 0x4d301a, 0x825937);
+    }
+
+    // Front timber doorjamb (flush with SE or SW flanking timber_wall)
+    drawOrientedBox(0.44, 0, 0.11, 0.25, 0, jambH, 0x7c5534, 0x563820, 0x9b7048);
+
+    if (!door.isOpen) {
+      // Heavy overhead timber lintel beam connecting both jambs flush with timber_wall height
+      drawOrientedBox(0, 0, 0.56, 0.27, 33 * zoom, 6.5 * zoom, 0x765031, 0x53351d, 0x9e734a);
+    }
   }
 
   private emitLever(
