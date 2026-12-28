@@ -1084,11 +1084,27 @@ function showZoneTransition(
   }
   const act = getActForZone(storyCatalog, transitionCatalog, zoneId);
   const isActReveal = Boolean(act && prevActId !== act.id && isFirstVisit);
+  const ctrlFactionId =
+    worldMapCatalog.nodesById[zoneId]?.controllingFactionId ??
+    zoneCatalog[zoneId]?.controllingFactionId ??
+    null;
+  const ctrlFaction =
+    ctrlFactionId && Object.hasOwn(factionCatalog, ctrlFactionId)
+      ? factionCatalog[ctrlFactionId]
+      : null;
   activeTransition = {
     transition,
     act,
     isFirstVisit,
     isActReveal,
+    controllingFaction: ctrlFaction
+      ? {
+          id: ctrlFaction.id,
+          name: ctrlFaction.name,
+          crest: ctrlFaction.crest,
+          color: ctrlFaction.color,
+        }
+      : null,
   };
   renderZoneTransitionOverlay(
     transitionLayer,
@@ -1170,7 +1186,8 @@ function syncWorldMapOverlay(): void {
         syncWorldMapOverlay();
       },
     },
-    activeQuests
+    activeQuests,
+    factionCatalog
   );
 }
 

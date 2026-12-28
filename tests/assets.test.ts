@@ -422,13 +422,20 @@ describe("custom assets manifest & render mapping", () => {
   });
 
   it("assigns distinct NPC sprites per town using all 10 NPC PNGs and wires Chapter 3 creatures cleanly", () => {
-    const outpostSprites = rawAshfallOutpost.npcs.map((n) => n.spriteId);
-    expect(new Set(outpostSprites).size).toBe(outpostSprites.length);
+    const isStandardTownSprite = (id: string | undefined): id is string =>
+      typeof id === "string" && Object.hasOwn(NPC_SPRITE_KEYS, id);
 
-    const campSprites = rawAshGateCamp.npcs.map((n) => n.spriteId);
-    expect(new Set(campSprites).size).toBe(campSprites.length);
+    const outpostStandardSprites = rawAshfallOutpost.npcs
+      .map((n) => n.spriteId)
+      .filter(isStandardTownSprite);
+    expect(new Set(outpostStandardSprites).size).toBe(outpostStandardSprites.length);
 
-    const combinedNpcSprites = new Set([...outpostSprites, ...campSprites]);
+    const campStandardSprites = rawAshGateCamp.npcs
+      .map((n) => n.spriteId)
+      .filter(isStandardTownSprite);
+    expect(new Set(campStandardSprites).size).toBe(campStandardSprites.length);
+
+    const combinedNpcSprites = new Set([...outpostStandardSprites, ...campStandardSprites]);
     for (const id of Object.keys(NPC_SPRITE_KEYS)) {
       expect(
         combinedNpcSprites.has(id),

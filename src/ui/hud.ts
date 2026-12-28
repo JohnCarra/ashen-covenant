@@ -65,6 +65,8 @@ import {
 import type { ZoneCatalog } from "../core/session";
 import {
   ELDER_NPC_SPRITE_KEY,
+  FACTION_CONSTRUCT_SPRITE_KEYS,
+  FACTION_GUARD_SPRITE_KEYS,
   NPC_SPRITE_KEYS,
   getAssetPath,
   getNpcSpriteOverrideKey,
@@ -470,6 +472,12 @@ export function resolveSpeakerPortraitKey(
       if (clean === "elder" || clean === "magister_veylan") {
         return ELDER_NPC_SPRITE_KEY;
       }
+      if (Object.hasOwn(FACTION_GUARD_SPRITE_KEYS, clean)) {
+        return FACTION_GUARD_SPRITE_KEYS[clean as keyof typeof FACTION_GUARD_SPRITE_KEYS];
+      }
+      if (Object.hasOwn(FACTION_CONSTRUCT_SPRITE_KEYS, clean)) {
+        return FACTION_CONSTRUCT_SPRITE_KEYS[clean as keyof typeof FACTION_CONSTRUCT_SPRITE_KEYS];
+      }
       if (isKnownNpcSpriteId(clean)) {
         return NPC_SPRITE_KEYS[clean];
       }
@@ -484,6 +492,25 @@ export function resolveSpeakerPortraitKey(
       return NPC_SPRITE_KEYS[role];
     }
     return ELDER_NPC_SPRITE_KEY;
+  }
+
+  if (key.includes("pyre reaver") || key.includes("pyre_reaver")) {
+    return FACTION_CONSTRUCT_SPRITE_KEYS.pyre_reaver;
+  }
+  if (key.includes("hearth-ward") || key.includes("mastiff")) {
+    return FACTION_CONSTRUCT_SPRITE_KEYS.hearth_ward_mastiff;
+  }
+  if (key.includes("forge-warden") || key.includes("automaton")) {
+    return FACTION_CONSTRUCT_SPRITE_KEYS.forge_warden_automaton;
+  }
+  if (key.includes("frontier ranger") || key.includes("frontier_garrison")) {
+    return FACTION_GUARD_SPRITE_KEYS.faction_guard_frontier;
+  }
+  if (key.includes("ashbound sentinel") || key.includes("ashbound_garrison")) {
+    return FACTION_GUARD_SPRITE_KEYS.faction_guard_rebel;
+  }
+  if (key.includes("order sentinel") || key.includes("covenant sentinel")) {
+    return FACTION_GUARD_SPRITE_KEYS.faction_guard_order;
   }
 
   if (key.includes("taskmaster")) {

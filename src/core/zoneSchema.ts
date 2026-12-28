@@ -50,6 +50,9 @@ export const PropTypeSchema = z.enum([
   "bonfire",
   "supply_crates",
   "town_gate",
+  "faction_banner_order",
+  "faction_banner_frontier",
+  "faction_banner_rebel",
 ]);
 
 export const ChestLootEntrySchema = z.object({
@@ -217,6 +220,7 @@ export const ZoneDefinitionSchema = z.object({
   theme: ZoneThemeSchema.default("foundry_interior"),
   isTown: z.boolean().optional(),
   lighting: ZoneLightingSchema.optional(),
+  controllingFactionId: NonBlankStringSchema.optional(),
   width: z.number().int().min(3),
   height: z.number().int().min(3),
   walls: z.array(PositionSchema).default([]),

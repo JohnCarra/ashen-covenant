@@ -9,10 +9,10 @@
 - [x] Pass `npm run check:hygiene`, `npx tsc --noEmit`, `npm test`, and commit Phase 1.
 
 ## Phase 2: Faction Territory Ownership & Expanded Town Garrisons (Commit 2)
-- [ ] Add optional `controllingFactionId` metadata to zone/world-map schemas (`data/worldMap.json` / zone headers) and surface controlling faction badges inside Overworld Map tooltips (`src/ui/worldMap.ts`) and town arrival banners.
-- [ ] Expand `maps/ash_gate_camp.tmj` (`30x30` -> `36x36`) and `maps/ashfall_outpost.tmj` (`40x40` -> `46x46`), compile cleanly via `npm run import:tiled`, and outfit each town with controlling faction banners, static posted faction guards flanking gates and command buildings, stationed non-hostile faction constructs beside faction officers/envoys, and short floating ambient faction barks (keeping all existing NPCs, quests, doors, chests, forges, and portals intact and BFS-reachable, with zero floating `town_gate` arches).
-- [ ] Wire new faction banner props cleanly in `src/render/assetLoader.ts` and `src/render/pixiRenderer.ts`.
-- [ ] Pass `npm run check:hygiene`, `npx tsc --noEmit`, `npm test`, and commit Phase 2.
+- [x] Add optional `controllingFactionId` metadata to zone/world-map schemas (`data/worldMap.json` / zone headers) and surface controlling faction badges inside Overworld Map tooltips (`src/ui/worldMap.ts`) and town arrival banners.
+- [x] Expand `maps/ash_gate_camp.tmj` (`30x30` -> `36x36`) and `maps/ashfall_outpost.tmj` (`40x40` -> `46x46`), compile cleanly via `npm run import:tiled`, and outfit each town with controlling faction banners, static posted faction guards flanking gates and command buildings, stationed non-hostile faction constructs beside faction officers/envoys, and short floating ambient faction barks (keeping all existing NPCs, quests, doors, chests, forges, and portals intact and BFS-reachable, with zero floating `town_gate` arches).
+- [x] Wire new faction banner props cleanly in `src/render/assetLoader.ts` and `src/render/pixiRenderer.ts`.
+- [x] Pass `npm run check:hygiene`, `npx tsc --noEmit`, `npm test`, and commit Phase 2.
 
 ## Phase 3: Categorized Visual Binding Modal, Party Portrait Rail, Tests, Docs & PR (Commit 3)
 - [ ] Overhaul the Binding (`Shape`) modal (`src/ui/` + `src/styles.css`, zero `innerHTML` / raw dice notation) into a split layout: left pane showing selected construct portrait, role, Soul-Breath capacity summary (`Available` / `Locked` / `Max`), stats, and faction-standing unlock requirement if locked; right pane showing 3 clean category rows (`Vanguard`, `Cinder`, `Aether`) across all 9 constructs with crisp icons and dimmed lock states for unlearned/faction-gated blueprints.

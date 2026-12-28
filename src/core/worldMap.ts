@@ -12,6 +12,7 @@ export const WorldMapNodeSchema = z.object({
   id: NonBlankStringSchema,
   name: NonBlankStringSchema,
   regionLabel: NonBlankStringSchema,
+  controllingFactionId: NonBlankStringSchema.nullable().optional(),
   description: z.string(),
   x: z.number().finite().min(0).max(1),
   y: z.number().finite().min(0).max(1),
@@ -61,6 +62,7 @@ export interface WorldMapNodeView {
   readonly id: string;
   readonly name: string;
   readonly regionLabel: string;
+  readonly controllingFactionId?: string | null;
   readonly description: string;
   readonly x: number;
   readonly y: number;

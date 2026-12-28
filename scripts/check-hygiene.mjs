@@ -206,6 +206,20 @@ function floodFillZone(zone) {
 function npcSpriteAssetKey(spriteId) {
   const clean = spriteId.trim().replace(/^\/+/, "").replace(/\.png$/i, "");
   if (clean === "elder" || clean === "magister_veylan") return "sprites/magister_veylan.png";
+  if (
+    clean === "faction_guard_order" ||
+    clean === "faction_guard_frontier" ||
+    clean === "faction_guard_rebel"
+  ) {
+    return `sprites/${clean}.png`;
+  }
+  if (
+    clean === "forge_warden_automaton" ||
+    clean === "hearth_ward_mastiff" ||
+    clean === "pyre_reaver"
+  ) {
+    return `creatures/${clean}.png`;
+  }
   return `npcs/${clean}.png`;
 }
 

@@ -1245,6 +1245,19 @@ function hashNpcVariant(id: string): number {
  * 3. Explicit `role` ("elder" -> pixel-art elder PNG; other known roles -> `npcs/<role>.png`).
  * 4. Fallback to the existing pixel-art elder PNG (`sprites/magister_veylan.png`) when unset.
  */
+export function resolveNpcFigureKind(
+  spriteKey: string
+): FigureKind | null {
+  if (spriteKey === ELDER_NPC_SPRITE_KEY) return "veylan";
+  if (spriteKey === FACTION_GUARD_SPRITE_KEYS.faction_guard_order) return "faction_guard_order";
+  if (spriteKey === FACTION_GUARD_SPRITE_KEYS.faction_guard_frontier) return "faction_guard_frontier";
+  if (spriteKey === FACTION_GUARD_SPRITE_KEYS.faction_guard_rebel) return "faction_guard_rebel";
+  if (spriteKey === FACTION_CONSTRUCT_SPRITE_KEYS.forge_warden_automaton) return "forge_warden_automaton";
+  if (spriteKey === FACTION_CONSTRUCT_SPRITE_KEYS.hearth_ward_mastiff) return "hearth_ward_mastiff";
+  if (spriteKey === FACTION_CONSTRUCT_SPRITE_KEYS.pyre_reaver) return "pyre_reaver";
+  return null;
+}
+
 export function resolveNpcSpriteKey(
   npc: Pick<ZoneNpc, "id" | "name" | "title" | "role" | "spriteId" | "trainer">
 ): string {
@@ -1253,6 +1266,12 @@ export function resolveNpcSpriteKey(
     const clean = rawSpriteId.replace(/^\/+/, "").replace(/\.png$/i, "");
     if (clean === "elder" || clean === "magister_veylan") {
       return ELDER_NPC_SPRITE_KEY;
+    }
+    if (Object.hasOwn(FACTION_GUARD_SPRITE_KEYS, clean)) {
+      return FACTION_GUARD_SPRITE_KEYS[clean as keyof typeof FACTION_GUARD_SPRITE_KEYS];
+    }
+    if (Object.hasOwn(FACTION_CONSTRUCT_SPRITE_KEYS, clean)) {
+      return FACTION_CONSTRUCT_SPRITE_KEYS[clean as keyof typeof FACTION_CONSTRUCT_SPRITE_KEYS];
     }
     if (isKnownNpcSpriteId(clean)) {
       return NPC_SPRITE_KEYS[clean];
@@ -1293,9 +1312,10 @@ export function drawNpcSprite(
 
   const resolvedKey = resolveNpcSpriteKey(npc);
 
-  // 1. Elder / Magister Veylan pixel-art sprite
-  if (resolvedKey === ELDER_NPC_SPRITE_KEY) {
-    drawIsometricFigure(ctx, "veylan", screenX, screenY, zoom, facing, time);
+  // 1. Elder / Magister Veylan & animated faction guard/construct figures
+  const figureKind = resolveNpcFigureKind(resolvedKey);
+  if (figureKind !== null) {
+    drawIsometricFigure(ctx, figureKind, screenX, screenY, zoom, facing, time);
     if (questMarker) {
       drawNpcQuestMarker(ctx, anchorX, anchorY - 67 * zoom, questMarker, zoom, time);
     }

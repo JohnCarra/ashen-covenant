@@ -1,3 +1,4 @@
+import type { FactionCatalog } from "../core/factions";
 import type { QuestProgressView } from "../core/quests";
 import type { WorldMapNodeView, WorldMapStateView } from "../core/worldMap";
 import { getAssetPath } from "../render/assetLoader";
@@ -338,12 +339,30 @@ function createRoutesSvg(state: WorldMapStateView): SVGSVGElement {
   return svg;
 }
 
+function createFactionControlBadge(
+  factionId: string | null | undefined,
+  factionCatalog?: FactionCatalog
+): HTMLElement | null {
+  if (!factionId || !factionCatalog || !Object.hasOwn(factionCatalog, factionId)) {
+    return null;
+  }
+  const faction = factionCatalog[factionId];
+  const badge = el("span", "wm-faction-badge");
+  badge.style.borderColor = faction.color;
+  badge.style.color = faction.color;
+  const dot = el("span", "wm-faction-dot");
+  dot.style.backgroundColor = faction.color;
+  badge.append(dot, el("span", undefined, `${faction.crest} ${faction.name}`));
+  return badge;
+}
+
 export function renderWorldMapOverlay(
   container: HTMLElement,
   state: WorldMapStateView,
   selectedZoneId: string,
   callbacks: WorldMapCallbacks,
-  activeQuests: readonly QuestProgressView[] = []
+  activeQuests: readonly QuestProgressView[] = [],
+  factionCatalog?: FactionCatalog
 ): void {
   const isFreshOpen = container.childElementCount === 0;
   if (isFreshOpen) {
@@ -405,6 +424,17 @@ export function renderWorldMapOverlay(
       );
     }
     hoverTooltip.appendChild(subRow);
+
+    const factionBadge = createFactionControlBadge(
+      node.controllingFactionId,
+      factionCatalog
+    );
+    if (factionBadge) {
+      const factionRow = el("div", "wm-tooltip-faction-row");
+      factionRow.appendChild(el("span", "wm-tooltip-faction-label", "Territory"));
+      factionRow.appendChild(factionBadge);
+      hoverTooltip.appendChild(factionRow);
+    }
 
     const quests = questLinksByZoneId.get(node.id) ?? [];
     if (quests.length > 0) {
@@ -765,6 +795,13 @@ export function renderWorldMapOverlay(
     }
     if (selectedNode.isVictoryZone && selectedNode.unlocked) {
       metaRow.appendChild(el("span", "wm-status-badge wm-badge-finale", "Chapter Finale"));
+    }
+    const selectedFactionBadge = createFactionControlBadge(
+      selectedNode.controllingFactionId,
+      factionCatalog
+    );
+    if (selectedFactionBadge) {
+      metaRow.appendChild(selectedFactionBadge);
     }
 
     infoLeft.appendChild(metaRow);

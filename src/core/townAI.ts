@@ -313,7 +313,10 @@ function collectStaticNpcObstacles(session: GameSessionState): Position[] {
       prop.type === "boulder" ||
       prop.type === "market_stall" ||
       prop.type === "bonfire" ||
-      prop.type === "supply_crates"
+      prop.type === "supply_crates" ||
+      prop.type === "faction_banner_order" ||
+      prop.type === "faction_banner_frontier" ||
+      prop.type === "faction_banner_rebel"
     ) {
       obstacles.push(prop.position);
     }

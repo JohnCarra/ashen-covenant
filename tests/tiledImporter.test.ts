@@ -569,7 +569,8 @@ describe("convertTiledMapToZone — Chapter 3 Daylight Outlands .tmj maps", () =
     expect(imported).toEqual(committed);
     expect(imported.isTown).toBe(true);
     expect(imported.lighting).toBe("twilight");
-    expect(imported.npcs.length).toBe(5);
+    expect(imported.controllingFactionId).toBe("ashbound");
+    expect(imported.npcs.length).toBeGreaterThanOrEqual(9);
   });
 });
 

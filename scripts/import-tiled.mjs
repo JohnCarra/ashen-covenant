@@ -79,6 +79,9 @@ export const TERRAIN_TILE_MAP = Object.freeze({
   16: Object.freeze({ layer: "props", kind: "prop", prop: "bonfire" }),
   17: Object.freeze({ layer: "props", kind: "prop", prop: "supply_crates" }),
   18: Object.freeze({ layer: "props", kind: "prop", prop: "town_gate" }),
+  19: Object.freeze({ layer: "props", kind: "prop", prop: "faction_banner_order" }),
+  20: Object.freeze({ layer: "props", kind: "prop", prop: "faction_banner_frontier" }),
+  21: Object.freeze({ layer: "props", kind: "prop", prop: "faction_banner_rebel" }),
 });
 
 export const SUPPORTED_TILE_LAYERS = Object.freeze(["ground", "walls", "props"]);
@@ -426,7 +429,7 @@ export function convertTiledMapToZone(tiledJson, options) {
   const mapProps = propertiesToRecord(map.properties, "Map properties");
   assertKnownProperties(
     mapProps,
-    ["name", "description", "theme", "isTown", "lighting"],
+    ["name", "description", "theme", "isTown", "lighting", "controllingFactionId"],
     "Map properties"
   );
 
@@ -1020,6 +1023,12 @@ export function convertTiledMapToZone(tiledJson, options) {
     lighting = lightingResult.data;
   }
 
+  const controllingFactionId = optionalString(
+    mapProps,
+    "controllingFactionId",
+    "Map properties"
+  );
+
   const zone = {
     id: zoneId,
     name: options.name ?? mapProps.name ?? zoneId,
@@ -1027,6 +1036,7 @@ export function convertTiledMapToZone(tiledJson, options) {
     theme: themeResult.data,
     ...(isTown !== undefined ? { isTown } : {}),
     ...(lighting !== undefined ? { lighting } : {}),
+    ...(controllingFactionId !== undefined ? { controllingFactionId } : {}),
     width: map.width,
     height: map.height,
     walls,

@@ -308,6 +308,8 @@ export function getWorldMapState(
       id: node.id,
       name: node.name,
       regionLabel: node.regionLabel,
+      controllingFactionId:
+        node.controllingFactionId ?? zoneDef?.controllingFactionId ?? null,
       description: node.description,
       x: node.x,
       y: node.y,
@@ -510,7 +512,10 @@ export function travelToZone(
       prop.type === "boulder" ||
       prop.type === "market_stall" ||
       prop.type === "bonfire" ||
-      prop.type === "supply_crates"
+      prop.type === "supply_crates" ||
+      prop.type === "faction_banner_order" ||
+      prop.type === "faction_banner_frontier" ||
+      prop.type === "faction_banner_rebel"
     ) {
       blockedKeys.add(`${prop.position.x},${prop.position.y}`);
     }

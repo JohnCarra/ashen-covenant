@@ -55,6 +55,7 @@ import {
 } from "../core/relics";
 import {
   ELDER_NPC_SPRITE_KEY,
+  FACTION_BANNER_PROP_KEYS,
   FIRE_BURST_VFX_KEY,
   OPTIONAL_PROP_TILE_KEYS,
   TOWN_PROP_KEYS,
@@ -129,6 +130,7 @@ import {
   getFigureBarHeight,
   inferFigureKind,
   resolveEntitySprite,
+  resolveNpcFigureKind,
   resolveNpcSpriteKey,
   type EntitySpritePose,
   type FigureDrawAnimOptions,
@@ -191,6 +193,7 @@ const enum DrawableKind {
   SupplyCrates = 16,
   TownGate = 17,
   AshRelic = 18,
+  FactionBanner = 19,
 }
 
 interface DrawableEntry {
@@ -1696,7 +1699,10 @@ export class PixiIsometricRenderer {
         prop.type !== "market_stall" &&
         prop.type !== "boulder" &&
         prop.type !== "supply_crates" &&
-        prop.type !== "town_gate"
+        prop.type !== "town_gate" &&
+        prop.type !== "faction_banner_order" &&
+        prop.type !== "faction_banner_frontier" &&
+        prop.type !== "faction_banner_rebel"
       ) {
         continue;
       }
@@ -2497,6 +2503,24 @@ export class PixiIsometricRenderer {
           null,
           null
         );
+      } else if (
+        prop.type === "faction_banner_order" ||
+        prop.type === "faction_banner_frontier" ||
+        prop.type === "faction_banner_rebel"
+      ) {
+        this.pushDrawable(
+          DrawableKind.FactionBanner,
+          prop.position.x + prop.position.y + 0.29,
+          sx,
+          sy,
+          vis,
+          0,
+          0,
+          null,
+          FACTION_BANNER_PROP_KEYS[prop.type],
+          null,
+          null
+        );
       }
     }
 
@@ -3097,6 +3121,20 @@ export class PixiIsometricRenderer {
             13,
             zoom,
             entry.flag === 1,
+            entry.vis === 2,
+            baseZ + 1
+          );
+          break;
+        case DrawableKind.FactionBanner:
+          this.emitContactShadow(entry.sx, entry.sy, 14 * zoom, zoom, entry.vis === 2 ? 0.44 : 0.22, baseZ, 2, daylightShadowVec);
+          this.emitTownProp(
+            entry.specKey ?? FACTION_BANNER_PROP_KEYS.faction_banner_order,
+            entry.sx,
+            entry.sy,
+            78,
+            12,
+            zoom,
+            false,
             entry.vis === 2,
             baseZ + 1
           );
@@ -4192,9 +4230,10 @@ export class PixiIsometricRenderer {
     const resolvedKey = resolveNpcSpriteKey(npc);
     const npcInstanceId = `npc:${npc.id}`;
 
-    if (resolvedKey === ELDER_NPC_SPRITE_KEY) {
+    const resolvedFigureKind = resolveNpcFigureKind(resolvedKey);
+    if (resolvedFigureKind !== null) {
       this.emitIsometricFigure(
-        "veylan",
+        resolvedFigureKind,
         screenX,
         screenY,
         zoom,

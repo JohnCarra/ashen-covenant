@@ -168,9 +168,17 @@ export function resolveNpcAnimationEntityKey(spriteKey: string): string {
   if (spriteKey === "sprites/magister_veylan.png") {
     return "veylan";
   }
-  const match = /^npcs\/([A-Za-z0-9_-]+)\.png$/.exec(spriteKey);
-  if (match) {
-    return `npc_${match[1]}`;
+  const npcMatch = /^npcs\/([A-Za-z0-9_-]+)\.png$/.exec(spriteKey);
+  if (npcMatch) {
+    return `npc_${npcMatch[1]}`;
+  }
+  const factionGuardMatch = /^sprites\/(faction_guard_[A-Za-z0-9_-]+)\.png$/.exec(spriteKey);
+  if (factionGuardMatch) {
+    return factionGuardMatch[1];
+  }
+  const creatureMatch = /^creatures\/([A-Za-z0-9_-]+)\.png$/.exec(spriteKey);
+  if (creatureMatch) {
+    return creatureMatch[1];
   }
   return "veylan";
 }

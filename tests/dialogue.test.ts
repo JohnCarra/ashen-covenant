@@ -37,6 +37,11 @@ describe("createDialogueCatalog", () => {
       "ash_gate_survivor_tessa",
       "ash_gate_survivor_bren",
       "foundry_taskmaster_brann",
+      "ashbound_garrison_guard",
+      "ashbound_pyre_reaver",
+      "frontier_garrison_guard",
+      "frontier_ward_mastiff",
+      "covenant_honor_automaton",
     ]);
     expect(checkpoint.startNodeId).toBe("gate_arrival");
     expect(Object.isFrozen(dialogueCatalog)).toBe(true);
