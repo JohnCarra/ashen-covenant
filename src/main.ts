@@ -79,6 +79,7 @@ import {
   getNpcQuestMarker,
   getPlayerMechanics,
   getPrologueSlides,
+  getQuestStates,
   getReachableTiles,
   getRelicAt,
   getRelicResolution,
@@ -1141,24 +1142,36 @@ function syncWorldMapOverlay(): void {
   }
 
   const mapState = getWorldMapState(session, worldMapCatalog, zoneCatalog);
-  renderWorldMapOverlay(worldMapLayer, mapState, worldMapSelectedZoneId, {
-    onSelectNode(zoneId) {
-      soundEngine.play("ui_click");
-      worldMapSelectedZoneId = zoneId;
-      syncWorldMapOverlay();
+  const activeQuests = getQuestStates(
+    session,
+    questCatalog,
+    zoneCatalog,
+    itemCatalog
+  ).filter((questView) => questView.status === "active");
+  renderWorldMapOverlay(
+    worldMapLayer,
+    mapState,
+    worldMapSelectedZoneId,
+    {
+      onSelectNode(zoneId) {
+        soundEngine.play("ui_click");
+        worldMapSelectedZoneId = zoneId;
+        syncWorldMapOverlay();
+      },
+      onTravel(zoneId) {
+        handleTravelToZone(zoneId);
+      },
+      onOpenTrade() {
+        openShop();
+      },
+      onClose() {
+        soundEngine.play("ui_click");
+        worldMapOpen = false;
+        syncWorldMapOverlay();
+      },
     },
-    onTravel(zoneId) {
-      handleTravelToZone(zoneId);
-    },
-    onOpenTrade() {
-      openShop();
-    },
-    onClose() {
-      soundEngine.play("ui_click");
-      worldMapOpen = false;
-      syncWorldMapOverlay();
-    },
-  });
+    activeQuests
+  );
 }
 
 function resolveDefaultShopFactionId(explicitFactionId?: string): string {
