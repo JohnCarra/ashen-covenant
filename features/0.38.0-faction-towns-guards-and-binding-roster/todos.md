@@ -1,0 +1,22 @@
+﻿# 0.38.0-faction-towns-guards-and-binding-roster — Task Checklist
+
+## Phase 1: Slice 15 Faction Assets, Bake Animations, Wire Combat Profiles & Add 3 Faction Constructs (Commit 1)
+- [x] Inspect `data/factions.json` and `data/constructs.json` to map the 3 visual faction sets (Order/Foundry crimson, Frontier/Free-Guild olive-teal, Ash-Sworn/Rebel charcoal-violet) onto the repo's exact 3 primary faction IDs.
+- [x] Update `scripts/slice_assets.py` to slice all 5 raw sheets (`faction_guards`, `faction_guard_attacks`, `faction_constructs`, `faction_construct_attacks`, `faction_banners`) into 15 normalized PNGs with outer + interior pure-white cleanup (including crossbow loops and polearm gaps) and smooth smoke/steam alpha defringing (`pyre_reaver`, `forge_warden_automaton`), then run `python scripts/slice_assets.py` to refresh `public/assets/manifest.json`.
+- [x] Update `scripts/bake_2d_anims.py` (marking `pyre_reaver` as hovering and keeping `_attack` sprites excluded from idle baking) and run `npm run bake:anims` so all 6 new units have 4-frame idle strips registered in `data/animations.json`.
+- [x] Wire `_attack` pose resolution, 4-phase weapon choreography profiles (`faction_guard_order` -> `thrust`, `faction_guard_frontier` -> `crossbow`, `faction_guard_rebel` -> fiery `cleave`, `forge_warden_automaton` -> `hammer`, `hearth_ward_mastiff` -> `bite`, `pyre_reaver` -> fiery `spell`), directional horizontal facing flip, and arrival-synced combat SFX in `src/render/assetLoader.ts`, `src/render/combatAnimations.ts`, and `data/audio.json`.
+- [x] Add the 3 faction-exclusive constructs (`forge_warden_automaton`, `hearth_ward_mastiff`, `pyre_reaver`) to `data/constructs.json` (total 9, categorized across `vanguard`, `cinder`, `aether`) with optional `requiredFactionId` / `requiredStanding` fields and pure unlock checks in `src/core/`.
+- [x] Pass `npm run check:hygiene`, `npx tsc --noEmit`, `npm test`, and commit Phase 1.
+
+## Phase 2: Faction Territory Ownership & Expanded Town Garrisons (Commit 2)
+- [x] Add optional `controllingFactionId` metadata to zone/world-map schemas (`data/worldMap.json` / zone headers) and surface controlling faction badges inside Overworld Map tooltips (`src/ui/worldMap.ts`) and town arrival banners.
+- [x] Expand `maps/ash_gate_camp.tmj` (`30x30` -> `36x36`) and `maps/ashfall_outpost.tmj` (`40x40` -> `46x46`), compile cleanly via `npm run import:tiled`, and outfit each town with controlling faction banners, static posted faction guards flanking gates and command buildings, stationed non-hostile faction constructs beside faction officers/envoys, and short floating ambient faction barks (keeping all existing NPCs, quests, doors, chests, forges, and portals intact and BFS-reachable, with zero floating `town_gate` arches).
+- [x] Wire new faction banner props cleanly in `src/render/assetLoader.ts` and `src/render/pixiRenderer.ts`.
+- [x] Pass `npm run check:hygiene`, `npx tsc --noEmit`, `npm test`, and commit Phase 2.
+
+## Phase 3: Categorized Visual Binding Modal, Party Portrait Rail, Tests, Docs & PR (Commit 3)
+- [x] Overhaul the Binding (`Shape`) modal (`src/ui/` + `src/styles.css`, zero `innerHTML` / raw dice notation) into a split layout: left pane showing selected construct portrait, role, Soul-Breath capacity summary (`Available` / `Locked` / `Max`), stats, and faction-standing unlock requirement if locked; right pane showing 3 clean category rows (`Vanguard`, `Cinder`, `Aether`) across all 9 constructs with crisp icons and dimmed lock states for unlearned/faction-gated blueprints.
+- [x] Upgrade the left `PARTY` sidebar into compact stacked portrait cards (Hero + bound Constructs with pixel portraits, HP/Soul-Breath bars, and selection highlight) plus a quick `+ Shape` button opening the Binding modal.
+- [x] Add/expand Vitest coverage verifying: all 15 new faction PNGs exist and are free of trapped pure-white background holes; all 6 new units have baked idle strips, `_attack` textures, and valid weapon choreography profiles; faction standing unlock logic allows/blocks the 3 exclusive constructs accurately; expanded town dimensions (`>= 36x36` and `>= 46x46`) pass BFS reachability; and `saveMigration.test.ts` + `campaignPaths.test.ts` stay 100% green.
+- [x] Bump `package.json` to `0.38.0`, run `npm run docs:sync`, update `CHANGELOG.md`, `README.md`, and `docs/GDD.md`.
+- [x] Verify `npm run check:hygiene`, `npx tsc --noEmit`, `npm test`, `npm run test:e2e`, and `npm run build` all pass cleanly, check off `todos.md`, commit Phase 3, push, and open PR.

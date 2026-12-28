@@ -1,6 +1,6 @@
 # Ashen Covenant — Game Design Document
 
-*Synced with release `0.37.0`.*
+*Synced with release `0.38.0`.*
 
 ---
 
@@ -25,12 +25,12 @@ A 3-Act, 11-zone campaign across **The Ashen Marches** and the **Daylight Outlan
 | 0 | **Apprentice Quarters** (`12×12`) | Act I · Intro | Non-combat starting dormitory (`isTown: true`, `lighting: "dungeon"`), **Taskmaster Brann** (class-reactive intro + first 3-way faction/order choice), inspectable Apprentice Footlocker with supplies & ledger note, eastern descent into the Cellar |
 | 1 | **The Ash-Foundry Cellar** (`30×30`) | Act I · Ch. 1 | Starting dungeon, tutorial quests (*Awaken the Clay* onward), Magister Veylan dialogue, Forbidden Vial pedestal |
 | 2 | **Foundry Courtyard** (`36×36`) | Chapter 1 | Sprawling open-air overcast ash-yard (`lightingMode: "overcast"`) with a safe southern scouting courtyard (**Warden-Envoy Brenna**, Shaping Forge, supply crate), cover pillars, western shrine and eastern supply-yard flanking alleys, traps, and spaced Iron Warden / Vigil Arbalest pockets guarding the second Forbidden Vial pedestal |
-| 3 | **Ash-Gate Camp** (`30×30`) | Early Hub | Daylight starter refuge (`isTown: true`, `lightingMode: "daylight"`) right off Foundry Courtyard: timber-palisaded camp core (bonfire auto-rest, Quartermaster Cora, Field Smith Hal + salvaged Forge, patrolling Sentry Dorn, wandering survivors with ambient barks, closed Supply Shack) surrounded by an explorable wooded perimeter, eastern clearing, and northern weathered ruin stash |
+| 3 | **Ash-Gate Camp** (`36×36`) | Early Hub | Twilight starter refuge (`isTown: true`, `controllingFactionId: "ashbound"`) right off Foundry Courtyard: timber-palisaded camp core (bonfire auto-rest, Quartermaster Cora, Field Smith Hal + salvaged Forge, patrolling Sentry Dorn, wandering survivors, closed Supply Shack) plus an Ashbound Command Post / Garrison Yard lined with standing Ashbound banners, 4 static posted Ashbound sentries with ideological barks, and a stationed non-hostile Bound Pyre Reaver |
 | 4 | **The Smuggler's Alcove** (`14×14`) | Side Vault | Optional Tiled contraband vault with lever portcullis, locked door, traps, field anvil, and patrolling smugglers |
 | 5 | **Warden's Gate** (`20×20`) | Chapter 1 | Fortified gatehouse finale guarded by boss **Gate-Captain Varek**, plus **Hearth-Keeper Maren** (Free-Hearth) |
 | 6 | **The Sunken Cistern** (`22×22`) | Chapter 2 | Flooded stone aqueduct, veteran guards, drowned loot vaults, **Factor Cassian** (Silver Ledger), and vial pedestal |
 | 7 | **The Crucible Sanctum** (`22×22`) | Chapter 2 | Inner ritual chamber culminating in boss **Arch-Warden Malakor** (dedicated boss sprite), unlocking Chapter 3 (*Ashfall Outpost* & the Daylight Outlands) without cutting the campaign short |
-| 8 | **Ashfall Outpost** (`40×40`) | Chapter 3 Hub Town | Spacious sunlit frontier settlement (`isTown: true`, `lighting: "daylight"`) with a central cobblestone town square, 4 standalone separated buildings with walkable alleys (**The Smithy** with Smith Brann + Forge + backroom coffer, **Trading Post** with Quartermaster Elara + strongbox, **Envoy Hall** with Envoy Kaelen + explicit Final Decree climax + sealed records chest, and **Gatehouse / Training Yard** with Master Torin), closed-interior Fog-of-War secrecy, outer palisades, and explorable sunlit countryside approaches to 3 named border exits |
+| 8 | **Ashfall Outpost** (`46×46`) | Chapter 3 Hub Town | Spacious sunlit frontier settlement (`isTown: true`, `lighting: "daylight"`, `controllingFactionId: "free_artificers"`) with a central cobblestone town square, 4 standalone separated buildings with walkable alleys (**The Smithy**, **Trading Post**, **Envoy Hall**, and **Gatehouse / Training Yard**), a banner-lined **Faction Command Plaza / Envoy Compound** guarded by 5 static posted Frontier Rangers and 2 stationed non-hostile constructs (Hearth-Ward Mastiff & Envoy Forge-Warden), closed-interior Fog-of-War secrecy, outer palisades, and explorable sunlit countryside approaches to 3 named border exits |
 | 9 | **The Ashen Causeway** (`40×40`) | Chapter 3 Outlands | Sprawling daylight border highway with aggro-free arrival stretches, fortified lever-latched checkpoint gate, wooded western flanking bypass trail with hazards and stashes, and spaced patrol pockets |
 | 10 | **Cinderwood Ruins** (`20×20`) | Chapter 3 Outlands | Sun-bleached ruined outpost with Acid/Snare hazards, field Forge, contraband Sunstone Slag / Marrow Crystal stashes, and elite outdoor raiders |
 
@@ -56,13 +56,10 @@ Character creation lets players choose a name, pick one of three archetypes, all
 ## 4. Persistent Leveling Constructs & Targeted Summon Placement
 
 - **Capacity Locking, Leveling & Re-absorb (`src/core/binding.ts`):** Every bound construct locks its Soul-Breath cost in `reservedSoulBreath` against `maxSoulBreath`, capped at `10` active constructs. Active constructs persist across multi-exit and World Map travel (spawning on nearest walkable open tiles via closed-door-safe BFS), share combat XP (`75%` share), level up deterministically (`+12 Max HP`, `+2 Attack`, `+1 Defense`, full HP restore), auto-heal in friendly Hub Towns, and can be cleanly **Re-absorbed** (`dismissConstruct`) to reclaim locked Soul-Breath.
-- **Construct Roster (6 Archetypes):**
-  - **Hound of Clay** (25 Soul-Breath) — Agile melee striker.
-  - **Lantern Wisp** (30 Soul-Breath) — Ranged cinder-caster.
-  - **Ironback Boar** (50 Soul-Breath) — Armored frontline bruiser.
-  - **Ash Golem** (65 Soul-Breath, Level 2 unlock) — Heavy siege construct with dedicated custom sprite.
-  - **Obsidian Sentinel** (75 Soul-Breath, Level 3 unlock) — Tier 4 armored monolith with Seismic Slam stun pressure.
-  - **Cinder Weaver** (70 Soul-Breath, Level 3 unlock) — Tier 4 ranged caster inflicting Acid via Caustic Bolt.
+- **Construct Roster (9 Archetypes across `Vanguard`, `Cinder`, and `Aether`, managed via the split categorized Binding modal `src/ui/bindingModal.ts`):**
+  - *Vanguard:* **Hound of Clay** (25 Soul-Breath, agile melee striker), **Ironback Boar** (50 Soul-Breath, armored frontline bruiser), **Forge-Warden Automaton** (60 Soul-Breath, Level 2 & Trusted `iron_covenant` standing, heavy poleaxe stun bruiser).
+  - *Cinder:* **Ash Golem** (65 Soul-Breath, Level 2, heavy molten slam siege construct), **Cinder Weaver** (70 Soul-Breath, Level 3, ranged Acid caster), **Pyre Reaver** (60 Soul-Breath, Level 2 & Trusted `ashbound` standing, hovering ember barrage caster).
+  - *Aether:* **Lantern Wisp** (30 Soul-Breath, ranged spark caster), **Hearth-Ward Mastiff** (45 Soul-Breath, Level 2 & Trusted `free_artificers` standing, fast ward-spark melee guardian), **Obsidian Sentinel** (75 Soul-Breath, Level 3, armored seismic stun monolith).
 - **Targeted Placement (`0.17.0`):** Selecting a construct to shape enters interactive placement mode, highlighting valid walkable summon tiles around the caster (`getValidSummonTiles`) so players click the exact tactical tile to spawn on (or cancel with Right-Click / `Esc`).
 
 ---
@@ -86,7 +83,7 @@ Character creation lets players choose a name, pick one of three archetypes, all
 
 ---
 
-## 7. Future Direction (`0.38.0`+)
+## 7. Future Direction (`0.39.0`+)
 
 - **Tactical QoL & Multi-Slot Saves:** Multiple named save slots with timestamps/previews and streamlined combat pacing options.
 - **Remaining Zone Scale-Up & Outlands Expansion:** Expand remaining compact zones and deepen Outlands exploration.

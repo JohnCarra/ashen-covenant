@@ -9,6 +9,8 @@ import {
   BOSS_SPRITE_KEYS,
   CREATURE_SPRITE_KEYS,
   ELDER_NPC_SPRITE_KEY,
+  FACTION_CONSTRUCT_SPRITE_KEYS,
+  FACTION_GUARD_SPRITE_KEYS,
   NPC_SPRITE_KEYS,
   getAsset,
   getNpcSpriteOverrideKey,
@@ -34,7 +36,13 @@ export type FigureKind =
   | "arch_warden_malakor"
   | "iron_warden"
   | "vigil_arbalest"
-  | "town_guard";
+  | "town_guard"
+  | "faction_guard_order"
+  | "faction_guard_frontier"
+  | "faction_guard_rebel"
+  | "forge_warden_automaton"
+  | "hearth_ward_mastiff"
+  | "pyre_reaver";
 
 export const HUMANOID_DRAW_HEIGHT = 68;
 export const NPC_SPRITE_DRAW_HEIGHT = 60;
@@ -133,6 +141,56 @@ export function inferFigureKind(
     lower.includes("cutthroat")
   ) {
     return "outlands_raider";
+  }
+  if (
+    lower.includes("forge-warden") ||
+    lower.includes("forge warden") ||
+    lower.includes("forge_warden_automaton") ||
+    lower.includes("automaton")
+  ) {
+    return "forge_warden_automaton";
+  }
+  if (
+    lower.includes("hearth-ward") ||
+    lower.includes("hearth ward") ||
+    lower.includes("hearth_ward_mastiff") ||
+    lower.includes("mastiff")
+  ) {
+    return "hearth_ward_mastiff";
+  }
+  if (
+    lower.includes("pyre reaver") ||
+    lower.includes("pyre_reaver") ||
+    lower.includes("pyre-reaver")
+  ) {
+    return "pyre_reaver";
+  }
+  if (
+    lower.includes("faction_guard_order") ||
+    lower.includes("covenant sentinel") ||
+    lower.includes("order sentinel") ||
+    lower.includes("foundry halberdier") ||
+    lower.includes("covenant halberdier")
+  ) {
+    return "faction_guard_order";
+  }
+  if (
+    lower.includes("faction_guard_frontier") ||
+    lower.includes("frontier ranger") ||
+    lower.includes("artificer ranger") ||
+    lower.includes("free-guild ranger") ||
+    lower.includes("guild crossbowman")
+  ) {
+    return "faction_guard_frontier";
+  }
+  if (
+    lower.includes("faction_guard_rebel") ||
+    lower.includes("ashbound vanguard") ||
+    lower.includes("ash-sworn") ||
+    lower.includes("ashbound sentinel") ||
+    lower.includes("rebel glaive")
+  ) {
+    return "faction_guard_rebel";
   }
   if (lower.includes("hound")) return "clay_hound";
   if (lower.includes("wisp")) return "lantern_wisp";
@@ -557,6 +615,128 @@ export function resolveEntitySprite(
         barHeight: 62,
       };
 
+    case "faction_guard_order":
+      if (isActing) {
+        return {
+          key: ACTOR_ATTACK_SPRITE_KEYS.faction_guard_order,
+          flipX: facesLeft,
+          hasBakedShadow: false,
+          drawHeight: HUMANOID_DRAW_HEIGHT,
+          feetOffsetY: 2,
+          barHeight: 62,
+        };
+      }
+      return {
+        key: FACTION_GUARD_SPRITE_KEYS.faction_guard_order,
+        flipX: facesLeft,
+        hasBakedShadow: false,
+        drawHeight: HUMANOID_DRAW_HEIGHT,
+        feetOffsetY: 2,
+        barHeight: 62,
+      };
+
+    case "faction_guard_frontier":
+      if (isActing) {
+        return {
+          key: ACTOR_ATTACK_SPRITE_KEYS.faction_guard_frontier,
+          flipX: facesLeft,
+          hasBakedShadow: false,
+          drawHeight: HUMANOID_DRAW_HEIGHT,
+          feetOffsetY: 2,
+          barHeight: 62,
+        };
+      }
+      return {
+        key: FACTION_GUARD_SPRITE_KEYS.faction_guard_frontier,
+        flipX: facesLeft,
+        hasBakedShadow: false,
+        drawHeight: HUMANOID_DRAW_HEIGHT,
+        feetOffsetY: 2,
+        barHeight: 62,
+      };
+
+    case "faction_guard_rebel":
+      if (isActing) {
+        return {
+          key: ACTOR_ATTACK_SPRITE_KEYS.faction_guard_rebel,
+          flipX: facesLeft,
+          hasBakedShadow: false,
+          drawHeight: HUMANOID_DRAW_HEIGHT,
+          feetOffsetY: 2,
+          barHeight: 62,
+        };
+      }
+      return {
+        key: FACTION_GUARD_SPRITE_KEYS.faction_guard_rebel,
+        flipX: facesLeft,
+        hasBakedShadow: false,
+        drawHeight: HUMANOID_DRAW_HEIGHT,
+        feetOffsetY: 2,
+        barHeight: 62,
+      };
+
+    case "forge_warden_automaton":
+      if (isActing) {
+        return {
+          key: ACTOR_ATTACK_SPRITE_KEYS.forge_warden_automaton,
+          flipX: facesLeft,
+          hasBakedShadow: false,
+          drawHeight: GOLEM_DRAW_HEIGHT,
+          feetOffsetY: 2,
+          barHeight: 72,
+        };
+      }
+      return {
+        key: FACTION_CONSTRUCT_SPRITE_KEYS.forge_warden_automaton,
+        flipX: facesLeft,
+        hasBakedShadow: false,
+        drawHeight: GOLEM_DRAW_HEIGHT,
+        feetOffsetY: 2,
+        barHeight: 72,
+      };
+
+    case "hearth_ward_mastiff":
+      if (isActing) {
+        // Attack leap points right naturally; mirror when facing left.
+        return {
+          key: ACTOR_ATTACK_SPRITE_KEYS.hearth_ward_mastiff,
+          flipX: facesLeft,
+          hasBakedShadow: false,
+          drawHeight: QUADRUPED_DRAW_HEIGHT,
+          feetOffsetY: 2,
+          barHeight: 48,
+        };
+      }
+      // Idle mastiff faces left naturally; mirror when facing right.
+      return {
+        key: FACTION_CONSTRUCT_SPRITE_KEYS.hearth_ward_mastiff,
+        flipX: facesRight,
+        hasBakedShadow: false,
+        drawHeight: QUADRUPED_DRAW_HEIGHT,
+        feetOffsetY: 2,
+        barHeight: 48,
+      };
+
+    case "pyre_reaver":
+      if (isActing) {
+        return {
+          key: ACTOR_ATTACK_SPRITE_KEYS.pyre_reaver,
+          flipX: facesLeft,
+          hasBakedShadow: false,
+          drawHeight: GOLEM_DRAW_HEIGHT,
+          feetOffsetY: 2,
+          barHeight: 72,
+        };
+      }
+      return {
+        key: FACTION_CONSTRUCT_SPRITE_KEYS.pyre_reaver,
+        flipX: facesLeft,
+        hasBakedShadow: false,
+        drawHeight: GOLEM_DRAW_HEIGHT,
+        feetOffsetY: 2,
+        barHeight: 72,
+      };
+
     case "town_guard":
       if (isActing) {
         return {
@@ -732,6 +912,48 @@ const PORTRAIT_CROP_SPECS: Readonly<Record<FigureKind, PortraitCropSpec>> = {
     sw: 44,
     sh: 46,
   },
+  faction_guard_order: {
+    key: FACTION_GUARD_SPRITE_KEYS.faction_guard_order,
+    sx: 34,
+    sy: 14,
+    sw: 60,
+    sh: 58,
+  },
+  faction_guard_frontier: {
+    key: FACTION_GUARD_SPRITE_KEYS.faction_guard_frontier,
+    sx: 34,
+    sy: 14,
+    sw: 60,
+    sh: 58,
+  },
+  faction_guard_rebel: {
+    key: FACTION_GUARD_SPRITE_KEYS.faction_guard_rebel,
+    sx: 34,
+    sy: 14,
+    sw: 60,
+    sh: 58,
+  },
+  forge_warden_automaton: {
+    key: FACTION_CONSTRUCT_SPRITE_KEYS.forge_warden_automaton,
+    sx: 24,
+    sy: 12,
+    sw: 80,
+    sh: 76,
+  },
+  hearth_ward_mastiff: {
+    key: FACTION_CONSTRUCT_SPRITE_KEYS.hearth_ward_mastiff,
+    sx: 4,
+    sy: 6,
+    sw: 78,
+    sh: 66,
+  },
+  pyre_reaver: {
+    key: FACTION_CONSTRUCT_SPRITE_KEYS.pyre_reaver,
+    sx: 24,
+    sy: 10,
+    sw: 80,
+    sh: 76,
+  },
 };
 
 const FALLBACK_COLORS: Readonly<Record<FigureKind, { body: string; accent: string; tall: boolean }>> = {
@@ -753,6 +975,12 @@ const FALLBACK_COLORS: Readonly<Record<FigureKind, { body: string; accent: strin
   iron_warden: { body: "#7c8494", accent: "#8c262c", tall: true },
   vigil_arbalest: { body: "#80262d", accent: "#d9b459", tall: true },
   town_guard: { body: "#7e2a2c", accent: "#9aa7b5", tall: true },
+  faction_guard_order: { body: "#8a272d", accent: "#d9b45b", tall: true },
+  faction_guard_frontier: { body: "#4c6b48", accent: "#68b8d8", tall: true },
+  faction_guard_rebel: { body: "#3c3047", accent: "#e06d53", tall: true },
+  forge_warden_automaton: { body: "#575a62", accent: "#ff9a36", tall: true },
+  hearth_ward_mastiff: { body: "#7d543e", accent: "#6bf4ff", tall: false },
+  pyre_reaver: { body: "#2e2a33", accent: "#ff6b26", tall: true },
 };
 
 let wispGlowCache: HTMLCanvasElement | null = null;
@@ -1017,6 +1245,19 @@ function hashNpcVariant(id: string): number {
  * 3. Explicit `role` ("elder" -> pixel-art elder PNG; other known roles -> `npcs/<role>.png`).
  * 4. Fallback to the existing pixel-art elder PNG (`sprites/magister_veylan.png`) when unset.
  */
+export function resolveNpcFigureKind(
+  spriteKey: string
+): FigureKind | null {
+  if (spriteKey === ELDER_NPC_SPRITE_KEY) return "veylan";
+  if (spriteKey === FACTION_GUARD_SPRITE_KEYS.faction_guard_order) return "faction_guard_order";
+  if (spriteKey === FACTION_GUARD_SPRITE_KEYS.faction_guard_frontier) return "faction_guard_frontier";
+  if (spriteKey === FACTION_GUARD_SPRITE_KEYS.faction_guard_rebel) return "faction_guard_rebel";
+  if (spriteKey === FACTION_CONSTRUCT_SPRITE_KEYS.forge_warden_automaton) return "forge_warden_automaton";
+  if (spriteKey === FACTION_CONSTRUCT_SPRITE_KEYS.hearth_ward_mastiff) return "hearth_ward_mastiff";
+  if (spriteKey === FACTION_CONSTRUCT_SPRITE_KEYS.pyre_reaver) return "pyre_reaver";
+  return null;
+}
+
 export function resolveNpcSpriteKey(
   npc: Pick<ZoneNpc, "id" | "name" | "title" | "role" | "spriteId" | "trainer">
 ): string {
@@ -1025,6 +1266,12 @@ export function resolveNpcSpriteKey(
     const clean = rawSpriteId.replace(/^\/+/, "").replace(/\.png$/i, "");
     if (clean === "elder" || clean === "magister_veylan") {
       return ELDER_NPC_SPRITE_KEY;
+    }
+    if (Object.hasOwn(FACTION_GUARD_SPRITE_KEYS, clean)) {
+      return FACTION_GUARD_SPRITE_KEYS[clean as keyof typeof FACTION_GUARD_SPRITE_KEYS];
+    }
+    if (Object.hasOwn(FACTION_CONSTRUCT_SPRITE_KEYS, clean)) {
+      return FACTION_CONSTRUCT_SPRITE_KEYS[clean as keyof typeof FACTION_CONSTRUCT_SPRITE_KEYS];
     }
     if (isKnownNpcSpriteId(clean)) {
       return NPC_SPRITE_KEYS[clean];
@@ -1065,9 +1312,10 @@ export function drawNpcSprite(
 
   const resolvedKey = resolveNpcSpriteKey(npc);
 
-  // 1. Elder / Magister Veylan pixel-art sprite
-  if (resolvedKey === ELDER_NPC_SPRITE_KEY) {
-    drawIsometricFigure(ctx, "veylan", screenX, screenY, zoom, facing, time);
+  // 1. Elder / Magister Veylan & animated faction guard/construct figures
+  const figureKind = resolveNpcFigureKind(resolvedKey);
+  if (figureKind !== null) {
+    drawIsometricFigure(ctx, figureKind, screenX, screenY, zoom, facing, time);
     if (questMarker) {
       drawNpcQuestMarker(ctx, anchorX, anchorY - 67 * zoom, questMarker, zoom, time);
     }

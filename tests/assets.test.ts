@@ -359,8 +359,8 @@ describe("custom assets manifest & render mapping", () => {
     expect(resolveEntitySprite("vigil_arbalest", "se").flipX).toBe(false);
     expect(resolveEntitySprite("vigil_arbalest", "sw").flipX).toBe(true);
 
-    // All 14 dedicated 0.34.0 enemy, construct, creature, boss, and town guard attack poses exist & wire cleanly
-    expect(Object.keys(ACTOR_ATTACK_SPRITE_KEYS)).toHaveLength(14);
+    // All 20 dedicated enemy, construct, creature, boss, town guard, and faction unit attack poses exist & wire cleanly
+    expect(Object.keys(ACTOR_ATTACK_SPRITE_KEYS)).toHaveLength(20);
     expect(inferFigureKind("Town Guard")).toBe("town_guard");
     expect(inferFigureKind("Guard Garret")).toBe("town_guard");
     const pngSig = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
@@ -422,13 +422,20 @@ describe("custom assets manifest & render mapping", () => {
   });
 
   it("assigns distinct NPC sprites per town using all 10 NPC PNGs and wires Chapter 3 creatures cleanly", () => {
-    const outpostSprites = rawAshfallOutpost.npcs.map((n) => n.spriteId);
-    expect(new Set(outpostSprites).size).toBe(outpostSprites.length);
+    const isStandardTownSprite = (id: string | undefined): id is string =>
+      typeof id === "string" && Object.hasOwn(NPC_SPRITE_KEYS, id);
 
-    const campSprites = rawAshGateCamp.npcs.map((n) => n.spriteId);
-    expect(new Set(campSprites).size).toBe(campSprites.length);
+    const outpostStandardSprites = rawAshfallOutpost.npcs
+      .map((n) => n.spriteId)
+      .filter(isStandardTownSprite);
+    expect(new Set(outpostStandardSprites).size).toBe(outpostStandardSprites.length);
 
-    const combinedNpcSprites = new Set([...outpostSprites, ...campSprites]);
+    const campStandardSprites = rawAshGateCamp.npcs
+      .map((n) => n.spriteId)
+      .filter(isStandardTownSprite);
+    expect(new Set(campStandardSprites).size).toBe(campStandardSprites.length);
+
+    const combinedNpcSprites = new Set([...outpostStandardSprites, ...campStandardSprites]);
     for (const id of Object.keys(NPC_SPRITE_KEYS)) {
       expect(
         combinedNpcSprites.has(id),

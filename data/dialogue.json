@@ -3201,5 +3201,70 @@
         "choices": []
       }
     ]
+  },
+  {
+    "id": "ashbound_garrison_guard",
+    "startNodeId": "ashbound_guard_greeting",
+    "nodes": [
+      {
+        "id": "ashbound_guard_greeting",
+        "speaker": "Ashbound Sentinel",
+        "text": "Keep your glaive loose and your breath steady, Binder. Ash-Gate Camp stands under Ashbound banners now — no Foundry inquisitor crosses this palisade unchallenged.",
+        "isTerminal": true,
+        "choices": []
+      }
+    ]
+  },
+  {
+    "id": "ashbound_pyre_reaver",
+    "startNodeId": "pyre_reaver_greeting",
+    "nodes": [
+      {
+        "id": "pyre_reaver_greeting",
+        "speaker": "Bound Pyre Reaver",
+        "text": "Heat radiates in rhythmic waves from the hovering slag shell. Embers curl peacefully along its fractured ribs — bound to defend the Ashbound command post until called to war.",
+        "isTerminal": true,
+        "choices": []
+      }
+    ]
+  },
+  {
+    "id": "frontier_garrison_guard",
+    "startNodeId": "frontier_guard_greeting",
+    "nodes": [
+      {
+        "id": "frontier_guard_greeting",
+        "speaker": "Frontier Ranger",
+        "text": "The Free Artificers hold Ashfall Outpost so smiths, caravans, and envoys can trade without Crown levies. Keep peace inside the square and our crossbows stay lowered.",
+        "isTerminal": true,
+        "choices": []
+      }
+    ]
+  },
+  {
+    "id": "frontier_ward_mastiff",
+    "startNodeId": "ward_mastiff_greeting",
+    "nodes": [
+      {
+        "id": "ward_mastiff_greeting",
+        "speaker": "Hearth-Ward Mastiff",
+        "text": "The brass-plated hound tilts its heavy head as the azure ward-coil along its spine hums softly. Its glowing lenses track the town square without hostility.",
+        "isTerminal": true,
+        "choices": []
+      }
+    ]
+  },
+  {
+    "id": "covenant_honor_automaton",
+    "startNodeId": "honor_automaton_greeting",
+    "nodes": [
+      {
+        "id": "honor_automaton_greeting",
+        "speaker": "Envoy Forge-Warden",
+        "text": "Warm coal-light glows behind the automaton's slotted chest grate as a thin plume of steam vents from its shoulder stack. Its iron poleaxe rests grounded in ceremonial watch over the Envoy Compound.",
+        "isTerminal": true,
+        "choices": []
+      }
+    ]
   }
 ]

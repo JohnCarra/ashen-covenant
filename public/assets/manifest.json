@@ -327,6 +327,66 @@
     "width": 64,
     "height": 64
   },
+  "sprites/faction_guard_order.png": {
+    "width": 128,
+    "height": 104
+  },
+  "sprites/faction_guard_frontier.png": {
+    "width": 128,
+    "height": 104
+  },
+  "sprites/faction_guard_rebel.png": {
+    "width": 128,
+    "height": 104
+  },
+  "sprites/faction_guard_order_attack.png": {
+    "width": 128,
+    "height": 104
+  },
+  "sprites/faction_guard_frontier_attack.png": {
+    "width": 128,
+    "height": 104
+  },
+  "sprites/faction_guard_rebel_attack.png": {
+    "width": 128,
+    "height": 104
+  },
+  "creatures/forge_warden_automaton.png": {
+    "width": 128,
+    "height": 120
+  },
+  "creatures/hearth_ward_mastiff.png": {
+    "width": 104,
+    "height": 80
+  },
+  "creatures/pyre_reaver.png": {
+    "width": 128,
+    "height": 120
+  },
+  "creatures/forge_warden_automaton_attack.png": {
+    "width": 128,
+    "height": 120
+  },
+  "creatures/hearth_ward_mastiff_attack.png": {
+    "width": 104,
+    "height": 80
+  },
+  "creatures/pyre_reaver_attack.png": {
+    "width": 128,
+    "height": 120
+  },
+  "props/faction_banner_order.png": {
+    "width": 96,
+    "height": 96
+  },
+  "props/faction_banner_frontier.png": {
+    "width": 96,
+    "height": 96
+  },
+  "props/faction_banner_rebel.png": {
+    "width": 96,
+    "height": 96
+  },
   "npcs/alchemist.png": {
     "width": 64,
     "height": 96

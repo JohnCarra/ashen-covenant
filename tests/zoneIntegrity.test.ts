@@ -536,8 +536,8 @@ describe("0.36.0 scaled towns, outdoor combat zones & safe arrival buffers", () 
 
   it("verifies scaled dimensions (>= 30x30) for expanded frontier towns and outdoor combat zones", () => {
     const expectedMinSizes: ReadonlyArray<readonly [string, number, number]> = [
-      ["ash_gate_camp", 30, 30],
-      ["ashfall_outpost", 40, 40],
+      ["ash_gate_camp", 36, 36],
+      ["ashfall_outpost", 46, 46],
       ["foundry_courtyard", 36, 36],
       ["ashen_causeway", 40, 40],
     ];

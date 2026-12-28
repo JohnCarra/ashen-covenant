@@ -39,7 +39,7 @@ HOVER_DY_CYCLE = (0, -1, -2, -1)
 EMISSIVE_SHIMMER_SCALES = (1.0, 1.08, 1.12, 0.90)
 UPPER_TORSO_RATIO = 0.65
 
-HOVER_ACTOR_STEMS = frozenset({"lantern_wisp", "cinder_weaver"})
+HOVER_ACTOR_STEMS = frozenset({"lantern_wisp", "cinder_weaver", "pyre_reaver"})
 
 # Explicit mappings from source PNG relative key (under public/assets/) to
 # canonical registry entity keys, fps, and optional action-pose clips.
@@ -80,6 +80,9 @@ SPRITE_ACTOR_MAP: Dict[str, Tuple[str, float]] = {
     "guard_iron_warden": ("iron_warden", 5.5),
     "guard_vigil_arbalest": ("vigil_arbalest", 5.5),
     "magister_veylan": ("veylan", 5.0),
+    "faction_guard_order": ("faction_guard_order", 5.5),
+    "faction_guard_frontier": ("faction_guard_frontier", 5.5),
+    "faction_guard_rebel": ("faction_guard_rebel", 5.5),
 }
 
 CREATURE_ACTOR_FPS: Dict[str, float] = {
@@ -88,6 +91,9 @@ CREATURE_ACTOR_FPS: Dict[str, float] = {
     "ash_stalker": 6.0,
     "outlands_raider": 5.5,
     "bile_crawler": 6.0,
+    "forge_warden_automaton": 4.5,
+    "hearth_ward_mastiff": 6.0,
+    "pyre_reaver": 6.0,
 }
 
 # Action-only source sprites that should never be baked into idle loops.
@@ -114,6 +120,12 @@ ACTOR_ACTION_CLIPS: Dict[str, Tuple[str, str, float]] = {
     "town_guard": ("attack", "assets/sprites/town_guard_attack.png", 12.0),
     "npc_guard": ("attack", "assets/sprites/town_guard_attack.png", 12.0),
     "npc_guard_captain": ("attack", "assets/sprites/town_guard_attack.png", 12.0),
+    "faction_guard_order": ("attack", "assets/sprites/faction_guard_order_attack.png", 12.0),
+    "faction_guard_frontier": ("attack", "assets/sprites/faction_guard_frontier_attack.png", 12.0),
+    "faction_guard_rebel": ("attack", "assets/sprites/faction_guard_rebel_attack.png", 12.0),
+    "forge_warden_automaton": ("attack", "assets/creatures/forge_warden_automaton_attack.png", 10.0),
+    "hearth_ward_mastiff": ("attack", "assets/creatures/hearth_ward_mastiff_attack.png", 12.0),
+    "pyre_reaver": ("cast", "assets/creatures/pyre_reaver_attack.png", 10.0),
 }
 
 

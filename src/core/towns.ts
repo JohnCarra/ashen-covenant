@@ -214,6 +214,103 @@ export function findTheftWitnesses(
 }
 
 export function convertNpcToHostileCombatant(npc: ZoneNpc): Combatant {
+  const sprite = npc.spriteId ?? "";
+  if (sprite === "faction_guard_frontier") {
+    return {
+      id: npc.id,
+      name: npc.name,
+      faction: "enemy",
+      position: { x: npc.position.x, y: npc.position.y },
+      hp: 46,
+      maxHp: 46,
+      currentAp: 7,
+      maxAp: 7,
+      initiative: 7,
+      armor: 1,
+      accuracy: 8,
+      evasion: 8,
+      critChance: 12,
+      critMultiplier: 1.5,
+      attack: {
+        type: "ranged",
+        damage: "1d8+3",
+        range: 5,
+        apCost: 4,
+      },
+    };
+  }
+  if (sprite === "pyre_reaver") {
+    return {
+      id: npc.id,
+      name: npc.name,
+      faction: "enemy",
+      position: { x: npc.position.x, y: npc.position.y },
+      hp: 78,
+      maxHp: 78,
+      currentAp: 8,
+      maxAp: 8,
+      initiative: 7,
+      armor: 2,
+      accuracy: 8,
+      evasion: 6,
+      critChance: 12,
+      critMultiplier: 1.5,
+      attack: {
+        type: "ranged",
+        damage: "2d6+4",
+        range: 5,
+        apCost: 4,
+      },
+    };
+  }
+  if (sprite === "forge_warden_automaton") {
+    return {
+      id: npc.id,
+      name: npc.name,
+      faction: "enemy",
+      position: { x: npc.position.x, y: npc.position.y },
+      hp: 105,
+      maxHp: 105,
+      currentAp: 7,
+      maxAp: 7,
+      initiative: 5,
+      armor: 4,
+      accuracy: 6,
+      evasion: 2,
+      critChance: 10,
+      critMultiplier: 1.5,
+      attack: {
+        type: "melee",
+        damage: "2d8+4",
+        range: 1,
+        apCost: 4,
+      },
+    };
+  }
+  if (sprite === "hearth_ward_mastiff") {
+    return {
+      id: npc.id,
+      name: npc.name,
+      faction: "enemy",
+      position: { x: npc.position.x, y: npc.position.y },
+      hp: 68,
+      maxHp: 68,
+      currentAp: 9,
+      maxAp: 9,
+      initiative: 8,
+      armor: 2,
+      accuracy: 7,
+      evasion: 8,
+      critChance: 12,
+      critMultiplier: 1.5,
+      attack: {
+        type: "melee",
+        damage: "2d6+3",
+        range: 1,
+        apCost: 3,
+      },
+    };
+  }
   return {
     id: npc.id,
     name: npc.name,

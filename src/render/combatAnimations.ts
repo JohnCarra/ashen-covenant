@@ -104,7 +104,8 @@ export function resolveCombatAudioSoundId(
   const isCrossbow =
     cue.profile === "crossbow" ||
     cue.actorKind === "vigil_arbalest" ||
-    cue.actorKind === "outlands_raider";
+    cue.actorKind === "outlands_raider" ||
+    cue.actorKind === "faction_guard_frontier";
   const targetArmor = options.targetArmor ?? 0;
 
   switch (cue.kind) {
@@ -934,6 +935,150 @@ export const ARCHETYPE_COMBAT_CUES: Readonly<Record<FigureKind, ArchetypeCombatC
     particleCount: 10,
     shakeTrauma: 0.18,
   },
+  faction_guard_order: {
+    archetype: "faction_guard_order",
+    choreographyProfile: "thrust",
+    label: "Order Sentinel Halberd Thrust",
+    windupMs: 85,
+    actionMs: 95,
+    impactMs: 65,
+    recoverMs: 130,
+    pullbackPx: 8,
+    windupLiftPx: 1,
+    lungePx: 23,
+    lungeLiftPx: 0,
+    telegraphColor: "#d9e6f4",
+    telegraphGlow: true,
+    projectileStyle: null,
+    projectileSpriteKey: null,
+    impactStyle: "thrust_pierce",
+    impactSpriteKey: null,
+    accentSpriteKey: VFX_WARD_KEY,
+    particleColor: "#f0f7ff",
+    particleSecondaryColor: "#d9b45b",
+    particleCount: 12,
+    shakeTrauma: 0.22,
+  },
+  faction_guard_frontier: {
+    archetype: "faction_guard_frontier",
+    choreographyProfile: "crossbow",
+    label: "Frontier Ranger Crossbow Shot",
+    windupMs: 110,
+    actionMs: 150,
+    impactMs: 60,
+    recoverMs: 125,
+    pullbackPx: 3,
+    windupLiftPx: 0,
+    lungePx: -9,
+    lungeLiftPx: 0,
+    telegraphColor: "#9ee2d4",
+    telegraphGlow: true,
+    projectileStyle: "crossbow_bolt",
+    projectileSpriteKey: null,
+    impactStyle: "bolt_impact",
+    impactSpriteKey: null,
+    accentSpriteKey: null,
+    particleColor: "#ffe8a6",
+    particleSecondaryColor: "#68b8d8",
+    particleCount: 10,
+    shakeTrauma: 0.15,
+  },
+  faction_guard_rebel: {
+    archetype: "faction_guard_rebel",
+    choreographyProfile: "cleave",
+    label: "Ashbound Glaive Flame Cleave",
+    windupMs: 90,
+    actionMs: 115,
+    impactMs: 75,
+    recoverMs: 140,
+    pullbackPx: 9,
+    windupLiftPx: -2,
+    lungePx: 24,
+    lungeLiftPx: -1,
+    telegraphColor: "#ff5a2a",
+    telegraphGlow: true,
+    projectileStyle: null,
+    projectileSpriteKey: null,
+    impactStyle: "boss_cleave",
+    impactSpriteKey: FIRE_BURST_VFX_KEY,
+    accentSpriteKey: null,
+    particleColor: "#ff7236",
+    particleSecondaryColor: "#ffd266",
+    particleCount: 15,
+    shakeTrauma: 0.28,
+  },
+  forge_warden_automaton: {
+    archetype: "forge_warden_automaton",
+    choreographyProfile: "hammer",
+    label: "Forge-Warden Poleaxe Slam",
+    windupMs: 135,
+    actionMs: 120,
+    impactMs: 85,
+    recoverMs: 165,
+    pullbackPx: 10,
+    windupLiftPx: -7,
+    lungePx: 24,
+    lungeLiftPx: 4,
+    telegraphColor: "#ff9a36",
+    telegraphGlow: true,
+    projectileStyle: null,
+    projectileSpriteKey: null,
+    impactStyle: "hammer_slam",
+    impactSpriteKey: FIRE_BURST_VFX_KEY,
+    accentSpriteKey: null,
+    particleColor: "#ffaa44",
+    particleSecondaryColor: "#d6c8b6",
+    particleCount: 19,
+    shakeTrauma: 0.54,
+  },
+  hearth_ward_mastiff: {
+    archetype: "hearth_ward_mastiff",
+    choreographyProfile: "bite",
+    label: "Hearth-Ward Mastiff Ward Bite",
+    windupMs: 75,
+    actionMs: 95,
+    impactMs: 70,
+    recoverMs: 120,
+    pullbackPx: 8,
+    windupLiftPx: 3,
+    lungePx: 25,
+    lungeLiftPx: -7,
+    telegraphColor: "#6bf4ff",
+    telegraphGlow: true,
+    projectileStyle: null,
+    projectileSpriteKey: null,
+    impactStyle: "spectral_burst",
+    impactSpriteKey: VFX_WARD_KEY,
+    accentSpriteKey: null,
+    particleColor: "#74f7ff",
+    particleSecondaryColor: "#d8fcff",
+    particleCount: 14,
+    shakeTrauma: 0.2,
+  },
+  pyre_reaver: {
+    archetype: "pyre_reaver",
+    choreographyProfile: "spell",
+    label: "Pyre Reaver Ember Barrage",
+    windupMs: 95,
+    actionMs: 165,
+    impactMs: 70,
+    recoverMs: 135,
+    pullbackPx: 5,
+    windupLiftPx: -5,
+    lungePx: -7,
+    lungeLiftPx: -3,
+    telegraphColor: "#ff7226",
+    telegraphGlow: true,
+    projectileStyle: "ember_bolt",
+    projectileSpriteKey: VFX_CINDER_BOLT_KEY,
+    impactStyle: "fire_burst",
+    impactSpriteKey: FIRE_BURST_VFX_KEY,
+    accentSpriteKey: null,
+    particleColor: "#ff8c36",
+    particleSecondaryColor: "#ffe494",
+    particleCount: 16,
+    shakeTrauma: 0.26,
+  },
 };
 
 function clamp01(value: number): number {
@@ -993,7 +1138,8 @@ export function resolveWeaponChoreographyProfile(
     if (
       event.vfx === "ember_bolt" &&
       kind !== "vigil_arbalest" &&
-      kind !== "outlands_raider"
+      kind !== "outlands_raider" &&
+      kind !== "faction_guard_frontier"
     ) {
       return "spell";
     }
@@ -1041,7 +1187,8 @@ export function resolveCombatActorPose(
     (baseProfile === "spell" &&
       (actorKind === "lantern_wisp" ||
         actorKind === "cinder_weaver" ||
-        actorKind === "bile_crawler"));
+        actorKind === "bile_crawler" ||
+        actorKind === "pyre_reaver"));
   return isCastAction ? "cast" : "attack";
 }
 
@@ -1091,7 +1238,8 @@ export function getArchetypeCombatCue(
     event.vfx === "ember_bolt" &&
     kind !== "lantern_wisp" &&
     kind !== "vigil_arbalest" &&
-    kind !== "outlands_raider"
+    kind !== "outlands_raider" &&
+    kind !== "faction_guard_frontier"
   ) {
     return {
       ...base,
@@ -1834,7 +1982,8 @@ function triggerBeatAction(
   } else {
     const isHeavySweep =
       actorKind === "arch_warden_malakor" ||
-      actorKind === "player_iron_warden";
+      actorKind === "player_iron_warden" ||
+      actorKind === "faction_guard_rebel";
     timeline.sweeps.push({
       id: timeline.nextId++,
       style: "slash_arc",
@@ -1845,7 +1994,14 @@ function triggerBeatAction(
       angleRad,
       color: cue.particleColor,
       secondaryColor: cue.telegraphColor,
-      radiusPx: actorKind === "arch_warden_malakor" ? 36 : isHeavySweep ? 30 : 24,
+      radiusPx:
+        actorKind === "arch_warden_malakor"
+          ? 36
+          : actorKind === "faction_guard_rebel"
+            ? 32
+            : isHeavySweep
+              ? 30
+              : 24,
       isHeavy: isHeavySweep,
       startedAtMs: nowMs,
       durationMs: Math.max(135, cue.actionMs + 50),

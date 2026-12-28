@@ -2,11 +2,19 @@ import type { StoryAct, ZoneTransitionDefinition } from "../core/story";
 
 export const REPEAT_TRANSITION_AUTO_FADE_MS = 650;
 
+export interface ZoneTransitionFactionBadge {
+  readonly id: string;
+  readonly name: string;
+  readonly crest: string;
+  readonly color: string;
+}
+
 export interface ZoneTransitionOverlayState {
   readonly transition: ZoneTransitionDefinition;
   readonly act: StoryAct | null;
   readonly isFirstVisit: boolean;
   readonly isActReveal: boolean;
+  readonly controllingFaction?: ZoneTransitionFactionBadge | null;
 }
 
 function el<K extends keyof HTMLElementTagNameMap>(
@@ -63,6 +71,22 @@ export function renderZoneTransitionOverlay(
 
   card.appendChild(el("h2", "transition-zone-title", state.transition.title));
   card.appendChild(el("div", "transition-subtitle", state.transition.subtitle));
+  if (state.controllingFaction) {
+    const fBadge = el("div", "transition-faction-badge");
+    fBadge.style.borderColor = state.controllingFaction.color;
+    fBadge.style.color = state.controllingFaction.color;
+    const fDot = el("span", "transition-faction-dot");
+    fDot.style.backgroundColor = state.controllingFaction.color;
+    fBadge.append(
+      fDot,
+      el(
+        "span",
+        undefined,
+        `${state.controllingFaction.crest} Controlled by ${state.controllingFaction.name}`
+      )
+    );
+    card.appendChild(fBadge);
+  }
   card.appendChild(el("div", "title-divider"));
   card.appendChild(el("p", "transition-blurb", state.transition.blurb));
 

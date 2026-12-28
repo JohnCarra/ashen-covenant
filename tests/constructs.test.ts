@@ -25,6 +25,9 @@ describe("createConstructCatalog", () => {
       "ash_golem",
       "obsidian_sentinel",
       "cinder_weaver",
+      "forge_warden_automaton",
+      "hearth_ward_mastiff",
+      "pyre_reaver",
     ]);
     expect(catalog.clay_hound.bindingCost).toBe(25);
     expect(catalog.clay_hound.ap).toBe(9);
