@@ -1,6 +1,6 @@
 {
   "name": "ashen-covenant",
-  "version": "0.36.0",
+  "version": "0.37.0",
   "private": true,
   "description": "Medieval fantasy turn-based isometric CRPG featuring construct binding, faction politics, and tactical grid combat, built with headless TypeScript, PixiJS v8 WebGL, Vite, and Vitest.",
   "type": "module",

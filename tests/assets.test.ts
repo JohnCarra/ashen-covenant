@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { inflateSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import rawDialogue from "../data/dialogue.json";
+import rawItems from "../data/items.json";
 import rawSkills from "../data/skills.json";
 import rawAshfallOutpost from "../data/zones/ashfall_outpost.json";
 import rawAshGateCamp from "../data/zones/ash_gate_camp.json";
@@ -11,7 +12,7 @@ import rawAshenCauseway from "../data/zones/ashen_causeway.json";
 import rawCinderwoodRuins from "../data/zones/cinderwood_ruins.json";
 import rawZoneIndex from "../data/zones/index.json";
 import rawManifest from "../public/assets/manifest.json";
-import { ZoneDefinitionSchema } from "../src/core";
+import { createItemCatalog, ZoneDefinitionSchema } from "../src/core";
 import {
   ACTOR_ATTACK_SPRITE_KEYS,
   ART_OVERHAUL_ASSET_KEYS,
@@ -60,6 +61,13 @@ import {
   resolveSpeakerPortraitKey,
   resolveSpeakerPortraitPath,
 } from "../src/ui/hud";
+import {
+  ALL_ITEM_ICON_KEYS,
+  getEmptySlotIconPath,
+  getItemIconPath,
+  resolveItemIconKey,
+} from "../src/ui/itemIcons";
+import { WORLD_MAP_IMAGE_KEY } from "../src/ui/worldMap";
 
 const TEST_DIR = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_ASSETS_DIR = path.resolve(TEST_DIR, "../public/assets");
@@ -923,5 +931,57 @@ describe("custom assets manifest & render mapping", () => {
       path.join(PUBLIC_ASSETS_DIR, "sprites/lantern_wisp.png")
     );
     expect(countOpaquePixels(lanternWisp)).toBeGreaterThanOrEqual(2100);
+  });
+
+  it("verifies illustrated overworld map JPEG, all 12 sliced item icons, and full data/items.json icon coverage", () => {
+    // 1. Overworld map JPEG exists on disk, has valid JPEG SOI header, 16:9 ratio, and is in manifest
+    const mapEntry = manifest[WORLD_MAP_IMAGE_KEY];
+    expect(mapEntry, `missing manifest entry for ${WORLD_MAP_IMAGE_KEY}`).toBeDefined();
+    expect(mapEntry.width).toBeGreaterThanOrEqual(1200);
+    expect(mapEntry.width).toBeLessThanOrEqual(1600);
+    expect(Math.abs(mapEntry.width / mapEntry.height - 16 / 9)).toBeLessThan(0.05);
+
+    const mapDiskPath = path.join(PUBLIC_ASSETS_DIR, WORLD_MAP_IMAGE_KEY);
+    expect(fs.existsSync(mapDiskPath), `missing map on disk: ${mapDiskPath}`).toBe(true);
+    const mapHeader = Array.from(fs.readFileSync(mapDiskPath).subarray(0, 3));
+    expect(mapHeader, "ashen_marches.jpg must be a valid JPEG").toEqual([0xff, 0xd8, 0xff]);
+
+    // 2. All 12 sliced 64x64 transparent item icons exist on disk and in manifest
+    expect(ALL_ITEM_ICON_KEYS).toHaveLength(12);
+    for (const iconKey of ALL_ITEM_ICON_KEYS) {
+      expect(manifest[iconKey], `missing manifest entry for ${iconKey}`).toEqual({
+        width: 64,
+        height: 64,
+      });
+      const iconPath = path.join(PUBLIC_ASSETS_DIR, iconKey);
+      expect(fs.existsSync(iconPath), `missing icon on disk: ${iconPath}`).toBe(true);
+      const decoded = decodePngRgba(iconPath);
+      expect(decoded.width).toBe(64);
+      expect(decoded.height).toBe(64);
+      // Outer corners must be transparent
+      expect(decoded.data[3], `${iconKey} top-left corner must be transparent`).toBe(0);
+      expect(
+        decoded.data[(decoded.width - 1) * 4 + 3],
+        `${iconKey} top-right corner must be transparent`
+      ).toBe(0);
+    }
+
+    // 3. Every item in data/items.json resolves to an existing sliced icon asset
+    const itemCatalog = createItemCatalog(rawItems);
+    const allItems = Object.values(itemCatalog);
+    expect(allItems.length).toBeGreaterThanOrEqual(20);
+    for (const item of allItems) {
+      const key = resolveItemIconKey(item);
+      expect(manifest[key], `item "${item.id}" resolved to missing manifest key ${key}`).toBeDefined();
+      expect(fs.existsSync(path.join(PUBLIC_ASSETS_DIR, key))).toBe(true);
+      expect(getItemIconPath(item)).toBe(getAssetPath(key));
+    }
+
+    // Empty paper-doll slot silhouette icons resolve cleanly
+    for (const slot of ["weapon", "armor", "relic"] as const) {
+      const rel = getEmptySlotIconPath(slot).replace(/^\.\/assets\//, "");
+      expect(manifest[rel]).toBeDefined();
+      expect(fs.existsSync(path.join(PUBLIC_ASSETS_DIR, rel))).toBe(true);
+    }
   });
 });

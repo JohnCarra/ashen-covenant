@@ -1,18 +1,21 @@
 import { describe, expect, it } from "vitest";
 import rawConstructs from "../data/constructs.json";
 import rawFactions from "../data/factions.json";
+import rawQuests from "../data/quests.json";
 import rawWorldMap from "../data/worldMap.json";
 import { rawZones } from "../src/data/zoneData";
 import {
   createConstructCatalog,
   createFactionCatalog,
   createGameSession,
+  createQuestCatalog,
   createWorldMapCatalog,
   createZoneCatalog,
   deserializeSession,
   drinkVialPedestalInSession,
   findExplorationPath,
   getEffectiveMaxSoulBreath,
+  getQuestStates,
   getWorldMapState,
   manhattanDistance,
   openPedestalInSession,
@@ -23,6 +26,7 @@ import {
   travelToZone,
   type GameSessionState,
 } from "../src/core";
+import { resolveZoneQuestLinks } from "../src/ui/worldMap";
 
 const constructCatalog = createConstructCatalog(rawConstructs);
 const factionCatalog = createFactionCatalog(rawFactions);
@@ -434,5 +438,41 @@ describe("Persistent zone state, cleared seals, and backward-compatible save/loa
     if (!loaded.ok) return;
     expect(loaded.session.day).toBe(1);
     expect(loaded.session.zoneStatesById).toEqual({});
+  });
+
+  it("keeps all world map node coordinates within valid normalized bounds with non-overlapping spacing and links active quests", () => {
+    for (const node of worldMap.nodes) {
+      expect(node.x, `${node.id}.x`).toBeGreaterThanOrEqual(0.05);
+      expect(node.x, `${node.id}.x`).toBeLessThanOrEqual(0.95);
+      expect(node.y, `${node.id}.y`).toBeGreaterThanOrEqual(0.1);
+      expect(node.y, `${node.id}.y`).toBeLessThanOrEqual(0.92);
+    }
+
+    for (let i = 0; i < worldMap.nodes.length; i++) {
+      for (let j = i + 1; j < worldMap.nodes.length; j++) {
+        const a = worldMap.nodes[i];
+        const b = worldMap.nodes[j];
+        const dist = Math.hypot(a.x - b.x, a.y - b.y);
+        expect(
+          dist,
+          `World map nodes "${a.id}" and "${b.id}" are too close (${dist.toFixed(3)})`
+        ).toBeGreaterThanOrEqual(0.08);
+      }
+    }
+
+    const questCatalog = createQuestCatalog(rawQuests);
+    const session = createGameSession(zoneCatalog.foundry_quarters, factionCatalog);
+    const mapState = getWorldMapState(session, worldMap, zoneCatalog);
+    const activeQuests = getQuestStates(session, questCatalog, zoneCatalog).filter(
+      (q) => q.status === "active"
+    );
+
+    const cellarNode = mapState.nodes.find((n) => n.id === "foundry_cellar")!;
+    const cellarLinks = resolveZoneQuestLinks(cellarNode, activeQuests);
+    expect(cellarLinks.some((q) => q.questId === "escape_cellar")).toBe(true);
+
+    const gateNode = mapState.nodes.find((n) => n.id === "wardens_gate")!;
+    const gateLinks = resolveZoneQuestLinks(gateNode, activeQuests);
+    expect(gateLinks.some((q) => q.questId === "topple_varek")).toBe(true);
   });
 });
