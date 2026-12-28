@@ -78,6 +78,7 @@ import {
   inferNpcRole,
   renderPortraitCanvas,
 } from "../render/sprites";
+import { renderBindingModal } from "./bindingModal";
 import { renderInventoryModal } from "./inventoryModal";
 import type { AudioVolumeSettings } from "../audio/audioManifest";
 import {
@@ -812,9 +813,11 @@ export function renderHud(
 
   for (const unit of partyUnits) {
     const isApPending = apRemainingUnitIds.has(unit.id);
+    const isHero = unit.isPlayer === true;
     const cardClasses = [
       "portrait-card",
       "crpg-frame",
+      isHero ? "portrait-card-hero" : "portrait-card-construct",
       unit.id === session.selectedUnitId ? "selected" : "",
       isApPending ? "ap-pending" : "",
     ]
@@ -824,8 +827,8 @@ export function renderHud(
     card.onclick = () => callbacks.onSelectUnit(unit.id);
 
     const pCanvas = el("canvas", "portrait-canvas");
-    pCanvas.width = 48;
-    pCanvas.height = 54;
+    pCanvas.width = 44;
+    pCanvas.height = 48;
     renderPortraitCanvas(
       pCanvas,
       inferFigureKind(unit.name, {
@@ -835,68 +838,19 @@ export function renderHud(
     );
     card.appendChild(pCanvas);
 
-    const vbars = el("div", "vbars");
-    const hpBar = el("div", "vbar");
-    hpBar.title = `HP ${unit.hp}/${unit.maxHp}`;
-    const hpFill = el("div", "vbar-fill vbar-hp");
-    hpFill.style.height = `${Math.max(0, Math.min(100, (unit.hp / unit.maxHp) * 100))}%`;
-    hpBar.appendChild(hpFill);
-    vbars.appendChild(hpBar);
-
-    if (unit.isPlayer) {
-      const sbBar = el("div", `vbar${reserved > 0 ? " vbar-breath" : ""}`);
-      sbBar.title =
-        reserved > 0
-          ? `Breath ${binding.currentSoulBreath}/${effectiveMax} available (${reserved} Locked of ${binding.maxSoulBreath} max)`
-          : `Breath ${binding.currentSoulBreath}/${binding.maxSoulBreath}`;
-      const denom = Math.max(1, binding.maxSoulBreath);
-      const resPct = Math.max(0, Math.min(100, (reserved / denom) * 100));
-      const availPct = Math.max(
-        0,
-        Math.min(100 - resPct, (binding.currentSoulBreath / denom) * 100)
-      );
-      if (reserved > 0) {
-        const resFill = el("div", "vbar-fill vbar-res");
-        resFill.style.height = `${resPct}%`;
-        sbBar.appendChild(resFill);
-      }
-      const availFill = el("div", "vbar-fill vbar-sb");
-      availFill.style.height = `${availPct}%`;
-      sbBar.appendChild(availFill);
-      vbars.appendChild(sbBar);
-    }
-    card.appendChild(vbars);
-
     const meta = el("div", "portrait-meta");
-    meta.appendChild(el("div", "portrait-name", unit.name));
-    meta.appendChild(
-      el("div", "portrait-stat", `HP ${unit.hp}/${unit.maxHp}`)
-    );
-
-    if (unit.isPlayer) {
-      const levelText =
+    const nameRow = el("div", "portrait-name-row");
+    nameRow.appendChild(el("div", "portrait-name", unit.name));
+    if (isHero) {
+      const lvLabel =
         session.unspentAttributePoints > 0
-          ? `Lv ${session.level} (+${session.unspentAttributePoints} pts)`
+          ? `Lv ${session.level} +${session.unspentAttributePoints}`
           : `Lv ${session.level}`;
-      meta.appendChild(
+      nameRow.appendChild(
         el(
-          "div",
-          `portrait-stat${session.unspentAttributePoints > 0 ? " portrait-stat-levelup" : ""}`,
-          levelText
-        )
-      );
-      const breathLabel =
-        reserved > 0
-          ? `Breath ${binding.currentSoulBreath}/${effectiveMax} (${reserved} Locked)`
-          : `Breath ${binding.currentSoulBreath}/${binding.maxSoulBreath}`;
-      meta.appendChild(el("div", "portrait-stat portrait-stat-breath", breathLabel));
-      meta.appendChild(
-        el(
-          "div",
-          `portrait-stat${session.mode === "combat" && isApPending ? " portrait-stat-ap-pending" : ""}`,
-          session.mode === "combat"
-            ? `AP ${unit.currentAp}/${unit.maxAp}`
-            : `Corrupt ${session.factions.corruption}`
+          "span",
+          `portrait-level-pill${session.unspentAttributePoints > 0 ? " portrait-stat-levelup" : ""}`,
+          lvLabel
         )
       );
     } else {
@@ -904,19 +858,67 @@ export function renderHud(
         ? getBoundConstruct(binding, unit.boundInstanceId)
         : undefined;
       if (boundInfo) {
-        const levelRow = el("div", "portrait-construct-level-row");
-        levelRow.appendChild(
+        nameRow.appendChild(
           el("span", "portrait-level-pill", `Lv ${boundInfo.level}`)
         );
-        levelRow.appendChild(
-          el(
-            "span",
-            "portrait-xp-label",
-            `XP ${boundInfo.xp}/${boundInfo.xpToNextLevel}`
-          )
-        );
-        meta.appendChild(levelRow);
+      }
+    }
+    meta.appendChild(nameRow);
 
+    // Compact horizontal HP bar
+    const hpPct = Math.max(0, Math.min(100, (unit.hp / Math.max(1, unit.maxHp)) * 100));
+    const hpTrack = el("div", "portrait-hbar-track");
+    hpTrack.title = `HP ${unit.hp}/${unit.maxHp}`;
+    const hpFill = el("div", "portrait-hbar-fill portrait-hbar-hp");
+    hpFill.style.width = `${hpPct}%`;
+    hpTrack.appendChild(hpFill);
+    hpTrack.appendChild(el("span", "portrait-hbar-text", `HP ${unit.hp}/${unit.maxHp}`));
+    meta.appendChild(hpTrack);
+
+    if (isHero) {
+      // Compact horizontal Soul-Breath bar (Available + Locked segments)
+      const denom = Math.max(1, binding.maxSoulBreath);
+      const resPct = Math.max(0, Math.min(100, (reserved / denom) * 100));
+      const availPct = Math.max(
+        0,
+        Math.min(100 - resPct, (binding.currentSoulBreath / denom) * 100)
+      );
+      const sbTrack = el("div", "portrait-hbar-track portrait-hbar-breath-track");
+      sbTrack.title =
+        reserved > 0
+          ? `Breath ${binding.currentSoulBreath}/${effectiveMax} available (${reserved} Locked of ${binding.maxSoulBreath} max)`
+          : `Breath ${binding.currentSoulBreath}/${binding.maxSoulBreath}`;
+      const sbAvail = el("div", "portrait-hbar-fill portrait-hbar-sb");
+      sbAvail.style.width = `${availPct}%`;
+      sbTrack.appendChild(sbAvail);
+      if (reserved > 0) {
+        const sbRes = el("div", "portrait-hbar-res");
+        sbRes.style.width = `${resPct}%`;
+        sbTrack.appendChild(sbRes);
+      }
+      const breathShort =
+        reserved > 0
+          ? `SB ${binding.currentSoulBreath}/${effectiveMax} (${reserved}L)`
+          : `SB ${binding.currentSoulBreath}/${binding.maxSoulBreath}`;
+      sbTrack.appendChild(el("span", "portrait-hbar-text", breathShort));
+      meta.appendChild(sbTrack);
+
+      const footRow = el("div", "portrait-foot-row");
+      footRow.appendChild(
+        el(
+          "span",
+          `portrait-stat${session.mode === "combat" && isApPending ? " portrait-stat-ap-pending" : ""}`,
+          session.mode === "combat"
+            ? `AP ${unit.currentAp}/${unit.maxAp}`
+            : `Corrupt ${session.factions.corruption}`
+        )
+      );
+      meta.appendChild(footRow);
+    } else {
+      const boundInfo = unit.boundInstanceId
+        ? getBoundConstruct(binding, unit.boundInstanceId)
+        : undefined;
+      if (boundInfo) {
         const xpTrack = el("div", "portrait-xp-track");
         xpTrack.title = `Level ${boundInfo.level} · XP ${boundInfo.xp}/${boundInfo.xpToNextLevel} · +${boundInfo.attack} Attack · ${boundInfo.defense} Armor`;
         const xpFill = el("div", "portrait-xp-fill");
@@ -932,9 +934,10 @@ export function renderHud(
         meta.appendChild(xpTrack);
       }
 
-      meta.appendChild(
+      const footRow = el("div", "portrait-foot-row");
+      footRow.appendChild(
         el(
-          "div",
+          "span",
           `portrait-stat${session.mode === "combat" && isApPending ? " portrait-stat-ap-pending" : ""}`,
           session.mode === "combat"
             ? `AP ${unit.currentAp}/${unit.maxAp}`
@@ -942,11 +945,11 @@ export function renderHud(
         )
       );
       if (unit.boundInstanceId) {
-        const refundText = boundInfo ? ` (+${boundInfo.lockedCost})` : "";
+        const refundText = boundInfo ? ` +${boundInfo.lockedCost}` : "";
         const reabsorbBtn = el(
           "button",
           "portrait-unbind portrait-reabsorb",
-          `Re-absorb${refundText}`
+          `Dismiss${refundText}`
         );
         reabsorbBtn.type = "button";
         reabsorbBtn.title = boundInfo
@@ -956,8 +959,9 @@ export function renderHud(
           event.stopPropagation();
           callbacks.onUnbind(unit.boundInstanceId!);
         };
-        meta.appendChild(reabsorbBtn);
+        footRow.appendChild(reabsorbBtn);
       }
+      meta.appendChild(footRow);
     }
 
     const activeBuffs = session.buffsByUnitId[unit.id];
@@ -999,6 +1003,23 @@ export function renderHud(
     card.appendChild(meta);
     roots.roster.appendChild(card);
   }
+
+  // Anchored "+ Shape" quick-action button at the bottom of the Party rail
+  const rosterShapeBtn = el(
+    "button",
+    `crpg-btn roster-shape-btn${view.shapeMenuOpen ? " active" : ""}`
+  );
+  rosterShapeBtn.type = "button";
+  rosterShapeBtn.setAttribute("aria-label", "Open Construct Binding menu");
+  rosterShapeBtn.disabled =
+    outcome === "defeat" ||
+    (session.mode === "combat" && session.combat.activeSide !== "player");
+  rosterShapeBtn.appendChild(el("span", "roster-shape-label", "+ Shape"));
+  rosterShapeBtn.appendChild(
+    el("span", "roster-shape-breath", `${binding.currentSoulBreath} SB`)
+  );
+  rosterShapeBtn.onclick = callbacks.onToggleShapeMenu;
+  roots.roster.appendChild(rosterShapeBtn);
 
   // --- Top-Center Status Banner ---
   roots.bannerSlot.replaceChildren();
@@ -1075,88 +1096,6 @@ export function renderHud(
 
   // --- Bottom-Center Chronicle & Hotbar ---
   roots.bottomDock.replaceChildren();
-
-  // Shape Construct popover anchored cleanly ABOVE the entire bottom dock
-  if (view.shapeMenuOpen) {
-    const pop = el("div", "shape-popover crpg-frame");
-    const title = el("div", "shape-popover-title");
-    title.appendChild(el("span", "shape-popover-heading", "Shape Construct"));
-
-    const titleRight = el("div", "shape-popover-right");
-    titleRight.appendChild(
-      el(
-        "span",
-        "shape-meta",
-        `${binding.currentSoulBreath} Breath · ${binding.boundConstructs.length} / ${binding.maxBoundConstructs} Bound`
-      )
-    );
-    const closeBtn = el("button", "shape-close-btn", "×");
-    closeBtn.type = "button";
-    closeBtn.setAttribute("aria-label", "Close Shape Construct menu");
-    closeBtn.onclick = (event) => {
-      event.stopPropagation();
-      callbacks.onCloseShapeMenu();
-    };
-    titleRight.appendChild(closeBtn);
-    title.appendChild(titleRight);
-    pop.appendChild(title);
-
-    for (const template of Object.values(constructCatalog)) {
-      const btn = el("button", "crpg-btn shape-row-btn");
-      btn.type = "button";
-      const requiredLevel = template.unlockLevel ?? 1;
-      const isLocked = session.level < requiredLevel;
-      const canAfford =
-        !isLocked &&
-        binding.currentSoulBreath >= template.bindingCost &&
-        binding.boundConstructs.length < binding.maxBoundConstructs &&
-        outcome !== "defeat" &&
-        (session.mode !== "combat" || session.combat.activeSide === "player");
-      btn.disabled = !canAfford;
-
-      const identity = el("div", "shape-row-identity");
-      const sCanvas = el("canvas", "shape-portrait-canvas");
-      sCanvas.width = 42;
-      sCanvas.height = 42;
-      renderPortraitCanvas(sCanvas, inferFigureKind(template.name));
-      identity.appendChild(sCanvas);
-
-      const left = el("div", "shape-row-left");
-      const nameRow = el("div", "shape-row-name");
-      nameRow.textContent = template.name;
-      left.appendChild(nameRow);
-      const armorText =
-        (template.armor ?? 0) > 0 ? ` · +${template.armor} Armor` : "";
-      const attackAp = template.attack.apCost ?? 5;
-      const statusTrait = template.attack.statusEffect
-        ? template.attack.statusEffect.kind === "acid"
-          ? " · Acid"
-          : template.attack.statusEffect.kind === "stun"
-            ? " · Stun"
-            : " · Snare"
-        : "";
-      left.appendChild(
-        el(
-          "div",
-          "shape-meta",
-          `${template.maxHp} HP${armorText} · ${template.ap} AP (${attackAp} AP atk) · ${formatDiceAsRange(template.attack.damage)} · ${formatRangeLabel(template.attack.range)}${statusTrait}`
-        )
-      );
-      identity.appendChild(left);
-      btn.appendChild(identity);
-      btn.appendChild(
-        el(
-          "span",
-          `choice-tag shape-cost-pill${isLocked ? " shape-locked-pill" : ""}`,
-          isLocked ? `Unlocks Lv ${requiredLevel}` : `Locks ${template.bindingCost} Breath`
-        )
-      );
-      btn.onclick = () => callbacks.onShape(template.id);
-      pop.appendChild(btn);
-    }
-
-    roots.bottomDock.appendChild(pop);
-  }
 
   if (view.systemMenuOpen || view.audioMenuOpen) {
     const volumes = view.audioVolumes ?? {
@@ -2325,6 +2264,13 @@ export function renderHud(
     modal.appendChild(offerList);
     backdrop.appendChild(modal);
     roots.modalSlot.appendChild(backdrop);
+  } else if (view.shapeMenuOpen) {
+    roots.modalSlot.appendChild(
+      renderBindingModal(session, constructCatalog, factionCatalog, {
+        onShape: callbacks.onShape,
+        onClose: callbacks.onCloseShapeMenu,
+      })
+    );
   } else if (view.shopOpen) {
     roots.modalSlot.appendChild(
       renderShopModal(

@@ -2954,7 +2954,8 @@ canvas.addEventListener("click", (event) => {
       templateId,
       questCatalog,
       itemCatalog,
-      tile
+      tile,
+      factionCatalog
     );
     pendingSummonTemplateId = null;
     if (!res.ok) {
