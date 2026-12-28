@@ -313,6 +313,84 @@
         }
       }
     },
+    "faction_guard_frontier": {
+      "anchorX": 0.5,
+      "anchorY": 1,
+      "states": {
+        "idle": {
+          "sheet": "assets/sprites/anim/faction_guard_frontier_idle.png",
+          "frameWidth": 128,
+          "frameHeight": 104,
+          "frameCount": 4,
+          "row": 0,
+          "startCol": 0,
+          "fps": 5.5,
+          "loop": true
+        },
+        "attack": {
+          "sheet": "assets/sprites/faction_guard_frontier_attack.png",
+          "frameWidth": 128,
+          "frameHeight": 104,
+          "frameCount": 1,
+          "row": 0,
+          "startCol": 0,
+          "fps": 12,
+          "loop": false
+        }
+      }
+    },
+    "faction_guard_order": {
+      "anchorX": 0.5,
+      "anchorY": 1,
+      "states": {
+        "idle": {
+          "sheet": "assets/sprites/anim/faction_guard_order_idle.png",
+          "frameWidth": 128,
+          "frameHeight": 104,
+          "frameCount": 4,
+          "row": 0,
+          "startCol": 0,
+          "fps": 5.5,
+          "loop": true
+        },
+        "attack": {
+          "sheet": "assets/sprites/faction_guard_order_attack.png",
+          "frameWidth": 128,
+          "frameHeight": 104,
+          "frameCount": 1,
+          "row": 0,
+          "startCol": 0,
+          "fps": 12,
+          "loop": false
+        }
+      }
+    },
+    "faction_guard_rebel": {
+      "anchorX": 0.5,
+      "anchorY": 1,
+      "states": {
+        "idle": {
+          "sheet": "assets/sprites/anim/faction_guard_rebel_idle.png",
+          "frameWidth": 128,
+          "frameHeight": 104,
+          "frameCount": 4,
+          "row": 0,
+          "startCol": 0,
+          "fps": 5.5,
+          "loop": true
+        },
+        "attack": {
+          "sheet": "assets/sprites/faction_guard_rebel_attack.png",
+          "frameWidth": 128,
+          "frameHeight": 104,
+          "frameCount": 1,
+          "row": 0,
+          "startCol": 0,
+          "fps": 12,
+          "loop": false
+        }
+      }
+    },
     "gate_captain_varek": {
       "anchorX": 0.5,
       "anchorY": 1,
@@ -537,6 +615,58 @@
         }
       }
     },
+    "forge_warden_automaton": {
+      "anchorX": 0.5,
+      "anchorY": 1,
+      "states": {
+        "idle": {
+          "sheet": "assets/sprites/anim/forge_warden_automaton_idle.png",
+          "frameWidth": 128,
+          "frameHeight": 120,
+          "frameCount": 4,
+          "row": 0,
+          "startCol": 0,
+          "fps": 4.5,
+          "loop": true
+        },
+        "attack": {
+          "sheet": "assets/creatures/forge_warden_automaton_attack.png",
+          "frameWidth": 128,
+          "frameHeight": 120,
+          "frameCount": 1,
+          "row": 0,
+          "startCol": 0,
+          "fps": 10,
+          "loop": false
+        }
+      }
+    },
+    "hearth_ward_mastiff": {
+      "anchorX": 0.5,
+      "anchorY": 1,
+      "states": {
+        "idle": {
+          "sheet": "assets/sprites/anim/hearth_ward_mastiff_idle.png",
+          "frameWidth": 104,
+          "frameHeight": 80,
+          "frameCount": 4,
+          "row": 0,
+          "startCol": 0,
+          "fps": 6,
+          "loop": true
+        },
+        "attack": {
+          "sheet": "assets/creatures/hearth_ward_mastiff_attack.png",
+          "frameWidth": 104,
+          "frameHeight": 80,
+          "frameCount": 1,
+          "row": 0,
+          "startCol": 0,
+          "fps": 12,
+          "loop": false
+        }
+      }
+    },
     "obsidian_sentinel": {
       "anchorX": 0.5,
       "anchorY": 1,
@@ -585,6 +715,32 @@
           "row": 0,
           "startCol": 0,
           "fps": 12,
+          "loop": false
+        }
+      }
+    },
+    "pyre_reaver": {
+      "anchorX": 0.5,
+      "anchorY": 1,
+      "states": {
+        "idle": {
+          "sheet": "assets/sprites/anim/pyre_reaver_idle.png",
+          "frameWidth": 128,
+          "frameHeight": 120,
+          "frameCount": 4,
+          "row": 0,
+          "startCol": 0,
+          "fps": 6,
+          "loop": true
+        },
+        "cast": {
+          "sheet": "assets/creatures/pyre_reaver_attack.png",
+          "frameWidth": 128,
+          "frameHeight": 120,
+          "frameCount": 1,
+          "row": 0,
+          "startCol": 0,
+          "fps": 10,
           "loop": false
         }
       }

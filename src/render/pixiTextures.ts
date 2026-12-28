@@ -628,6 +628,12 @@ const FALLBACK_COLORS: Readonly<Record<FigureKind, { body: string; accent: strin
   iron_warden: { body: "#7c8494", accent: "#8c262c", tall: true },
   vigil_arbalest: { body: "#80262d", accent: "#d9b459", tall: true },
   town_guard: { body: "#7e2a2c", accent: "#9aa7b5", tall: true },
+  faction_guard_order: { body: "#8a272d", accent: "#d9b45b", tall: true },
+  faction_guard_frontier: { body: "#4c6b48", accent: "#68b8d8", tall: true },
+  faction_guard_rebel: { body: "#3c3047", accent: "#e06d53", tall: true },
+  forge_warden_automaton: { body: "#575a62", accent: "#ff9a36", tall: true },
+  hearth_ward_mastiff: { body: "#7d543e", accent: "#6bf4ff", tall: false },
+  pyre_reaver: { body: "#2e2a33", accent: "#ff6b26", tall: true },
 };
 
 /**

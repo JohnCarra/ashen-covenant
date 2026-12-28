@@ -24,17 +24,17 @@ VFX_SIZE = (64, 64)
 
 
 def find_input_file(stem: str) -> Path:
-    for ext in (".png", ".jpg", ".jpeg", ".webp"):
+    for ext in (".png", ".jpg", ".jpeg", ".webp", ""):
         p = RAW_DIR / f"{stem}{ext}"
-        if p.exists():
+        if p.is_file():
             return p
     raise FileNotFoundError(f"Missing raw_assets/{stem}.png (or .jpg/.jpeg/.webp)")
 
 
 def find_optional_input_file(stem: str) -> Path | None:
-    for ext in (".png", ".jpg", ".jpeg", ".webp"):
+    for ext in (".png", ".jpg", ".jpeg", ".webp", ""):
         p = RAW_DIR / f"{stem}{ext}"
-        if p.exists():
+        if p.is_file():
             return p
     return None
 
@@ -744,6 +744,486 @@ def slice_item_icons(manifest: dict[str, dict[str, int]]) -> None:
             save_asset(fitted, f"icons/{name}.png", manifest)
 
 
+def unmatte_smoke_and_white_bg(
+    img: Image.Image,
+    white_thresh: int = 244,
+    chroma_tol: int = 12,
+    smoke_min_luma: int = 148,
+    smoke_chroma_tol: int = 22,
+    smoke_base_rgb: tuple[int, int, int] = (72, 70, 78),
+) -> Image.Image:
+    """Remove outer pure-white background, strip trapped pure-white holes, and convert
+    faint grey smoke/steam wisps composited over white into clean semi-transparent alpha.
+
+    Flood-fills outward from transparent pixels only through neutral light-grey wisp
+    pixels (min >= smoke_min_luma, spread <= smoke_chroma_tol) so dark pixel-art
+    outlines and saturated armor/flame cores stay 100% crisp and untouched.
+    """
+    rgba = img.convert("RGBA")
+    w, h = rgba.size
+    px = rgba.load()
+
+    def is_pure_white_bg(r: int, g: int, b: int, a: int) -> bool:
+        if a < 20:
+            return True
+        return (
+            min(r, g, b) >= white_thresh
+            and (max(r, g, b) - min(r, g, b)) <= chroma_tol
+        )
+
+    visited = bytearray(w * h)
+    q: deque[tuple[int, int]] = deque()
+    for x in range(w):
+        for y in (0, h - 1):
+            idx = y * w + x
+            if not visited[idx] and is_pure_white_bg(*px[x, y]):
+                visited[idx] = 1
+                q.append((x, y))
+    for y in range(h):
+        for x in (0, w - 1):
+            idx = y * w + x
+            if not visited[idx] and is_pure_white_bg(*px[x, y]):
+                visited[idx] = 1
+                q.append((x, y))
+
+    while q:
+        cx, cy = q.popleft()
+        px[cx, cy] = (0, 0, 0, 0)
+        for nx, ny in ((cx + 1, cy), (cx - 1, cy), (cx, cy + 1), (cx, cy - 1)):
+            if 0 <= nx < w and 0 <= ny < h:
+                nidx = ny * w + nx
+                if not visited[nidx] and is_pure_white_bg(*px[nx, ny]):
+                    visited[nidx] = 1
+                    q.append((nx, ny))
+
+    # Strip any enclosed pure-white holes (>= 3px) before wisp un-matting
+    rgba, _ = remove_trapped_interior_white(
+        rgba,
+        white_thresh=244,
+        chroma_tol=10,
+        min_area=3,
+    )
+    px = rgba.load()
+
+    # Seed BFS on neutral light-grey wisp pixels bordering transparency
+    def is_wisp_pixel(r: int, g: int, b: int, a: int) -> bool:
+        return (
+            a > 0
+            and min(r, g, b) >= smoke_min_luma
+            and (max(r, g, b) - min(r, g, b)) <= smoke_chroma_tol
+        )
+
+    wisp_seen = bytearray(w * h)
+    wq: deque[tuple[int, int]] = deque()
+    for y in range(1, h - 1):
+        for x in range(1, w - 1):
+            r, g, b, a = px[x, y]
+            if not is_wisp_pixel(r, g, b, a):
+                continue
+            if (
+                px[x - 1, y][3] == 0
+                or px[x + 1, y][3] == 0
+                or px[x, y - 1][3] == 0
+                or px[x, y + 1][3] == 0
+            ):
+                idx = y * w + x
+                wisp_seen[idx] = 1
+                wq.append((x, y))
+
+    sb_r, sb_g, sb_b = smoke_base_rgb
+    sb_luma = (sb_r + sb_g + sb_b) / 3.0
+    denom = max(1.0, 250.0 - sb_luma)
+
+    while wq:
+        cx, cy = wq.popleft()
+        r, g, b, a = px[cx, cy]
+        luma = (r + g + b) / 3.0
+        if luma >= 244.0:
+            px[cx, cy] = (0, 0, 0, 0)
+        else:
+            alpha_f = max(0.0, min(0.86, (250.0 - luma) / denom))
+            new_a = int(round(alpha_f * a))
+            if new_a <= 6:
+                px[cx, cy] = (0, 0, 0, 0)
+            else:
+                # Subtle tint preservation around smoke_base_rgb with zero white halo
+                dr = int(round((r - luma) * 0.6))
+                dg = int(round((g - luma) * 0.6))
+                db = int(round((b - luma) * 0.6))
+                nr = max(38, min(145, sb_r + dr))
+                ng = max(38, min(145, sb_g + dg))
+                nb = max(38, min(155, sb_b + db))
+                px[cx, cy] = (nr, ng, nb, new_a)
+
+        for nx, ny in ((cx + 1, cy), (cx - 1, cy), (cx, cy + 1), (cx, cy - 1)):
+            if 0 <= nx < w and 0 <= ny < h:
+                nidx = ny * w + nx
+                if not wisp_seen[nidx] and is_wisp_pixel(*px[nx, ny]):
+                    wisp_seen[nidx] = 1
+                    wq.append((nx, ny))
+
+    return rgba
+
+
+def extract_connected_sprites(
+    rgba: Image.Image,
+    expected_count: int,
+    alpha_thresh: int = 18,
+    scale_div: int = 4,
+) -> list[Image.Image]:
+    """Separate overlapping-X sprites via 2D connected components on a coarse grid.
+
+    Keeps full-resolution RGBA pixels strictly per-component so wide weapons
+    (e.g. an extended halberd above a neighbor's lower cloak) never bleed into
+    an adjacent sprite's bounding box. Detached sparks/particles are merged into
+    their nearest primary character component.
+    """
+    w, h = rgba.size
+    gw = max(1, (w + scale_div - 1) // scale_div)
+    gh = max(1, (h + scale_div - 1) // scale_div)
+    alpha_bytes = rgba.getchannel("A").tobytes()
+
+    # Build coarse occupancy grid (any pixel > alpha_thresh in cell marks cell occupied)
+    occ = bytearray(gw * gh)
+    for y in range(h):
+        gy = y // scale_div
+        row_off = y * w
+        grow_off = gy * gw
+        for x in range(w):
+            if alpha_bytes[row_off + x] > alpha_thresh:
+                occ[grow_off + (x // scale_div)] = 1
+
+    comp_id = [-1] * (gw * gh)
+    comps: list[dict] = []
+
+    for gy in range(gh):
+        for gx in range(gw):
+            idx = gy * gw + gx
+            if not occ[idx] or comp_id[idx] != -1:
+                continue
+            cid = len(comps)
+            q: deque[tuple[int, int]] = deque([(gx, gy)])
+            comp_id[idx] = cid
+            cells: list[tuple[int, int]] = []
+            min_x = max_x = gx
+            min_y = max_y = gy
+            sum_x = 0
+            while q:
+                cx, cy = q.popleft()
+                cells.append((cx, cy))
+                sum_x += cx
+                if cx < min_x:
+                    min_x = cx
+                if cx > max_x:
+                    max_x = cx
+                if cy < min_y:
+                    min_y = cy
+                if cy > max_y:
+                    max_y = cy
+                for dy in (-1, 0, 1):
+                    ny = cy + dy
+                    if 0 <= ny < gh:
+                        n_row = ny * gw
+                        for dx in (-1, 0, 1):
+                            if dx == 0 and dy == 0:
+                                continue
+                            nx = cx + dx
+                            if 0 <= nx < gw:
+                                nidx = n_row + nx
+                                if occ[nidx] and comp_id[nidx] == -1:
+                                    comp_id[nidx] = cid
+                                    q.append((nx, ny))
+            comps.append(
+                {
+                    "id": cid,
+                    "area": len(cells),
+                    "cx": sum_x / max(1, len(cells)),
+                    "bbox": (min_x, min_y, max_x, max_y),
+                    "cells": cells,
+                }
+            )
+
+    if len(comps) < expected_count:
+        # Fallback to horizontal spans if characters touch
+        spans = detect_horizontal_spans(rgba, expected_count=expected_count, alpha_thresh=alpha_thresh)
+        return [trim_alpha(rgba.crop((x0, 0, x1 + 1, h)), alpha_thresh=alpha_thresh) for x0, x1 in spans]
+
+    # Top expected_count components by area are the primary characters, sorted left-to-right
+    primaries = sorted(
+        sorted(comps, key=lambda c: c["area"], reverse=True)[:expected_count],
+        key=lambda c: c["cx"],
+    )
+    primary_map = {c["id"]: i for i, c in enumerate(primaries)}
+
+    # Sample coarse cells of each primary for fast nearest-distance assignment of detached sparks/flames
+    primary_samples: list[list[tuple[int, int]]] = []
+    for p in primaries:
+        step = max(1, len(p["cells"]) // 250)
+        primary_samples.append(p["cells"][::step])
+
+    comp_to_group: dict[int, int] = dict(primary_map)
+    for c in comps:
+        cid = c["id"]
+        if cid in comp_to_group:
+            continue
+        # Ignore tiny isolated specks far from all primary figures
+        bx0, by0, bx1, by1 = c["bbox"]
+        bcx = (bx0 + bx1) * 0.5
+        bcy = (by0 + by1) * 0.5
+        best_g = 0
+        best_d2 = 10**18
+        for g_idx, samples in enumerate(primary_samples):
+            for sx, sy in samples:
+                d2 = (sx - bcx) * (sx - bcx) + (sy - bcy) * (sy - bcy)
+                if d2 < best_d2:
+                    best_d2 = d2
+                    best_g = g_idx
+        comp_to_group[cid] = best_g
+
+    # Build per-group coarse pixel mask + full-res cropped sprites
+    results: list[Image.Image] = []
+    src_px = rgba.load()
+    for g_idx in range(expected_count):
+        g_cells = [
+            cell
+            for c in comps
+            if comp_to_group.get(c["id"]) == g_idx
+            for cell in c["cells"]
+        ]
+        min_gx = min(cx for cx, _ in g_cells)
+        max_gx = max(cx for cx, _ in g_cells)
+        min_gy = min(cy for _, cy in g_cells)
+        max_gy = max(cy for _, cy in g_cells)
+
+        x0 = max(0, min_gx * scale_div)
+        y0 = max(0, min_gy * scale_div)
+        x1 = min(w, (max_gx + 1) * scale_div)
+        y1 = min(h, (max_gy + 1) * scale_div)
+
+        sub = Image.new("RGBA", (x1 - x0, y1 - y0), (0, 0, 0, 0))
+        sub_px = sub.load()
+        for y in range(y0, y1):
+            gy = y // scale_div
+            grow = gy * gw
+            for x in range(x0, x1):
+                cid = comp_id[grow + (x // scale_div)]
+                if cid != -1 and comp_to_group.get(cid) == g_idx:
+                    sub_px[x - x0, y - y0] = src_px[x, y]
+        results.append(trim_alpha(sub, alpha_thresh=alpha_thresh))
+
+    return results
+
+
+def slice_faction_sheets(manifest: dict[str, dict[str, int]]) -> None:
+    """Slice all 5 horizontal 3-column faction sheets into 15 normalized PNGs.
+
+    Sheets:
+    - faction_guards -> sprites/faction_guard_{order,frontier,rebel}.png
+    - faction_guard_attacks -> sprites/faction_guard_{order,frontier,rebel}_attack.png
+    - faction_constructs -> creatures/{forge_warden_automaton,hearth_ward_mastiff,pyre_reaver}.png
+    - faction_construct_attacks -> creatures/{forge_warden_automaton,hearth_ward_mastiff,pyre_reaver}_attack.png
+    - faction_banners -> props/faction_banner_{order,frontier,rebel}.png
+    """
+
+    def process_guard_sheet(
+        stem: str,
+        specs: list[tuple[str, tuple[int, int], int]],
+    ) -> None:
+        sheet_path = find_optional_input_file(stem)
+        if sheet_path is None:
+            print(f"Skipping {stem} (not found in raw_assets/)")
+            return
+        print(f"Slicing {sheet_path.name} ({len(specs)} faction guards)...")
+        with Image.open(sheet_path) as raw:
+            rgba = remove_white_bg_clean(
+                raw,
+                white_thresh=236,
+                chroma_tol=22,
+                clear_interior_pockets=True,
+                min_pocket_area=8,
+            )
+            rgba, cleared = remove_trapped_interior_white(
+                rgba,
+                white_thresh=244,
+                chroma_tol=10,
+                min_area=3,
+            )
+            print(f"  interior pure-white cleanup cleared {cleared} px on {sheet_path.name}")
+
+        sprites = extract_connected_sprites(rgba, expected_count=len(specs), alpha_thresh=18)
+        if len(sprites) != len(specs):
+            raise RuntimeError(
+                f"{sheet_path.name}: expected {len(specs)} sprites, detected {len(sprites)}"
+            )
+
+        for (rel_path, size, body_h), spr in zip(specs, sprites):
+            fixed = min((size[0] - 4) / spr.width, body_h / spr.height)
+            fitted = fit_canvas(spr, *size, anchor="bottom", pad=2, fixed_scale=fixed)
+            fitted, _ = remove_trapped_interior_white(
+                fitted,
+                white_thresh=244,
+                chroma_tol=10,
+                min_area=3,
+            )
+            save_asset(fitted, rel_path, manifest)
+
+    def process_construct_sheet(
+        stem: str,
+        specs: list[tuple[str, tuple[int, int], int | None, bool]],
+    ) -> None:
+        sheet_path = find_optional_input_file(stem)
+        if sheet_path is None:
+            print(f"Skipping {stem} (not found in raw_assets/)")
+            return
+        print(f"Slicing {sheet_path.name} ({len(specs)} faction constructs)...")
+        with Image.open(sheet_path) as raw:
+            # First detect the 3 horizontal spans cleanly on a white-removed probe
+            probe = remove_white_bg_clean(
+                raw,
+                white_thresh=240,
+                chroma_tol=16,
+                clear_interior_pockets=False,
+            )
+            spans = detect_horizontal_spans(probe, expected_count=len(specs))
+            if len(spans) != len(specs):
+                raise RuntimeError(
+                    f"{sheet_path.name}: expected {len(specs)} sprites, detected {len(spans)}"
+                )
+
+            raw_rgba = raw.convert("RGBA")
+            w, h = raw_rgba.size
+            for idx, ((rel_path, size, body_h, has_smoke), (x0, x1)) in enumerate(
+                zip(specs, spans)
+            ):
+                # Pad crop slightly into the white gutter so border flood-fill reaches all sides
+                pad_l = 0 if idx == 0 else max(0, (x0 - spans[idx - 1][1]) // 2)
+                pad_r = 0 if idx + 1 == len(spans) else max(0, (spans[idx + 1][0] - x1) // 2)
+                cx0 = max(0, x0 - min(24, pad_l if idx > 0 else x0))
+                cx1 = min(w - 1, x1 + min(24, pad_r if idx + 1 < len(spans) else (w - 1 - x1)))
+                cell = raw_rgba.crop((cx0, 0, cx1 + 1, h))
+                if has_smoke:
+                    cleaned = unmatte_smoke_and_white_bg(cell)
+                else:
+                    cleaned = remove_white_bg_clean(
+                        cell,
+                        white_thresh=236,
+                        chroma_tol=22,
+                        clear_interior_pockets=True,
+                        min_pocket_area=8,
+                    )
+                    cleaned, _ = remove_trapped_interior_white(
+                        cleaned,
+                        white_thresh=244,
+                        chroma_tol=10,
+                        min_area=3,
+                    )
+
+                spr = trim_alpha(cleaned, alpha_thresh=14 if has_smoke else 18)
+                fixed = (
+                    min((size[0] - 4) / spr.width, body_h / spr.height)
+                    if body_h is not None
+                    else None
+                )
+                fitted = fit_canvas(spr, *size, anchor="bottom", pad=2, fixed_scale=fixed)
+                fitted, _ = remove_trapped_interior_white(
+                    fitted,
+                    white_thresh=244,
+                    chroma_tol=10,
+                    min_area=3,
+                )
+                save_asset(fitted, rel_path, manifest)
+
+    def process_banner_sheet(stem: str) -> None:
+        sheet_path = find_optional_input_file(stem)
+        if sheet_path is None:
+            print(f"Skipping {stem} (not found in raw_assets/)")
+            return
+        print(f"Slicing {sheet_path.name} (3 faction banners)...")
+        with Image.open(sheet_path) as raw:
+            rgba = remove_white_bg_clean(
+                raw,
+                white_thresh=236,
+                chroma_tol=22,
+                clear_interior_pockets=True,
+                min_pocket_area=6,
+            )
+            rgba, cleared = remove_trapped_interior_white(
+                rgba,
+                white_thresh=244,
+                chroma_tol=10,
+                min_area=3,
+            )
+            print(f"  interior pure-white cleanup cleared {cleared} px on {sheet_path.name}")
+
+        spans = detect_horizontal_spans(rgba, expected_count=3)
+        if len(spans) != 3:
+            raise RuntimeError(
+                f"{sheet_path.name}: expected 3 banners, detected {len(spans)}"
+            )
+        h = rgba.height
+        banner_names = [
+            "props/faction_banner_order.png",
+            "props/faction_banner_frontier.png",
+            "props/faction_banner_rebel.png",
+        ]
+        trimmed = [
+            trim_alpha(rgba.crop((x0, 0, x1 + 1, h)), alpha_thresh=18)
+            for x0, x1 in spans
+        ]
+        max_w = max(spr.width for spr in trimmed)
+        max_h = max(spr.height for spr in trimmed)
+        shared_scale = min((PROP_SIZE[0] - 4) / max_w, (PROP_SIZE[1] - 4) / max_h)
+        for rel_path, spr in zip(banner_names, trimmed):
+            fitted = fit_canvas(
+                spr,
+                *PROP_SIZE,
+                anchor="bottom",
+                pad=2,
+                fixed_scale=shared_scale,
+            )
+            fitted, _ = remove_trapped_interior_white(
+                fitted,
+                white_thresh=244,
+                chroma_tol=10,
+                min_area=3,
+            )
+            save_asset(fitted, rel_path, manifest)
+
+    process_guard_sheet(
+        "faction_guards",
+        [
+            ("sprites/faction_guard_order.png", CHAR_SIZE, IDLE_BODY_H),
+            ("sprites/faction_guard_frontier.png", CHAR_SIZE, IDLE_BODY_H),
+            ("sprites/faction_guard_rebel.png", CHAR_SIZE, IDLE_BODY_H),
+        ],
+    )
+    process_guard_sheet(
+        "faction_guard_attacks",
+        [
+            ("sprites/faction_guard_order_attack.png", CHAR_SIZE, IDLE_BODY_H),
+            ("sprites/faction_guard_frontier_attack.png", CHAR_SIZE, IDLE_BODY_H),
+            ("sprites/faction_guard_rebel_attack.png", CHAR_SIZE, IDLE_BODY_H),
+        ],
+    )
+    process_construct_sheet(
+        "faction_constructs",
+        [
+            ("creatures/forge_warden_automaton.png", BOSS_SIZE, 108, True),
+            ("creatures/hearth_ward_mastiff.png", QUAD_SIZE, None, False),
+            ("creatures/pyre_reaver.png", BOSS_SIZE, 108, True),
+        ],
+    )
+    process_construct_sheet(
+        "faction_construct_attacks",
+        [
+            ("creatures/forge_warden_automaton_attack.png", BOSS_SIZE, 112, True),
+            ("creatures/hearth_ward_mastiff_attack.png", QUAD_SIZE, None, False),
+            ("creatures/pyre_reaver_attack.png", BOSS_SIZE, 112, True),
+        ],
+    )
+    process_banner_sheet("faction_banners")
+
+
 def merge_existing_subfolders(manifest: dict[str, dict[str, int]]) -> None:
     """Keep manifest entries for overhaul subfolders (npcs, props, creatures) in sync."""
     for folder in ("npcs", "props", "creatures"):
@@ -1034,6 +1514,9 @@ def main() -> None:
     process_overworld_map(manifest)
     slice_item_icons(manifest)
 
+    # 6. Faction Guards, Faction Constructs & Standing Banners (15 sprites)
+    slice_faction_sheets(manifest)
+
     merge_existing_subfolders(manifest)
     manifest_path = OUT_DIR / "manifest.json"
     manifest_path.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
@@ -1049,6 +1532,11 @@ def parse_args() -> argparse.Namespace:
         action="store_true",
         help="Clean trapped interior pure-white background pockets across existing public/assets/{props,sprites,creatures,npcs}/ PNGs without touching tiles/ or icons/.",
     )
+    parser.add_argument(
+        "--faction-only",
+        action="store_true",
+        help="Re-slice only the 5 faction sheets and update public/assets/manifest.json.",
+    )
     return parser.parse_args()
 
 
@@ -1056,5 +1544,11 @@ if __name__ == "__main__":
     args = parse_args()
     if args.clean_existing:
         clean_existing_sliced_assets()
+    elif args.faction_only:
+        manifest_path = OUT_DIR / "manifest.json"
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8")) if manifest_path.exists() else {}
+        slice_faction_sheets(manifest)
+        manifest_path.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+        print(f"Updated faction assets in {manifest_path}")
     else:
         main()

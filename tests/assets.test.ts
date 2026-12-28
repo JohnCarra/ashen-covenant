@@ -359,8 +359,8 @@ describe("custom assets manifest & render mapping", () => {
     expect(resolveEntitySprite("vigil_arbalest", "se").flipX).toBe(false);
     expect(resolveEntitySprite("vigil_arbalest", "sw").flipX).toBe(true);
 
-    // All 14 dedicated 0.34.0 enemy, construct, creature, boss, and town guard attack poses exist & wire cleanly
-    expect(Object.keys(ACTOR_ATTACK_SPRITE_KEYS)).toHaveLength(14);
+    // All 20 dedicated enemy, construct, creature, boss, town guard, and faction unit attack poses exist & wire cleanly
+    expect(Object.keys(ACTOR_ATTACK_SPRITE_KEYS)).toHaveLength(20);
     expect(inferFigureKind("Town Guard")).toBe("town_guard");
     expect(inferFigureKind("Guard Garret")).toBe("town_guard");
     const pngSig = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];

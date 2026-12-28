@@ -20,7 +20,10 @@ import {
   type CombatState,
   type Combatant,
 } from "./combat";
-import type { ConstructCatalog } from "./constructs";
+import {
+  evaluateConstructUnlock,
+  type ConstructCatalog,
+} from "./constructs";
 import {
   CraftingRecipeSchema,
   RecipeIngredientSchema,
@@ -1525,7 +1528,8 @@ export function shapeConstructInSession(
   templateId: string,
   questCatalog?: QuestCatalog,
   itemCatalog?: ItemCatalog,
-  targetTile?: Position
+  targetTile?: Position,
+  factionCatalog?: FactionCatalog
 ): SessionResult<{
   readonly session: GameSessionState;
   readonly unitId: string;
@@ -1565,11 +1569,15 @@ export function shapeConstructInSession(
   if (!template) {
     return fail("UNKNOWN_TEMPLATE", `Unknown construct template id: "${templateId}"`);
   }
-  const requiredLevel = template.unlockLevel ?? 1;
-  if (session.level < requiredLevel) {
+  const unlock = evaluateConstructUnlock(template, {
+    level: session.level,
+    factions: session.factions,
+    factionCatalog,
+  });
+  if (!unlock.unlocked) {
     return fail(
       "CONSTRUCT_LOCKED",
-      `${template.name} unlocks at Level ${requiredLevel}.`
+      unlock.reason ?? `${template.name} is currently locked.`
     );
   }
 

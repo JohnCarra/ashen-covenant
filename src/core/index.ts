@@ -1,11 +1,18 @@
 export {
+  CONSTRUCT_CATEGORIES,
+  ConstructCategorySchema,
   ConstructAttackSchema,
   ConstructTemplateSchema,
   ConstructTemplateListSchema,
   createConstructCatalog,
+  evaluateConstructUnlock,
+  isConstructUnlocked,
+  type ConstructCategory,
   type ConstructAttack,
   type ConstructTemplate,
   type ConstructCatalog,
+  type ConstructUnlockContext,
+  type ConstructUnlockStatus,
 } from "./constructs";
 
 export {

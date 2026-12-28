@@ -2,6 +2,7 @@
   {
     "id": "clay_hound",
     "name": "Hound of Clay",
+    "category": "vanguard",
     "tier": 1,
     "unlockLevel": 1,
     "bindingCost": 25,
@@ -15,6 +16,7 @@
   {
     "id": "lantern_wisp",
     "name": "Lantern Wisp",
+    "category": "aether",
     "tier": 1,
     "unlockLevel": 1,
     "bindingCost": 30,
@@ -28,6 +30,7 @@
   {
     "id": "ironback_boar",
     "name": "Ironback Boar",
+    "category": "vanguard",
     "tier": 2,
     "unlockLevel": 1,
     "bindingCost": 50,
@@ -41,6 +44,7 @@
   {
     "id": "ash_golem",
     "name": "Ash Golem",
+    "category": "cinder",
     "tier": 3,
     "unlockLevel": 2,
     "bindingCost": 65,
@@ -54,6 +58,7 @@
   {
     "id": "obsidian_sentinel",
     "name": "Obsidian Sentinel",
+    "category": "aether",
     "tier": 4,
     "unlockLevel": 3,
     "bindingCost": 75,
@@ -79,6 +84,7 @@
   {
     "id": "cinder_weaver",
     "name": "Cinder Weaver",
+    "category": "cinder",
     "tier": 4,
     "unlockLevel": 3,
     "bindingCost": 70,
@@ -100,5 +106,75 @@
     },
     "tags": ["spirit", "caster", "ranged"],
     "lore": "A floating loom of furnace-fire and caustic ichor that lobs armor-melting cinder bolts across the battlefield. Unlocked at Level 3."
+  },
+  {
+    "id": "forge_warden_automaton",
+    "name": "Forge-Warden Automaton",
+    "category": "vanguard",
+    "tier": 3,
+    "unlockLevel": 2,
+    "requiredFactionId": "iron_covenant",
+    "requiredStanding": 15,
+    "bindingCost": 60,
+    "maxHp": 130,
+    "ap": 8,
+    "armor": 4,
+    "attack": {
+      "type": "melee",
+      "damage": "3d6+5",
+      "range": 1,
+      "apCost": 4,
+      "statusEffect": {
+        "kind": "stun",
+        "chance": 25,
+        "durationRounds": 1,
+        "damagePerTurn": 0,
+        "armorReduction": 0
+      }
+    },
+    "tags": ["automaton", "heavy", "warden", "faction"],
+    "lore": "A coal-stoked iron war-automaton forged in the Covenant foundries, wielding a heavy poleaxe to break siege lines. Requires Trusted standing with The Iron Covenant."
+  },
+  {
+    "id": "hearth_ward_mastiff",
+    "name": "Hearth-Ward Mastiff",
+    "category": "aether",
+    "tier": 2,
+    "unlockLevel": 2,
+    "requiredFactionId": "free_artificers",
+    "requiredStanding": 15,
+    "bindingCost": 45,
+    "maxHp": 74,
+    "ap": 10,
+    "armor": 2,
+    "attack": {
+      "type": "melee",
+      "damage": "2d6+5",
+      "range": 1,
+      "apCost": 3
+    },
+    "tags": ["beast", "warden", "faction"],
+    "lore": "A brass-plated caravan guardian carrying a crackling ward-coil that discharges blinding sparks on every bite. Requires Trusted standing with The Free Artificers."
+  },
+  {
+    "id": "pyre_reaver",
+    "name": "Pyre Reaver",
+    "category": "cinder",
+    "tier": 3,
+    "unlockLevel": 2,
+    "requiredFactionId": "ashbound",
+    "requiredStanding": 15,
+    "bindingCost": 60,
+    "maxHp": 86,
+    "ap": 9,
+    "armor": 2,
+    "attack": {
+      "type": "ranged",
+      "damage": "2d8+5",
+      "range": 5,
+      "apCost": 4
+    },
+    "tags": ["spirit", "caster", "ranged", "faction"],
+    "lore": "A hovering shell of fractured slag and unbound furnace flame shaped by Ashbound insurgents to rain searing embers from afar. Requires Trusted standing with The Ashbound."
   }
 ]

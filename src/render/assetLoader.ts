@@ -178,6 +178,30 @@ export const CREATURE_SPRITE_KEYS = {
 
 export type CreatureSpriteKey = keyof typeof CREATURE_SPRITE_KEYS;
 
+export const FACTION_GUARD_SPRITE_KEYS = {
+  faction_guard_order: "sprites/faction_guard_order.png",
+  faction_guard_frontier: "sprites/faction_guard_frontier.png",
+  faction_guard_rebel: "sprites/faction_guard_rebel.png",
+} as const;
+
+export type FactionGuardSpriteKey = keyof typeof FACTION_GUARD_SPRITE_KEYS;
+
+export const FACTION_CONSTRUCT_SPRITE_KEYS = {
+  forge_warden_automaton: "creatures/forge_warden_automaton.png",
+  hearth_ward_mastiff: "creatures/hearth_ward_mastiff.png",
+  pyre_reaver: "creatures/pyre_reaver.png",
+} as const;
+
+export type FactionConstructSpriteKey = keyof typeof FACTION_CONSTRUCT_SPRITE_KEYS;
+
+export const FACTION_BANNER_PROP_KEYS = {
+  faction_banner_order: "props/faction_banner_order.png",
+  faction_banner_frontier: "props/faction_banner_frontier.png",
+  faction_banner_rebel: "props/faction_banner_rebel.png",
+} as const;
+
+export type FactionBannerPropKey = keyof typeof FACTION_BANNER_PROP_KEYS;
+
 export const ACTOR_ATTACK_SPRITE_KEYS = {
   iron_warden: "sprites/guard_iron_warden_attack.png",
   vigil_arbalest: "sprites/guard_vigil_arbalest_attack.png",
@@ -193,9 +217,38 @@ export const ACTOR_ATTACK_SPRITE_KEYS = {
   ash_stalker: "sprites/ash_stalker_attack.png",
   bile_crawler: "sprites/bile_crawler_attack.png",
   town_guard: "sprites/town_guard_attack.png",
+  faction_guard_order: "sprites/faction_guard_order_attack.png",
+  faction_guard_frontier: "sprites/faction_guard_frontier_attack.png",
+  faction_guard_rebel: "sprites/faction_guard_rebel_attack.png",
+  forge_warden_automaton: "creatures/forge_warden_automaton_attack.png",
+  hearth_ward_mastiff: "creatures/hearth_ward_mastiff_attack.png",
+  pyre_reaver: "creatures/pyre_reaver_attack.png",
 } as const;
 
 export type ActorAttackSpriteKey = keyof typeof ACTOR_ATTACK_SPRITE_KEYS;
+
+export const FACTION_ATTACK_SPRITE_KEYS = {
+  faction_guard_order: ACTOR_ATTACK_SPRITE_KEYS.faction_guard_order,
+  faction_guard_frontier: ACTOR_ATTACK_SPRITE_KEYS.faction_guard_frontier,
+  faction_guard_rebel: ACTOR_ATTACK_SPRITE_KEYS.faction_guard_rebel,
+  forge_warden_automaton: ACTOR_ATTACK_SPRITE_KEYS.forge_warden_automaton,
+  hearth_ward_mastiff: ACTOR_ATTACK_SPRITE_KEYS.hearth_ward_mastiff,
+  pyre_reaver: ACTOR_ATTACK_SPRITE_KEYS.pyre_reaver,
+} as const;
+
+export const FACTION_ASSET_KEYS: readonly string[] = [
+  ...Object.values(FACTION_GUARD_SPRITE_KEYS),
+  ...Object.values(FACTION_CONSTRUCT_SPRITE_KEYS),
+  ...Object.values(FACTION_BANNER_PROP_KEYS),
+  ...Object.values(FACTION_ATTACK_SPRITE_KEYS),
+];
+
+export function getFactionBannerAssetKey(factionId: string): string {
+  if (factionId === "iron_covenant") return FACTION_BANNER_PROP_KEYS.faction_banner_order;
+  if (factionId === "free_artificers") return FACTION_BANNER_PROP_KEYS.faction_banner_frontier;
+  if (factionId === "ashbound") return FACTION_BANNER_PROP_KEYS.faction_banner_rebel;
+  return FACTION_BANNER_PROP_KEYS.faction_banner_order;
+}
 
 export function getActorAttackSpriteKey(actor: ActorAttackSpriteKey): string {
   return ACTOR_ATTACK_SPRITE_KEYS[actor];
@@ -269,6 +322,9 @@ export const OPTIONAL_PROP_TILE_KEYS: Readonly<Record<string, string>> = {
   boulder: TOWN_PROP_KEYS.boulder,
   supply_crates: TOWN_PROP_KEYS.supply_crates,
   town_gate: TOWN_PROP_KEYS.town_gate,
+  faction_banner_order: FACTION_BANNER_PROP_KEYS.faction_banner_order,
+  faction_banner_frontier: FACTION_BANNER_PROP_KEYS.faction_banner_frontier,
+  faction_banner_rebel: FACTION_BANNER_PROP_KEYS.faction_banner_rebel,
 };
 
 const FLOOR_ASSET_KEY_SET: ReadonlySet<string> = new Set([
@@ -539,6 +595,9 @@ export function startAssetPreload(onUpdate?: () => void): Promise<void> {
         keySet.add(key);
       }
       for (const key of Object.values(ACTOR_ATTACK_SPRITE_KEYS)) {
+        keySet.add(key);
+      }
+      for (const key of FACTION_ASSET_KEYS) {
         keySet.add(key);
       }
       // Guarantee all baked 2D animation strips referenced in data/animations.json are preloaded.
